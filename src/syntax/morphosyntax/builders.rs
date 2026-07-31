@@ -7,7 +7,11 @@ fn attributive_relations<'a>(
         .filter_map(|candidate| {
             let left_index = token_index_by_span(tokens, candidate.left.span)?;
             let right_index = token_index_by_span(tokens, candidate.right.span)?;
-            let left_analyses = project_modifier_analyses(analyses_for_token(left_index));
+            let modifier_readings = analyses_for_token(left_index);
+            if !readings_prove_attributive_modifier(&modifier_readings) {
+                return None;
+            }
+            let left_analyses = project_modifier_analyses(modifier_readings);
             let right_analyses = project_nominal_head_analyses(
                 &candidate.right,
                 analyses_for_token(right_index),
@@ -235,6 +239,23 @@ fn numeral_government_relations<'a>(
     }
 
     relations
+}
+
+fn readings_prove_attributive_modifier(
+    analyses: &[crate::morph::MorphAnalysis],
+) -> bool {
+    let has_modifier = analyses.iter().any(|analysis| {
+        matches!(
+            analysis.pos,
+            crate::morph::PartOfSpeech::Adjective
+                | crate::morph::PartOfSpeech::Participle
+                | crate::morph::PartOfSpeech::Numeral
+        )
+    });
+    let has_independent_pronoun = analyses
+        .iter()
+        .any(|analysis| analysis.pos == crate::morph::PartOfSpeech::Pronoun);
+    has_modifier && !has_independent_pronoun
 }
 
 fn project_modifier_analyses(

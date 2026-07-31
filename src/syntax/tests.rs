@@ -299,6 +299,31 @@ mod tests {
     }
 
     #[test]
+    fn pronoun_adjective_homonym_is_not_forced_into_attributive_agreement() {
+        let lexicon = crate::morph::MorphLexicon::parse_tsv(
+            "это\tэто\tNPRO\tgender=neut|number=sing|case=nom\n\
+             это\tэтот\tADJF\tgender=neut|number=sing|case=nom|adj_form=full|Apro\n\
+             риск\tриск\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
+             этот\tэтот\tADJF\tgender=masc|number=sing|case=nom|adj_form=full|Apro\n",
+        );
+
+        let identity = MorphosyntaxDocument::new("это риск", &lexicon);
+        assert!(
+            identity
+                .relations_by_kind(MorphosyntacticRelationKind::AttributiveAgreement)
+                .next()
+                .is_none()
+        );
+
+        let demonstrative = MorphosyntaxDocument::new("этот риск", &lexicon);
+        assert!(
+            demonstrative
+                .relations_by_kind(MorphosyntacticRelationKind::AttributiveAgreement)
+                .any(|relation| !relation.is_confident_rejection())
+        );
+    }
+
+    #[test]
     fn accusative_ambiguous_object_is_not_promoted_to_adjacent_subject() {
         let lexicon = crate::morph::MorphLexicon::parse_tsv(
             "протокол\tпротокол\tNOUN\tgender=masc|number=sing|case=nom\n\
