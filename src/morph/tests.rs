@@ -115,6 +115,62 @@ mod tests {
     }
 
     #[test]
+    fn legacy_rlm1_cache_is_folded_on_full_and_indexed_load() {
+        let plural = MorphAnalysis::new(
+            "колёса",
+            "колесо",
+            PartOfSpeech::Noun,
+            MorphFeatures::parse("gender=neut|number=plur|case=nom"),
+        );
+        let singular = MorphAnalysis::new(
+            "колеса",
+            "колесо",
+            PartOfSpeech::Noun,
+            MorphFeatures::parse("gender=neut|number=sing|case=gen"),
+        );
+        let entries = HashMap::from([
+            ("колёса".to_owned(), vec![plural]),
+            ("колеса".to_owned(), vec![singular]),
+        ]);
+        let metadata = vec![DictionaryMetadata::curated_project(
+            "fixture.rlm1",
+            "Legacy RLM1 fixture",
+        )];
+        let mut bytes = Vec::new();
+        write_compact_cache(&entries, &metadata, &mut bytes, Path::new("fixture.bincache"))
+            .expect("fixture cache serializes");
+        bytes[..4].copy_from_slice(LEGACY_CACHE_MAGIC);
+
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("system clock after unix epoch")
+            .as_nanos();
+        let path = std::env::temp_dir().join(format!(
+            "orthos-legacy-rlm1-{}-{nanos}.bincache",
+            std::process::id()
+        ));
+        fs::write(&path, bytes).expect("fixture cache writes");
+
+        let full = MorphLexicon::load_cache(&path).expect("legacy full cache loads");
+        let forms = ["колеса".to_owned()].into_iter().collect();
+        let filtered =
+            MorphLexicon::load_cache_for_forms(&path, &forms).expect("legacy indexed cache loads");
+
+        for lexicon in [&full, &filtered] {
+            assert_eq!(lexicon.len(), 2, "both legacy analyses remain available");
+            assert_eq!(lexicon.analyze("колеса").len(), 2);
+            assert_eq!(lexicon.analyze("колёса").len(), 1);
+            assert_eq!(
+                lexicon.analyze("колёса")[0].features.number,
+                Some(Number::Plural)
+            );
+        }
+
+        let _ = fs::remove_file(&path);
+        let _ = fs::remove_file(cache_index_path(&path));
+    }
+
+    #[test]
     fn explicit_yo_token_disambiguates_within_folded_bucket() {
         let lexicon = MorphLexicon::parse_tsv(
             "колёса\tколесо\tNOUN\tgender=neut|number=plur|case=nom\n\

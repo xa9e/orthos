@@ -49,17 +49,17 @@ fn read_compact_cache_indexed(
     );
     let mut magic = [0u8; 4];
     file.read_exact(&mut magic).map_err(|e| cache_err(path, e))?;
-    if &magic != CACHE_MAGIC {
-        anyhow::bail!("invalid cache magic in {}", path.display());
-    }
+    validate_cache_magic(&magic, path)?;
 
-    let mut entries = HashMap::with_capacity(matches.entry_offsets.len());
+    let mut entries: HashMap<String, Vec<MorphAnalysis>> =
+        HashMap::with_capacity(matches.entry_offsets.len());
     for offset in matches.entry_offsets {
         file.seek(SeekFrom::Start(offset)).map_err(|e| cache_err(path, e))?;
-        let key = read_str(&mut file, path)?;
+        let raw_key = read_str(&mut file, path)?;
+        let key = morph_lookup_key(&raw_key);
         let analysis_count = read_u32(&mut file, path)? as usize;
         let analyses = read_analysis_records(&mut file, analysis_count, path)?;
-        entries.insert(key, analyses);
+        entries.entry(key).or_default().extend(analyses);
     }
 
     file.seek(SeekFrom::Start(matches.metadata_offset))
@@ -86,15 +86,14 @@ fn ensure_compact_cache_index(path: &Path) -> anyhow::Result<()> {
     );
     let mut magic = [0u8; 4];
     file.read_exact(&mut magic).map_err(|e| cache_err(path, e))?;
-    if &magic != CACHE_MAGIC {
-        anyhow::bail!("invalid cache magic in {}", path.display());
-    }
+    validate_cache_magic(&magic, path)?;
 
     let entry_count = read_u32(&mut file, path)? as usize;
     let mut entries = Vec::with_capacity(entry_count);
     for _ in 0..entry_count {
         let entry_offset = file.stream_position().map_err(|e| cache_err(path, e))?;
-        let key = read_str(&mut file, path)?;
+        let raw_key = read_str(&mut file, path)?;
+        let key = morph_lookup_key(&raw_key);
         let analysis_count = read_u32(&mut file, path)? as usize;
         skip_analysis_records(&mut file, analysis_count, path)?;
         entries.push(CacheIndexEntry {

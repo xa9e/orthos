@@ -2,6 +2,7 @@ use std::io::{Read, Write};
 
 // Bumped whenever the on-disk key space changes; RLM2 keys are ё-folded.
 const CACHE_MAGIC: &[u8; 4] = b"RLM2";
+const LEGACY_CACHE_MAGIC: &[u8; 4] = b"RLM1";
 const CACHE_INDEX_MAGIC: &[u8; 4] = b"RLI3";
 const CACHE_IO_BUFFER_BYTES: usize = 8 * 1024 * 1024;
 
@@ -93,14 +94,13 @@ fn read_compact_cache_filtered<R: Read>(
     let filtered = wanted_forms.is_some();
     let mut magic = [0u8; 4];
     r.read_exact(&mut magic).map_err(|e| cache_err(path_for_err, e))?;
-    if &magic != CACHE_MAGIC {
-        anyhow::bail!("invalid cache magic in {}", path_for_err.display());
-    }
+    validate_cache_magic(&magic, path_for_err)?;
     let entry_count = read_u32(r, path_for_err)? as usize;
     let capacity = wanted_forms.map_or(entry_count, BTreeSet::len);
-    let mut entries = HashMap::with_capacity(capacity);
+    let mut entries: HashMap<String, Vec<MorphAnalysis>> = HashMap::with_capacity(capacity);
     for _ in 0..entry_count {
-        let key = read_str(r, path_for_err)?;
+        let raw_key = read_str(r, path_for_err)?;
+        let key = morph_lookup_key(&raw_key);
         let analysis_count = read_u32(r, path_for_err)? as usize;
         let keep_entry = wanted_forms
             .map(|forms| forms.contains(&key))
@@ -110,7 +110,7 @@ fn read_compact_cache_filtered<R: Read>(
             continue;
         }
         let analyses = read_analysis_records(r, analysis_count, path_for_err)?;
-        entries.insert(key, analyses);
+        entries.entry(key).or_default().extend(analyses);
     }
     let mut metadata = read_cache_metadata(r, path_for_err)?;
     if filtered {
@@ -183,6 +183,16 @@ fn skip_analysis_records<R: Read>(
         skip_opt_str(r, path_for_err)?;
     }
     Ok(())
+}
+
+fn validate_cache_magic(magic: &[u8; 4], path_for_err: &Path) -> anyhow::Result<()> {
+    if magic == CACHE_MAGIC || magic == LEGACY_CACHE_MAGIC {
+        return Ok(());
+    }
+    anyhow::bail!(
+        "invalid cache magic in {}: expected RLM2 or legacy RLM1",
+        path_for_err.display()
+    )
 }
 
 fn cache_err(path: &Path, e: std::io::Error) -> anyhow::Error {
