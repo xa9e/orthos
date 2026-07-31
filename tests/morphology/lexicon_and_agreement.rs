@@ -198,10 +198,10 @@ fn unknown_tokens_do_not_trigger_demo_agreement_rule() {
 }
 
 #[test]
-fn current_yaml_regression_for_demo_agreement_still_fires_in_strict_profile() {
+fn demo_agreement_is_available_only_in_grammar_research_profile() {
     let checker = Checker::new(corpus());
     let mut options = CheckOptions::default();
-    options.rule_filter.profile = orthos::Profile::Strict;
+    options.rule_filter.profile = orthos::Profile::GrammarResearch;
     let issues = checker
         .check_with_options("красивый машина", &options)
         .expect("check succeeds")

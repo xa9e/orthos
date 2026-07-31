@@ -14,7 +14,14 @@ fn default_and_strict_profiles_have_different_execution_sets() {
         .collect();
 
     assert!(!default_rules.contains(&"ru.grammar.adj_noun_agreement_demo"));
-    assert!(strict_rules.contains(&"ru.grammar.adj_noun_agreement_demo"));
+    assert!(!strict_rules.contains(&"ru.grammar.adj_noun_agreement_demo"));
+    let mut research_options = CheckOptions::default();
+    research_options.rule_filter.profile = orthos::Profile::GrammarResearch;
+    let research_rules = default_checker
+        .selected_rules(&research_options)
+        .map(|rule| rule.id.as_str())
+        .collect::<Vec<_>>();
+    assert!(research_rules.contains(&"ru.grammar.adj_noun_agreement_demo"));
     assert!(strict_rules.len() > default_rules.len());
 }
 

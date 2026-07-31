@@ -120,15 +120,15 @@ fn detects_donor_orthography_rules() {
 }
 
 #[test]
-fn detects_demo_morph_agreement() {
+fn strict_profile_excludes_demo_agreement_rule() {
     let issues = checker()
         .check_with_options("красивый машина", &strict_options())
         .unwrap()
         .issues;
     assert!(
-        issues
+        !issues
             .iter()
-            .any(|i| i.rule_id == "ru.grammar.adj_noun_agreement_demo")
+            .any(|issue| issue.rule_id == "ru.grammar.adj_noun_agreement_demo")
     );
 }
 

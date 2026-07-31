@@ -21,7 +21,6 @@ use std::path::PathBuf;
 /// Rules guarded against false positives on every corrected target unless a
 /// record overrides the set via `expectations.correction_silent_rules`.
 const DEFAULT_GUARDED_RULES: &[&str] = &[
-    "ru.grammar.adj_noun_agreement_demo",
     "ru.grammar.nominal_group_modifier_agreement_basic",
     "ru.grammar.subject_predicate_agreement_basic",
     "ru.grammar.preposition_nominal_group_government_basic",

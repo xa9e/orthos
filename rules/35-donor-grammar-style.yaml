@@ -4,17 +4,19 @@ rules:
   title: 'Согласование прилагательного и существительного: demo-lexicon'
   domain: grammar
   level: advanced
-  status: implemented
+  status: research
   severity: warning
   source_refs:
   - ru_guard_mvp
   - ruscorpora_morph
   - opencorpora_dictionary
-  explanation: Демонстрационный morphology-backed detector сверяет род, число и падеж по tiny TSV-лексикону. Нужен
-    полный словарь и дизамбигуация.
+  explanation: Демонстрационный adjacent-token detector не доказывает границы именной группы и даёт систематические
+    false positives на предикативных, координационных и косвенных конструкциях. Для пользовательских профилей
+    используется ru.grammar.nominal_group_modifier_agreement_basic.
   requires:
   - tokenization
   - morphology
+  - syntax
   detector:
     kind: adj_noun_agreement_demo
     message: Прилагательное и существительное могут быть не согласованы.
