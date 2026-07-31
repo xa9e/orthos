@@ -90,19 +90,19 @@ pub enum Grammeme {
 impl Grammeme {
     pub fn parse(raw: &str) -> Option<Self> {
         Some(match normalize_tag(raw).as_str() {
-            "proper" | "proper_name" | "name" | "имя" | "propn" => Self::ProperName,
+            "proper" | "proper_name" | "name" | "surn" | "patr" | "geox" | "orgn" | "trad" | "имя" | "propn" => Self::ProperName,
             "common" | "common_noun" => Self::CommonNoun,
             "qual" | "qualitative" | "кач" => Self::Qualitative,
             "rel" | "relative" | "относ" => Self::Relative,
             "poss" | "possessive" | "притяж" => Self::Possessive,
-            "ordinal" | "ord" | "порядк" => Self::Ordinal,
+            "ordinal" | "ord" | "anum" | "порядк" => Self::Ordinal,
             "cardinal" | "card" | "колич" => Self::Cardinal,
             "collective" | "coll" | "собират" => Self::Collective,
             "trans" | "tran" | "переход" => Self::Transitive,
             "intr" | "intransitive" | "непереход" => Self::Intransitive,
             "reflexive" | "refl" | "возвр" => Self::Reflexive,
-            "impersonal" | "imprs" | "безл" => Self::Impersonal,
-            "indecl" | "indeclinable" | "0" => Self::Indeclinable,
+            "impersonal" | "imprs" | "impe" | "безл" => Self::Impersonal,
+            "indecl" | "indeclinable" | "fixd" | "0" => Self::Indeclinable,
             "abbr" | "abbreviation" | "сокр" => Self::Abbreviation,
             _ => return None,
         })

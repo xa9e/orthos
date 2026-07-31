@@ -174,7 +174,7 @@ impl MorphFeatures {
                     self.grammemes.insert(grammeme);
                     true
                 } else {
-                    false
+                    PartOfSpeech::parse(value) != PartOfSpeech::Other
                 }
             }
             _ => false,

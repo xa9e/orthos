@@ -227,6 +227,27 @@ fn feature_normalization_accepts_opencorpora_aliases() {
 }
 
 #[test]
+fn opencorpora_structural_tags_are_typed_instead_of_marked_unknown() {
+    let features = MorphFeatures::parse(
+        "VERB|indc|Name|Surn|Patr|Geox|Orgn|Fixd|Impe|Anum|Coll|Poss",
+    );
+
+    assert_eq!(features.mood, Some(orthos::Mood::Indicative));
+    assert!(features.grammemes.contains(&Grammeme::ProperName));
+    assert!(features.grammemes.contains(&Grammeme::Indeclinable));
+    assert!(features.grammemes.contains(&Grammeme::Impersonal));
+    assert!(features.grammemes.contains(&Grammeme::Ordinal));
+    assert!(features.grammemes.contains(&Grammeme::Collective));
+    assert!(features.grammemes.contains(&Grammeme::Possessive));
+    for tag in [
+        "VERB", "indc", "Name", "Surn", "Patr", "Geox", "Orgn", "Fixd", "Impe",
+        "Anum", "Coll", "Poss",
+    ] {
+        assert!(!features.unrecognized_tags.contains(tag), "{tag}");
+    }
+}
+
+#[test]
 fn opencorpora_primary_case_variants_keep_core_case_semantics() {
     assert_eq!(MorphFeatures::parse("gen1").case, Some(Case::Genitive));
     assert_eq!(

@@ -206,7 +206,7 @@ pub enum Mood {
 impl Mood {
     pub fn parse(raw: &str) -> Option<Self> {
         Some(match normalize_tag(raw).as_str() {
-            "ind" | "indicative" | "изъяв" => Self::Indicative,
+            "ind" | "indc" | "indicative" | "изъяв" => Self::Indicative,
             "imp" | "impr" | "imperative" | "повел" => Self::Imperative,
             _ => return None,
         })
