@@ -18,8 +18,36 @@ fn subject_predicate_agreement_basic_detector(
         ctx,
         message,
         AgreementGraphEdgeKind::SubjectPredicate,
-        |_, _| true,
+        subject_predicate_edge_is_reportable,
     )
+}
+
+fn subject_predicate_edge_is_reportable(
+    _ctx: &DetectorContext<'_>,
+    edge: &crate::syntax::AgreementGraphEdge<'_>,
+) -> bool {
+    !semantic_gender_feminine_predicate_is_allowed(edge)
+}
+
+fn semantic_gender_feminine_predicate_is_allowed(
+    edge: &crate::syntax::AgreementGraphEdge<'_>,
+) -> bool {
+    let subject_can_denote_woman = edge
+        .left
+        .analyses
+        .iter()
+        .any(crate::morph::subject_allows_feminine_semantic_agreement);
+    let predicate_is_feminine_past_singular = !edge.right.analyses.is_empty()
+        && edge.right.analyses.iter().all(|analysis| {
+            matches!(
+                analysis.pos,
+                crate::morph::PartOfSpeech::Verb | crate::morph::PartOfSpeech::Participle
+            ) && analysis.features.tense == Some(crate::morph::Tense::Past)
+                && analysis.features.number == Some(crate::morph::Number::Singular)
+                && analysis.features.gender == Some(crate::morph::Gender::Feminine)
+        });
+
+    subject_can_denote_woman && predicate_is_feminine_past_singular
 }
 
 fn nominal_group_modifier_agreement_basic_detector(

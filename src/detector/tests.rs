@@ -301,6 +301,27 @@ mod tests {
     }
 
     #[test]
+    fn subject_predicate_detector_allows_feminine_agreement_for_role_nouns_only() {
+        let r = rule(Detector::SubjectPredicateAgreementBasic { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "врач\tврач\tNOUN\tgender=masc|number=sing|case=nom|animacy=anim\tlemma:doctor\tparadigm:doctor\n\
+             мальчик\tмальчик\tNOUN\tgender=masc|number=sing|case=nom|animacy=anim\tlemma:boy\tparadigm:boy\n\
+             пришла\tприйти\tVERB\tgender=fem|number=sing|tense=past\tlemma:come\tparadigm:come\n\
+             пришёл\tприйти\tVERB\tgender=masc|number=sing|tense=past\tlemma:come\tparadigm:come\n\
+             пришли\tприйти\tVERB\tnumber=plur|tense=past\tlemma:come\tparadigm:come\n",
+        );
+
+        let valid = AnalysisContext::new("Врач пришла", &morph);
+        assert!(run_detector(&r, &ctx(&valid)).unwrap().is_empty());
+
+        let lexical_gender = AnalysisContext::new("Мальчик пришла", &morph);
+        assert_eq!(run_detector(&r, &ctx(&lexical_gender)).unwrap().len(), 1);
+
+        let number_conflict = AnalysisContext::new("Врач пришли", &morph);
+        assert_eq!(run_detector(&r, &ctx(&number_conflict)).unwrap().len(), 1);
+    }
+
+    #[test]
     fn coordination_comma_detector_uses_punctuation_slots() {
         let r = rule(Detector::CoordinationCommaBasic { message: "x".into() });
         let morph = MorphLexicon::demo();

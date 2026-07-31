@@ -266,6 +266,10 @@ class ImporterSmokeTests(unittest.TestCase):
                 str(report),
             )
             payload = json.loads(report.read_text(encoding="utf-8"))
-        self.assertEqual(payload["examples"], 5)
+        fixture = Path("testdata/fixtures/eval/gec_dataset_regressions.jsonl")
+        expected_examples = sum(
+            1 for line in fixture.read_text(encoding="utf-8").splitlines() if line.strip()
+        )
+        self.assertEqual(payload["examples"], expected_examples)
         self.assertEqual(payload["source_diagnostics"], 0)
         self.assertEqual(payload["target_diagnostics"], 0)

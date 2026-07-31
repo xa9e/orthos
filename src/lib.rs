@@ -63,7 +63,8 @@ pub use morph::{
     numeral_government_class, numeral_government_compatibility, numeral_noun_agreement_check,
     numeral_noun_compatibility, predicate_agreement_signature, prefix_final_z_s_suggestion,
     preposition_government_check, split_negated_verb_candidate, subject_agreement_signature,
-    subject_predicate_agreement_check, subject_predicate_compatibility,
+    subject_allows_feminine_semantic_agreement, subject_predicate_agreement_check,
+    subject_predicate_compatibility,
 };
 pub use syntax::{
     AgreementGraph, AgreementGraphEdge, AgreementGraphEdgeKind, AmbiguityClass, AmbiguityModel,

@@ -33,3 +33,7 @@
 колеса	колесо	NOUN	gender=neut|number=sing|case=gen|animacy=inan
 колёса	колесо	NOUN	gender=neut|number=plur|case=nom|animacy=inan
 стучали	стучать	VERB	number=plur|tense=past|verb_form=finite
+врач	врач	NOUN	gender=masc|number=sing|case=nom|animacy=anim	lemma:doctor	paradigm:doctor
+директор	директор	NOUN	gender=masc|number=sing|case=nom|animacy=anim	lemma:director	paradigm:director
+пришла	прийти	VERB	gender=fem|number=sing|tense=past	lemma:come	paradigm:come
+выступила	выступить	VERB	gender=fem|number=sing|tense=past	lemma:speak	paradigm:speak

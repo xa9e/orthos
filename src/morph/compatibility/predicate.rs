@@ -88,3 +88,56 @@ pub fn subject_predicate_compatibility(
         MorphCompatibility::Compatible
     }
 }
+
+pub fn subject_allows_feminine_semantic_agreement(analysis: &MorphAnalysis) -> bool {
+    analysis.pos == PartOfSpeech::Noun
+        && analysis.features.number == Some(Number::Singular)
+        && analysis.features.gender == Some(Gender::Masculine)
+        && analysis.features.animacy == Some(Animacy::Animate)
+        && semantic_gender_flexible_subject_lemmas().contains(&morph_lookup_key(&analysis.lemma))
+}
+
+fn semantic_gender_flexible_subject_lemmas() -> &'static BTreeSet<String> {
+    static LEMMAS: std::sync::OnceLock<BTreeSet<String>> = std::sync::OnceLock::new();
+    LEMMAS.get_or_init(|| {
+        parse_semantic_gender_flexible_subjects(include_str!(
+            "../../../data/grammar/semantic_gender_flexible_subjects.seed.tsv"
+        ))
+        .expect("built-in semantic-gender subject seed must be valid")
+    })
+}
+
+fn parse_semantic_gender_flexible_subjects(content: &str) -> Result<BTreeSet<String>, String> {
+    let mut lemmas = BTreeSet::new();
+    for (line_index, raw_line) in content.lines().enumerate() {
+        let line_number = line_index + 1;
+        let line = raw_line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let columns = line.split('\t').collect::<Vec<_>>();
+        if columns.len() != 2 {
+            return Err(format!(
+                "line {line_number}: expected lemma and class separated by one tab"
+            ));
+        }
+        let lemma = morph_lookup_key(columns[0].trim());
+        if lemma.is_empty()
+            || !lemma
+                .chars()
+                .all(|character| character.is_alphabetic() || character == '-')
+        {
+            return Err(format!("line {line_number}: invalid lemma"));
+        }
+        if columns[1].trim().is_empty() {
+            return Err(format!("line {line_number}: empty semantic class"));
+        }
+        if !lemmas.insert(lemma.clone()) {
+            return Err(format!("line {line_number}: duplicate lemma {lemma}"));
+        }
+    }
+    if lemmas.is_empty() {
+        return Err("semantic-gender subject seed is empty".to_owned());
+    }
+    Ok(lemmas)
+}

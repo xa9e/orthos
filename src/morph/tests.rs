@@ -61,6 +61,38 @@ mod tests {
     }
 
     #[test]
+    fn semantic_gender_seed_is_strict_and_marks_only_animate_role_nouns() {
+        let seed = parse_semantic_gender_flexible_subjects(include_str!(
+            "../../data/grammar/semantic_gender_flexible_subjects.seed.tsv"
+        ))
+        .expect("built-in seed parses");
+        assert!(seed.contains("врач"));
+        assert!(seed.contains("директор"));
+        assert!(parse_semantic_gender_flexible_subjects("врач\trole\nврач\trole\n").is_err());
+
+        let lexicon = MorphLexicon::parse_tsv(
+            "врач\tврач\tNOUN\tgender=masc|number=sing|case=nom|animacy=anim\n\
+             мальчик\tмальчик\tNOUN\tgender=masc|number=sing|case=nom|animacy=anim\n\
+             врач\tврач\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n",
+        );
+        let doctor = lexicon
+            .analyze("врач")
+            .into_iter()
+            .find(|analysis| analysis.features.animacy == Some(Animacy::Animate))
+            .expect("animate doctor analysis");
+        let inanimate_doctor = lexicon
+            .analyze("врач")
+            .into_iter()
+            .find(|analysis| analysis.features.animacy == Some(Animacy::Inanimate))
+            .expect("inanimate fixture analysis");
+        let boy = first(&lexicon, "мальчик");
+
+        assert!(subject_allows_feminine_semantic_agreement(&doctor));
+        assert!(!subject_allows_feminine_semantic_agreement(&inanimate_doctor));
+        assert!(!subject_allows_feminine_semantic_agreement(&boy));
+    }
+
+    #[test]
     fn rejects_incompatible_complete_adj_noun_pair() {
         let lexicon = MorphLexicon::parse_tsv(
             "красивый\tкрасивый\tADJ\tgender=masc|number=sing|case=nom\n\

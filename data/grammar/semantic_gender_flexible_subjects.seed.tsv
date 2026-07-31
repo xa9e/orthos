@@ -1,0 +1,34 @@
+# Masculine animate role nouns that can denote a woman and take a feminine
+# singular predicate. Keep this list intentionally narrow and reviewable.
+# lemma	class
+адвокат	profession
+аналитик	profession
+архитектор	profession
+автор	role
+бухгалтер	profession
+врач	profession
+депутат	role
+дизайнер	profession
+директор	role
+доктор	profession
+инженер	profession
+инспектор	profession
+консультант	profession
+менеджер	profession
+министр	role
+начальник	role
+нотариус	profession
+педагог	profession
+президент	role
+преподаватель	profession
+программист	profession
+прокурор	profession
+профессор	profession
+психолог	profession
+редактор	profession
+руководитель	role
+секретарь	profession
+специалист	profession
+тренер	profession
+учитель	profession
+эксперт	profession
