@@ -186,29 +186,36 @@ fn subject_predicate_replacement(
     edge: &crate::syntax::AgreementGraphEdge<'_>,
 ) -> Option<String> {
     let expected = expected_subject_predicate_form(&edge.left.analyses)?;
-    let predicate = edge
+    let mut candidates = BTreeSet::new();
+
+    for observed in edge
         .right
         .analyses
         .iter()
-        .find(|analysis| is_past_finite_verb(analysis))?;
-    let candidate = past_tense_predicate_candidates(edge.right.token.text, expected)
-        .into_iter()
-        .find(|candidate| {
-            ctx.morph.analyze(candidate).iter().any(|analysis| {
-                analysis.lemma == predicate.lemma
-                    && edge.left.analyses.iter().any(|subject| {
-                        crate::morph::subject_predicate_agreement_check(subject, analysis)
-                            .compatibility
-                            == crate::morph::MorphCompatibility::Compatible
-                    })
-            })
-        })?;
+        .filter(|analysis| is_past_finite_verb(analysis))
+    {
+        for candidate in ctx.morph.analyses_for_lemma(&observed.lemma) {
+            if !analysis_matches_predicate_target(&candidate, observed, expected) {
+                continue;
+            }
+            if !edge.left.analyses.iter().any(|subject| {
+                crate::morph::subject_predicate_agreement_check(subject, &candidate).compatibility
+                    == crate::morph::MorphCompatibility::Compatible
+            }) {
+                continue;
+            }
+            candidates.insert(match_case(edge.right.token.text, &candidate.form));
+        }
+    }
 
+    if candidates.len() != 1 {
+        return None;
+    }
     Some(replace_token_inside_span(
         ctx.text,
         edge.span,
         edge.right.token.span,
-        &candidate,
+        &candidates.into_iter().next()?,
     ))
 }
 
@@ -229,6 +236,28 @@ fn expected_subject_predicate_form(
         crate::morph::Number::Plural => None,
     };
     Some(ExpectedPredicateForm { number, gender })
+}
+
+fn analysis_matches_predicate_target(
+    candidate: &crate::morph::MorphAnalysis,
+    observed: &crate::morph::MorphAnalysis,
+    expected: ExpectedPredicateForm,
+) -> bool {
+    candidate.lemma == observed.lemma
+        && candidate.pos == observed.pos
+        && is_past_finite_verb(candidate)
+        && candidate.features.number == Some(expected.number)
+        && expected
+            .gender
+            .is_none_or(|gender| candidate.features.gender == Some(gender))
+        && same_if_known_for_agreement(candidate.features.aspect, observed.features.aspect)
+        && same_if_known_for_agreement(candidate.features.mood, observed.features.mood)
+        && same_if_known_for_agreement(candidate.features.voice, observed.features.voice)
+        && same_if_known_for_agreement(candidate.features.verb_form, observed.features.verb_form)
+        && same_dictionary_ref_for_agreement(candidate.lemma_id.as_ref(), observed.lemma_id.as_ref())
+        && same_dictionary_ref_for_agreement(candidate.paradigm_id.as_ref(), observed.paradigm_id.as_ref())
+        && same_dictionary_ref_for_agreement(candidate.source_id.as_ref(), observed.source_id.as_ref())
+        && lower_ru(&candidate.form) != lower_ru(&observed.form)
 }
 
 fn unique_value<T>(values: impl Iterator<Item = Option<T>>) -> Option<T>
@@ -267,42 +296,6 @@ fn is_past_finite_verb(analysis: &crate::morph::MorphAnalysis) -> bool {
             analysis.features.verb_form,
             Some(crate::morph::VerbForm::Infinitive)
         )
-}
-
-fn past_tense_predicate_candidates(
-    surface: &str,
-    expected: ExpectedPredicateForm,
-) -> Vec<String> {
-    let suffix = match (expected.number, expected.gender) {
-        (crate::morph::Number::Plural, _) => "ли",
-        (crate::morph::Number::Singular, Some(crate::morph::Gender::Feminine)) => "ла",
-        (crate::morph::Number::Singular, Some(crate::morph::Gender::Neuter)) => "ло",
-        (crate::morph::Number::Singular, Some(crate::morph::Gender::Masculine)) => "л",
-        (crate::morph::Number::Singular, _) => return Vec::new(),
-    };
-    let mut candidates = BTreeSet::new();
-    push_past_suffix_candidate(surface, suffix, &mut candidates);
-    candidates.into_iter().collect()
-}
-
-fn push_past_suffix_candidate(surface: &str, suffix: &str, candidates: &mut BTreeSet<String>) {
-    for source_suffix in ["ёл", "ел", "ла", "ло", "ли", "л"] {
-        let lower = lower_ru(surface);
-        if !lower.ends_with(source_suffix) {
-            continue;
-        }
-        let replacement_suffix = match (source_suffix, suffix) {
-            ("ёл" | "ел", "ла") => "ла",
-            ("ёл" | "ел", "ло") => "ло",
-            ("ёл" | "ел", "ли") => "ли",
-            ("ла" | "ло" | "ли", "л") => "л",
-            (_, value) => value,
-        };
-        let candidate = replace_suffix(surface, source_suffix, replacement_suffix);
-        if lower_ru(&candidate) != lower {
-            candidates.insert(candidate);
-        }
-    }
 }
 
 fn replace_token_inside_span(

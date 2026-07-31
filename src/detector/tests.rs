@@ -261,6 +261,46 @@ mod tests {
 
 
     #[test]
+    fn subject_predicate_replacement_uses_irregular_dictionary_paradigm() {
+        let r = rule(Detector::SubjectPredicateAgreementBasic { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "девочка\tдевочка\tNOUN\tgender=fem|number=sing|case=nom\tlemma:girl\tparadigm:girl\n\
+             дети\tребёнок\tNOUN\tnumber=plur|case=nom\tlemma:children\tparadigm:children\n\
+             нёс\tнесу\tVERB\tgender=masc|number=sing|tense=past|aspect=impf\tlemma:carry\tparadigm:carry\n\
+             несла\tнесу\tVERB\tgender=fem|number=sing|tense=past|aspect=impf\tlemma:carry\tparadigm:carry\n\
+             несли\tнесу\tVERB\tnumber=plur|tense=past|aspect=impf\tlemma:carry\tparadigm:carry\n",
+        );
+
+        for (text, expected) in [
+            ("Девочка нёс", "Девочка несла"),
+            ("Дети нёс", "Дети несли"),
+        ] {
+            let analysis = AnalysisContext::new(text, &morph);
+            let issues = run_detector(&r, &ctx(&analysis)).unwrap();
+
+            assert_eq!(issues.len(), 1, "{text}");
+            assert_eq!(issues[0].replacement.as_deref(), Some(expected), "{text}");
+        }
+    }
+
+    #[test]
+    fn subject_predicate_replacement_stays_silent_for_ambiguous_paradigms() {
+        let r = rule(Detector::SubjectPredicateAgreementBasic { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "девочка\tдевочка\tNOUN\tgender=fem|number=sing|case=nom\tlemma:girl\tparadigm:girl\n\
+             делал\tделать\tVERB\tgender=masc|number=sing|tense=past\tlemma:do\tparadigm:do\n\
+             делала\tделать\tVERB\tgender=fem|number=sing|tense=past\tlemma:do\tparadigm:do\n\
+             делал\tделывать\tVERB\tgender=masc|number=sing|tense=past\tlemma:do-often\tparadigm:do-often\n\
+             делывала\tделывать\tVERB\tgender=fem|number=sing|tense=past\tlemma:do-often\tparadigm:do-often\n",
+        );
+        let analysis = AnalysisContext::new("Девочка делал", &morph);
+        let issues = run_detector(&r, &ctx(&analysis)).unwrap();
+
+        assert_eq!(issues.len(), 1);
+        assert_eq!(issues[0].replacement, None);
+    }
+
+    #[test]
     fn coordination_comma_detector_uses_punctuation_slots() {
         let r = rule(Detector::CoordinationCommaBasic { message: "x".into() });
         let morph = MorphLexicon::demo();
