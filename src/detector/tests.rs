@@ -114,6 +114,20 @@ mod tests {
     }
 
     #[test]
+    fn terminal_punctuation_before_closing_delimiters_is_complete() {
+        for text in [
+            "Он спросил: «что делать дальше?»",
+            r#"Он сказал: "Готово!""#,
+            "Он уточнил (точно?).",
+        ] {
+            assert!(text_has_sentence_terminal(text), "{text}");
+        }
+        for text in ["Он сказал: «готово»", "Он уточнил (точно)"] {
+            assert!(!text_has_sentence_terminal(text), "{text}");
+        }
+    }
+
+    #[test]
     fn detects_basic_pol_compound_spacing() {
         let r = rule(Detector::PolCompoundHyphenMissing { message: "x".into() });
         let text = "пол яблока и пол чайной ложки";

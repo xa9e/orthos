@@ -139,11 +139,18 @@ fn repeated_word_detector(rule: &Rule, ctx: &DetectorContext<'_>, message: &str)
 
 fn missing_sentence_terminal_detector(rule: &Rule, ctx: &DetectorContext<'_>, message: &str, replacement: &str) -> Result<Vec<Issue>> {
     let trimmed = ctx.text.trim_end();
-    if trimmed.is_empty() || trimmed.chars().last().is_some_and(|c| matches!(c, '.' | '!' | '?' | '…')) {
+    if trimmed.is_empty() || text_has_sentence_terminal(trimmed) {
         return Ok(Vec::new());
     }
     let span = Span::new(trimmed.len(), trimmed.len());
     Ok(vec![mk_issue(rule, ctx, span, message.to_owned(), Some(replacement.to_owned()))])
+}
+
+fn text_has_sentence_terminal(text: &str) -> bool {
+    text.chars()
+        .rev()
+        .find(|character| !matches!(character, '»' | '”' | '’' | '"' | ')' | ']' | '}'))
+        .is_some_and(|character| matches!(character, '.' | '!' | '?' | '…'))
 }
 
 fn sentence_initial_lowercase_detector(rule: &Rule, ctx: &DetectorContext<'_>, message: &str) -> Result<Vec<Issue>> {
