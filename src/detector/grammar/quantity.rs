@@ -118,10 +118,48 @@ fn quantity_frame_matches_shape<'a>(
     }
 
     match shape {
-        QuantityFrameShape::AdjacentSingleNumeral => numeral_prefix_len == 1 && words.len() == 2,
+        QuantityFrameShape::AdjacentSingleNumeral => {
+            numeral_prefix_len == 1
+                && words.len() == 2
+                && !following_noun_extends_modifier_group(tokens, frame, morph)
+        }
         QuantityFrameShape::SingleNumeralGroup => numeral_prefix_len == 1 && words.len() > 2,
         QuantityFrameShape::CompoundNumeral(expected_len) => numeral_prefix_len == expected_len,
     }
+}
+
+fn following_noun_extends_modifier_group(
+    tokens: &[Token<'_>],
+    frame: &GovernmentFrame<'_>,
+    morph: &dyn MorphAnalyzer,
+) -> bool {
+    let Some(dependent_index) = tokens
+        .iter()
+        .position(|token| token.span == frame.dependent.token.span)
+    else {
+        return false;
+    };
+    let Some(next) = tokens[dependent_index + 1..]
+        .iter()
+        .find(|token| token.kind != TokenKind::Whitespace)
+    else {
+        return false;
+    };
+    if next.kind != TokenKind::Word {
+        return false;
+    }
+
+    let dependent_is_modifier = morph.analyze(frame.dependent.token.text).iter().any(|analysis| {
+        matches!(
+            analysis.pos,
+            PartOfSpeech::Adjective | PartOfSpeech::Participle | PartOfSpeech::Pronoun
+        )
+    });
+    let next_is_noun = morph
+        .analyze(next.text)
+        .iter()
+        .any(|analysis| analysis.pos == PartOfSpeech::Noun);
+    dependent_is_modifier && next_is_noun
 }
 
 fn governing_numeral_prefix_len<'a>(

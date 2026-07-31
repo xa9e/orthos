@@ -174,6 +174,23 @@ mod tests {
     }
 
     #[test]
+    fn adjacent_quantity_rule_ignores_ambiguous_modifier_before_noun() {
+        let r = rule(Detector::NumeralNounAgreementBasic { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "два\tдва\tNUMR\tcase=nom\n\
+             новых\tновый\tADJ\tnumber=plur|case=gen\n\
+             новых\tновое\tNOUN\tnumber=plur|case=gen\n\
+             дом\tдом\tNOUN\tgender=masc|number=sing|case=nom\n\
+             дома\tдом\tNOUN\tgender=masc|number=sing|case=gen\n",
+        );
+        let analysis = AnalysisContext::new("два новых дом", &morph);
+
+        let issues = run_detector(&r, &ctx(&analysis)).unwrap();
+
+        assert!(issues.is_empty());
+    }
+
+    #[test]
     fn detects_verb_government_through_fact_store() {
         let r = rule(Detector::VerbGovernmentBasic { message: "x".into() });
         let text = "ждать ответу";
