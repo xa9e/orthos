@@ -108,9 +108,12 @@ enum Command {
         /// Directory with YAML rule corpus.
         #[arg(short, long, default_value = "rules")]
         rules: PathBuf,
-        /// Optional TSV lexicon for morphology-backed rules.
+        /// Optional TSV or binary lexicon for morphology-backed rules.
         #[arg(long)]
         morph_lexicon: Option<PathBuf>,
+        /// Run every selected rule on each valid example and fail on any diagnostic.
+        #[arg(long)]
+        cross_rule_valid: bool,
         #[command(flatten)]
         selection: RuleSelectionArgs,
     },

@@ -60,8 +60,9 @@ fn main() -> Result<()> {
         Command::TestExamples {
             rules,
             morph_lexicon,
+            cross_rule_valid,
             selection,
-        } => test_examples_cmd(rules, morph_lexicon, selection),
+        } => test_examples_cmd(rules, morph_lexicon, cross_rule_valid, selection),
         Command::CompileLexicon { input, output } => compile_lexicon_cmd(input, output),
     }
 }

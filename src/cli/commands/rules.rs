@@ -75,7 +75,12 @@ fn validate_cmd(rules: PathBuf) -> Result<()> {
     Ok(())
 }
 
-fn test_examples_cmd(rules: PathBuf, morph_lexicon: Option<PathBuf>, selection: RuleSelectionArgs) -> Result<()> {
+fn test_examples_cmd(
+    rules: PathBuf,
+    morph_lexicon: Option<PathBuf>,
+    cross_rule_valid: bool,
+    selection: RuleSelectionArgs,
+) -> Result<()> {
     let corpus = Corpus::load_dir(&rules)?;
     let selection_checker = Checker::new(corpus.clone());
     let mut options = check_options(selection, SuppressionArgs::default());
@@ -106,8 +111,11 @@ fn test_examples_cmd(rules: PathBuf, morph_lexicon: Option<PathBuf>, selection: 
             }
         }
         for text in &rule.examples.valid {
-            let result = checker.check_with_options(text, &rule_options)?;
-            if result.issues.iter().any(|issue| issue.rule_id == rule.id) {
+            let valid_options = if cross_rule_valid { &options } else { &rule_options };
+            let result = checker.check_with_options(text, valid_options)?;
+            if cross_rule_valid {
+                failures.extend(cross_rule_valid_failures(&rule.id, text, &result.issues));
+            } else if result.issues.iter().any(|issue| issue.rule_id == rule.id) {
                 failures.push(format!("{}: valid example triggered the rule: {}", rule.id, text));
             }
         }
@@ -124,6 +132,18 @@ fn test_examples_cmd(rules: PathBuf, morph_lexicon: Option<PathBuf>, selection: 
     anyhow::bail!("{} embedded example tests failed", failures.len())
 }
 
+
+fn cross_rule_valid_failures(owner_rule_id: &str, text: &str, issues: &[orthos::Issue]) -> Vec<String> {
+    issues
+        .iter()
+        .map(|issue| {
+            format!(
+                "{owner_rule_id}: valid example triggered {} at {}..{}: {text}",
+                issue.rule_id, issue.span.start, issue.span.end
+            )
+        })
+        .collect()
+}
 
 fn options_for_single_example_rule(options: &CheckOptions, rule_id: &str) -> CheckOptions {
     let mut rule_options = options.clone();
@@ -145,6 +165,31 @@ fn is_unconstrained_default_profile(options: &CheckOptions) -> bool {
 #[cfg(test)]
 mod test_examples_command_tests {
     use super::*;
+
+    #[test]
+    fn cross_rule_valid_failure_names_owner_and_fired_rule() {
+        let issue = orthos::Issue {
+            rule_id: "fired.rule".to_owned(),
+            severity: Severity::Warning,
+            message: "x".to_owned(),
+            span: orthos::Span::new(2, 5),
+            start: orthos::Position { line: 1, column: 2 },
+            end: orthos::Position { line: 1, column: 5 },
+            replacement: None,
+            suggestion: None,
+            explanation: None,
+            source_refs: Vec::new(),
+            excerpt: "text".to_owned(),
+            proof: None,
+        };
+
+        let failures = cross_rule_valid_failures("owner.rule", "valid text", &[issue]);
+
+        assert_eq!(failures.len(), 1);
+        assert!(failures[0].contains("owner.rule"));
+        assert!(failures[0].contains("fired.rule"));
+        assert!(failures[0].contains("2..5"));
+    }
 
     #[test]
     fn single_rule_example_options_preserve_filters_and_target_one_rule() {
