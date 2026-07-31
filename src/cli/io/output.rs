@@ -154,6 +154,41 @@ fn print_human_issues(issues: &[orthos::Issue]) {
 mod cli_output_tests {
     use super::*;
 
+    #[cfg(unix)]
+    #[test]
+    fn atomic_text_write_replaces_content_and_preserves_permissions() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("system clock after unix epoch")
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!(
+            "orthos-atomic-write-{}-{nanos}",
+            std::process::id()
+        ));
+        fs::create_dir(&dir).expect("fixture directory creates");
+        let path = dir.join("input.txt");
+        fs::write(&path, "старый текст").expect("fixture writes");
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o640))
+            .expect("fixture permissions set");
+
+        write_text_atomic(&path, "исправленный текст", Some(&path))
+            .expect("atomic write succeeds");
+
+        assert_eq!(
+            fs::read_to_string(&path).expect("result reads"),
+            "исправленный текст"
+        );
+        assert_eq!(
+            fs::metadata(&path).expect("result stats").permissions().mode() & 0o777,
+            0o640
+        );
+        assert_eq!(fs::read_dir(&dir).expect("directory reads").count(), 1);
+
+        fs::remove_dir_all(dir).expect("fixture cleans up");
+    }
+
     #[test]
     fn invalid_default_cache_falls_back_to_demo_lexicon() {
         let mut path = std::env::temp_dir();

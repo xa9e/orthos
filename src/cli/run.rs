@@ -20,6 +20,25 @@ fn main() -> Result<()> {
             timings,
             execution_strategy.into(),
         ),
+        Command::Fix {
+            input,
+            rules,
+            morph_lexicon,
+            output,
+            in_place,
+            selection,
+            suppressions,
+            execution_strategy,
+        } => fix_cmd(
+            input,
+            rules,
+            morph_lexicon,
+            output,
+            in_place,
+            selection,
+            suppressions,
+            execution_strategy.into(),
+        ),
         Command::Debug {
             input,
             rules,
@@ -81,6 +100,121 @@ fn check_cmd(
     }
 
     Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn fix_cmd(
+    input: Option<PathBuf>,
+    rules: PathBuf,
+    morph_lexicon: Option<PathBuf>,
+    output: Option<PathBuf>,
+    in_place: bool,
+    selection: RuleSelectionArgs,
+    suppressions: SuppressionArgs,
+    execution_strategy: ExecutionStrategy,
+) -> Result<()> {
+    if in_place && input.is_none() {
+        anyhow::bail!("--in-place requires an input file path");
+    }
+
+    let input_path = input.clone();
+    let text = read_input(input)?;
+    let checker = checker_from_paths_for_text(rules, morph_lexicon, &text)?;
+    let mut options = check_options(selection, suppressions);
+    options.execution_strategy = execution_strategy;
+    let checked = checker.check_with_options(&text, &options)?;
+    let fixed = apply_issue_replacements(&text, &checked.issues);
+
+    if in_place {
+        let path = input_path.as_ref().expect("validated input path");
+        if fixed.text != text {
+            write_text_atomic(path, &fixed.text, Some(path))?;
+        }
+    } else if let Some(path) = output.as_ref() {
+        let preserve_from = input_path.as_deref().filter(|input| *input == path.as_path());
+        write_text_atomic(path, &fixed.text, preserve_from)?;
+    } else {
+        print!("{}", fixed.text);
+        io::stdout().flush().context("failed to flush STDOUT")?;
+    }
+
+    print_fix_summary(&fixed);
+    Ok(())
+}
+
+fn write_text_atomic(
+    path: &std::path::Path,
+    text: &str,
+    preserve_permissions_from: Option<&std::path::Path>,
+) -> Result<()> {
+    let parent = path.parent().filter(|parent| !parent.as_os_str().is_empty()).unwrap_or_else(|| std::path::Path::new("."));
+    let file_name = path
+        .file_name()
+        .ok_or_else(|| anyhow::anyhow!("output path has no file name: {}", path.display()))?;
+    let nonce = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let temp_path = parent.join(format!(
+        ".{}.orthos.{}.{}.tmp",
+        file_name.to_string_lossy(),
+        std::process::id(),
+        nonce
+    ));
+
+    let write_result = (|| -> Result<()> {
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temp_path)
+            .with_context(|| format!("failed to create temporary output {}", temp_path.display()))?;
+        file.write_all(text.as_bytes())
+            .with_context(|| format!("failed to write temporary output {}", temp_path.display()))?;
+        if let Some(source) = preserve_permissions_from {
+            let permissions = fs::metadata(source)
+                .with_context(|| format!("failed to stat {}", source.display()))?
+                .permissions();
+            file.set_permissions(permissions).with_context(|| {
+                format!("failed to preserve permissions on {}", temp_path.display())
+            })?;
+        }
+        file.sync_all()
+            .with_context(|| format!("failed to sync temporary output {}", temp_path.display()))?;
+        drop(file);
+        fs::rename(&temp_path, path).with_context(|| {
+            format!(
+                "failed to atomically replace {} with {}",
+                path.display(),
+                temp_path.display()
+            )
+        })?;
+        Ok(())
+    })();
+    if write_result.is_err() {
+        let _ = fs::remove_file(&temp_path);
+    }
+    write_result
+}
+
+fn print_fix_summary(fixed: &orthos::FixResult) {
+    let missing = fixed
+        .skipped
+        .iter()
+        .filter(|item| item.reason == FixSkipReason::MissingReplacement)
+        .count();
+    let conflicts = fixed
+        .skipped
+        .iter()
+        .filter(|item| item.reason == FixSkipReason::Overlap)
+        .count();
+    let rejected = fixed.skipped.len().saturating_sub(missing + conflicts);
+    eprintln!(
+        "Applied {} verified fixes; skipped {} diagnostics without replacements, {} overlapping edits, {} invalid/no-op/duplicate edits.",
+        fixed.applied.len(),
+        missing,
+        conflicts,
+        rejected
+    );
 }
 
 fn debug_cmd(

@@ -32,6 +32,31 @@ enum Command {
         execution_strategy: ExecutionStrategyArg,
     },
 
+    /// Apply only exact, non-overlapping replacements proven by the checker.
+    Fix {
+        /// Input text file. If omitted, reads STDIN.
+        input: Option<PathBuf>,
+        /// Directory with YAML rule corpus.
+        #[arg(short, long, default_value = "rules")]
+        rules: PathBuf,
+        /// Optional TSV or binary morphology lexicon.
+        #[arg(long)]
+        morph_lexicon: Option<PathBuf>,
+        /// Write corrected text to this path instead of STDOUT.
+        #[arg(short, long, conflicts_with = "in_place")]
+        output: Option<PathBuf>,
+        /// Atomically replace the input file. Requires an input path.
+        #[arg(long, conflicts_with = "output")]
+        in_place: bool,
+        #[command(flatten)]
+        selection: RuleSelectionArgs,
+        #[command(flatten)]
+        suppressions: SuppressionArgs,
+        /// Execution strategy. Parallel mode is opt-in and final output remains deterministic.
+        #[arg(long, value_enum, default_value = "serial")]
+        execution_strategy: ExecutionStrategyArg,
+    },
+
     /// Run checks and emit a structured analysis/debug snapshot as JSON.
     Debug {
         /// Input text file. If omitted, reads STDIN.

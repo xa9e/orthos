@@ -3,11 +3,12 @@ use clap::{Parser, Subcommand, ValueEnum};
 use orthos::text::{TokenKind, lower_ru, tokenize};
 use orthos::{
     CheckOptions, Checker, Corpus, DebugOptions, Domain, ExecutionPlanSummary, ExecutionStrategy,
-    MorphLexicon, Profile, Rule, Severity, SkippedRuleReason, StatusFilter, SuppressionOptions,
+    FixSkipReason, MorphLexicon, Profile, Rule, Severity, SkippedRuleReason, StatusFilter,
+    SuppressionOptions, apply_issue_replacements,
 };
 use std::collections::BTreeSet;
 use std::fs;
-use std::io::{self, Read};
+use std::io::{self, Read, Write};
 use std::path::PathBuf;
 
 // The implementation is split into domain-oriented source shards to keep files small
