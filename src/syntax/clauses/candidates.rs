@@ -153,6 +153,10 @@ fn is_predicate_analysis(analysis: &crate::morph::MorphAnalysis) -> bool {
         crate::morph::PartOfSpeech::Adjective => {
             matches!(analysis.features.adjective_form, Some(crate::morph::AdjectiveForm::Short))
         }
+        crate::morph::PartOfSpeech::Participle => {
+            matches!(analysis.features.adjective_form, Some(crate::morph::AdjectiveForm::Short))
+                || analysis.features.normalized_tags.contains("prts")
+        }
         _ => false,
     }
 }

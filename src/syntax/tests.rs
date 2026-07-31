@@ -262,6 +262,70 @@ mod tests {
 
 
     #[test]
+    fn numeral_relations_do_not_jump_over_verbs_to_homonymous_late_nouns() {
+        let lexicon = crate::morph::MorphLexicon::parse_tsv(
+            "два\tдва\tNUMR\tgender=masc|number=plur|case=nom\n\
+             двадцать\tдвадцать\tNUMR\tcase=nom\n\
+             новых\tновый\tADJ\tnumber=plur|case=gen\n\
+             новых\tновое\tNOUN\tnumber=plur|case=gen\n\
+             дома\tдом\tNOUN\tgender=masc|number=sing|case=gen\n\
+             стояли\tстоять\tVERB\tnumber=plur|tense=past\n\
+             рядом\tрядом\tADV\t\n\
+             рядом\tряд\tNOUN\tgender=masc|number=sing|case=ins\n",
+        );
+
+        for text in [
+            "Два новых дома стояли рядом.",
+            "Двадцать два новых дома стояли рядом.",
+        ] {
+            let document = MorphosyntaxDocument::new(text, &lexicon);
+            let relations = document
+                .relations_by_kind(MorphosyntacticRelationKind::NumeralCaseNumberGovernment)
+                .collect::<Vec<_>>();
+
+            assert!(
+                relations
+                    .iter()
+                    .any(|relation| relation.dependent.token.text == "дома"),
+                "{text}"
+            );
+            assert!(
+                relations
+                    .iter()
+                    .all(|relation| relation.dependent.token.text != "рядом"),
+                "{text}: {relations:#?}"
+            );
+        }
+    }
+
+    #[test]
+    fn full_participles_are_not_adjacent_predicates_but_short_participles_are() {
+        let lexicon = crate::morph::MorphLexicon::parse_tsv(
+            "организация\tорганизация\tNOUN\tgender=fem|number=sing|case=nom\n\
+             объединённых\tобъединённый\tPRTF\tnumber=plur|case=gen|PRTF|past\n\
+             наций\tнация\tNOUN\tgender=fem|number=plur|case=gen\n\
+             дом\tдом\tNOUN\tgender=masc|number=sing|case=nom\n\
+             построен\tпостроить\tPRTS\tgender=masc|number=sing|PRTS|past\n",
+        );
+
+        let name = MorphosyntaxDocument::new("Организация Объединённых Наций", &lexicon);
+        assert!(
+            name.relations_by_kind(MorphosyntacticRelationKind::SubjectPredicateAgreement)
+                .all(|relation| relation.dependent.token.text != "Объединённых")
+        );
+
+        let short_predicate = MorphosyntaxDocument::new("Дом построен", &lexicon);
+        assert!(
+            short_predicate
+                .relations_by_kind(MorphosyntacticRelationKind::SubjectPredicateAgreement)
+                .any(|relation| {
+                    relation.governor.token.text == "Дом"
+                        && relation.dependent.token.text == "построен"
+                })
+        );
+    }
+
+    #[test]
     fn morphosyntax_document_exposes_preposition_case_government_conflict() {
         let lexicon = crate::morph::MorphLexicon::demo();
         let document = MorphosyntaxDocument::new("Согласно приказа, встреча перенесена.", &lexicon);

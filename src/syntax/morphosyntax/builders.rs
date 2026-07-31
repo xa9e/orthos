@@ -44,6 +44,11 @@ fn subject_predicate_relations<'a>(
             let right_index = token_index_by_span(tokens, candidate.right.span)?;
             let left_analyses = analyses_for_token(left_index);
             let right_analyses = analyses_for_token(right_index);
+            if !left_analyses.iter().any(is_subject_analysis)
+                || !right_analyses.iter().any(is_predicate_analysis)
+            {
+                return None;
+            }
             let constraint = MorphosyntacticConstraint::Agreement(agreement_check_for_analyses(
                 crate::morph::AgreementRelationKind::SubjectPredicate,
                 &left_analyses,
@@ -113,22 +118,44 @@ fn numeral_government_relations<'a>(
 ) -> Vec<MorphosyntacticRelation<'a>> {
     let mut relations = Vec::new();
 
-    let compound_candidates = compound_numeral_nominal_group_candidates(tokens, 3, 3);
+    let compound_candidates = compound_numeral_nominal_group_candidates(tokens, 3, 3)
+        .into_iter()
+        .filter(|candidate| candidate.is_actionable())
+        .filter(|candidate| {
+            nominal_group_roles_have_possible_analyses(&candidate.group, analyses_for_token)
+        })
+        .filter(|candidate| {
+            candidate.numeral_phrase.governing_component().is_some_and(|component| {
+                analyses_may_govern_quantity(&analyses_for_token(component.token_index))
+            })
+        })
+        .collect::<Vec<_>>();
     let subsumed_pairs: BTreeSet<(usize, usize)> = compound_candidates
         .iter()
-        .filter(|c| c.is_actionable())
-        .filter_map(|c| {
-            c.numeral_phrase.governing_component().map(|g| (g.token_index, c.group.end_token))
+        .filter(|candidate| !subsumed_by_longer_compound(candidate, &compound_candidates))
+        .filter_map(|candidate| {
+            candidate
+                .numeral_phrase
+                .governing_component()
+                .map(|component| (component.token_index, candidate.group.end_token))
         })
         .collect();
 
-    for candidate in numeral_nominal_group_candidates(tokens) {
-        let Some(left_index) = token_index_by_span(tokens, candidate.left.span) else {
-            continue;
-        };
-        let Some(right_index) = token_index_by_span(tokens, candidate.right.span) else {
-            continue;
-        };
+    let simple_candidates = numeral_governed_nominal_group_candidates(tokens, 3)
+        .into_iter()
+        .filter(|candidate| {
+            nominal_group_roles_have_possible_analyses(&candidate.group, analyses_for_token)
+                && analyses_may_govern_quantity(&analyses_for_token(candidate.governor_token))
+        })
+        .collect::<Vec<_>>();
+    for candidate in simple_candidates.iter().filter(|candidate| {
+        !simple_candidates.iter().any(|other| {
+            other.governor_token == candidate.governor_token
+                && other.group.end_token > candidate.group.end_token
+        })
+    }) {
+        let left_index = candidate.governor_token;
+        let right_index = candidate.group.end_token;
         if subsumed_pairs.contains(&(left_index, right_index)) {
             continue;
         }
@@ -142,23 +169,20 @@ fn numeral_government_relations<'a>(
             MorphosyntacticRelationKind::NumeralCaseNumberGovernment,
             MorphosyntacticRole::Quantifier,
             left_index,
-            candidate.left,
+            candidate.governor.clone(),
             left_analyses,
             MorphosyntacticRole::QuantifiedHead,
             right_index,
-            candidate.right,
+            candidate.group.head.clone(),
             right_analyses,
             candidate.span,
             candidate.confidence,
-            candidate.blockers,
+            candidate.blockers.clone(),
             constraint,
         ));
     }
 
     for candidate in &compound_candidates {
-        if !candidate.is_actionable() {
-            continue;
-        }
         if subsumed_by_longer_compound(candidate, &compound_candidates) {
             continue;
         }
@@ -191,6 +215,12 @@ fn numeral_government_relations<'a>(
     }
 
     relations
+}
+
+fn analyses_may_govern_quantity(analyses: &[crate::morph::MorphAnalysis]) -> bool {
+    analyses
+        .iter()
+        .any(|analysis| analysis.pos == crate::morph::PartOfSpeech::Numeral)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -267,10 +297,15 @@ fn subsumed_by_longer_compound<'a>(
     all: &[QuantifiedNominalGroupCandidate<'a>],
 ) -> bool {
     all.iter().any(|other| {
-        other.is_actionable()
-            && other.numeral_phrase.components.len() > candidate.numeral_phrase.components.len()
+        let longer_numeral_same_group = other.numeral_phrase.components.len()
+            > candidate.numeral_phrase.components.len()
             && other.numeral_phrase.start_token <= candidate.numeral_phrase.start_token
             && other.numeral_phrase.end_token >= candidate.numeral_phrase.end_token
-            && other.group.end_token == candidate.group.end_token
+            && other.group.end_token == candidate.group.end_token;
+        let same_numeral_longer_group = other.numeral_phrase.start_token
+            == candidate.numeral_phrase.start_token
+            && other.numeral_phrase.end_token == candidate.numeral_phrase.end_token
+            && other.group.end_token > candidate.group.end_token;
+        longer_numeral_same_group || same_numeral_longer_group
     })
 }

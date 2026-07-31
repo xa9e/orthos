@@ -81,6 +81,40 @@ pub fn numeral_governed_nominal_group_candidates<'a>(
     )
 }
 
+pub fn nominal_group_roles_have_possible_analyses(
+    group: &NominalGroupCandidate<'_>,
+    analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
+) -> bool {
+    analyses_may_head_nominal_group(&analyses_for_token(group.end_token))
+        && group.modifiers.iter().enumerate().all(|(offset, _)| {
+            analyses_may_modify_nominal_group(&analyses_for_token(
+                group.start_token + offset * 2,
+            ))
+        })
+}
+
+fn analyses_may_head_nominal_group(analyses: &[crate::morph::MorphAnalysis]) -> bool {
+    analyses.iter().any(|analysis| {
+        matches!(
+            analysis.pos,
+            crate::morph::PartOfSpeech::Noun
+                | crate::morph::PartOfSpeech::Pronoun
+                | crate::morph::PartOfSpeech::Numeral
+        )
+    })
+}
+
+fn analyses_may_modify_nominal_group(analyses: &[crate::morph::MorphAnalysis]) -> bool {
+    analyses.iter().any(|analysis| {
+        matches!(
+            analysis.pos,
+            crate::morph::PartOfSpeech::Adjective
+                | crate::morph::PartOfSpeech::Participle
+                | crate::morph::PartOfSpeech::Numeral
+        )
+    })
+}
+
 pub fn nominal_group_roles_are_plausible(
     group: &NominalGroupCandidate<'_>,
     analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
