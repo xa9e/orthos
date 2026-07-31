@@ -276,6 +276,62 @@ class ImporterSmokeTests(unittest.TestCase):
         self.assertIn("--profile", payload["configuration"]["checker_sample_command"])
         self.assertEqual(payload["unexpected_target_diagnostic_examples"], [])
 
+    def test_benchmark_batch_size_bounds_checker_invocation_input(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            jsonl = tmp / "clean.jsonl"
+            records = []
+            for index in range(5):
+                text = f"Чистое предложение номер {index}."
+                records.append(
+                    {
+                        "id": f"clean/{index}",
+                        "dataset": "clean",
+                        "source_file": "fixture",
+                        "input": text,
+                        "correction": text,
+                        "targets": [text],
+                        "edits": [],
+                        "labels": ["clean"],
+                        "metadata": {},
+                    }
+                )
+            jsonl.write_text(
+                "".join(json.dumps(record, ensure_ascii=False) + "\n" for record in records),
+                encoding="utf-8",
+            )
+            calls = tmp / "calls.txt"
+            fake_checker = tmp / "fake_checker.py"
+            fake_checker.write_text(
+                "#!/usr/bin/env python3\n"
+                "from pathlib import Path\n"
+                f"Path({str(calls)!r}).open('a', encoding='utf-8').write('call\\n')\n"
+                "print('[]')\n",
+                encoding="utf-8",
+            )
+            fake_checker.chmod(0o755)
+            report = tmp / "report.json"
+            run_cmd(
+                PYTHON,
+                "scripts/eval/benchmark_jsonl.py",
+                "--input",
+                str(jsonl),
+                "--checker-bin",
+                str(fake_checker),
+                "--mode",
+                "batch",
+                "--batch-size",
+                "2",
+                "--output",
+                str(report),
+            )
+            payload = json.loads(report.read_text(encoding="utf-8"))
+            call_lines = calls.read_text(encoding="utf-8").splitlines()
+
+        self.assertEqual(payload["configuration"]["batch_size"], 2)
+        self.assertEqual(payload["runtime"]["checker_invocations"], 6)
+        self.assertEqual(call_lines, ["call"] * 6)
+
     def test_dataset_regression_fixture_uses_benchmark_schema(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             tmp = Path(tmpdir)

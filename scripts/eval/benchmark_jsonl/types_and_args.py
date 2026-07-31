@@ -31,6 +31,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--limit", type=int, help="Evaluate only the first N JSONL records")
     parser.add_argument("--mode", choices=("per-record", "batch"), default="per-record")
     parser.add_argument(
+        "--batch-size",
+        type=int,
+        default=500,
+        help="Maximum records per checker invocation in batch mode (default: 500).",
+    )
+    parser.add_argument(
         "--checker-bin",
         type=Path,
         help="Path to compiled orthos-compatible binary. If omitted, uses `cargo run --quiet -- check`.",

@@ -29,6 +29,7 @@ def configuration_block(args: argparse.Namespace) -> dict[str, Any]:
         "input_path": str(args.input),
         "output_path": str(args.output) if args.output else "",
         "mode": args.mode,
+        "batch_size": args.batch_size,
         "limit": args.limit,
         "rules_path": str(args.rules),
         "morph_lexicon": str(args.morph_lexicon) if args.morph_lexicon else "",

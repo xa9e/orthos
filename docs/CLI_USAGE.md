@@ -174,12 +174,15 @@ python scripts/eval/benchmark_jsonl.py \
   --morph-lexicon data/lexicon/opencorpora.bincache \
   --checker-bin target/release/orthos \
   --mode batch \
+  --batch-size 500 \
   --output data/eval/opencorpora-clean-report.json
 ```
 
 Use `--limit` for quick iterations. Batch mode is fast for exploratory rule
-ranking; per-record mode is the final gate for sentence-local precision because
-it prevents document-level rules from observing neighboring corpus sentences.
+ranking and processes bounded chunks (`--batch-size`, default 500) to avoid
+loading a corpus-sized morphology working set. Per-record mode is the final gate
+for sentence-local precision because it prevents document-level rules from
+observing neighboring corpus sentences.
 
 ## Cross-rule example audit
 

@@ -9,13 +9,20 @@ def per_record_results(texts: Sequence[str], args: argparse.Namespace, runtime: 
 def batch_results(texts: Sequence[str], args: argparse.Namespace, runtime: RuntimeStats) -> list[CheckResult]:
     if not texts:
         return []
-    joined = "\n".join(one_line(text) for text in texts)
-    issues = run_checker_on_text(joined, args, runtime)
-    by_line: dict[int, list[dict[str, Any]]] = defaultdict(list)
-    for issue in issues:
-        line = int(issue.get("start", {}).get("line", 1))
-        by_line[line].append(issue)
-    return [summarize_issues(by_line.get(index, [])) for index in range(1, len(texts) + 1)]
+    if args.batch_size < 1:
+        raise ValueError("--batch-size must be at least 1")
+
+    results: list[CheckResult] = []
+    for start in range(0, len(texts), args.batch_size):
+        batch = texts[start : start + args.batch_size]
+        joined = "\n".join(one_line(text) for text in batch)
+        issues = run_checker_on_text(joined, args, runtime)
+        by_line: dict[int, list[dict[str, Any]]] = defaultdict(list)
+        for issue in issues:
+            line = int(issue.get("start", {}).get("line", 1))
+            by_line[line].append(issue)
+        results.extend(summarize_issues(by_line.get(index, [])) for index in range(1, len(batch) + 1))
+    return results
 
 
 def label_domains(labels: Sequence[str]) -> set[str]:
