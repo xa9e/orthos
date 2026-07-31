@@ -7,10 +7,11 @@ use crate::morph::{
 };
 use crate::syntax::{
     AgreementGraphEdgeKind, ClauseBoundaryKind, GovernmentFrame, GovernmentFrameKind,
-    LinguisticFactStore, MorphosyntaxDocument, PunctuationMark, SyntaxDocument,
-    agreement_edge_proof, document_abbreviation_candidates, document_abbreviation_proof,
-    document_style_candidates, document_style_proof, government_frame_proof,
-    is_inside_punctuation_safe_zone, punctuation_slot_proof, sentence_spans,
+    LinguisticFactStore, MorphosyntaxDocument, NumeralComponentClass, PunctuationMark,
+    SyntaxDocument, agreement_edge_proof, document_abbreviation_candidates,
+    document_abbreviation_proof, document_style_candidates, document_style_proof,
+    government_frame_proof, is_inside_punctuation_safe_zone, numeral_component_class_for_surface,
+    punctuation_slot_proof, sentence_spans,
 };
 use crate::text::{
     LineIndex, Token, TokenKind, char_after, char_before, excerpt, has_cyrillic, has_latin,

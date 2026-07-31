@@ -102,3 +102,11 @@ fn token_has_unambiguous_pos(
 fn token_is_unambiguous_numeral(token: &Token<'_>, morph: &dyn MorphAnalyzer) -> bool {
     token_has_unambiguous_pos(token, morph, PartOfSpeech::Numeral)
 }
+
+fn token_is_known_numeral_component(token: &Token<'_>, morph: &dyn MorphAnalyzer) -> bool {
+    numeral_component_class_for_surface(token.text) != NumeralComponentClass::Unknown
+        && morph
+            .analyze(token.text)
+            .iter()
+            .any(|analysis| analysis.pos == PartOfSpeech::Numeral)
+}

@@ -107,12 +107,12 @@ fn quantity_frame_matches_shape<'a>(
     };
     if words
         .get(numeral_prefix_len)
-        .is_some_and(|token| token_is_unambiguous_numeral(token, morph))
+        .is_some_and(|token| token_is_known_numeral_component(token, morph))
     {
         return false;
     }
     if matches!(shape, QuantityFrameShape::CompoundNumeral(_))
-        && preceding_word_is_unambiguous_numeral(tokens, frame.span, morph)
+        && preceding_word_is_known_numeral_component(tokens, frame.span, morph)
     {
         return false;
     }
@@ -173,11 +173,11 @@ fn governing_numeral_prefix_len<'a>(
     let prefix = &words[..=governor_position];
     prefix
         .iter()
-        .all(|token| token_is_unambiguous_numeral(token, morph))
+        .all(|token| token_is_known_numeral_component(token, morph))
         .then_some(prefix.len())
 }
 
-fn preceding_word_is_unambiguous_numeral<'a>(
+fn preceding_word_is_known_numeral_component<'a>(
     tokens: &[Token<'a>],
     span: Span,
     morph: &dyn MorphAnalyzer,
@@ -192,5 +192,5 @@ fn preceding_word_is_unambiguous_numeral<'a>(
         .take_while(|token| token.span.start < first_start)
         .filter(|token| token.kind == TokenKind::Word)
         .last()
-        .is_some_and(|token| token_is_unambiguous_numeral(token, morph))
+        .is_some_and(|token| token_is_known_numeral_component(token, morph))
 }

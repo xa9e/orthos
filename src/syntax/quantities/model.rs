@@ -163,7 +163,7 @@ fn numeral_phrase_from_start<'a>(
     })
 }
 
-fn numeral_component_class_for_surface(surface: &str) -> NumeralComponentClass {
+pub fn numeral_component_class_for_surface(surface: &str) -> NumeralComponentClass {
     match lower_ru(surface).as_str() {
         "один" | "одна" | "одно" | "одни" => NumeralComponentClass::UnitOne,
         "два" | "две" | "три" | "четыре" => NumeralComponentClass::UnitPaucal,
