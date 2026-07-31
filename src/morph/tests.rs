@@ -26,6 +26,41 @@ mod tests {
     }
 
     #[test]
+    fn lemma_lookup_builds_one_lazy_locator_index_without_stale_analysis_copies() {
+        let mut lexicon = MorphLexicon::parse_tsv(
+            "пришёл\tприйти\tVERB\tgender=masc|number=sing|tense=past\n\
+             пришла\tприйти\tVERB\tgender=fem|number=sing|tense=past\n",
+        );
+        assert!(lexicon.lemma_index.get().is_none());
+
+        let first = lexicon.analyses_for_lemma("прийти");
+        let index_ptr = lexicon
+            .lemma_index
+            .get()
+            .expect("lemma index initializes") as *const _;
+        assert_eq!(first.len(), 2);
+
+        let stress = StressRecord::new(
+            "пришла",
+            StressInfo {
+                availability: StressAvailability::Available,
+                stressed_form: Some("пришла́".to_owned()),
+            },
+        );
+        assert_eq!(lexicon.attach_stress_records(&[stress]), 1);
+        let second = lexicon.analyses_for_lemma("прийти");
+
+        assert_eq!(
+            lexicon.lemma_index.get().expect("lemma index is reused") as *const _,
+            index_ptr
+        );
+        assert!(second.iter().any(|analysis| {
+            analysis.form == "пришла"
+                && analysis.stress.stressed_form.as_deref() == Some("пришла́")
+        }));
+    }
+
+    #[test]
     fn rejects_incompatible_complete_adj_noun_pair() {
         let lexicon = MorphLexicon::parse_tsv(
             "красивый\tкрасивый\tADJ\tgender=masc|number=sing|case=nom\n\

@@ -81,11 +81,11 @@ fn read_compact_cache_indexed(
         item.entry_count = Some(loaded_entries);
     }
     let capabilities = AnalyzerCapabilities::project_lexicon(&metadata);
-    Ok(Some(MorphLexicon {
+    Ok(Some(MorphLexicon::from_parts(
         entries,
         metadata,
         capabilities,
-    }))
+    )))
 }
 
 fn read_cache_entries_at_offsets(

@@ -1,12 +1,56 @@
+#[derive(Debug, Clone, Default)]
+struct LemmaAnalysisIndex {
+    entry_keys: Vec<String>,
+    by_lemma: HashMap<String, Vec<(usize, usize)>>,
+}
+
+impl LemmaAnalysisIndex {
+    fn build(entries: &HashMap<String, Vec<MorphAnalysis>>) -> Self {
+        let mut entry_keys = Vec::with_capacity(entries.len());
+        let mut by_lemma = HashMap::<String, Vec<(usize, usize)>>::new();
+
+        for (entry_key, analyses) in entries {
+            let entry_key_index = entry_keys.len();
+            entry_keys.push(entry_key.clone());
+            for (analysis_index, analysis) in analyses.iter().enumerate() {
+                by_lemma
+                    .entry(analysis.lemma.clone())
+                    .or_default()
+                    .push((entry_key_index, analysis_index));
+            }
+        }
+
+        Self {
+            entry_keys,
+            by_lemma,
+        }
+    }
+}
+
 #[derive(Debug, Default, Clone)]
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct MorphLexicon {
     entries: HashMap<String, Vec<MorphAnalysis>>,
     metadata: Vec<DictionaryMetadata>,
     capabilities: AnalyzerCapabilities,
+    #[serde(skip)]
+    lemma_index: std::sync::OnceLock<LemmaAnalysisIndex>,
 }
 
 impl MorphLexicon {
+    fn from_parts(
+        entries: HashMap<String, Vec<MorphAnalysis>>,
+        metadata: Vec<DictionaryMetadata>,
+        capabilities: AnalyzerCapabilities,
+    ) -> Self {
+        Self {
+            entries,
+            metadata,
+            capabilities,
+            lemma_index: std::sync::OnceLock::new(),
+        }
+    }
+
     pub fn empty() -> Self {
         Self::default()
     }
@@ -106,12 +150,18 @@ impl MorphAnalyzer for MorphLexicon {
     }
 
     fn analyses_for_lemma(&self, lemma: &str) -> Vec<MorphAnalysis> {
-        let mut out = self
-            .entries
-            .values()
-            .flat_map(|analyses| analyses.iter())
-            .filter(|analysis| analysis.lemma == lemma)
-            .cloned()
+        let index = self
+            .lemma_index
+            .get_or_init(|| LemmaAnalysisIndex::build(&self.entries));
+        let mut out = index
+            .by_lemma
+            .get(lemma)
+            .into_iter()
+            .flatten()
+            .filter_map(|(entry_key_index, analysis_index)| {
+                let entry_key = index.entry_keys.get(*entry_key_index)?;
+                self.entries.get(entry_key)?.get(*analysis_index).cloned()
+            })
             .collect::<Vec<_>>();
         out.sort_by(|left, right| {
             left.form

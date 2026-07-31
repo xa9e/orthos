@@ -61,11 +61,7 @@ fn parse_project_tsv(
     let metadata = vec![metadata];
     let capabilities = AnalyzerCapabilities::project_lexicon(&metadata);
 
-    Ok(MorphLexicon {
-        entries,
-        metadata,
-        capabilities,
-    })
+    Ok(MorphLexicon::from_parts(entries, metadata, capabilities))
 }
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
@@ -91,11 +87,7 @@ fn build_lexicon_from_analyses(
     let metadata = vec![metadata];
     let capabilities = AnalyzerCapabilities::project_lexicon(&metadata);
 
-    MorphLexicon {
-        entries,
-        metadata,
-        capabilities,
-    }
+    MorphLexicon::from_parts(entries, metadata, capabilities)
 }
 
 fn parse_opencorpora_xml_fixture(

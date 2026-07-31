@@ -122,7 +122,7 @@ fn read_compact_cache_filtered<R: Read>(
         }
     }
     let capabilities = AnalyzerCapabilities::project_lexicon(&metadata);
-    Ok(MorphLexicon { entries, metadata, capabilities })
+    Ok(MorphLexicon::from_parts(entries, metadata, capabilities))
 }
 
 fn read_analysis_records<R: Read>(
