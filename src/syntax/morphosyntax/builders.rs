@@ -7,8 +7,14 @@ fn attributive_relations<'a>(
         .filter_map(|candidate| {
             let left_index = token_index_by_span(tokens, candidate.left.span)?;
             let right_index = token_index_by_span(tokens, candidate.right.span)?;
-            let left_analyses = analyses_for_token(left_index);
-            let right_analyses = analyses_for_token(right_index);
+            let left_analyses = project_modifier_analyses(analyses_for_token(left_index));
+            let right_analyses = project_nominal_head_analyses(
+                &candidate.right,
+                analyses_for_token(right_index),
+            );
+            if left_analyses.is_empty() || right_analyses.is_empty() {
+                return None;
+            }
             let constraint = MorphosyntacticConstraint::Agreement(agreement_check_for_analyses(
                 crate::morph::AgreementRelationKind::AdjectiveNoun,
                 &left_analyses,
@@ -42,11 +48,13 @@ fn subject_predicate_relations<'a>(
         .filter_map(|candidate| {
             let left_index = token_index_by_span(tokens, candidate.left.span)?;
             let right_index = token_index_by_span(tokens, candidate.right.span)?;
-            let left_analyses = analyses_for_token(left_index);
-            let right_analyses = analyses_for_token(right_index);
-            if !left_analyses.iter().any(is_subject_analysis)
-                || !right_analyses.iter().any(is_predicate_analysis)
-            {
+            let subject_readings = analyses_for_token(left_index);
+            if !readings_prove_nominative_subject(&subject_readings) {
+                return None;
+            }
+            let left_analyses = project_subject_analyses(&candidate.left, subject_readings);
+            let right_analyses = project_predicate_analyses(analyses_for_token(right_index));
+            if left_analyses.is_empty() || right_analyses.is_empty() {
                 return None;
             }
             let constraint = MorphosyntacticConstraint::Agreement(agreement_check_for_analyses(
@@ -81,13 +89,19 @@ fn preposition_government_relations<'a>(
     preposition_governed_nominal_group_candidates(tokens, &preposition_registry.prepositions(), 3)
         .into_iter()
         .filter_map(|candidate| {
-            if !nominal_group_roles_are_plausible(&candidate.group, analyses_for_token) {
+            if !nominal_group_roles_have_possible_analyses(&candidate.group, analyses_for_token) {
                 return None;
             }
             let left_index = candidate.governor_token;
             let right_index = candidate.group.end_token;
             let left_analyses = analyses_for_token(left_index);
-            let right_analyses = analyses_for_token(right_index);
+            let right_analyses = project_nominal_head_analyses(
+                &candidate.group.head,
+                analyses_for_token(right_index),
+            );
+            if right_analyses.is_empty() {
+                return None;
+            }
             let constraint = MorphosyntacticConstraint::Government(crate::morph::preposition_government_check(
                 preposition_registry,
                 candidate.governor.text,
@@ -159,8 +173,11 @@ fn numeral_government_relations<'a>(
         if subsumed_pairs.contains(&(left_index, right_index)) {
             continue;
         }
-        let left_analyses = analyses_for_token(left_index);
-        let right_analyses = analyses_for_token(right_index);
+        let left_analyses = project_numeral_analyses(analyses_for_token(left_index));
+        let right_analyses = project_quantified_noun_analyses(
+            &candidate.group.head,
+            analyses_for_token(right_index),
+        );
         let constraint = MorphosyntacticConstraint::Quantity(crate::morph::numeral_noun_agreement_check(
             &left_analyses,
             &right_analyses,
@@ -191,8 +208,11 @@ fn numeral_government_relations<'a>(
         };
         let left_index = governing_component.token_index;
         let right_index = candidate.group.end_token;
-        let left_analyses = analyses_for_token(left_index);
-        let right_analyses = analyses_for_token(right_index);
+        let left_analyses = project_numeral_analyses(analyses_for_token(left_index));
+        let right_analyses = project_quantified_noun_analyses(
+            &candidate.group.head,
+            analyses_for_token(right_index),
+        );
         let constraint = MorphosyntacticConstraint::Quantity(crate::morph::numeral_noun_agreement_check(
             &left_analyses,
             &right_analyses,
@@ -215,6 +235,120 @@ fn numeral_government_relations<'a>(
     }
 
     relations
+}
+
+fn project_modifier_analyses(
+    analyses: Vec<crate::morph::MorphAnalysis>,
+) -> Vec<crate::morph::MorphAnalysis> {
+    analyses
+        .into_iter()
+        .filter(|analysis| {
+            matches!(
+                analysis.pos,
+                crate::morph::PartOfSpeech::Adjective
+                    | crate::morph::PartOfSpeech::Participle
+                    | crate::morph::PartOfSpeech::Numeral
+            )
+        })
+        .collect()
+}
+
+fn project_nominal_head_analyses(
+    token: &Token<'_>,
+    analyses: Vec<crate::morph::MorphAnalysis>,
+) -> Vec<crate::morph::MorphAnalysis> {
+    prefer_common_readings_for_lowercase(
+        token,
+        analyses
+            .into_iter()
+            .filter(|analysis| {
+                matches!(
+                    analysis.pos,
+                    crate::morph::PartOfSpeech::Noun
+                        | crate::morph::PartOfSpeech::Pronoun
+                        | crate::morph::PartOfSpeech::Numeral
+                )
+            })
+            .collect(),
+    )
+}
+
+fn project_quantified_noun_analyses(
+    token: &Token<'_>,
+    analyses: Vec<crate::morph::MorphAnalysis>,
+) -> Vec<crate::morph::MorphAnalysis> {
+    prefer_common_readings_for_lowercase(
+        token,
+        analyses
+            .into_iter()
+            .filter(|analysis| analysis.pos == crate::morph::PartOfSpeech::Noun)
+            .collect(),
+    )
+}
+
+fn readings_prove_nominative_subject(analyses: &[crate::morph::MorphAnalysis]) -> bool {
+    let subject_readings = analyses
+        .iter()
+        .filter(|analysis| {
+            matches!(
+                analysis.pos,
+                crate::morph::PartOfSpeech::Noun
+                    | crate::morph::PartOfSpeech::Pronoun
+                    | crate::morph::PartOfSpeech::Numeral
+            )
+        })
+        .collect::<Vec<_>>();
+    !subject_readings.is_empty()
+        && subject_readings.iter().all(|analysis| {
+            analysis.features.case == Some(crate::morph::Case::Nominative)
+        })
+}
+
+fn project_subject_analyses(
+    token: &Token<'_>,
+    analyses: Vec<crate::morph::MorphAnalysis>,
+) -> Vec<crate::morph::MorphAnalysis> {
+    prefer_common_readings_for_lowercase(
+        token,
+        analyses.into_iter().filter(is_subject_analysis).collect(),
+    )
+}
+
+fn project_predicate_analyses(
+    analyses: Vec<crate::morph::MorphAnalysis>,
+) -> Vec<crate::morph::MorphAnalysis> {
+    analyses.into_iter().filter(is_predicate_analysis).collect()
+}
+
+fn project_numeral_analyses(
+    analyses: Vec<crate::morph::MorphAnalysis>,
+) -> Vec<crate::morph::MorphAnalysis> {
+    analyses
+        .into_iter()
+        .filter(|analysis| analysis.pos == crate::morph::PartOfSpeech::Numeral)
+        .collect()
+}
+
+fn prefer_common_readings_for_lowercase(
+    token: &Token<'_>,
+    mut analyses: Vec<crate::morph::MorphAnalysis>,
+) -> Vec<crate::morph::MorphAnalysis> {
+    let starts_lowercase = token.text.chars().next().is_some_and(char::is_lowercase);
+    let has_common = analyses.iter().any(|analysis| {
+        !analysis
+            .features
+            .grammemes
+            .contains(&crate::morph::Grammeme::ProperName)
+    });
+    if starts_lowercase && has_common {
+        analyses.retain(|analysis| {
+            !analysis
+                .features
+                .grammemes
+                .contains(&crate::morph::Grammeme::ProperName)
+        });
+    }
+    analyses
 }
 
 fn analyses_may_govern_quantity(analyses: &[crate::morph::MorphAnalysis]) -> bool {

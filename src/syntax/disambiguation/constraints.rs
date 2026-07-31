@@ -26,6 +26,7 @@ pub fn disambiguate_readings(
     for _ in 0..MAX_DISAMBIGUATION_PASSES {
         let before = trace.eliminations.len();
         trace.passes += 1;
+        apply_lowercase_common_noun_preference(tokens, readings, &mut trace);
         apply_preposition_constraints(tokens, readings, prepositions, &mut trace);
         apply_modifier_head_agreement(tokens, readings, &mut trace);
         apply_subject_predicate_agreement(tokens, readings, &mut trace);
@@ -34,6 +35,49 @@ pub fn disambiguate_readings(
         }
     }
     trace
+}
+
+/// Prefer an ordinary noun reading over a homonymous proper-name reading
+/// when the surface token itself starts with a lowercase letter.
+fn apply_lowercase_common_noun_preference(
+    tokens: &[Token<'_>],
+    readings: &mut [Vec<crate::morph::MorphAnalysis>],
+    trace: &mut DisambiguationTrace,
+) {
+    for token_index in 0..tokens.len() {
+        let token = &tokens[token_index];
+        if token.kind != TokenKind::Word
+            || !token.text.chars().next().is_some_and(char::is_lowercase)
+        {
+            continue;
+        }
+        let has_common_noun = readings[token_index].iter().any(|analysis| {
+            analysis.pos == crate::morph::PartOfSpeech::Noun
+                && !analysis
+                    .features
+                    .grammemes
+                    .contains(&crate::morph::Grammeme::ProperName)
+        });
+        if !has_common_noun {
+            continue;
+        }
+        remove_readings(
+            readings,
+            token_index,
+            tokens,
+            trace,
+            DisambiguationConstraint::LowercaseCommonNounPreference,
+            token_index,
+            |analysis| {
+                analysis.pos == crate::morph::PartOfSpeech::Noun
+                    && analysis
+                        .features
+                        .grammemes
+                        .contains(&crate::morph::Grammeme::ProperName)
+            },
+            |_| "lowercase common-noun reading exists for the same surface form".to_owned(),
+        );
+    }
 }
 
 /// Both preposition-licensed constraints: verb exclusion and case government.

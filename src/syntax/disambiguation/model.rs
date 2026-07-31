@@ -10,6 +10,8 @@
 #[derive(serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DisambiguationConstraint {
+    /// A lowercase common-noun reading outranks homonymous proper-name readings.
+    LowercaseCommonNounPreference,
     /// A reliable preposition restricts the case of the next nominal token.
     PrepositionCaseGovernment,
     /// A finite verb or gerund reading cannot directly follow a preposition.
@@ -25,6 +27,7 @@ pub enum DisambiguationConstraint {
 impl DisambiguationConstraint {
     pub fn as_str(self) -> &'static str {
         match self {
+            Self::LowercaseCommonNounPreference => "lowercase_common_noun_preference",
             Self::PrepositionCaseGovernment => "preposition_case_government",
             Self::PrepositionVerbExclusion => "preposition_verb_exclusion",
             Self::ModifierHeadAgreement => "modifier_head_agreement",

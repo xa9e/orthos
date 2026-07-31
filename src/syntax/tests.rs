@@ -299,6 +299,32 @@ mod tests {
     }
 
     #[test]
+    fn accusative_ambiguous_object_is_not_promoted_to_adjacent_subject() {
+        let lexicon = crate::morph::MorphLexicon::parse_tsv(
+            "протокол\tпротокол\tNOUN\tgender=masc|number=sing|case=nom\n\
+             протокол\tпротокол\tNOUN\tgender=masc|number=sing|case=acc\n\
+             отправили\tотправить\tVERB\tnumber=plur|tense=past\n\
+             мальчик\tмальчик\tNOUN\tgender=masc|number=sing|case=nom|animacy=anim\n\
+             пришли\tприйти\tVERB\tnumber=plur|tense=past\n",
+        );
+
+        let object_before_verb = MorphosyntaxDocument::new("протокол отправили", &lexicon);
+        assert!(
+            object_before_verb
+                .relations_by_kind(MorphosyntacticRelationKind::SubjectPredicateAgreement)
+                .next()
+                .is_none()
+        );
+
+        let proven_subject = MorphosyntaxDocument::new("мальчик пришли", &lexicon);
+        assert!(
+            proven_subject
+                .relations_by_kind(MorphosyntacticRelationKind::SubjectPredicateAgreement)
+                .any(MorphosyntacticRelation::is_confident_rejection)
+        );
+    }
+
+    #[test]
     fn full_participles_are_not_adjacent_predicates_but_short_participles_are() {
         let lexicon = crate::morph::MorphLexicon::parse_tsv(
             "организация\tорганизация\tNOUN\tgender=fem|number=sing|case=nom\n\

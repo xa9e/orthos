@@ -64,6 +64,27 @@ mod disambiguation_tests {
     }
 
     #[test]
+    fn lowercase_common_noun_outranks_homonymous_surname_reading() {
+        let tsv = "красивый\tкрасивый\tADJ\tgender=masc|number=sing|case=acc|adj_form=full\n\
+             машина\tмашин\tNOUN\tgender=masc|number=sing|case=acc|Surn\n\
+             машина\tмашина\tNOUN\tgender=fem|number=sing|case=nom|animacy=inan\n";
+        let (readings, trace) = run("красивый машина", tsv);
+
+        assert_eq!(readings[2].len(), 1);
+        assert_eq!(readings[2][0].lemma, "машина");
+        assert!(trace.eliminations.iter().any(|elimination| {
+            elimination.constraint == DisambiguationConstraint::LowercaseCommonNounPreference
+                && elimination.eliminated_lemma == "машин"
+        }));
+        assert!(
+            trace.eliminations.iter().all(|elimination| {
+                elimination.constraint != DisambiguationConstraint::ModifierHeadAgreement
+            }),
+            "after removing the surname reading, the real agreement error must stay visible"
+        );
+    }
+
+    #[test]
     fn modifier_head_agreement_prunes_both_sides() {
         let tsv = "новые\tновый\tADJ\tnumber=plur|case=nom|adj_form=full\n\
              новые\tновый\tADJ\tnumber=plur|case=acc|adj_form=full\n\
