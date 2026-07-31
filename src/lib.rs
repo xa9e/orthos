@@ -8,6 +8,7 @@ pub mod corpus;
 pub mod debug;
 pub mod detector;
 pub mod engine;
+pub mod fix;
 pub mod issue;
 pub mod morph;
 pub mod syntax;
@@ -32,6 +33,7 @@ pub use engine::{
     RuleFilter, RuleTiming, SkippedRule, SkippedRuleReason, StatusFilter, SuppressionOptions,
     check_text,
 };
+pub use fix::{AppliedFix, FixResult, FixSkipReason, SkippedFix, apply_issue_replacements};
 pub use issue::{Issue, Position, Span};
 pub use morph::{
     AdjectiveForm, AgreementCheck, AgreementConflict, AgreementFeatureKind, AgreementRelationKind,
