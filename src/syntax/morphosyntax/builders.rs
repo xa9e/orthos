@@ -90,12 +90,26 @@ fn preposition_government_relations<'a>(
     analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
     preposition_registry: &crate::morph::PrepositionGovernmentRegistry,
 ) -> Vec<MorphosyntacticRelation<'a>> {
-    preposition_governed_nominal_group_candidates(tokens, &preposition_registry.prepositions(), 3)
-        .into_iter()
+    let candidates = preposition_governed_nominal_group_candidates(
+        tokens,
+        &preposition_registry.prepositions(),
+        3,
+    )
+    .into_iter()
+    .filter(|candidate| {
+        nominal_group_roles_have_possible_analyses(&candidate.group, analyses_for_token)
+    })
+    .collect::<Vec<_>>();
+
+    candidates
+        .iter()
+        .filter(|candidate| {
+            !candidates.iter().any(|other| {
+                other.governor_token == candidate.governor_token
+                    && other.group.end_token > candidate.group.end_token
+            })
+        })
         .filter_map(|candidate| {
-            if !nominal_group_roles_have_possible_analyses(&candidate.group, analyses_for_token) {
-                return None;
-            }
             let left_index = candidate.governor_token;
             let right_index = candidate.group.end_token;
             let left_analyses = analyses_for_token(left_index);
@@ -106,24 +120,26 @@ fn preposition_government_relations<'a>(
             if right_analyses.is_empty() {
                 return None;
             }
-            let constraint = MorphosyntacticConstraint::Government(crate::morph::preposition_government_check(
-                preposition_registry,
-                candidate.governor.text,
-                &right_analyses,
-            ));
+            let constraint = MorphosyntacticConstraint::Government(
+                crate::morph::preposition_government_check(
+                    preposition_registry,
+                    candidate.governor.text,
+                    &right_analyses,
+                ),
+            );
             Some(morphosyntactic_relation(
                 MorphosyntacticRelationKind::PrepositionCaseGovernment,
                 MorphosyntacticRole::CaseGovernor,
                 left_index,
-                candidate.governor,
+                candidate.governor.clone(),
                 left_analyses,
                 MorphosyntacticRole::GovernedNominal,
                 right_index,
-                candidate.group.head,
+                candidate.group.head.clone(),
                 right_analyses,
                 candidate.span,
                 candidate.confidence,
-                candidate.blockers,
+                candidate.blockers.clone(),
                 constraint,
             ))
         })

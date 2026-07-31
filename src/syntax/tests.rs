@@ -262,6 +262,35 @@ mod tests {
 
 
     #[test]
+    fn preposition_government_prefers_maximal_plausible_nominal_group() {
+        let lexicon = crate::morph::MorphLexicon::parse_tsv(
+            "в\tв\tPREP\t\n\
+             северном\tсеверн\tNOUN\tgender=masc|number=sing|case=ins\n\
+             северном\tсеверный\tADJ\tgender=masc|number=sing|case=prep\n\
+             дивизионе\tдивизион\tNOUN\tgender=masc|number=sing|case=prep\n\
+             согласно\tсогласно\tPREP\t\n\
+             новому\tновый\tADJ\tgender=masc|number=sing|case=dat\n\
+             приказа\tприказ\tNOUN\tgender=masc|number=sing|case=gen\n",
+        );
+
+        let valid = MorphosyntaxDocument::new("в северном дивизионе", &lexicon);
+        let valid_relations = valid
+            .relations_by_kind(MorphosyntacticRelationKind::PrepositionCaseGovernment)
+            .collect::<Vec<_>>();
+        assert_eq!(valid_relations.len(), 1);
+        assert_eq!(valid_relations[0].dependent.token.text, "дивизионе");
+        assert!(!valid_relations[0].is_confident_rejection());
+
+        let invalid = MorphosyntaxDocument::new("согласно новому приказа", &lexicon);
+        let invalid_relations = invalid
+            .relations_by_kind(MorphosyntacticRelationKind::PrepositionCaseGovernment)
+            .collect::<Vec<_>>();
+        assert_eq!(invalid_relations.len(), 1);
+        assert_eq!(invalid_relations[0].dependent.token.text, "приказа");
+        assert!(invalid_relations[0].is_confident_rejection());
+    }
+
+    #[test]
     fn numeral_relations_do_not_jump_over_verbs_to_homonymous_late_nouns() {
         let lexicon = crate::morph::MorphLexicon::parse_tsv(
             "два\tдва\tNUMR\tgender=masc|number=plur|case=nom\n\
