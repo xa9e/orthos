@@ -4,6 +4,7 @@ use std::io::{Read, Write};
 const CACHE_MAGIC: &[u8; 4] = b"RLM2";
 const LEGACY_CACHE_MAGIC: &[u8; 4] = b"RLM1";
 const CACHE_INDEX_MAGIC: &[u8; 4] = b"RLI3";
+const LEGACY_CACHE_INDEX_MAGIC: &[u8; 4] = b"RLI2";
 const CACHE_IO_BUFFER_BYTES: usize = 8 * 1024 * 1024;
 
 impl MorphLexicon {

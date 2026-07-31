@@ -171,6 +171,86 @@ mod tests {
     }
 
     #[test]
+    fn legacy_rli2_index_is_validated_and_upgraded_without_scanning_cache() {
+        let analysis = MorphAnalysis::new(
+            "колёса",
+            "колесо",
+            PartOfSpeech::Noun,
+            MorphFeatures::parse("gender=neut|number=plur|case=nom"),
+        );
+        let entries = HashMap::from([("колёса".to_owned(), vec![analysis])]);
+        let metadata = vec![DictionaryMetadata::curated_project(
+            "fixture.rli2",
+            "Legacy RLI2 fixture",
+        )];
+        let mut cache_bytes = Vec::new();
+        write_compact_cache(
+            &entries,
+            &metadata,
+            &mut cache_bytes,
+            Path::new("fixture.bincache"),
+        )
+        .expect("fixture cache serializes");
+        cache_bytes[..4].copy_from_slice(LEGACY_CACHE_MAGIC);
+
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("system clock after unix epoch")
+            .as_nanos();
+        let path = std::env::temp_dir().join(format!(
+            "orthos-legacy-rli2-{}-{nanos}.bincache",
+            std::process::id()
+        ));
+        fs::write(&path, cache_bytes).expect("fixture cache writes");
+
+        let mut cache = std::io::BufReader::new(fs::File::open(&path).expect("cache opens"));
+        let mut magic = [0u8; 4];
+        cache.read_exact(&mut magic).expect("cache magic reads");
+        assert_eq!(&magic, LEGACY_CACHE_MAGIC);
+        assert_eq!(read_u32(&mut cache, &path).expect("entry count reads"), 1);
+        let entry_offset = cache.stream_position().expect("entry offset reads");
+        let _ = read_str(&mut cache, &path).expect("key reads");
+        let analysis_count = read_u32(&mut cache, &path).expect("analysis count reads") as usize;
+        skip_analysis_records(&mut cache, analysis_count, &path).expect("analysis skips");
+        let metadata_offset = cache.stream_position().expect("metadata offset reads");
+
+        let index_path = cache_index_path(&path);
+        let legacy_stamp = CacheFileStamp {
+            len: fs::metadata(&path).expect("cache stats").len(),
+            modified_secs: 0,
+            modified_nanos: 0,
+        };
+        let legacy_entry = CacheIndexEntry {
+            key: "колёса".to_owned(),
+            hash: stable_cache_key_hash("колёса"),
+            cache_offset: entry_offset,
+        };
+        let mut index_bytes = Vec::new();
+        write_cache_index(
+            &mut index_bytes,
+            &index_path,
+            legacy_stamp,
+            vec![legacy_entry],
+            metadata_offset,
+        )
+        .expect("legacy index serializes");
+        index_bytes[..4].copy_from_slice(LEGACY_CACHE_INDEX_MAGIC);
+        fs::write(&index_path, index_bytes).expect("legacy index writes");
+
+        let forms = ["колеса".to_owned()].into_iter().collect();
+        let filtered =
+            MorphLexicon::load_cache_for_forms(&path, &forms).expect("legacy index upgrades");
+        let upgraded = fs::read(&index_path).expect("upgraded index reads");
+
+        assert_eq!(&upgraded[..4], CACHE_INDEX_MAGIC);
+        assert_eq!(filtered.analyze("колеса").len(), 1);
+        assert_eq!(filtered.analyze("колёса").len(), 1);
+
+        let _ = fs::remove_file(&path);
+        let _ = fs::remove_file(&index_path);
+    }
+
+    #[test]
     fn explicit_yo_token_disambiguates_within_folded_bucket() {
         let lexicon = MorphLexicon::parse_tsv(
             "колёса\tколесо\tNOUN\tgender=neut|number=plur|case=nom\n\
