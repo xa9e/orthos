@@ -114,13 +114,17 @@ fn repeated_word_detector(rule: &Rule, ctx: &DetectorContext<'_>, message: &str)
 
     for token in tokens {
         if token.kind != TokenKind::Word {
-            if !matches!(token.kind, TokenKind::Whitespace) {
+            if !matches!(token.kind, TokenKind::Whitespace)
+                || token.text.contains(['\n', '\r'])
+            {
                 prev_word = None;
             }
             continue;
         }
 
         if let Some(prev) = prev_word
+            && repeated_word_surface_is_actionable(prev.text)
+            && repeated_word_surface_is_actionable(token.text)
             && lower_ru(prev.text) == lower_ru(token.text)
         {
             out.push(mk_issue(
@@ -135,6 +139,15 @@ fn repeated_word_detector(rule: &Rule, ctx: &DetectorContext<'_>, message: &str)
     }
 
     Ok(out)
+}
+
+fn repeated_word_surface_is_actionable(surface: &str) -> bool {
+    surface
+        .chars()
+        .filter(|character| ('а'..='я').contains(&character.to_lowercase().next().unwrap_or(*character)) || matches!(character, 'ё' | 'Ё'))
+        .take(2)
+        .count()
+        >= 2
 }
 
 fn missing_sentence_terminal_detector(rule: &Rule, ctx: &DetectorContext<'_>, message: &str, replacement: &str) -> Result<Vec<Issue>> {

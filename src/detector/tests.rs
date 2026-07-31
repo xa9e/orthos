@@ -114,6 +114,24 @@ mod tests {
     }
 
     #[test]
+    fn repeated_word_ignores_transcription_symbols_and_line_boundaries() {
+        assert!(repeated_word_surface_is_actionable("дом"));
+        assert!(!repeated_word_surface_is_actionable("t"));
+        assert!(!repeated_word_surface_is_actionable("я"));
+
+        let rule = rule(Detector::RepeatedWord {
+            message: "x".into(),
+        });
+        let morph = MorphLexicon::empty();
+        for text in ["t t’", "Ha Ha Tonka", "История\nИстория продолжается"] {
+            let analysis = AnalysisContext::new(text, &morph);
+            assert!(run_detector(&rule, &ctx(&analysis)).unwrap().is_empty(), "{text}");
+        }
+        let analysis = AnalysisContext::new("История история продолжается", &morph);
+        assert_eq!(run_detector(&rule, &ctx(&analysis)).unwrap().len(), 1);
+    }
+
+    #[test]
     fn terminal_punctuation_before_closing_delimiters_is_complete() {
         for text in [
             "Он спросил: «что делать дальше?»",
