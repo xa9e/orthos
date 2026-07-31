@@ -35,7 +35,7 @@ pub use engine::{
 };
 pub use fix::{
     AppliedFix, FixResult, FixSkipReason, SkippedFix, apply_issue_replacements,
-    apply_verified_issue_replacements,
+    apply_verified_issue_replacements, retain_postcondition_safe_fixes,
 };
 pub use issue::{Issue, Position, Span};
 pub use morph::{

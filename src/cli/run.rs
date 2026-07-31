@@ -126,7 +126,13 @@ fn fix_cmd(
     let mut options = check_options(selection, suppressions);
     options.execution_strategy = execution_strategy;
     let checked = checker.check_with_options(&text, &options)?;
-    let fixed = apply_verified_issue_replacements(&text, &checked.issues, fix_rules.iter());
+    let planned = apply_verified_issue_replacements(&text, &checked.issues, fix_rules.iter());
+    let fixed = retain_postcondition_safe_fixes(
+        &text,
+        &checked.issues,
+        planned,
+        |candidate| Ok(checker.check_with_options(candidate, &options)?.issues),
+    )?;
 
     if in_place {
         let path = input_path.as_ref().expect("validated input path");
@@ -215,16 +221,21 @@ fn print_fix_summary(fixed: &orthos::FixResult) {
         .iter()
         .filter(|item| item.reason == FixSkipReason::Overlap)
         .count();
-    let rejected = fixed
+    let postcondition_failed = fixed
         .skipped
-        .len()
-        .saturating_sub(missing + insufficient_confidence + conflicts);
+        .iter()
+        .filter(|item| item.reason == FixSkipReason::PostconditionFailed)
+        .count();
+    let rejected = fixed.skipped.len().saturating_sub(
+        missing + insufficient_confidence + conflicts + postcondition_failed,
+    );
     eprintln!(
-        "Applied {} verified fixes; skipped {} diagnostics without replacements, {} below the auto-fix confidence policy, {} overlapping edits, {} invalid/no-op/duplicate edits.",
+        "Applied {} verified fixes; skipped {} diagnostics without replacements, {} below the auto-fix confidence policy, {} overlapping edits, {} failed postcondition checks, {} invalid/no-op/duplicate edits.",
         fixed.applied.len(),
         missing,
         insufficient_confidence,
         conflicts,
+        postcondition_failed,
         rejected
     );
 }

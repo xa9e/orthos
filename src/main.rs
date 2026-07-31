@@ -4,7 +4,7 @@ use orthos::text::{TokenKind, lower_ru, tokenize};
 use orthos::{
     CheckOptions, Checker, Corpus, DebugOptions, Domain, ExecutionPlanSummary, ExecutionStrategy,
     FixSkipReason, MorphLexicon, Profile, Rule, Severity, SkippedRuleReason, StatusFilter,
-    SuppressionOptions, apply_verified_issue_replacements,
+    SuppressionOptions, apply_verified_issue_replacements, retain_postcondition_safe_fixes,
 };
 use std::collections::BTreeSet;
 use std::fs;

@@ -32,6 +32,7 @@ pub enum FixSkipReason {
     NoOp,
     Duplicate,
     Overlap,
+    PostconditionFailed,
 }
 
 #[derive(Debug, Clone)]
@@ -144,6 +145,109 @@ fn apply_issue_replacements_with_policy(
         applied,
         skipped,
     }
+}
+
+/// Re-run the checker after each cumulatively accepted edit and keep only edits
+/// whose postconditions hold for the whole document.
+///
+/// For every accepted edit, the originating rule count must decrease. No rule
+/// is allowed to gain a new diagnostic compared with the original baseline.
+/// This catches replacements that are morphologically plausible but still
+/// wrong in context, without relying on a statistical language model.
+pub fn retain_postcondition_safe_fixes(
+    text: &str,
+    baseline_issues: &[Issue],
+    initial: FixResult,
+    mut check: impl FnMut(&str) -> anyhow::Result<Vec<Issue>>,
+) -> anyhow::Result<FixResult> {
+    if initial.applied.is_empty() {
+        return Ok(initial);
+    }
+
+    let baseline_counts = issue_counts_by_rule(baseline_issues);
+    let mut accepted = Vec::with_capacity(initial.applied.len());
+    let mut skipped = initial.skipped;
+
+    for candidate in initial.applied {
+        let mut trial = accepted.clone();
+        trial.push(candidate.clone());
+        let trial_text = apply_applied_fixes(text, &trial);
+        let trial_issues = check(&trial_text)?;
+        if fix_postconditions_hold(&baseline_counts, &trial_issues, &trial) {
+            accepted.push(candidate);
+        } else {
+            skipped.push(SkippedFix {
+                rule_id: candidate.rule_id,
+                span: candidate.span,
+                reason: FixSkipReason::PostconditionFailed,
+            });
+        }
+    }
+
+    skipped.sort_by_key(|item| {
+        (
+            item.span.start,
+            item.span.end,
+            item.rule_id.clone(),
+            item.reason,
+        )
+    });
+    Ok(FixResult {
+        text: apply_applied_fixes(text, &accepted),
+        applied: accepted,
+        skipped,
+    })
+}
+
+fn issue_counts_by_rule(issues: &[Issue]) -> HashMap<&str, usize> {
+    let mut counts = HashMap::new();
+    for issue in issues {
+        *counts.entry(issue.rule_id.as_str()).or_insert(0) += 1;
+    }
+    counts
+}
+
+fn fix_postconditions_hold(
+    baseline_counts: &HashMap<&str, usize>,
+    trial_issues: &[Issue],
+    applied: &[AppliedFix],
+) -> bool {
+    let trial_counts = issue_counts_by_rule(trial_issues);
+    let mut required_decreases = HashMap::<&str, usize>::new();
+    for fix in applied {
+        *required_decreases.entry(fix.rule_id.as_str()).or_insert(0) += 1;
+    }
+
+    if required_decreases
+        .iter()
+        .any(|(rule_id, required)| baseline_counts.get(rule_id).copied().unwrap_or(0) < *required)
+    {
+        return false;
+    }
+
+    for (rule_id, trial_count) in &trial_counts {
+        let baseline_count = baseline_counts.get(rule_id).copied().unwrap_or(0);
+        let required = required_decreases.get(rule_id).copied().unwrap_or(0);
+        if *trial_count > baseline_count.saturating_sub(required) {
+            return false;
+        }
+    }
+    for (rule_id, required) in required_decreases {
+        let baseline_count = baseline_counts.get(rule_id).copied().unwrap_or(0);
+        let trial_count = trial_counts.get(rule_id).copied().unwrap_or(0);
+        if trial_count > baseline_count.saturating_sub(required) {
+            return false;
+        }
+    }
+    true
+}
+
+fn apply_applied_fixes(text: &str, fixes: &[AppliedFix]) -> String {
+    let mut fixed = text.to_owned();
+    for fix in fixes.iter().rev() {
+        fixed.replace_range(fix.span.start..fix.span.end, &fix.replacement);
+    }
+    fixed
 }
 
 fn issue_is_verified_for_fix(issue: &Issue, rule: Option<&Rule>) -> bool {
@@ -377,6 +481,80 @@ false_positive_risk: {risk}
 
         assert_eq!(result.text, "y");
         assert_eq!(result.applied.len(), 1);
+    }
+
+    #[test]
+    fn postcondition_validation_keeps_fix_that_removes_its_issue() {
+        let text = "x";
+        let baseline = vec![issue("rule", Span::new(0, 1), Some("y"))];
+        let initial = apply_issue_replacements(text, &baseline);
+
+        let result = retain_postcondition_safe_fixes(text, &baseline, initial, |candidate| {
+            assert_eq!(candidate, "y");
+            Ok(Vec::new())
+        })
+        .expect("postcondition check succeeds");
+
+        assert_eq!(result.text, "y");
+        assert_eq!(result.applied.len(), 1);
+        assert!(result.skipped.is_empty());
+    }
+
+    #[test]
+    fn postcondition_validation_rejects_fix_when_original_issue_survives() {
+        let text = "x";
+        let baseline = vec![issue("rule", Span::new(0, 1), Some("y"))];
+        let initial = apply_issue_replacements(text, &baseline);
+
+        let result = retain_postcondition_safe_fixes(text, &baseline, initial, |_| {
+            Ok(vec![issue("rule", Span::new(0, 1), None)])
+        })
+        .expect("postcondition check succeeds");
+
+        assert_eq!(result.text, text);
+        assert!(result.applied.is_empty());
+        assert_eq!(result.skipped[0].reason, FixSkipReason::PostconditionFailed);
+    }
+
+    #[test]
+    fn postcondition_validation_rejects_fix_that_creates_another_issue() {
+        let text = "x";
+        let baseline = vec![issue("rule", Span::new(0, 1), Some("y"))];
+        let initial = apply_issue_replacements(text, &baseline);
+
+        let result = retain_postcondition_safe_fixes(text, &baseline, initial, |_| {
+            Ok(vec![issue("new-rule", Span::new(0, 1), None)])
+        })
+        .expect("postcondition check succeeds");
+
+        assert_eq!(result.text, text);
+        assert!(result.applied.is_empty());
+        assert_eq!(result.skipped[0].reason, FixSkipReason::PostconditionFailed);
+    }
+
+    #[test]
+    fn postcondition_validation_keeps_safe_prefix_of_cumulative_fixes() {
+        let text = "x z";
+        let baseline = vec![
+            issue("first", Span::new(0, 1), Some("y")),
+            issue("second", Span::new(2, 3), Some("q")),
+        ];
+        let initial = apply_issue_replacements(text, &baseline);
+
+        let result = retain_postcondition_safe_fixes(text, &baseline, initial, |candidate| {
+            if candidate == "y z" {
+                Ok(vec![issue("second", Span::new(2, 3), Some("q"))])
+            } else {
+                Ok(vec![issue("new-rule", Span::new(0, 1), None)])
+            }
+        })
+        .expect("postcondition check succeeds");
+
+        assert_eq!(result.text, "y z");
+        assert_eq!(result.applied.len(), 1);
+        assert_eq!(result.applied[0].rule_id, "first");
+        assert_eq!(result.skipped[0].rule_id, "second");
+        assert_eq!(result.skipped[0].reason, FixSkipReason::PostconditionFailed);
     }
 
     #[test]
