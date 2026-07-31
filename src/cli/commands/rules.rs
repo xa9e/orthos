@@ -136,6 +136,7 @@ fn test_examples_cmd(
 fn cross_rule_valid_failures(owner_rule_id: &str, text: &str, issues: &[orthos::Issue]) -> Vec<String> {
     issues
         .iter()
+        .filter(|issue| cross_rule_issue_applies_to_example(text, issue))
         .map(|issue| {
             format!(
                 "{owner_rule_id}: valid example triggered {} at {}..{}: {text}",
@@ -143,6 +144,25 @@ fn cross_rule_valid_failures(owner_rule_id: &str, text: &str, issues: &[orthos::
             )
         })
         .collect()
+}
+
+fn cross_rule_issue_applies_to_example(text: &str, issue: &orthos::Issue) -> bool {
+    const SENTENCE_BOUNDARY_RULES: [&str; 2] = [
+        "ru.orthography.sentence_initial_capital",
+        "ru.punctuation.sentence_terminal",
+    ];
+    if !SENTENCE_BOUNDARY_RULES.contains(&issue.rule_id.as_str()) {
+        return true;
+    }
+    example_is_sentence_like(text)
+}
+
+fn example_is_sentence_like(text: &str) -> bool {
+    text.trim_end()
+        .chars()
+        .rev()
+        .find(|character| !matches!(character, '»' | '”' | '’' | '"' | ')' | ']' | '}'))
+        .is_some_and(|character| matches!(character, '.' | '!' | '?' | '…'))
 }
 
 fn options_for_single_example_rule(options: &CheckOptions, rule_id: &str) -> CheckOptions {
@@ -189,6 +209,39 @@ mod test_examples_command_tests {
         assert!(failures[0].contains("owner.rule"));
         assert!(failures[0].contains("fired.rule"));
         assert!(failures[0].contains("2..5"));
+    }
+
+    #[test]
+    fn cross_rule_valid_ignores_sentence_boundary_rules_for_fragments_only() {
+        let issue = |rule_id: &str| orthos::Issue {
+            rule_id: rule_id.to_owned(),
+            severity: Severity::Warning,
+            message: "x".to_owned(),
+            span: orthos::Span::new(0, 0),
+            start: orthos::Position { line: 1, column: 1 },
+            end: orthos::Position { line: 1, column: 1 },
+            replacement: None,
+            suggestion: None,
+            explanation: None,
+            source_refs: Vec::new(),
+            excerpt: String::new(),
+            proof: None,
+        };
+        let boundary_issues = [
+            issue("ru.orthography.sentence_initial_capital"),
+            issue("ru.punctuation.sentence_terminal"),
+        ];
+
+        assert!(cross_rule_valid_failures("owner", "два дома", &boundary_issues).is_empty());
+        assert!(cross_rule_valid_failures("owner", "# План\n- пункт", &boundary_issues).is_empty());
+        assert_eq!(
+            cross_rule_valid_failures("owner", "Это предложение.", &boundary_issues).len(),
+            2
+        );
+        assert_eq!(
+            cross_rule_valid_failures("owner", "Он спросил: «готово?»", &boundary_issues).len(),
+            2
+        );
     }
 
     #[test]

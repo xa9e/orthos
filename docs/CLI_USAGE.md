@@ -149,6 +149,26 @@ cargo run -- check examples/bad.txt --rules rules \
 
 For small files, parallel mode can be slower. It exists as a deterministic platform seam, not as magic speed powder.
 
+## Cross-rule example audit
+
+Run every selected rule against each valid embedded example to catch interactions
+that isolated rule tests cannot see:
+
+```bash
+cargo run -- test-examples \
+  --rules rules \
+  --profile strict \
+  --morph-lexicon data/lexicon/opencorpora.bincache \
+  --cross-rule-valid
+```
+
+Invalid examples are still checked against their owning rule. Valid examples are
+checked against the whole selected rule set. Sentence-capitalization and terminal-
+punctuation checks are omitted only for examples that are explicitly fragments
+rather than complete sentences; all other cross-rule diagnostics remain fatal.
+Use `--domain grammar` for a fast morphology-focused gate or omit it for the
+whole strict corpus.
+
 ## Safe fix application
 
 `fix` runs the same deterministic checker and applies only exact replacements
