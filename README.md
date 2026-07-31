@@ -95,6 +95,22 @@ Use a custom morphology TSV:
 cargo run -- check input.txt --rules rules --morph-lexicon data/lexicon/demo_morph.tsv
 ```
 
+Apply only verified, non-overlapping replacements:
+
+```bash
+# Corrected text goes to STDOUT; input.txt is not changed.
+cargo run -- fix input.txt --rules rules --profile strict
+
+# Write to another file or atomically replace the input file.
+cargo run -- fix input.txt --rules rules --profile strict --output corrected.txt
+cargo run -- fix input.txt --rules rules --profile strict --in-place
+```
+
+`fix` is deliberately conservative: it applies only diagnostics with an exact
+`replacement`, validates UTF-8 byte boundaries, rejects every edit in an
+overlapping component, and performs one checker pass. It does not invent a fix
+when the model cannot prove one.
+
 Inspect the debug layer:
 
 ```bash
@@ -194,7 +210,12 @@ zstd -d data/lexicon/opencorpora.bincache.idx.zst -o data/lexicon/opencorpora.bi
 ```
 
 After that, `orthos` automatically uses `data/lexicon/opencorpora.bincache`
-when no `--morph-lexicon` is passed.
+when no `--morph-lexicon` is passed. The release-v1 `RLM1` cache and `RLI2`
+sidecar are accepted directly. On first use, orthos validates and upgrades the
+form index to `RLI3`, then builds a lemma index (`.bincache.lidx`) so selective
+loads include only the inflection paradigms needed for verified replacements.
+Both sidecars are generated data and should remain writable. Subsequent runs
+reuse them.
 
 The cache is derived from the OpenCorpora morphological dictionary. OpenCorpora
 data is distributed under CC BY-SA 3.0; the project code is licensed under

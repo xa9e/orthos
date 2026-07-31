@@ -149,6 +149,32 @@ cargo run -- check examples/bad.txt --rules rules \
 
 For small files, parallel mode can be slower. It exists as a deterministic platform seam, not as magic speed powder.
 
+## Safe fix application
+
+`fix` runs the same deterministic checker and applies only exact replacements
+that survived diagnostic consolidation:
+
+```bash
+# Print corrected text; keep the source file unchanged.
+cargo run -- fix input.txt --rules rules --profile strict
+
+# Explicit output path.
+cargo run -- fix input.txt --rules rules --profile strict --output corrected.txt
+
+# Atomic in-place replacement with original permissions preserved.
+cargo run -- fix input.txt --rules rules --profile strict --in-place
+```
+
+The command is intentionally single-pass. It validates every UTF-8 byte span,
+removes identical duplicate edits, and rejects an entire connected component
+when replacements overlap. Diagnostics without an exact `replacement` remain
+unapplied. A summary of applied and skipped edits is written to stderr, leaving
+stdout usable as corrected text. `--in-place` requires a file path; it cannot be
+used with stdin.
+
+This contract favors precision over edit count: a diagnostic may still be
+useful without being safe enough for automatic application.
+
 ## Stable JSON contract
 
 `--format json` for `check` writes a stable array of issue objects to stdout. Timings, when enabled, go to stderr so JSON consumers do not need a second schema.

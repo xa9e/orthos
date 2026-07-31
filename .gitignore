@@ -10,10 +10,12 @@
 *.zip
 *.bincache
 *.bincache.idx
+*.bincache.lidx
 .DS_Store
 /data/eval/
 /data/lexicon/opencorpora.bincache
 /data/lexicon/opencorpora.bincache.idx
+/data/lexicon/opencorpora.bincache.lidx
 /externaldata/
 /reports/eval/
 __pycache__/
