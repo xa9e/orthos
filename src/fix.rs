@@ -1,5 +1,6 @@
-use crate::{Issue, Span};
+use crate::{Confidence, FalsePositiveRisk, Issue, Rule, RuleStatus, Span};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 
 #[derive(Debug, Clone, Eq, PartialEq, Serialize, Deserialize)]
 pub struct FixResult {
@@ -26,6 +27,7 @@ pub struct SkippedFix {
 #[serde(rename_all = "snake_case")]
 pub enum FixSkipReason {
     MissingReplacement,
+    InsufficientConfidence,
     InvalidSpan,
     NoOp,
     Duplicate,
@@ -44,6 +46,30 @@ struct CandidateFix {
 /// Ambiguous overlap components are rejected in full: choosing one edit could
 /// silently invalidate the other diagnostic after offsets have shifted.
 pub fn apply_issue_replacements(text: &str, issues: &[Issue]) -> FixResult {
+    apply_issue_replacements_with_policy(text, issues, |_| true)
+}
+
+/// Apply replacements only when either the diagnostic has an actionable
+/// machine-readable proof or its rule is explicitly high-confidence/low-risk.
+pub fn apply_verified_issue_replacements<'a>(
+    text: &str,
+    issues: &[Issue],
+    rules: impl IntoIterator<Item = &'a Rule>,
+) -> FixResult {
+    let rules_by_id = rules
+        .into_iter()
+        .map(|rule| (rule.id.as_str(), rule))
+        .collect::<HashMap<_, _>>();
+    apply_issue_replacements_with_policy(text, issues, |issue| {
+        issue_is_verified_for_fix(issue, rules_by_id.get(issue.rule_id.as_str()).copied())
+    })
+}
+
+fn apply_issue_replacements_with_policy(
+    text: &str,
+    issues: &[Issue],
+    mut policy_allows: impl FnMut(&Issue) -> bool,
+) -> FixResult {
     let mut candidates = Vec::new();
     let mut skipped = Vec::new();
 
@@ -52,6 +78,10 @@ pub fn apply_issue_replacements(text: &str, issues: &[Issue]) -> FixResult {
             skipped.push(skipped_fix(issue, FixSkipReason::MissingReplacement));
             continue;
         };
+        if !policy_allows(issue) {
+            skipped.push(skipped_fix(issue, FixSkipReason::InsufficientConfidence));
+            continue;
+        }
         if !valid_span(text, issue.span) {
             skipped.push(skipped_fix(issue, FixSkipReason::InvalidSpan));
             continue;
@@ -114,6 +144,22 @@ pub fn apply_issue_replacements(text: &str, issues: &[Issue]) -> FixResult {
         applied,
         skipped,
     }
+}
+
+fn issue_is_verified_for_fix(issue: &Issue, rule: Option<&Rule>) -> bool {
+    if issue
+        .proof
+        .as_ref()
+        .is_some_and(crate::syntax::DiagnosticProof::is_actionable)
+    {
+        return true;
+    }
+
+    rule.is_some_and(|rule| {
+        rule.status == RuleStatus::Implemented
+            && rule.confidence == Some(Confidence::High)
+            && rule.false_positive_risk == Some(FalsePositiveRisk::Low)
+    })
 }
 
 fn valid_span(text: &str, span: Span) -> bool {
@@ -253,6 +299,84 @@ mod tests {
                 .count(),
             2
         );
+    }
+
+    fn policy_rule(id: &str, confidence: &str, risk: &str) -> Rule {
+        serde_yaml_ng::from_str(&format!(
+            r#"
+id: {id}
+title: Policy fixture
+domain: typography
+level: basic
+status: implemented
+severity: warning
+source_refs: [project_internal]
+detector:
+  kind: regex
+  pattern: x
+  message: x
+  replacement: y
+examples:
+  valid: [y]
+  invalid: [x]
+confidence: {confidence}
+false_positive_risk: {risk}
+"#
+        ))
+        .expect("policy fixture parses")
+    }
+
+    #[test]
+    fn verified_policy_accepts_high_confidence_low_risk_surface_fix() {
+        let text = "x";
+        let issue = issue("surface", Span::new(0, 1), Some("y"));
+        let rule = policy_rule("surface", "high", "low");
+
+        let result = apply_verified_issue_replacements(text, &[issue], [&rule]);
+
+        assert_eq!(result.text, "y");
+        assert_eq!(result.applied.len(), 1);
+        assert!(result.skipped.is_empty());
+    }
+
+    #[test]
+    fn verified_policy_rejects_unproven_medium_confidence_fix() {
+        let text = "x";
+        let issue = issue("medium", Span::new(0, 1), Some("y"));
+        let rule = policy_rule("medium", "medium", "medium");
+
+        let result = apply_verified_issue_replacements(text, &[issue], [&rule]);
+
+        assert_eq!(result.text, "x");
+        assert!(result.applied.is_empty());
+        assert_eq!(
+            result.skipped[0].reason,
+            FixSkipReason::InsufficientConfidence
+        );
+    }
+
+    #[test]
+    fn verified_policy_accepts_actionable_proof_despite_conservative_rule_metadata() {
+        let text = "x";
+        let mut issue = issue("proven", Span::new(0, 1), Some("y"));
+        issue.proof = Some(
+            crate::syntax::DiagnosticProof::new(
+                crate::syntax::DiagnosticProofKind::AgreementConflict,
+                crate::syntax::SyntaxConfidence::Strong,
+            )
+            .with_conflict(crate::syntax::DiagnosticConflict {
+                kind: "fixture".to_owned(),
+                expected: vec!["y".to_owned()],
+                observed: vec!["x".to_owned()],
+                span: Span::new(0, 1),
+            }),
+        );
+        let rule = policy_rule("proven", "low", "high");
+
+        let result = apply_verified_issue_replacements(text, &[issue], [&rule]);
+
+        assert_eq!(result.text, "y");
+        assert_eq!(result.applied.len(), 1);
     }
 
     #[test]

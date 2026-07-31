@@ -119,11 +119,14 @@ fn fix_cmd(
 
     let input_path = input.clone();
     let text = read_input(input)?;
-    let checker = checker_from_paths_for_text(rules, morph_lexicon, &text)?;
+    let corpus = Corpus::load_dir(&rules)?;
+    let fix_rules = corpus.rules.clone();
+    let forms = morph_forms_for_text(&text);
+    let checker = checker_from_corpus_and_morph(corpus, morph_lexicon, Some(&forms))?;
     let mut options = check_options(selection, suppressions);
     options.execution_strategy = execution_strategy;
     let checked = checker.check_with_options(&text, &options)?;
-    let fixed = apply_issue_replacements(&text, &checked.issues);
+    let fixed = apply_verified_issue_replacements(&text, &checked.issues, fix_rules.iter());
 
     if in_place {
         let path = input_path.as_ref().expect("validated input path");
@@ -202,16 +205,25 @@ fn print_fix_summary(fixed: &orthos::FixResult) {
         .iter()
         .filter(|item| item.reason == FixSkipReason::MissingReplacement)
         .count();
+    let insufficient_confidence = fixed
+        .skipped
+        .iter()
+        .filter(|item| item.reason == FixSkipReason::InsufficientConfidence)
+        .count();
     let conflicts = fixed
         .skipped
         .iter()
         .filter(|item| item.reason == FixSkipReason::Overlap)
         .count();
-    let rejected = fixed.skipped.len().saturating_sub(missing + conflicts);
+    let rejected = fixed
+        .skipped
+        .len()
+        .saturating_sub(missing + insufficient_confidence + conflicts);
     eprintln!(
-        "Applied {} verified fixes; skipped {} diagnostics without replacements, {} overlapping edits, {} invalid/no-op/duplicate edits.",
+        "Applied {} verified fixes; skipped {} diagnostics without replacements, {} below the auto-fix confidence policy, {} overlapping edits, {} invalid/no-op/duplicate edits.",
         fixed.applied.len(),
         missing,
+        insufficient_confidence,
         conflicts,
         rejected
     );

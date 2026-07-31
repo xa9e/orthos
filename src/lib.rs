@@ -33,7 +33,10 @@ pub use engine::{
     RuleFilter, RuleTiming, SkippedRule, SkippedRuleReason, StatusFilter, SuppressionOptions,
     check_text,
 };
-pub use fix::{AppliedFix, FixResult, FixSkipReason, SkippedFix, apply_issue_replacements};
+pub use fix::{
+    AppliedFix, FixResult, FixSkipReason, SkippedFix, apply_issue_replacements,
+    apply_verified_issue_replacements,
+};
 pub use issue::{Issue, Position, Span};
 pub use morph::{
     AdjectiveForm, AgreementCheck, AgreementConflict, AgreementFeatureKind, AgreementRelationKind,
