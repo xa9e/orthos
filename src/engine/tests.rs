@@ -14,6 +14,50 @@ mod tests {
         Checker::new(corpus)
     }
 
+    fn proven_quantity_issue(rule_id: &str, replacement: Option<&str>) -> Issue {
+        let span = crate::issue::Span::new(0, 6);
+        Issue {
+            rule_id: rule_id.to_owned(),
+            severity: Severity::Error,
+            message: "quantity conflict".to_owned(),
+            span,
+            start: crate::issue::Position { line: 1, column: 1 },
+            end: crate::issue::Position { line: 1, column: 7 },
+            replacement: replacement.map(str::to_owned),
+            suggestion: None,
+            explanation: None,
+            source_refs: Vec::new(),
+            excerpt: "два дом".to_owned(),
+            proof: Some(
+                crate::syntax::DiagnosticProof::new(
+                    crate::syntax::DiagnosticProofKind::QuantityConflict,
+                    crate::syntax::SyntaxConfidence::Certain,
+                )
+                .with_conflict(crate::syntax::DiagnosticConflict {
+                    kind: "quantity_case_number".to_owned(),
+                    expected: vec!["genitive:singular".to_owned()],
+                    observed: vec!["nominative:singular".to_owned()],
+                    span,
+                }),
+            ),
+        }
+    }
+
+    #[test]
+    fn consolidation_prefers_unique_fix_for_same_proven_conflict() {
+        let mut issues = vec![
+            proven_quantity_issue("diagnostic-only", None),
+            proven_quantity_issue("actionable", Some("два дома")),
+        ];
+
+        let consolidated = consolidate_equivalent_issues(&mut issues);
+
+        assert_eq!(issues.len(), 1);
+        assert_eq!(issues[0].rule_id, "actionable");
+        assert_eq!(issues[0].replacement.as_deref(), Some("два дома"));
+        assert_eq!(consolidated.get("diagnostic-only"), Some(&1));
+    }
+
     #[test]
     fn default_profile_skips_heuristic_style_and_advanced_rules() {
         let issues = checker()

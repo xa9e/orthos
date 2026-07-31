@@ -11,8 +11,13 @@ fn implemented_rule_examples_are_executable_specs() {
 
     let mut failures = Vec::new();
     for rule in checker.selected_rules(&options) {
+        let mut rule_options = options.clone();
+        rule_options.rule_filter.include_rule_ids = [rule.id.clone()].into_iter().collect();
         for text in &rule.examples.invalid {
-            let issues = checker.check_with_options(text, &options).unwrap().issues;
+            let issues = checker
+                .check_with_options(text, &rule_options)
+                .unwrap()
+                .issues;
             if !issues.iter().any(|issue| issue.rule_id == rule.id) {
                 failures.push(format!(
                     "{} did not detect invalid example: {}",
@@ -21,7 +26,10 @@ fn implemented_rule_examples_are_executable_specs() {
             }
         }
         for text in &rule.examples.valid {
-            let issues = checker.check_with_options(text, &options).unwrap().issues;
+            let issues = checker
+                .check_with_options(text, &rule_options)
+                .unwrap()
+                .issues;
             if issues.iter().any(|issue| issue.rule_id == rule.id) {
                 failures.push(format!("{} fired on valid example: {}", rule.id, text));
             }

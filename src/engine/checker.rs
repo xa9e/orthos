@@ -96,6 +96,17 @@ impl Checker {
             }
         };
 
+        let consolidated_counts = consolidate_equivalent_issues(&mut issues);
+        for timing in &mut rule_timings {
+            let consolidated = consolidated_counts.get(&timing.rule_id).copied().unwrap_or(0);
+            timing.issue_count = timing.issue_count.saturating_sub(consolidated);
+        }
+        for debug in &mut rule_debug {
+            let consolidated = consolidated_counts.get(&debug.rule_id).copied().unwrap_or(0);
+            debug.consolidated_issue_count = consolidated;
+            debug.emitted_issue_count = debug.emitted_issue_count.saturating_sub(consolidated);
+        }
+
         issues.sort_by_key(|issue| (issue.span.start, issue.span.end, issue.rule_id.clone()));
         rule_timings.sort_by(|left, right| left.rule_id.cmp(&right.rule_id));
         rule_debug.sort_by(|left, right| left.rule_id.cmp(&right.rule_id));
@@ -189,6 +200,7 @@ impl Checker {
                 detector_kind: rule.detector.kind().to_owned(),
                 raw_issue_count,
                 suppressed_issue_count,
+                consolidated_issue_count: 0,
                 emitted_issue_count,
             },
         })

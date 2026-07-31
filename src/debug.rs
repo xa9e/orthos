@@ -187,10 +187,16 @@ pub struct RuleExecutionDebug {
     pub detector_kind: String,
     pub raw_issue_count: usize,
     pub suppressed_issue_count: usize,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub consolidated_issue_count: usize,
     pub emitted_issue_count: usize,
 }
 
 include!("debug/language_model.rs");
+
+fn is_zero(value: &usize) -> bool {
+    *value == 0
+}
 
 fn token_debug_entries(
     analysis: &AnalysisContext<'_>,

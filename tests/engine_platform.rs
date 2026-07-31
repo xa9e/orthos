@@ -1,7 +1,7 @@
 use orthos::{
-    Capability, CapabilityRegistry, CheckOptions, Checker, Corpus, DetectorRegistry, Domain,
-    ExecutionStrategy, Profile, Severity, SkippedRuleReason, StatusFilter, SuppressionOptions,
-    default_detector_registry,
+    Capability, CapabilityRegistry, CheckOptions, Checker, Corpus, DebugOptions, DetectorRegistry,
+    Domain, ExecutionStrategy, Profile, Severity, SkippedRuleReason, StatusFilter,
+    SuppressionOptions, default_detector_registry,
 };
 use pretty_assertions::assert_eq;
 use serde_json::Value;

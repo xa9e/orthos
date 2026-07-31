@@ -26,6 +26,41 @@ fn inline_and_file_suppressions_are_applied_after_detection() {
 }
 
 #[test]
+fn equivalent_seed_diagnostics_yield_one_proven_actionable_issue() {
+    let mut options = strict_options();
+    options.debug = DebugOptions::enabled();
+    let result = checker()
+        .check_with_options("Согласно приказа.", &options)
+        .expect("check succeeds");
+
+    assert_eq!(result.issues.len(), 1);
+    assert_eq!(
+        result.issues[0].rule_id,
+        "ru.grammar.preposition_government_basic"
+    );
+    assert_eq!(
+        result.issues[0].replacement.as_deref(),
+        Some("Согласно приказу")
+    );
+    assert!(result.issues[0].proof.is_some());
+
+    let debug = result.debug.expect("debug report");
+    for rule_id in [
+        "ru.grammar.expanded_preposition_government_phrase_seed",
+        "ru.grammar.preposition_case_phrase_seed",
+    ] {
+        let rule = debug
+            .engine
+            .rule_outputs
+            .iter()
+            .find(|item| item.rule_id == rule_id)
+            .expect("seed rule debug output");
+        assert_eq!(rule.consolidated_issue_count, 1);
+        assert_eq!(rule.emitted_issue_count, 0);
+    }
+}
+
+#[test]
 fn issue_order_is_deterministic_by_span_then_rule_id() {
     let result = checker()
         .check_with_options("Привет ,мир. Это это ошибка", &strict_options())
@@ -156,8 +191,9 @@ fn strict_demo_contract_keeps_representative_rule_ids_stable() {
             "ru.punctuation.no_space_before_mark",
             "ru.punctuation.comma_before_subordinator_basic",
             "ru.orthography.particle_to_libo_nibud_hyphen",
+            // Both negation rules propose the same edit for this fixture;
+            // consolidation keeps one user-facing diagnostic.
             "ru.orthography.ne_common_confusables",
-            "ru.orthography.ne_with_common_verbs",
             "ru.grammar.repeated_word",
             "ru.typography.multiple_spaces",
             "ru.punctuation.unbalanced_guillemets",

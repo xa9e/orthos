@@ -4,7 +4,7 @@ use crate::debug::{DebugOptions, DebugReport, EngineDebugSnapshot, RuleExecution
 use crate::detector::{DetectorContext, DetectorRegistry};
 use crate::issue::Issue;
 use crate::morph::{MorphAnalyzer, MorphLexicon};
-use crate::text::LineIndex;
+use crate::text::{LineIndex, lower_ru};
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -15,6 +15,7 @@ use std::time::Instant;
 // The implementation is split into domain-oriented source shards to keep files small
 // while preserving the original module API and private helper visibility.
 
+include!("engine/issue_consolidation.rs");
 include!("engine/checker.rs");
 include!("engine/builder_capabilities.rs");
 include!("engine/planning_results.rs");

@@ -134,10 +134,16 @@ fn detects_demo_morph_agreement() {
 
 #[test]
 fn detects_phrase_seed_rules() {
+    let mut options = strict_options();
+    options.rule_filter.include_rule_ids.extend([
+        "ru.style.pleonasm_phrase_seed".to_owned(),
+        "ru.grammar.preposition_case_phrase_seed".to_owned(),
+        "ru.grammar.numeral_phrase_seed".to_owned(),
+    ]);
     let issues = checker()
         .check_with_options(
             "Открылась свободная вакансия. Согласно приказа, оба стороны согласились.",
-            &strict_options(),
+            &options,
         )
         .unwrap()
         .issues;
