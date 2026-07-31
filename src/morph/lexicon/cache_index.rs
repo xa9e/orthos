@@ -53,13 +53,24 @@ fn read_compact_cache_indexed(
 
     let mut entries: HashMap<String, Vec<MorphAnalysis>> =
         HashMap::with_capacity(matches.entry_offsets.len());
-    for offset in matches.entry_offsets {
-        file.seek(SeekFrom::Start(offset)).map_err(|e| cache_err(path, e))?;
-        let raw_key = read_str(&mut file, path)?;
-        let key = morph_lookup_key(&raw_key);
-        let analysis_count = read_u32(&mut file, path)? as usize;
-        let analyses = read_analysis_records(&mut file, analysis_count, path)?;
-        entries.entry(key).or_default().extend(analyses);
+    let initial_offsets = matches.entry_offsets.into_iter().collect::<BTreeSet<_>>();
+    read_cache_entries_at_offsets(&mut file, path, &initial_offsets, &mut entries)?;
+
+    let wanted_lemmas = entries
+        .values()
+        .flatten()
+        .filter(|analysis| analysis_supports_inflection_lookup(analysis))
+        .map(|analysis| morph_lookup_key(&analysis.lemma))
+        .collect::<BTreeSet<_>>();
+    if !wanted_lemmas.is_empty() {
+        let Some(lemma_offsets) = read_cache_lemma_index_matches(path, &wanted_lemmas)? else {
+            return Ok(None);
+        };
+        let additional_offsets = lemma_offsets
+            .into_iter()
+            .filter(|offset| !initial_offsets.contains(offset))
+            .collect::<BTreeSet<_>>();
+        read_cache_entries_at_offsets(&mut file, path, &additional_offsets, &mut entries)?;
     }
 
     file.seek(SeekFrom::Start(matches.metadata_offset))
@@ -75,6 +86,36 @@ fn read_compact_cache_indexed(
         metadata,
         capabilities,
     }))
+}
+
+fn read_cache_entries_at_offsets(
+    file: &mut (impl Read + Seek),
+    path: &Path,
+    offsets: &BTreeSet<u64>,
+    entries: &mut HashMap<String, Vec<MorphAnalysis>>,
+) -> anyhow::Result<()> {
+    for offset in offsets {
+        file.seek(SeekFrom::Start(*offset))
+            .map_err(|e| cache_err(path, e))?;
+        let raw_key = read_str(file, path)?;
+        let key = morph_lookup_key(&raw_key);
+        let analysis_count = read_u32(file, path)? as usize;
+        let analyses = read_analysis_records(file, analysis_count, path)?;
+        entries.entry(key).or_default().extend(analyses);
+    }
+    Ok(())
+}
+
+fn analysis_supports_inflection_lookup(analysis: &MorphAnalysis) -> bool {
+    matches!(
+        analysis.pos,
+        PartOfSpeech::Noun
+            | PartOfSpeech::Adjective
+            | PartOfSpeech::Verb
+            | PartOfSpeech::Participle
+            | PartOfSpeech::Pronoun
+            | PartOfSpeech::Numeral
+    )
 }
 
 fn ensure_compact_cache_index(path: &Path) -> anyhow::Result<()> {

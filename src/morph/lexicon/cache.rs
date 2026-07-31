@@ -5,6 +5,7 @@ const CACHE_MAGIC: &[u8; 4] = b"RLM2";
 const LEGACY_CACHE_MAGIC: &[u8; 4] = b"RLM1";
 const CACHE_INDEX_MAGIC: &[u8; 4] = b"RLI3";
 const LEGACY_CACHE_INDEX_MAGIC: &[u8; 4] = b"RLI2";
+const CACHE_LEMMA_INDEX_MAGIC: &[u8; 4] = b"RLL1";
 const CACHE_IO_BUFFER_BYTES: usize = 8 * 1024 * 1024;
 
 impl MorphLexicon {
@@ -38,7 +39,7 @@ impl MorphLexicon {
         if let Ok(Some(indexed)) = read_compact_cache_indexed(path, &normalized_forms) {
             return Ok(indexed);
         }
-        if ensure_compact_cache_index(path).is_ok()
+        if ensure_compact_cache_indexes(path).is_ok()
             && let Ok(Some(indexed)) = read_compact_cache_indexed(path, &normalized_forms)
         {
             return Ok(indexed);

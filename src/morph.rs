@@ -32,6 +32,7 @@ include!("morph/negation/verb_spacing.rs");
 include!("morph/lexicon/in_memory.rs");
 include!("morph/lexicon/cache.rs");
 include!("morph/lexicon/cache_index.rs");
+include!("morph/lexicon/cache_lemma_index.rs");
 include!("morph/importers/importer_traits.rs");
 include!("morph/importers/project_and_xml.rs");
 include!("morph/importers/delimited_and_helpers.rs");
