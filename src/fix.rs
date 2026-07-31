@@ -165,9 +165,27 @@ pub fn retain_postcondition_safe_fixes(
     }
 
     let baseline_counts = issue_counts_by_rule(baseline_issues);
-    let mut accepted = Vec::with_capacity(initial.applied.len());
-    let mut skipped = initial.skipped;
+    let all_trial_issues = check(&initial.text)?;
+    if fix_postconditions_hold(&baseline_counts, &all_trial_issues, &initial.applied) {
+        return Ok(initial);
+    }
 
+    let mut skipped = initial.skipped;
+    if initial.applied.len() == 1 {
+        let candidate = initial.applied.into_iter().next().expect("one planned fix");
+        skipped.push(SkippedFix {
+            rule_id: candidate.rule_id,
+            span: candidate.span,
+            reason: FixSkipReason::PostconditionFailed,
+        });
+        return Ok(FixResult {
+            text: text.to_owned(),
+            applied: Vec::new(),
+            skipped,
+        });
+    }
+
+    let mut accepted = Vec::with_capacity(initial.applied.len());
     for candidate in initial.applied {
         let mut trial = accepted.clone();
         trial.push(candidate.clone());
@@ -481,6 +499,30 @@ false_positive_risk: {risk}
 
         assert_eq!(result.text, "y");
         assert_eq!(result.applied.len(), 1);
+    }
+
+    #[test]
+    fn postcondition_validation_batches_safe_fixes_into_one_checker_run() {
+        use std::cell::Cell;
+
+        let text = "x z";
+        let baseline = vec![
+            issue("first", Span::new(0, 1), Some("y")),
+            issue("second", Span::new(2, 3), Some("q")),
+        ];
+        let initial = apply_issue_replacements(text, &baseline);
+        let calls = Cell::new(0usize);
+
+        let result = retain_postcondition_safe_fixes(text, &baseline, initial, |candidate| {
+            calls.set(calls.get() + 1);
+            assert_eq!(candidate, "y q");
+            Ok(Vec::new())
+        })
+        .expect("postcondition check succeeds");
+
+        assert_eq!(result.text, "y q");
+        assert_eq!(result.applied.len(), 2);
+        assert_eq!(calls.get(), 1);
     }
 
     #[test]
