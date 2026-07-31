@@ -90,14 +90,14 @@ rules:
   title: Запятая между однородными членами без одиночного соединительного союза
   domain: punctuation
   level: school
-  status: implemented
+  status: research
   severity: warning
   source_refs:
   - gramota_lopatin_full
   - gramota_punctuation
   detector:
-    kind: coordination_comma_basic
-    message: Возможно, между однородными определениями нужна запятая.
+    kind: manual
+    note: Без семантической классификации определений нельзя надёжно отличить однородный ряд от сочетаний вроде «новый важный приказ».
   examples:
     valid:
     - быстрый, точный анализатор
@@ -108,6 +108,7 @@ rules:
   requires:
   - tokenization
   - syntax
+  - semantics
   confidence: low
   false_positive_risk: high
   tags:
