@@ -149,6 +149,38 @@ cargo run -- check examples/bad.txt --rules rules \
 
 For small files, parallel mode can be slower. It exists as a deterministic platform seam, not as magic speed powder.
 
+## Clean OpenCorpora precision audit
+
+Convert an official annotated OpenCorpora export into the normalized clean
+JSONL schema without loading the XML tree into memory:
+
+```bash
+python scripts/import/opencorpora_annotated.py \
+  --input annot.opcorpora.xml.bz2 \
+  --output data/eval/opencorpora-clean.jsonl
+```
+
+The importer accepts plain XML, bzip2, and zip exports, deduplicates sentence
+surfaces, and records the original sentence id. Every record has identical
+`input` and `correction`, so any benchmark diagnostic is a false-positive
+candidate for manual review:
+
+```bash
+cargo build --release
+python scripts/eval/benchmark_jsonl.py \
+  --input data/eval/opencorpora-clean.jsonl \
+  --rules rules \
+  --profile strict \
+  --morph-lexicon data/lexicon/opencorpora.bincache \
+  --checker-bin target/release/orthos \
+  --mode batch \
+  --output data/eval/opencorpora-clean-report.json
+```
+
+Use `--limit` for quick iterations. Batch mode is fast for exploratory rule
+ranking; per-record mode is the final gate for sentence-local precision because
+it prevents document-level rules from observing neighboring corpus sentences.
+
 ## Cross-rule example audit
 
 Run every selected rule against each valid embedded example to catch interactions

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<annotation>
+  <text id="1">
+    <paragraphs>
+      <paragraph id="1">
+        <sentence id="10">
+          <source>Врач пришла.</source>
+          <tokens><token id="1" text="Врач"/><token id="2" text="пришла"/><token id="3" text="."/></tokens>
+        </sentence>
+        <sentence id="11">
+          <source>Он спросил: «что делать дальше?»</source>
+          <tokens><token id="4" text="Он"/></tokens>
+        </sentence>
+        <sentence id="12"><source>Одно.</source></sentence>
+        <sentence id="13"><source>Врач пришла.</source></sentence>
+      </paragraph>
+    </paragraphs>
+  </text>
+</annotation>

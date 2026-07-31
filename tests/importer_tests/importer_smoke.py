@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import bz2
 import json
 import subprocess
+import zipfile
 import tempfile
 import textwrap
 import unittest
@@ -16,6 +18,34 @@ from tests.importer_tests.support import (
 )
 
 class ImporterSmokeTests(unittest.TestCase):
+    def test_opencorpora_clean_importer_streams_plain_bz2_and_zip_exports(self) -> None:
+        fixture = ROOT / "testdata/fixtures/import/opencorpora-annotated.xml"
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            bz2_path = tmp / "annot.opcorpora.xml.bz2"
+            bz2_path.write_bytes(bz2.compress(fixture.read_bytes()))
+            zip_path = tmp / "annot.opcorpora.xml.zip"
+            with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+                archive.write(fixture, "nested/annot.opcorpora.xml")
+
+            for source in [fixture, bz2_path, zip_path]:
+                output = tmp / f"{source.suffix.removeprefix('.')}clean.jsonl"
+                run_cmd(
+                    PYTHON,
+                    "scripts/import/opencorpora_annotated.py",
+                    "--input",
+                    str(source),
+                    "--output",
+                    str(output),
+                )
+                records = read_jsonl(output)
+                self.assertEqual(len(records), 2, source)
+                self.assertEqual(records[0]["input"], "Врач пришла.")
+                self.assertEqual(records[0]["correction"], records[0]["input"])
+                self.assertEqual(records[0]["labels"], ["clean", "opencorpora"])
+                self.assertTrue(records[0]["metadata"]["clean_corpus"])
+                self.assertEqual(records[1]["input"], "Он спросил: «что делать дальше?»")
+
     def test_rlc_importer_uses_common_schema_and_groups_rlc_test(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             output = Path(tmpdir) / "rlc.jsonl"
