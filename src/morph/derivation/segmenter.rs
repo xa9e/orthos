@@ -108,7 +108,7 @@ impl RussianDerivationModel {
 
     fn candidate_endings(&self, word: &str) -> Vec<&'static MorphemeEntry> {
         let mut endings: Vec<_> = self.inventory.endings.iter().filter(|ending| word.ends_with(ending.form)).collect();
-        endings.sort_by(|left, right| right.form.len().cmp(&left.form.len()));
+        endings.sort_by_key(|ending| std::cmp::Reverse(ending.form.len()));
         endings.push(&ZERO_ENDING);
         endings
     }

@@ -214,7 +214,7 @@ fn upgrade_legacy_cache_index(
             let _legacy_hash = read_u64(&mut file, index_path)?;
             let cache_offset = read_u64(&mut file, index_path)?;
             let raw_key = read_str(&mut file, index_path)?;
-            if seen % sample_stride == 0 && samples.len() < 64 {
+            if seen.is_multiple_of(sample_stride) && samples.len() < 64 {
                 samples.push((cache_offset, raw_key.clone()));
             }
             let key = morph_lookup_key(&raw_key);
