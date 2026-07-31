@@ -107,9 +107,11 @@ cargo run -- fix input.txt --rules rules --profile strict --in-place
 ```
 
 `fix` is deliberately conservative: it applies only diagnostics with an exact
-`replacement`, validates UTF-8 byte boundaries, rejects every edit in an
-overlapping component, and performs one checker pass. It does not invent a fix
-when the model cannot prove one.
+`replacement` that also pass the auto-fix policy. A fix needs either an
+actionable strong/certain machine proof with no blockers, or a rule explicitly
+marked high-confidence and low false-positive risk. The command validates UTF-8
+byte boundaries, rejects every edit in an overlapping component, and performs
+one checker pass. It does not invent a fix when the model cannot prove one.
 
 Inspect the debug layer:
 

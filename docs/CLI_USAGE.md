@@ -165,12 +165,15 @@ cargo run -- fix input.txt --rules rules --profile strict --output corrected.txt
 cargo run -- fix input.txt --rules rules --profile strict --in-place
 ```
 
-The command is intentionally single-pass. It validates every UTF-8 byte span,
-removes identical duplicate edits, and rejects an entire connected component
-when replacements overlap. Diagnostics without an exact `replacement` remain
-unapplied. A summary of applied and skipped edits is written to stderr, leaving
-stdout usable as corrected text. `--in-place` requires a file path; it cannot be
-used with stdin.
+The command is intentionally single-pass. A replacement is eligible only when
+its diagnostic has a strong/certain actionable proof with no blockers, or the
+rule metadata declares `confidence: high` together with
+`false_positive_risk: low`. It validates every UTF-8 byte span, removes
+identical duplicate edits, and rejects an entire connected component when
+replacements overlap. Diagnostics without an exact `replacement`, or below the
+auto-fix confidence policy, remain unapplied. A summary of applied and skipped
+edits is written to stderr, leaving stdout usable as corrected text.
+`--in-place` requires a file path; it cannot be used with stdin.
 
 This contract favors precision over edit count: a diagnostic may still be
 useful without being safe enough for automatic application.
