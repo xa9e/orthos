@@ -227,6 +227,17 @@ fn feature_normalization_accepts_opencorpora_aliases() {
 }
 
 #[test]
+fn opencorpora_primary_case_variants_keep_core_case_semantics() {
+    assert_eq!(MorphFeatures::parse("gen1").case, Some(Case::Genitive));
+    assert_eq!(
+        MorphFeatures::parse("loc1").case,
+        Some(Case::Prepositional)
+    );
+    assert_eq!(MorphFeatures::parse("gen2").case, Some(Case::Partitive));
+    assert_eq!(MorphFeatures::parse("loc2").case, Some(Case::Locative));
+}
+
+#[test]
 fn project_tsv_importer_parses_fixture_metadata_ids_and_stress() {
     let importer = ProjectTsvDictionaryImporter::curated("fixture.project", "Tiny project fixture");
     let lexicon = importer

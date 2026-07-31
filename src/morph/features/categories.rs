@@ -16,11 +16,11 @@ impl Case {
     pub fn parse(raw: &str) -> Option<Self> {
         Some(match normalize_tag(raw).as_str() {
             "nom" | "nomn" | "nominative" | "имен" => Self::Nominative,
-            "gen" | "gent" | "genitive" | "род" => Self::Genitive,
+            "gen" | "gen1" | "gent" | "genitive" | "род" => Self::Genitive,
             "dat" | "datv" | "dative" | "дат" => Self::Dative,
             "acc" | "accs" | "accusative" | "вин" => Self::Accusative,
             "ins" | "ablt" | "inst" | "instrumental" | "твор" => Self::Instrumental,
-            "prep" | "loct" | "prepositional" | "предл" => Self::Prepositional,
+            "loc1" | "prep" | "loct" | "prepositional" | "предл" => Self::Prepositional,
             "loc" | "loc2" | "locative" | "местн" => Self::Locative,
             "part" | "gen2" | "partitive" | "парт" => Self::Partitive,
             "voct" | "voc" | "vocative" | "зв" => Self::Vocative,
