@@ -29,6 +29,13 @@ pub struct PrepositionGovernmentRegistry {
     fixed_complements: BTreeSet<(String, String)>,
 }
 
+pub fn is_known_russian_preposition(surface: &str) -> bool {
+    static PREPOSITIONS: std::sync::OnceLock<BTreeSet<String>> = std::sync::OnceLock::new();
+    PREPOSITIONS
+        .get_or_init(|| PrepositionGovernmentRegistry::russian_seed().prepositions())
+        .contains(&lower_ru(surface))
+}
+
 impl PrepositionGovernmentRegistry {
     pub fn insert(&mut self, government: PrepositionGovernment) {
         self.entries

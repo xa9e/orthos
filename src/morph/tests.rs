@@ -145,6 +145,13 @@ mod tests {
     }
 
     #[test]
+    fn known_preposition_lookup_reuses_russian_seed_inventory() {
+        assert!(is_known_russian_preposition("В"));
+        assert!(is_known_russian_preposition("согласно"));
+        assert!(!is_known_russian_preposition("дом"));
+    }
+
+    #[test]
     fn secondary_cases_inherit_primary_preposition_government() {
         let registry = PrepositionGovernmentRegistry::russian_seed();
         let lexicon = MorphLexicon::parse_tsv(

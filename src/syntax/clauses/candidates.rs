@@ -103,7 +103,7 @@ fn find_predicate<'a>(
         .filter(|idx| tokens.get(*idx).is_some_and(|token| token.kind == TokenKind::Word))
         .find_map(|idx| {
             let analyses = ambiguity.analyses_for_token(idx);
-            analyses.iter().any(is_predicate_analysis).then(|| ClauseTerm {
+            analyses_prove_predicate(analyses).then(|| ClauseTerm {
                 token_index: idx,
                 token: tokens[idx].clone(),
                 role: ClauseTermRole::Predicate,
@@ -128,7 +128,14 @@ fn find_subject_before_predicate<'a>(
                 return None;
             }
             let analyses = ambiguity.analyses_for_token(idx);
-            analyses.iter().any(is_subject_analysis).then(|| ClauseTerm {
+            (analyses_prove_subject(analyses)
+                && clause_subject_context_is_safe(
+                    tokens,
+                    ambiguity,
+                    idx,
+                    predicate_index,
+                ))
+                .then(|| ClauseTerm {
                 token_index: idx,
                 token: token.clone(),
                 role: ClauseTermRole::SubjectCandidate,
@@ -142,6 +149,83 @@ fn island_token_indices(island: &SyntacticIsland) -> Vec<usize> {
         (Some(start), Some(end)) if start <= end => (start..=end).collect(),
         _ => Vec::new(),
     }
+}
+
+fn analyses_prove_predicate(analyses: &[crate::morph::MorphAnalysis]) -> bool {
+    !analyses.is_empty()
+        && analyses.iter().any(is_predicate_analysis)
+        && analyses.iter().all(is_predicate_analysis)
+        && analyses.iter().all(|analysis| {
+            analysis.features.mood != Some(crate::morph::Mood::Imperative)
+        })
+}
+
+fn analyses_prove_subject(analyses: &[crate::morph::MorphAnalysis]) -> bool {
+    !analyses.is_empty()
+        && analyses.iter().any(is_subject_analysis)
+        && analyses.iter().all(is_subject_analysis)
+}
+
+fn clause_subject_context_is_safe(
+    tokens: &[Token<'_>],
+    ambiguity: &AmbiguityModel<'_>,
+    subject_index: usize,
+    predicate_index: usize,
+) -> bool {
+    if tokens[subject_index + 1..predicate_index]
+        .iter()
+        .enumerate()
+        .any(|(offset, token)| {
+            let token_index = subject_index + 1 + offset;
+            (token.kind == TokenKind::Word
+                && (is_coordination_conjunction(token.text)
+                    || ambiguity.analyses_for_token(token_index).iter().any(|analysis| {
+                        analysis
+                            .features
+                            .grammemes
+                            .contains(&crate::morph::Grammeme::ProperName)
+                    })))
+                || (token.kind == TokenKind::Punctuation
+                    && token.text.chars().any(|ch| matches!(ch, ',' | ':' | ';' | '—')))
+        })
+    {
+        return false;
+    }
+
+    if let Some(previous_index) = previous_non_space_token(tokens, subject_index) {
+        let previous = &tokens[previous_index];
+        if previous.kind == TokenKind::Word
+            && (is_coordination_conjunction(previous.text)
+                || crate::morph::is_known_russian_preposition(previous.text))
+        {
+            return false;
+        }
+    }
+
+    let subject_is_proper = ambiguity
+        .analyses_for_token(subject_index)
+        .iter()
+        .any(|analysis| {
+            analysis
+                .features
+                .grammemes
+                .contains(&crate::morph::Grammeme::ProperName)
+        });
+    if !subject_is_proper {
+        return true;
+    }
+    previous_word_token(tokens, subject_index).is_none_or(|previous_word_index| {
+        !only_whitespace_between(tokens, previous_word_index, subject_index)
+            || !ambiguity
+                .analyses_for_token(previous_word_index)
+                .iter()
+                .any(|analysis| {
+                    analysis
+                        .features
+                        .grammemes
+                        .contains(&crate::morph::Grammeme::ProperName)
+                })
+    })
 }
 
 fn is_predicate_analysis(analysis: &crate::morph::MorphAnalysis) -> bool {

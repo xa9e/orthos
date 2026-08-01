@@ -365,6 +365,82 @@ mod tests {
     }
 
     #[test]
+    fn adjacent_subject_relation_requires_safe_uncoordinated_context() {
+        let lexicon = crate::morph::MorphLexicon::parse_tsv(
+            "мальчик\tмальчик\tNOUN\tgender=masc|number=sing|case=nom|animacy=anim\n\
+             пришли\tприйти\tVERB\tnumber=plur|tense=past|mood=ind\n\
+             украина\tУкраина\tNOUN\tgender=fem|number=sing|case=nom|animacy=inan|Geox\n\
+             турция\tТурция\tNOUN\tgender=fem|number=sing|case=nom|animacy=inan|Geox\n\
+             помогают\tпомогать\tVERB\tnumber=plur|tense=pres|mood=ind\n\
+             михаил\tМихаил\tNOUN\tgender=masc|number=sing|case=nom|animacy=anim|Name\n\
+             тюрин\tТюрин\tNOUN\tgender=masc|number=sing|case=nom|animacy=anim|Surn\n\
+             отправятся\tотправиться\tVERB\tnumber=plur|tense=fut|mood=ind\n\
+             в\tв\tPREP\t\n\
+             президенты\tпрезидент\tNOUN\tgender=masc|number=plur|case=nom|animacy=anim\n\
+             пройдёт\tпройти\tVERB\tgender=masc|number=sing|tense=fut|mood=ind\n",
+        );
+
+        let true_error = MorphosyntaxDocument::new("мальчик пришли", &lexicon);
+        assert!(
+            true_error
+                .relations_by_kind(MorphosyntacticRelationKind::SubjectPredicateAgreement)
+                .any(MorphosyntacticRelation::is_confident_rejection)
+        );
+
+        for text in [
+            "Украина и Турция помогают",
+            "Михаил Тюрин отправятся",
+            "в президенты пройдёт",
+        ] {
+            let document = MorphosyntaxDocument::new(text, &lexicon);
+            assert!(
+                document
+                    .relations_by_kind(MorphosyntacticRelationKind::SubjectPredicateAgreement)
+                    .next()
+                    .is_none(),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn clause_candidates_require_unambiguous_nonimperative_predicates() {
+        let lexicon = crate::morph::MorphLexicon::parse_tsv(
+            "мы\tмы\tNPRO\tnumber=plur|case=nom\n\
+             будет\tбыть\tVERB\tnumber=sing|person=3|tense=fut|mood=ind\n\
+             господь\tгосподь\tNOUN\tgender=masc|number=sing|case=nom|animacy=anim\n\
+             ною\tныть\tVERB\tnumber=sing|person=1|tense=pres|mood=ind\n\
+             ною\tной\tNOUN\tgender=masc|number=sing|case=dat|animacy=anim|Name\n\
+             дурни\tдурень\tNOUN\tgender=masc|number=plur|case=nom|animacy=anim\n\
+             прости\tпростить\tVERB\tnumber=sing|person=2|mood=impr\n\
+             михаил\tМихаил\tNOUN\tgender=masc|number=sing|case=nom|animacy=anim|Name\n\
+             тюрин\tТюрин\tNOUN\tgender=masc|number=sing|case=nom|animacy=anim|Surn\n\
+             отправятся\tотправиться\tVERB\tnumber=plur|tense=fut|mood=ind\n",
+        );
+
+        let true_error = LinguisticFactStore::new("Мы будет", &lexicon);
+        assert!(true_error.agreement_graph().conflicts_by_kind(
+            AgreementGraphEdgeKind::SubjectPredicate
+        ).next().is_some());
+
+        for text in [
+            "сказал Господь Ною",
+            "дурни прости",
+            "Михаил Тюрин отправятся",
+        ] {
+            let facts = LinguisticFactStore::new(text, &lexicon);
+            assert!(
+                facts
+                    .agreement_graph()
+                    .conflicts_by_kind(AgreementGraphEdgeKind::SubjectPredicate)
+                    .next()
+                    .is_none(),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
     fn accusative_ambiguous_object_is_not_promoted_to_adjacent_subject() {
         let lexicon = crate::morph::MorphLexicon::parse_tsv(
             "протокол\tпротокол\tNOUN\tgender=masc|number=sing|case=nom\n\

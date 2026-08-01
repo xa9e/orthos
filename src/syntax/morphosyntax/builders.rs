@@ -53,11 +53,22 @@ fn subject_predicate_relations<'a>(
             let left_index = token_index_by_span(tokens, candidate.left.span)?;
             let right_index = token_index_by_span(tokens, candidate.right.span)?;
             let subject_readings = analyses_for_token(left_index);
-            if !readings_prove_nominative_subject(&subject_readings) {
+            if !readings_prove_nominative_subject(&subject_readings)
+                || !adjacent_subject_context_is_safe(
+                    tokens,
+                    left_index,
+                    &subject_readings,
+                    analyses_for_token,
+                )
+            {
+                return None;
+            }
+            let predicate_readings = analyses_for_token(right_index);
+            if !readings_prove_predicate_role(&predicate_readings) {
                 return None;
             }
             let left_analyses = project_subject_analyses(&candidate.left, subject_readings);
-            let right_analyses = project_predicate_analyses(analyses_for_token(right_index));
+            let right_analyses = project_predicate_analyses(predicate_readings);
             if left_analyses.is_empty() || right_analyses.is_empty() {
                 return None;
             }
@@ -350,6 +361,43 @@ fn project_quantified_noun_analyses(
     )
 }
 
+fn adjacent_subject_context_is_safe(
+    tokens: &[Token<'_>],
+    subject_index: usize,
+    subject_readings: &[crate::morph::MorphAnalysis],
+    analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
+) -> bool {
+    let Some(previous_index) = previous_non_space_token(tokens, subject_index) else {
+        return true;
+    };
+    let previous = &tokens[previous_index];
+    if previous.kind == TokenKind::Word
+        && (is_coordination_conjunction(previous.text)
+            || crate::morph::is_known_russian_preposition(previous.text))
+    {
+        return false;
+    }
+
+    let subject_is_proper = subject_readings.iter().any(|analysis| {
+        analysis
+            .features
+            .grammemes
+            .contains(&crate::morph::Grammeme::ProperName)
+    });
+    if !subject_is_proper {
+        return true;
+    }
+    previous_word_token(tokens, subject_index).is_none_or(|previous_word_index| {
+        !only_whitespace_between(tokens, previous_word_index, subject_index)
+            || !analyses_for_token(previous_word_index).iter().any(|analysis| {
+                analysis
+                    .features
+                    .grammemes
+                    .contains(&crate::morph::Grammeme::ProperName)
+            })
+    })
+}
+
 fn readings_prove_nominative_subject(analyses: &[crate::morph::MorphAnalysis]) -> bool {
     let subject_readings = analyses
         .iter()
@@ -376,6 +424,14 @@ fn project_subject_analyses(
         token,
         analyses.into_iter().filter(is_subject_analysis).collect(),
     )
+}
+
+fn readings_prove_predicate_role(analyses: &[crate::morph::MorphAnalysis]) -> bool {
+    !analyses.is_empty()
+        && analyses.iter().all(|analysis| {
+            is_predicate_analysis(analysis)
+                && analysis.features.mood != Some(crate::morph::Mood::Imperative)
+        })
 }
 
 fn project_predicate_analyses(
