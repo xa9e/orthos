@@ -262,10 +262,61 @@ fn debug_cmd(
 }
 
 fn compile_lexicon_cmd(input: PathBuf, output: PathBuf) -> Result<()> {
-    eprintln!("Loading TSV lexicon from {}...", input.display());
-    let lexicon = MorphLexicon::load_tsv(&input)?;
-    eprintln!("Loaded {} entries, writing cache to {}...", lexicon.len(), output.display());
+    if input == output {
+        anyhow::bail!("input and output cache paths must differ");
+    }
+    let binary_input = input.extension().is_some_and(|extension| extension == "bincache");
+    eprintln!(
+        "Loading {} lexicon from {}...",
+        if binary_input { "binary" } else { "TSV" },
+        input.display()
+    );
+    let lexicon = if binary_input {
+        MorphLexicon::load_cache(&input)?
+    } else {
+        MorphLexicon::load_tsv(&input)?
+    };
+    eprintln!(
+        "Loaded {} entries, writing current-format cache to {}...",
+        lexicon.len(),
+        output.display()
+    );
     lexicon.save_cache(&output)?;
     eprintln!("Done.");
     Ok(())
+}
+
+#[cfg(test)]
+mod compile_lexicon_tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn temp_path(name: &str) -> PathBuf {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("clock after epoch")
+            .as_nanos();
+        std::env::temp_dir().join(format!("orthos-{name}-{}-{nanos}.bincache", std::process::id()))
+    }
+
+    #[test]
+    fn compile_lexicon_upgrades_binary_cache_to_current_format() {
+        let input = temp_path("compile-input");
+        let output = temp_path("compile-output");
+        let lexicon = MorphLexicon::parse_tsv(
+            "колёса\tколесо\tNOUN\tgender=neut|number=plur|case=nom\n\
+             колеса\tколесо\tNOUN\tgender=neut|number=sing|case=gen\n",
+        );
+        lexicon.save_cache(&input).unwrap();
+
+        compile_lexicon_cmd(input.clone(), output.clone()).unwrap();
+
+        assert_eq!(&fs::read(&output).unwrap()[..4], b"RLM2");
+        let upgraded = MorphLexicon::load_cache(&output).unwrap();
+        assert_eq!(upgraded.analyze("Колеса").len(), 2);
+        assert!(compile_lexicon_cmd(output.clone(), output.clone()).is_err());
+
+        let _ = fs::remove_file(input);
+        let _ = fs::remove_file(output);
+    }
 }

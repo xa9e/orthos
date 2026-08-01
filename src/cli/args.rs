@@ -117,9 +117,9 @@ enum Command {
         #[command(flatten)]
         selection: RuleSelectionArgs,
     },
-    /// Compile a TSV lexicon into a fast binary cache.
+    /// Compile a TSV lexicon or upgrade an existing binary cache.
     CompileLexicon {
-        /// Input TSV lexicon path.
+        /// Input TSV lexicon or .bincache path.
         #[arg(long)]
         input: PathBuf,
         /// Output binary cache path.

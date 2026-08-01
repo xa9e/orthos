@@ -244,6 +244,37 @@ mod tests {
     }
 
     #[test]
+    fn current_cache_serialization_is_deterministic() {
+        let first = MorphLexicon::parse_tsv(
+            "ёж\tёж\tNOUN\tcase=nom\n\
+             арбуз\tарбуз\tNOUN\tcase=nom\n",
+        );
+        let second = MorphLexicon::parse_tsv(
+            "арбуз\tарбуз\tNOUN\tcase=nom\n\
+             ёж\tёж\tNOUN\tcase=nom\n",
+        );
+        let mut first_bytes = Vec::new();
+        let mut second_bytes = Vec::new();
+        write_compact_cache(
+            &first.entries,
+            &first.metadata,
+            &mut first_bytes,
+            Path::new("first.bincache"),
+        )
+        .unwrap();
+        write_compact_cache(
+            &second.entries,
+            &second.metadata,
+            &mut second_bytes,
+            Path::new("second.bincache"),
+        )
+        .unwrap();
+
+        assert_eq!(first_bytes, second_bytes);
+        assert_eq!(&first_bytes[..4], b"RLM2");
+    }
+
+    #[test]
     fn legacy_rlm1_cache_is_folded_on_full_and_indexed_load() {
         let plural = MorphAnalysis::new(
             "колёса",

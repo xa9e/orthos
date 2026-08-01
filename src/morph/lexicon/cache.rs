@@ -61,7 +61,10 @@ fn write_compact_cache<W: Write>(
 ) -> anyhow::Result<()> {
     w.write_all(CACHE_MAGIC).map_err(|e| cache_err(path_for_err, e))?;
     write_u32(w, entries.len() as u32, path_for_err)?;
-    for (key, analyses) in entries {
+    let mut keys = entries.keys().collect::<Vec<_>>();
+    keys.sort_unstable();
+    for key in keys {
+        let analyses = &entries[key];
         write_str(w, key, path_for_err)?;
         write_u32(w, analyses.len() as u32, path_for_err)?;
         for a in analyses {
