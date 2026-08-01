@@ -24,6 +24,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--release-tag", default="morph-cache-v2")
     parser.add_argument("--compression-level", type=int, default=19)
+    parser.add_argument("--build-info", type=Path, help="JSON emitted by build_opencorpora_cache.py")
     return parser.parse_args()
 
 
@@ -100,6 +101,8 @@ def main() -> int:
         "license": "OpenCorpora CC BY-SA 3.0",
         "assets": assets,
     }
+    if args.build_info:
+        manifest["build"] = json.loads(args.build_info.read_text(encoding="utf-8"))
     manifest_path = args.output_dir / "opencorpora-morph-cache-v2.manifest.json"
     manifest_path.write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
@@ -112,8 +115,11 @@ def main() -> int:
     notes = f"""# OpenCorpora morphology cache v2
 
 Current native orthos morphology format: `RLM2` cache, `RLI3` form index,
-and `RLL1` lemma index. The legacy `morph-cache-v1` (`RLM1`/`RLI2`) release
-is deprecated and should not be used for new installations.
+and `RLL1` lemma index. This release is built directly from OpenCorpora XML
+with linked lexemes inlined, so finite verbs, infinitives and related forms use
+one canonical lemma/paradigm. Source revision and SHA-256 are embedded in the
+manifest. The legacy `morph-cache-v1` (`RLM1`/`RLI2`) release is deprecated and
+should not be used for new installations.
 
 Install all three assets as:
 
