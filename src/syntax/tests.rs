@@ -270,7 +270,11 @@ mod tests {
              дивизионе\tдивизион\tNOUN\tgender=masc|number=sing|case=prep\n\
              согласно\tсогласно\tPREP\t\n\
              новому\tновый\tADJ\tgender=masc|number=sing|case=dat\n\
-             приказа\tприказ\tNOUN\tgender=masc|number=sing|case=gen\n",
+             приказа\tприказ\tNOUN\tgender=masc|number=sing|case=gen\n\
+             дальнейшем\tдальнейшее\tNOUN\tgender=neut|number=sing|case=prep\n\
+             дальнейшем\tдальнейший\tADJ\tgender=neut|number=sing|case=prep\n\
+             старая\tстарый\tADJ\tgender=fem|number=sing|case=nom\n\
+             крыша\tкрыша\tNOUN\tgender=fem|number=sing|case=nom\n",
         );
 
         let valid = MorphosyntaxDocument::new("в северном дивизионе", &lexicon);
@@ -280,6 +284,14 @@ mod tests {
         assert_eq!(valid_relations.len(), 1);
         assert_eq!(valid_relations[0].dependent.token.text, "дивизионе");
         assert!(!valid_relations[0].is_confident_rejection());
+
+        let fixed = MorphosyntaxDocument::new("в дальнейшем старая крыша", &lexicon);
+        let fixed_relations = fixed
+            .relations_by_kind(MorphosyntacticRelationKind::PrepositionCaseGovernment)
+            .collect::<Vec<_>>();
+        assert_eq!(fixed_relations.len(), 1);
+        assert_eq!(fixed_relations[0].dependent.token.text, "дальнейшем");
+        assert!(!fixed_relations[0].is_confident_rejection());
 
         let invalid = MorphosyntaxDocument::new("согласно новому приказа", &lexicon);
         let invalid_relations = invalid

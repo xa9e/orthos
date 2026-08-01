@@ -104,6 +104,22 @@ fn preposition_government_relations<'a>(
     candidates
         .iter()
         .filter(|candidate| {
+            let fixed = preposition_candidate_is_fixed_complement(
+                candidate,
+                analyses_for_token,
+                preposition_registry,
+            );
+            let has_fixed_for_governor = candidates.iter().any(|other| {
+                other.governor_token == candidate.governor_token
+                    && preposition_candidate_is_fixed_complement(
+                        other,
+                        analyses_for_token,
+                        preposition_registry,
+                    )
+            });
+            if has_fixed_for_governor {
+                return fixed;
+            }
             !candidates.iter().any(|other| {
                 other.governor_token == candidate.governor_token
                     && other.group.end_token > candidate.group.end_token
@@ -144,6 +160,17 @@ fn preposition_government_relations<'a>(
             ))
         })
         .collect()
+}
+
+fn preposition_candidate_is_fixed_complement(
+    candidate: &GovernedNominalGroupCandidate<'_>,
+    analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
+    registry: &crate::morph::PrepositionGovernmentRegistry,
+) -> bool {
+    registry.allows_fixed_complement(
+        candidate.governor.text,
+        &analyses_for_token(candidate.group.end_token),
+    )
 }
 
 fn numeral_government_relations<'a>(
