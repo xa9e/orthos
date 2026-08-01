@@ -26,6 +26,7 @@ impl PrepositionGovernment {
 #[derive(Debug, Clone, Default)]
 pub struct PrepositionGovernmentRegistry {
     entries: HashMap<String, Vec<PrepositionGovernment>>,
+    fixed_complements: BTreeSet<(String, String)>,
 }
 
 impl PrepositionGovernmentRegistry {
@@ -114,6 +115,10 @@ impl PrepositionGovernmentRegistry {
         registry.insert_many("возле", [Case::Genitive], "near genitive");
         registry.insert_many("из-за", [Case::Genitive], "causal/source genitive");
         registry.insert_many("из-под", [Case::Genitive], "source genitive");
+        registry.fixed_complements = parse_fixed_preposition_complements(include_str!(
+            "../../../data/grammar/preposition_fixed_complements.seed.tsv"
+        ))
+        .expect("built-in fixed preposition complement seed must be valid");
         registry
     }
 
@@ -127,6 +132,18 @@ impl PrepositionGovernmentRegistry {
         government.source_id = Some(SourceId::new("project.preposition_government_seed"));
         government.note = Some(note.to_string());
         self.insert(government);
+    }
+
+    pub fn allows_fixed_complement(
+        &self,
+        preposition: &str,
+        analyses: &[MorphAnalysis],
+    ) -> bool {
+        let preposition = lower_ru(preposition);
+        analyses.iter().any(|analysis| {
+            self.fixed_complements
+                .contains(&(preposition.clone(), lower_ru(&analysis.form)))
+        })
     }
 
     pub fn prepositions(&self) -> BTreeSet<String> {
@@ -237,4 +254,37 @@ fn normalize_tag(raw: &str) -> String {
         .trim_start_matches('@')
         .to_lowercase()
         .replace('-', "_")
+}
+fn parse_fixed_preposition_complements(
+    content: &str,
+) -> Result<BTreeSet<(String, String)>, String> {
+    let mut entries = BTreeSet::new();
+    for (line_index, raw_line) in content.lines().enumerate() {
+        let line_number = line_index + 1;
+        let line = raw_line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let columns = line.split('\t').collect::<Vec<_>>();
+        if columns.len() != 3 {
+            return Err(format!(
+                "line {line_number}: expected preposition, surface and class"
+            ));
+        }
+        let preposition = lower_ru(columns[0].trim());
+        let surface = lower_ru(columns[1].trim());
+        let class = columns[2].trim();
+        if preposition.is_empty() || surface.is_empty() || class.is_empty() {
+            return Err(format!("line {line_number}: empty field"));
+        }
+        if !entries.insert((preposition.clone(), surface.clone())) {
+            return Err(format!(
+                "line {line_number}: duplicate fixed complement {preposition} {surface}"
+            ));
+        }
+    }
+    if entries.is_empty() {
+        return Err("fixed preposition complement seed is empty".to_owned());
+    }
+    Ok(entries)
 }

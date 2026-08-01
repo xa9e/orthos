@@ -165,6 +165,41 @@ mod tests {
     }
 
     #[test]
+    fn fixed_preposition_complements_are_exact_surface_exceptions() {
+        let registry = PrepositionGovernmentRegistry::russian_seed();
+        let lexicon = MorphLexicon::parse_tsv(
+            "упаду\tупад\tNOUN\tgender=masc|number=sing|case=dat\n\
+             тернии\tтерние\tNOUN\tgender=neut|number=sing|case=prep\n\
+             рыцари\tрыцарь\tNOUN\tgender=masc|number=plur|case=nom\n\
+             рыцаря\tрыцарь\tNOUN\tgender=masc|number=sing|case=gen\n\
+             президенты\tпрезидент\tNOUN\tgender=masc|number=plur|case=nom\n",
+        );
+
+        for (preposition, form) in [
+            ("до", "упаду"),
+            ("через", "тернии"),
+            ("в", "рыцари"),
+            ("в", "президенты"),
+        ] {
+            let check =
+                preposition_government_check(&registry, preposition, &lexicon.analyze(form));
+            assert_eq!(
+                check.compatibility,
+                MorphCompatibility::Compatible,
+                "{preposition} {form}"
+            );
+        }
+        let wrong_surface =
+            preposition_government_check(&registry, "в", &lexicon.analyze("рыцаря"));
+        assert!(wrong_surface.is_confident_rejection());
+
+        assert!(parse_fixed_preposition_complements(
+            "в\tрыцари\trole\nв\tрыцари\trole\n"
+        )
+        .is_err());
+    }
+
+    #[test]
     fn clitic_model_suggests_hyphens_for_seed_groups() {
         let indefinite = RussianCliticModel::suggest_missing_hyphen(
             "Кто",

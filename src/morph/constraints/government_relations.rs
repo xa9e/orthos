@@ -60,6 +60,10 @@ pub fn preposition_government_check(
         return GovernmentCheck::unknown(GovernmentRelationKind::PrepositionNominal, "unknown governor");
     }
 
+    if registry.allows_fixed_complement(preposition, nominal_analyses) {
+        return GovernmentCheck::compatible(GovernmentRelationKind::PrepositionNominal);
+    }
+
     let nominals = nominal_analyses
         .iter()
         .filter(|analysis| can_be_governed_nominal(analysis))

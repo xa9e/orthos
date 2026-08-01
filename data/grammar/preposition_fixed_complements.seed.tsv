@@ -1,0 +1,6 @@
+# preposition\tsurface\tclass
+# Exact surface exceptions only; do not generalize by lemma or case.
+до	упаду	lexicalized_limit
+через	тернии	lexicalized_path
+в	рыцари	role_transition
+в	президенты	role_transition
