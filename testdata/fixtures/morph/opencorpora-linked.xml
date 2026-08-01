@@ -1,0 +1,29 @@
+<dictionary revision="linked-fixture">
+  <lemmata>
+    <lemma id="10">
+      <l t="говорю"><g v="VERB"/><g v="impf"/><g v="tran"/></l>
+      <f t="говорю"><g v="sing"/><g v="1per"/><g v="pres"/><g v="indc"/></f>
+      <f t="говорит"><g v="sing"/><g v="3per"/><g v="pres"/><g v="indc"/></f>
+    </lemma>
+    <lemma id="11">
+      <l t="говорить"><g v="INFN"/><g v="impf"/><g v="tran"/></l>
+      <f t="говорить"/>
+    </lemma>
+    <lemma id="20">
+      <l t="один"><g v="NUMR"/></l>
+      <f t="один"><g v="sing"/><g v="nomn"/></f>
+    </lemma>
+    <lemma id="21">
+      <l t="первый"><g v="ADJF"/></l>
+      <f t="первый"><g v="sing"/><g v="nomn"/></f>
+    </lemma>
+  </lemmata>
+  <link_types>
+    <type id="3">INFN-VERB</type>
+    <type id="23">CARDINAL-ORDINAL</type>
+  </link_types>
+  <links>
+    <link from="11" to="10" type="3"/>
+    <link from="20" to="21" type="23"/>
+  </links>
+</dictionary>
