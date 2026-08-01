@@ -79,7 +79,7 @@ mod tests {
         let mut options = CheckOptions::default();
         options.rule_filter.profile = Profile::Strict;
         let result = checker()
-            .check_with_options("Я знаю что он придёт. Открылась свободная вакансия. красивый машина", &options)
+            .check_with_options("Я знаю что он придёт. Открылась свободная вакансия. Новый приказу присвоили номер.", &options)
             .unwrap();
         assert!(result
             .issues
@@ -89,7 +89,10 @@ mod tests {
             .issues
             .iter()
             .any(|issue| issue.rule_id == "ru.style.pleonasm_phrase_seed"));
-        assert!(result
+        assert!(result.issues.iter().any(|issue| {
+            issue.rule_id == "ru.grammar.nominal_group_modifier_agreement_basic"
+        }));
+        assert!(!result
             .issues
             .iter()
             .any(|issue| issue.rule_id == "ru.grammar.adj_noun_agreement_demo"));

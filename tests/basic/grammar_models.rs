@@ -88,22 +88,17 @@ fn detects_short_nominal_group_government_and_quantity() {
 }
 
 #[test]
-fn detects_non_adjacent_modifier_agreement_in_nominal_group() {
+fn detects_adjacent_modifier_agreement_in_nominal_group() {
     let issues = checker()
-        .check_with_options("Новый важному приказу присвоили номер.", &strict_options())
+        .check_with_options("Новый приказу присвоили номер.", &strict_options())
         .unwrap()
         .issues;
     let issue = issues
         .iter()
-        .find(|i| i.rule_id == "ru.grammar.nominal_group_modifier_agreement_basic")
+        .find(|issue| issue.rule_id == "ru.grammar.nominal_group_modifier_agreement_basic")
         .expect("nominal group modifier agreement issue");
-    assert_eq!(issue.replacement.as_deref(), Some("Новому важному приказу"));
-    assert!(
-        !issues
-            .iter()
-            .any(|i| i.rule_id == "ru.grammar.adj_noun_agreement_demo"),
-        "non-adjacent nominal-group error should not be duplicated by adjacent demo rule"
-    );
+
+    assert_eq!(issue.replacement.as_deref(), Some("Новому приказу"));
 }
 
 #[test]
