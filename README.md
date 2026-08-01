@@ -197,31 +197,43 @@ normal development.
 ## Full Morphology Cache
 
 The repository includes `data/lexicon/demo_morph.tsv`, a small built-in lexicon
-used by tests and examples. For broader morphology-backed checks, download the
-OpenCorpora-derived cache from the GitHub release:
+used by tests and examples. Production morphology uses the OpenCorpora-derived
+`morph-cache-v2` release in the native `RLM2/RLI3/RLL1` format. The old
+`morph-cache-v1` (`RLM1/RLI2`) release is deprecated.
 
 ```bash
 mkdir -p data/lexicon
-curl -L -o data/lexicon/opencorpora.bincache.zst \
-  https://github.com/xa9e/orthos/releases/download/morph-cache-v1/opencorpora.bincache.zst
-curl -L -o data/lexicon/opencorpora.bincache.idx.zst \
-  https://github.com/xa9e/orthos/releases/download/morph-cache-v1/opencorpora.bincache.idx.zst
+curl -L -o /tmp/opencorpora.rlm2.bincache.zst \
+  https://github.com/xa9e/orthos/releases/download/morph-cache-v2/opencorpora.rlm2.bincache.zst
+curl -L -o /tmp/opencorpora.rli3.idx.zst \
+  https://github.com/xa9e/orthos/releases/download/morph-cache-v2/opencorpora.rli3.idx.zst
+curl -L -o /tmp/opencorpora.rll1.lidx.zst \
+  https://github.com/xa9e/orthos/releases/download/morph-cache-v2/opencorpora.rll1.lidx.zst
 
-zstd -d data/lexicon/opencorpora.bincache.zst -o data/lexicon/opencorpora.bincache
-zstd -d data/lexicon/opencorpora.bincache.idx.zst -o data/lexicon/opencorpora.bincache.idx
+zstd -d /tmp/opencorpora.rlm2.bincache.zst -o data/lexicon/opencorpora.bincache
+zstd -d /tmp/opencorpora.rli3.idx.zst -o data/lexicon/opencorpora.bincache.idx
+zstd -d /tmp/opencorpora.rll1.lidx.zst -o data/lexicon/opencorpora.bincache.lidx
 ```
 
-After that, `orthos` automatically uses `data/lexicon/opencorpora.bincache`
-when no `--morph-lexicon` is passed. The release-v1 `RLM1` cache and `RLI2`
-sidecar are accepted directly. On first use, orthos validates and upgrades the
-form index to `RLI3`, then builds a lemma index (`.bincache.lidx`) so selective
-loads include only the inflection paradigms needed for verified replacements.
-Both sidecars are generated data and should remain writable. Subsequent runs
-reuse them.
+Download `SHA256SUMS` and the release manifest from the same release to verify
+asset integrity and format magic. After installation, `orthos` automatically
+uses `data/lexicon/opencorpora.bincache` when no `--morph-lexicon` is passed.
+The prebuilt sidecars avoid the expensive first-run indexing step and enable
+selective form and lemma-paradigm loading for verified fixes.
 
-The cache is derived from the OpenCorpora morphological dictionary. OpenCorpora
-data is distributed under CC BY-SA 3.0; the project code is licensed under
-AGPL-3.0-or-later.
+Existing local `RLM1` caches can be upgraded deterministically without the raw
+TSV source:
+
+```bash
+cargo run --release -- compile-lexicon \
+  --input old-opencorpora.bincache \
+  --output data/lexicon/opencorpora.bincache
+```
+
+Run one check against the new cache to build missing `RLI3`/`RLL1` sidecars, or
+use all three prebuilt v2 assets. The cache is derived from the OpenCorpora
+morphological dictionary. OpenCorpora data is distributed under CC BY-SA 3.0;
+the project code is licensed under AGPL-3.0-or-later.
 
 ## Test
 
