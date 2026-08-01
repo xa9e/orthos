@@ -51,8 +51,10 @@ def main() -> int:
     targets = [primary_target(record) for record in records]
 
     runner = per_record_results if args.mode == "per-record" else batch_results
-    source_results = runner([record["input"] for record in records], args, runtime)
-    target_results = runner(targets, args, runtime)
+    sources = [record["input"] for record in records]
+    source_results = runner(sources, args, runtime)
+    args.reused_identical_targets = sources == targets
+    target_results = source_results if args.reused_identical_targets else runner(targets, args, runtime)
     report = build_report(records, source_results, target_results, args, runtime, time.perf_counter() - started)
 
     print_human(report)

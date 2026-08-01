@@ -329,8 +329,9 @@ class ImporterSmokeTests(unittest.TestCase):
             call_lines = calls.read_text(encoding="utf-8").splitlines()
 
         self.assertEqual(payload["configuration"]["batch_size"], 2)
-        self.assertEqual(payload["runtime"]["checker_invocations"], 6)
-        self.assertEqual(call_lines, ["call"] * 6)
+        self.assertTrue(payload["configuration"]["reused_identical_targets"])
+        self.assertEqual(payload["runtime"]["checker_invocations"], 3)
+        self.assertEqual(call_lines, ["call"] * 3)
 
     def test_dataset_regression_fixture_uses_benchmark_schema(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:

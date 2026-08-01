@@ -180,7 +180,9 @@ python scripts/eval/benchmark_jsonl.py \
 
 Use `--limit` for quick iterations. Batch mode is fast for exploratory rule
 ranking and processes bounded chunks (`--batch-size`, default 500) to avoid
-loading a corpus-sized morphology working set. Per-record mode is the final gate
+loading a corpus-sized morphology working set. For clean controls where every
+`input` equals its target, source results are reused instead of invoking the
+checker twice. Per-record mode is the final gate
 for sentence-local precision because it prevents document-level rules from
 observing neighboring corpus sentences.
 
