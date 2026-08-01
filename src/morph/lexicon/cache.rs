@@ -1,4 +1,4 @@
-use std::io::{Read, Write};
+use std::io::{BufRead, Read, Write};
 
 // Bumped whenever the on-disk key space changes; RLM2 keys are ё-folded.
 const CACHE_MAGIC: &[u8; 4] = b"RLM2";
@@ -18,6 +18,65 @@ impl MorphLexicon {
         );
         write_compact_cache(&self.entries, &self.metadata, &mut file, path)?;
         Ok(())
+    }
+
+    pub fn compile_sorted_tsv_cache(
+        input: impl AsRef<Path>,
+        output: impl AsRef<Path>,
+    ) -> anyhow::Result<(usize, usize)> {
+        let input = input.as_ref();
+        let output = output.as_ref();
+        let scan_metadata = DictionaryMetadata::curated_project(
+            "project.sorted_tsv",
+            format!("Sorted morphology TSV {}", input.display()),
+        );
+        let scan = scan_sorted_project_tsv(input, &scan_metadata.source_id)?;
+        let source_id = scan
+            .source_ids
+            .iter()
+            .next()
+            .filter(|_| scan.source_ids.len() == 1)
+            .cloned()
+            .unwrap_or_else(|| scan_metadata.source_id.as_str().to_owned());
+        let mut metadata = DictionaryMetadata::curated_project(
+            source_id,
+            format!("Compiled morphology from {}", input.display()),
+        );
+        metadata.entry_count = Some(scan.analysis_count);
+        metadata.has_stress = scan.has_stress;
+        if metadata.source_id.as_str() == "opencorpora" {
+            metadata.name = "OpenCorpora morphology dictionary".to_owned();
+            metadata.attribution = Some("OpenCorpora, CC BY-SA 3.0".to_owned());
+        }
+
+        let temp_path = output.with_file_name(format!(
+            ".{}.{}.tmp",
+            output
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or("morph-cache"),
+            std::process::id()
+        ));
+        let write_result = write_sorted_project_tsv_cache(
+            input,
+            &temp_path,
+            scan.form_group_count,
+            &metadata,
+        );
+        if let Err(error) = write_result {
+            let _ = fs::remove_file(&temp_path);
+            return Err(error);
+        }
+        fs::rename(&temp_path, output).map_err(|error| {
+            anyhow::anyhow!(
+                "replace compiled cache {}: {}",
+                output.display(),
+                error
+            )
+        })?;
+        let _ = fs::remove_file(cache_index_path(output));
+        let _ = fs::remove_file(cache_lemma_index_path(output));
+        Ok((scan.form_group_count, scan.analysis_count))
     }
 
     pub fn load_cache(path: impl AsRef<Path>) -> anyhow::Result<Self> {
@@ -67,23 +126,197 @@ fn write_compact_cache<W: Write>(
         let analyses = &entries[key];
         write_str(w, key, path_for_err)?;
         write_u32(w, analyses.len() as u32, path_for_err)?;
-        for a in analyses {
-            write_str(w, &a.form, path_for_err)?;
-            write_str(w, &a.lemma, path_for_err)?;
-            let pos_byte = a.pos as u8;
-            w.write_all(&[pos_byte]).map_err(|e| cache_err(path_for_err, e))?;
-            let tags_str = a.features.raw_tags.iter().cloned().collect::<Vec<_>>().join("|");
-            write_str(w, &tags_str, path_for_err)?;
-            write_opt_str(w, a.lemma_id.as_ref().map(|id| id.as_str()), path_for_err)?;
-            write_opt_str(w, a.paradigm_id.as_ref().map(|id| id.as_str()), path_for_err)?;
-            write_opt_str(w, a.source_id.as_ref().map(|id| id.as_str()), path_for_err)?;
+        for analysis in analyses {
+            write_analysis_record(w, analysis, path_for_err)?;
         }
     }
-    write_u32(w, metadata.len() as u32, path_for_err)?;
-    let metadata_bytes = serde_json::to_vec(metadata)
-        .map_err(|e| anyhow::anyhow!("serialize metadata for cache {}: {}", path_for_err.display(), e))?;
-    write_u32(w, metadata_bytes.len() as u32, path_for_err)?;
-    w.write_all(&metadata_bytes).map_err(|e| cache_err(path_for_err, e))?;
+    write_cache_metadata(w, metadata, path_for_err)
+}
+
+fn write_analysis_record<W: Write>(
+    writer: &mut W,
+    analysis: &MorphAnalysis,
+    path_for_err: &Path,
+) -> anyhow::Result<()> {
+    write_str(writer, &analysis.form, path_for_err)?;
+    write_str(writer, &analysis.lemma, path_for_err)?;
+    writer
+        .write_all(&[analysis.pos as u8])
+        .map_err(|error| cache_err(path_for_err, error))?;
+    let tags = analysis
+        .features
+        .raw_tags
+        .iter()
+        .cloned()
+        .collect::<Vec<_>>()
+        .join("|");
+    write_str(writer, &tags, path_for_err)?;
+    write_opt_str(
+        writer,
+        analysis.lemma_id.as_ref().map(|id| id.as_str()),
+        path_for_err,
+    )?;
+    write_opt_str(
+        writer,
+        analysis.paradigm_id.as_ref().map(|id| id.as_str()),
+        path_for_err,
+    )?;
+    write_opt_str(
+        writer,
+        analysis.source_id.as_ref().map(|id| id.as_str()),
+        path_for_err,
+    )
+}
+
+fn write_cache_metadata<W: Write>(
+    writer: &mut W,
+    metadata: &[DictionaryMetadata],
+    path_for_err: &Path,
+) -> anyhow::Result<()> {
+    write_u32(writer, metadata.len() as u32, path_for_err)?;
+    let metadata_bytes = serde_json::to_vec(metadata).map_err(|error| {
+        anyhow::anyhow!(
+            "serialize metadata for cache {}: {}",
+            path_for_err.display(),
+            error
+        )
+    })?;
+    write_u32(writer, metadata_bytes.len() as u32, path_for_err)?;
+    writer
+        .write_all(&metadata_bytes)
+        .map_err(|error| cache_err(path_for_err, error))?;
+    Ok(())
+}
+
+#[derive(Debug, Default)]
+struct SortedProjectTsvScan {
+    form_group_count: usize,
+    analysis_count: usize,
+    has_stress: bool,
+    source_ids: BTreeSet<String>,
+}
+
+fn scan_sorted_project_tsv(
+    input: &Path,
+    fallback_source_id: &SourceId,
+) -> anyhow::Result<SortedProjectTsvScan> {
+    let file = std::io::BufReader::with_capacity(
+        CACHE_IO_BUFFER_BYTES,
+        fs::File::open(input)
+            .map_err(|error| anyhow::anyhow!("open sorted TSV {}: {}", input.display(), error))?,
+    );
+    let mut scan = SortedProjectTsvScan::default();
+    let mut previous_raw_form: Option<String> = None;
+    for (line_index, line) in file.lines().enumerate() {
+        let line = line.map_err(|error| {
+            anyhow::anyhow!("read sorted TSV {}:{}: {}", input.display(), line_index + 1, error)
+        })?;
+        let Some(analysis) = parse_project_tsv_analysis(
+            &line,
+            line_index + 1,
+            fallback_source_id,
+            true,
+        )? else {
+            continue;
+        };
+        let raw_form = line.split('\t').next().unwrap_or_default().trim();
+        if previous_raw_form
+            .as_deref()
+            .is_some_and(|previous| previous > raw_form)
+        {
+            anyhow::bail!(
+                "sorted TSV {} is out of order at line {}: {:?} follows {:?}",
+                input.display(),
+                line_index + 1,
+                raw_form,
+                previous_raw_form
+            );
+        }
+        if previous_raw_form.as_deref() != Some(raw_form) {
+            scan.form_group_count += 1;
+            previous_raw_form = Some(raw_form.to_owned());
+        }
+        scan.analysis_count += 1;
+        scan.has_stress |= analysis.stress.availability == StressAvailability::Available;
+        if let Some(source_id) = analysis.source_id {
+            scan.source_ids.insert(source_id.as_str().to_owned());
+        }
+    }
+    if scan.form_group_count > u32::MAX as usize {
+        anyhow::bail!("too many form groups for RLM2 cache: {}", scan.form_group_count);
+    }
+    Ok(scan)
+}
+
+fn write_sorted_project_tsv_cache(
+    input: &Path,
+    output: &Path,
+    form_group_count: usize,
+    metadata: &DictionaryMetadata,
+) -> anyhow::Result<()> {
+    let input_file = std::io::BufReader::with_capacity(
+        CACHE_IO_BUFFER_BYTES,
+        fs::File::open(input)
+            .map_err(|error| anyhow::anyhow!("open sorted TSV {}: {}", input.display(), error))?,
+    );
+    let output_file = fs::File::create(output)
+        .map_err(|error| anyhow::anyhow!("create cache {}: {}", output.display(), error))?;
+    let mut writer = std::io::BufWriter::with_capacity(CACHE_IO_BUFFER_BYTES, output_file);
+    writer
+        .write_all(CACHE_MAGIC)
+        .map_err(|error| cache_err(output, error))?;
+    write_u32(&mut writer, form_group_count as u32, output)?;
+
+    let mut current_raw_form: Option<String> = None;
+    let mut current_analyses = Vec::<MorphAnalysis>::new();
+    for (line_index, line) in input_file.lines().enumerate() {
+        let line = line.map_err(|error| {
+            anyhow::anyhow!("read sorted TSV {}:{}: {}", input.display(), line_index + 1, error)
+        })?;
+        let Some(analysis) = parse_project_tsv_analysis(
+            &line,
+            line_index + 1,
+            &metadata.source_id,
+            true,
+        )? else {
+            continue;
+        };
+        let raw_form = line.split('\t').next().unwrap_or_default().trim();
+        if current_raw_form.as_deref().is_some_and(|current| current != raw_form) {
+            write_sorted_tsv_form_group(
+                &mut writer,
+                current_raw_form.as_deref().unwrap_or_default(),
+                &current_analyses,
+                output,
+            )?;
+            current_analyses.clear();
+        }
+        current_raw_form = Some(raw_form.to_owned());
+        current_analyses.push(analysis);
+    }
+    if let Some(raw_form) = current_raw_form {
+        write_sorted_tsv_form_group(&mut writer, &raw_form, &current_analyses, output)?;
+    }
+    write_cache_metadata(&mut writer, std::slice::from_ref(metadata), output)?;
+    writer.flush().map_err(|error| cache_err(output, error))?;
+    writer
+        .get_ref()
+        .sync_all()
+        .map_err(|error| cache_err(output, error))?;
+    Ok(())
+}
+
+fn write_sorted_tsv_form_group(
+    writer: &mut impl Write,
+    raw_form: &str,
+    analyses: &[MorphAnalysis],
+    output: &Path,
+) -> anyhow::Result<()> {
+    write_str(writer, &morph_lookup_key(raw_form), output)?;
+    write_u32(writer, analyses.len() as u32, output)?;
+    for analysis in analyses {
+        write_analysis_record(writer, analysis, output)?;
+    }
     Ok(())
 }
 

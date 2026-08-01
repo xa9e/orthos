@@ -8,51 +8,19 @@ fn parse_project_tsv(
 
     for (line_idx, raw_line) in content.lines().enumerate() {
         let line_no = line_idx + 1;
-        let line = raw_line.trim();
-        if line.is_empty() || line.starts_with('#') {
+        let Some(analysis) = parse_project_tsv_analysis(
+            raw_line,
+            line_no,
+            &metadata.source_id,
+            strict,
+        )? else {
             continue;
-        }
-
-        let cols: Vec<&str> = line.split('\t').collect();
-        if cols.len() < 4 {
-            if strict {
-                return Err(DictionaryImportError::new(
-                    Some(line_no),
-                    "expected at least 4 TSV columns: form, lemma, pos, features",
-                ));
-            }
-            continue;
-        }
-
-        let form = lower_ru(cols[0].trim());
-        let lemma = cols[1].trim();
-        if form.is_empty() || lemma.is_empty() {
-            if strict {
-                return Err(DictionaryImportError::new(
-                    Some(line_no),
-                    "form and lemma columns must be non-empty",
-                ));
-            }
-            continue;
-        }
-
-        let source_id = optional_source_id(cols.get(6).copied()).or_else(|| Some(metadata.source_id.clone()));
-        let stress = parse_stress_info(cols.get(7).copied());
-        has_stress |= stress.availability == StressAvailability::Available;
-
-        let analysis = MorphAnalysis::new(
-            form.clone(),
-            lemma.to_owned(),
-            PartOfSpeech::parse(cols[2].trim()),
-            MorphFeatures::parse(cols[3].trim()),
-        )
-        .with_dictionary_refs(
-            optional_lemma_id(cols.get(4).copied()),
-            optional_paradigm_id(cols.get(5).copied()),
-            source_id,
-        )
-        .with_stress(stress);
-        entries.entry(morph_lookup_key(&form)).or_default().push(analysis);
+        };
+        has_stress |= analysis.stress.availability == StressAvailability::Available;
+        entries
+            .entry(morph_lookup_key(&analysis.form))
+            .or_default()
+            .push(analysis);
     }
 
     metadata.has_stress |= has_stress;
@@ -63,6 +31,67 @@ fn parse_project_tsv(
 
     Ok(MorphLexicon::from_parts(entries, metadata, capabilities))
 }
+
+fn parse_project_tsv_analysis(
+    raw_line: &str,
+    line_no: usize,
+    fallback_source_id: &SourceId,
+    strict: bool,
+) -> Result<Option<MorphAnalysis>, DictionaryImportError> {
+    let line = raw_line.trim();
+    if line.is_empty() || line.starts_with('#') {
+        return Ok(None);
+    }
+
+    let cols = line.split('\t').collect::<Vec<_>>();
+    if cols.len() >= 4
+        && cols[0].trim().eq_ignore_ascii_case("form")
+        && cols[1].trim().eq_ignore_ascii_case("lemma")
+        && cols[2].trim().eq_ignore_ascii_case("pos")
+    {
+        return Ok(None);
+    }
+    if cols.len() < 4 {
+        if strict {
+            return Err(DictionaryImportError::new(
+                Some(line_no),
+                "expected at least 4 TSV columns: form, lemma, pos, features",
+            ));
+        }
+        return Ok(None);
+    }
+
+    let form = lower_ru(cols[0].trim());
+    let lemma = cols[1].trim();
+    if form.is_empty() || lemma.is_empty() {
+        if strict {
+            return Err(DictionaryImportError::new(
+                Some(line_no),
+                "form and lemma columns must be non-empty",
+            ));
+        }
+        return Ok(None);
+    }
+
+    let source_id = optional_source_id(cols.get(6).copied())
+        .or_else(|| Some(fallback_source_id.clone()));
+    let stress = parse_stress_info(cols.get(7).copied());
+    Ok(Some(
+        MorphAnalysis::new(
+            form.clone(),
+            lemma.to_owned(),
+            PartOfSpeech::parse(cols[2].trim()),
+            MorphFeatures::parse(cols[3].trim()),
+        )
+        .with_dictionary_refs(
+            optional_lemma_id(cols.get(4).copied()),
+            optional_paradigm_id(cols.get(5).copied()),
+            source_id,
+        )
+        .with_stress(stress),
+    ))
+}
+
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 enum FixtureDialect {

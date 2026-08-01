@@ -125,6 +125,9 @@ enum Command {
         /// Output binary cache path.
         #[arg(long)]
         output: PathBuf,
+        /// Stream a TSV sorted by its raw form column instead of loading it fully.
+        #[arg(long)]
+        sorted_tsv: bool,
     },
 }
 

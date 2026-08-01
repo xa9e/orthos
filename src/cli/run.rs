@@ -63,7 +63,11 @@ fn main() -> Result<()> {
             cross_rule_valid,
             selection,
         } => test_examples_cmd(rules, morph_lexicon, cross_rule_valid, selection),
-        Command::CompileLexicon { input, output } => compile_lexicon_cmd(input, output),
+        Command::CompileLexicon {
+            input,
+            output,
+            sorted_tsv,
+        } => compile_lexicon_cmd(input, output, sorted_tsv),
     }
 }
 
@@ -261,11 +265,24 @@ fn debug_cmd(
     Ok(())
 }
 
-fn compile_lexicon_cmd(input: PathBuf, output: PathBuf) -> Result<()> {
+fn compile_lexicon_cmd(input: PathBuf, output: PathBuf, sorted_tsv: bool) -> Result<()> {
     if input == output {
         anyhow::bail!("input and output cache paths must differ");
     }
     let binary_input = input.extension().is_some_and(|extension| extension == "bincache");
+    if sorted_tsv {
+        if binary_input {
+            anyhow::bail!("--sorted-tsv accepts a TSV input, not a binary cache");
+        }
+        eprintln!("Streaming sorted TSV lexicon from {}...", input.display());
+        let (form_groups, analyses) =
+            MorphLexicon::compile_sorted_tsv_cache(&input, &output)?;
+        eprintln!(
+            "Wrote {analyses} analyses in {form_groups} form groups to {}.",
+            output.display()
+        );
+        return Ok(());
+    }
     eprintln!(
         "Loading {} lexicon from {}...",
         if binary_input { "binary" } else { "TSV" },
@@ -309,14 +326,48 @@ mod compile_lexicon_tests {
         );
         lexicon.save_cache(&input).unwrap();
 
-        compile_lexicon_cmd(input.clone(), output.clone()).unwrap();
+        compile_lexicon_cmd(input.clone(), output.clone(), false).unwrap();
 
         assert_eq!(&fs::read(&output).unwrap()[..4], b"RLM2");
         let upgraded = MorphLexicon::load_cache(&output).unwrap();
         assert_eq!(upgraded.analyze("Колеса").len(), 2);
-        assert!(compile_lexicon_cmd(output.clone(), output.clone()).is_err());
+        assert!(compile_lexicon_cmd(output.clone(), output.clone(), false).is_err());
 
         let _ = fs::remove_file(input);
+        let _ = fs::remove_file(output);
+    }
+
+    #[test]
+    fn compile_lexicon_streams_sorted_tsv_and_rejects_unsorted_input() {
+        let input = temp_path("sorted-input").with_extension("tsv");
+        let output = temp_path("sorted-output");
+        fs::write(
+            &input,
+            "form\tlemma\tpos\tfeatures\tlemma_id\tparadigm_id\tsource_id\tstress\n\
+             арбуз\tарбуз\tNOUN\tgender=masc|number=sing|case=nom\tlemma:watermelon\tparadigm:watermelon\tfixture\t\n\
+             колеса\tколесо\tNOUN\tgender=neut|number=sing|case=gen\tlemma:wheel\tparadigm:wheel\tfixture\t\n\
+             колёса\tколесо\tNOUN\tgender=neut|number=plur|case=nom\tlemma:wheel\tparadigm:wheel\tfixture\t\n",
+        )
+        .unwrap();
+
+        compile_lexicon_cmd(input.clone(), output.clone(), true).unwrap();
+
+        assert_eq!(&fs::read(&output).unwrap()[..4], b"RLM2");
+        let compiled = MorphLexicon::load_cache(&output).unwrap();
+        assert_eq!(compiled.len(), 3);
+        assert_eq!(compiled.analyze("Колеса").len(), 2);
+        assert!(compiled.analyze("form").is_empty());
+
+        let unsorted = temp_path("unsorted-input").with_extension("tsv");
+        fs::write(
+            &unsorted,
+            "ягода\tягода\tNOUN\tcase=nom\nарбуз\tарбуз\tNOUN\tcase=nom\n",
+        )
+        .unwrap();
+        assert!(compile_lexicon_cmd(unsorted.clone(), output.clone(), true).is_err());
+
+        let _ = fs::remove_file(input);
+        let _ = fs::remove_file(unsorted);
         let _ = fs::remove_file(output);
     }
 }
