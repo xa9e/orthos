@@ -53,6 +53,12 @@ def parse_args() -> argparse.Namespace:
         default=[],
         help="Additional argument forwarded to `check`; repeat for each argument, e.g. --checker-arg --status=implemented.",
     )
+    parser.add_argument(
+        "--examples-per-rule",
+        type=int,
+        default=5,
+        help="Maximum representative records stored for each fired rule (default: 5; 0 disables).",
+    )
     parser.add_argument("--output", type=Path, help="Optional JSON report path")
     return parser.parse_args()
 

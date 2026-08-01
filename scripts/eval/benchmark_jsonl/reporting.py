@@ -22,6 +22,39 @@ def unexpected_target_examples(
     return examples
 
 
+def diagnostic_examples_by_rule(
+    records: Sequence[MappingLike],
+    texts: Sequence[str],
+    results: Sequence[CheckResult],
+    limit: int,
+) -> dict[str, list[dict[str, Any]]]:
+    if limit < 0:
+        raise ValueError("--examples-per-rule must be non-negative")
+    if limit == 0:
+        return {}
+
+    examples: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for record, text, result in zip(records, texts, results):
+        issues_by_rule: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        for issue in result.issues:
+            rule_id = clean_text(issue.get("rule_id"))
+            if rule_id:
+                issues_by_rule[rule_id].append(issue)
+        for rule_id, issues in issues_by_rule.items():
+            if len(examples[rule_id]) >= limit:
+                continue
+            examples[rule_id].append(
+                {
+                    "id": clean_text(record.get("id")),
+                    "dataset": clean_text(record.get("dataset")),
+                    "labels": labels_for_record(record),
+                    "text": truncate_text(text),
+                    "issues": list(issues[:MAX_REPORTED_ISSUES_PER_EXAMPLE]),
+                }
+            )
+    return {rule_id: examples[rule_id] for rule_id in sorted(examples)}
+
+
 def configuration_block(args: argparse.Namespace) -> dict[str, Any]:
     sample_file = Path("<record>.txt")
     sample_command = checker_command_for_file(sample_file, args)
@@ -30,6 +63,7 @@ def configuration_block(args: argparse.Namespace) -> dict[str, Any]:
         "output_path": str(args.output) if args.output else "",
         "mode": args.mode,
         "batch_size": args.batch_size,
+        "examples_per_rule": args.examples_per_rule,
         "reused_identical_targets": bool(getattr(args, "reused_identical_targets", False)),
         "limit": args.limit,
         "rules_path": str(args.rules),
@@ -122,6 +156,18 @@ def build_report(
         "source_detected_records_by_dataset_label": count_detected_records_by_dataset_label(records, source_results),
         "target_detected_records_by_dataset_label": count_detected_records_by_dataset_label(records, target_results),
         "unexpected_target_diagnostic_examples": unexpected_target_examples(records, targets, target_results),
+        "source_diagnostic_examples_by_rule_id": diagnostic_examples_by_rule(
+            records,
+            [str(record.get("input", "")) for record in records],
+            source_results,
+            args.examples_per_rule,
+        ),
+        "target_diagnostic_examples_by_rule_id": diagnostic_examples_by_rule(
+            records,
+            targets,
+            target_results,
+            args.examples_per_rule,
+        ),
         "top_source_rule_ids": source_rule_counts.most_common(20),
         "top_target_rule_ids": target_rule_counts.most_common(20),
         "runtime": runtime.as_report(total_seconds),

@@ -271,6 +271,14 @@ class ImporterSmokeTests(unittest.TestCase):
         self.assertEqual(payload["false_positive_diagnostics_per_1000_target_tokens"], 0.0)
         self.assertEqual(payload["source_issues_by_dataset_label"], {"ortho": 1})
         self.assertEqual(payload["source_issues_by_rule_id"], {"ru.orthography.ne_common_confusables": 1})
+        source_examples = payload["source_diagnostic_examples_by_rule_id"]
+        self.assertEqual(list(source_examples), ["ru.orthography.ne_common_confusables"])
+        self.assertEqual(
+            source_examples["ru.orthography.ne_common_confusables"][0]["id"],
+            "rlc-annotated/sentence-1001",
+        )
+        self.assertEqual(payload["target_diagnostic_examples_by_rule_id"], {})
+        self.assertEqual(payload["configuration"]["examples_per_rule"], 5)
         self.assertGreaterEqual(payload["runtime"]["checker_invocations"], 2)
         self.assertEqual(payload["configuration"]["profile"], "default")
         self.assertIn("--profile", payload["configuration"]["checker_sample_command"])
