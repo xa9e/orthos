@@ -149,6 +149,29 @@ cargo run -- check examples/bad.txt --rules rules \
 
 For small files, parallel mode can be slower. It exists as a deterministic platform seam, not as magic speed powder.
 
+## Morphology cache compilation
+
+For small TSV files or binary-cache migration:
+
+```bash
+cargo run --release -- compile-lexicon \
+  --input morph.tsv \
+  --output data/lexicon/opencorpora.bincache
+```
+
+For a corpus-sized TSV sorted by its raw `form` column, add `--sorted-tsv`.
+This performs two sequential passes and writes RLM2 atomically without loading
+the complete TSV or lexicon into RAM. The OpenCorpora release builder handles
+conversion and sorting automatically:
+
+```bash
+python scripts/release/build_opencorpora_cache.py \
+  --input dict.opcorpora.xml.zip \
+  --work-dir /tmp/orthos-opencorpora-build \
+  --output-cache /tmp/opencorpora.bincache \
+  --orthos-bin target/release/orthos
+```
+
 ## Clean OpenCorpora precision audit
 
 Convert an official annotated OpenCorpora export into the normalized clean

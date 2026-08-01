@@ -33,7 +33,7 @@ Rule code should depend on:
   - `numeral_government_compatibility`;
   - `animacy_aware_accusative_compatibility`.
 
-The current concrete analyzer is `MorphLexicon`, an in-memory lexicon. It is still tiny and exists to make detector contracts testable. It is not a production Russian morphology dictionary.
+The concrete analyzer is `MorphLexicon`. Tests use the tiny committed TSV, while production uses the separately distributed OpenCorpora `RLM2/RLI3/RLL1` cache. Runtime loading is selective by document forms and canonical lemma paradigms; no Python process is used by the checker.
 
 ## ё/е lookup folding
 
@@ -50,8 +50,9 @@ Lookup policy:
 
 This removes a classic false-positive class (е-spelled plural subjects such as
 «Колеса стучали» being analyzed only as genitive singular) without losing the
-precision that explicit `ё` provides. Binary lexicon caches are keyed the same
-way; the cache magic was bumped (`RLM2`/`RLI3`) so stale caches regenerate.
+precision that explicit `ё` provides. Production binary caches use `RLM2`, a
+form-offset index uses `RLI3`, and the canonical-lemma index uses `RLL1`.
+Legacy `RLM1/RLI2` files are accepted only as migration inputs.
 
 ## Analyzer capabilities
 

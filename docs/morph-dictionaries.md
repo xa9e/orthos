@@ -8,7 +8,7 @@
 4. emit a compact project-local cache with metadata/provenance;
 5. load the cache behind `MorphAnalyzer` without changing detectors.
 
-The current committed lexicon is intentionally tiny. It is a contract fixture, not a real Russian dictionary.
+The committed lexicon is intentionally tiny and remains a contract fixture. The production dictionary is distributed separately as the OpenCorpora-derived `morph-cache-v2` release (`RLM2/RLI3/RLL1`).
 
 ## Core interfaces
 
@@ -41,30 +41,25 @@ Detectors must not inspect external dictionary files directly. If a detector nee
 
 Implemented now:
 
-- `ProjectTsvDictionaryImporter`:
-  - extended project TSV;
-  - strict malformed-line errors;
-  - provenance, lemma ids, paradigm ids, stress column.
-- `OpenCorporaXmlDictionaryImporter`:
-  - tiny OpenCorpora-like fixture XML only;
-  - supports `<lemma id="...">`, `<l t="...">`, `<f t="...">`, inline `<g v="..."/>` tags;
-  - maps POS from grammemes and preserves unsupported grammemes.
-- `OpenCorporaCsvDictionaryImporter`:
-  - tiny CSV slice: `form,lemma,pos,grammemes,lemma_id,paradigm_id,source_id,stress`.
-- `PymorphyExportDictionaryImporter`:
-  - tiny tab-separated export slice: `word,normal_form,tag,lemma_id,paradigm_id,source_id,stress`;
-  - comma/space/pipe-separated tags are normalized into the same `MorphFeatures` model.
-- `StressTsvImporter`:
-  - stress-record boundary separate from morphology records;
-  - attach by surface form plus optional `lemma_id`/`paradigm_id`.
+- `ProjectTsvDictionaryImporter` for strict fixture/project TSV;
+- `OpenCorporaXmlDictionaryImporter` for tiny in-process fixtures;
+- `scripts/import_morph/convert_opencorpora_streaming.py` for production XML,
+  BZ2, and ZIP dictionaries:
+  - two streaming XML passes;
+  - OpenCorpora linked-lexeme inlining;
+  - canonical lemma/paradigm ids;
+  - per-lexeme deduplication without a five-million-row in-memory set;
+- `OpenCorporaCsvDictionaryImporter` and `PymorphyExportDictionaryImporter` for
+  neutral fixture/export records;
+- `StressTsvImporter` for optional stress enrichment;
+- deterministic `RLM2` serialization and selective `RLI3`/`RLL1` loading;
+- `compile-lexicon --sorted-tsv` for bounded-memory cache construction.
 
-Not implemented now:
+Not implemented as runtime dependencies:
 
-- full OpenCorpora XML streaming parser;
-- direct compiled pymorphy dictionary parser;
-- AOT parser;
-- large generated cache format;
-- dictionary download or network workflow.
+- direct compiled pymorphy dictionary loading;
+- AOT dictionary parsing;
+- network downloads inside the Rust checker.
 
 ## Conversion script
 
@@ -100,13 +95,14 @@ License caveat: this script does not make third-party data redistributable. Befo
 
 ## OpenCorpora dictionaries
 
-OpenCorpora remains the most plausible first-class production source because it exports structured XML dictionaries and already underpins many Russian morphology tools. The current importer is only a fixture parser; a production importer should be a streaming parser, not a `String`/line hack.
+OpenCorpora is the first-class production source. The release builder consumes its structured XML export and keeps source revision, SHA-256, ids, raw grammemes, and attribution in build/release metadata.
 
-Recommended production boundary:
+Implemented production boundary:
 
-1. parse XML lexemes and grammemes;
-2. assign a stable `source_id`, source version/revision/date, and attribution;
-3. map OpenCorpora POS tags:
+1. parse XML lexemes, grammemes, and `<link>` records in two streaming passes;
+2. inline linked lexemes in the OpenCorpora/pymorphy direction, excluding link types `7`, `21`, `23`, and `27` that intentionally remain separate entries;
+3. assign a stable `source_id`, source version/revision/date, and attribution;
+4. map OpenCorpora POS tags:
    - `NOUN` -> `PartOfSpeech::Noun`;
    - `ADJF`, `ADJS` -> `PartOfSpeech::Adjective` plus `AdjectiveForm::Full/Short`;
    - `COMP` -> `PartOfSpeech::Comparative`;
@@ -114,7 +110,7 @@ Recommended production boundary:
    - `PRTF`, `PRTS` -> `PartOfSpeech::Participle` plus form/voice where known;
    - `GRND` -> `PartOfSpeech::Gerund`;
    - `NUMR`, `ADVB`, `NPRO`, `PRED`, `PREP`, `CONJ`, `PRCL`, `INTJ` -> corresponding typed POS variants.
-4. map grammemes:
+5. map grammemes:
    - cases: `nomn`, `gent`, `datv`, `accs`, `ablt`, `loct`, plus `gen2`, `loc2`, `voct` where present;
    - number: `sing`, `plur`;
    - gender: `masc`, `femn`, `neut`, `ms-f`;
@@ -122,9 +118,26 @@ Recommended production boundary:
    - aspect: `perf`, `impf`;
    - tense/person: `past`, `pres`, `futr`, `1per`, `2per`, `3per`;
    - voice/form/mood and lexical grammemes as the typed model grows.
-5. preserve every unsupported grammeme in `unrecognized_tags` and publish counts in import logs.
+6. preserve every unsupported grammeme in `unrecognized_tags` and publish counts in import logs.
 
 Do not flatten ambiguity away. If OpenCorpora provides several analyses for a surface token, return all analyses unless a separate disambiguation layer is explicitly added later. Grammar diagnostics must remain conservative: unknown or ambiguous analysis suppresses unsafe warnings.
+
+## Production cache build
+
+```bash
+cargo build --release
+python scripts/release/build_opencorpora_cache.py \
+  --input /path/to/dict.opcorpora.xml.zip \
+  --work-dir /tmp/orthos-opencorpora-build \
+  --output-cache /tmp/opencorpora.bincache \
+  --orthos-bin target/release/orthos
+```
+
+The orchestrator converts linked lexemes, performs an external deterministic
+sort, invokes the two-pass streaming cache compiler, and writes `.build.json`
+provenance. Running one checker command against the result creates `RLI3` and
+`RLL1`; `scripts/release/package_morph_cache.py` verifies magic values,
+compresses all three components, and emits a manifest plus `SHA256SUMS`.
 
 ## pymorphy2 / pymorphy3 dictionary format
 

@@ -221,8 +221,29 @@ uses `data/lexicon/opencorpora.bincache` when no `--morph-lexicon` is passed.
 The prebuilt sidecars avoid the expensive first-run indexing step and enable
 selective form and lemma-paradigm loading for verified fixes.
 
-Existing local `RLM1` caches can be upgraded deterministically without the raw
-TSV source:
+The release is built directly from `dict.opcorpora.xml(.zip/.bz2)`. The importer
+inlines OpenCorpora lexeme links before assigning lemma/paradigm ids, so finite
+verbs, infinitives, participles, and gerunds share the canonical source lexeme.
+The release manifest records the source dictionary revision and SHA-256.
+
+A reproducible source build uses bounded memory:
+
+```bash
+cargo build --release
+python scripts/release/build_opencorpora_cache.py \
+  --input /path/to/dict.opcorpora.xml.zip \
+  --work-dir /tmp/orthos-opencorpora-build \
+  --output-cache /tmp/opencorpora.bincache \
+  --orthos-bin target/release/orthos
+```
+
+The builder streams XML twice, externally sorts the neutral TSV, and invokes
+`compile-lexicon --sorted-tsv`; it does not retain all five million records in
+RAM. Build provenance is written next to the cache as `.build.json`.
+
+Existing local `RLM1` caches can be upgraded deterministically for compatibility
+or testing without the raw TSV source, but those caches lack linked-lexeme
+normalization and are not the source of the v2 release:
 
 ```bash
 cargo run --release -- compile-lexicon \
