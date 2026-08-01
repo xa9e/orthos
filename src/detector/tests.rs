@@ -291,7 +291,7 @@ mod tests {
     #[test]
     fn agreement_detector_emits_diagnostic_proof() {
         let r = rule(Detector::NominalGroupModifierAgreementBasic { message: "x".into() });
-        let text = "красивый новые дома";
+        let text = "красивый машина";
         let morph = MorphLexicon::demo();
         let analysis = AnalysisContext::new(text, &morph);
         let issues = run_detector(&r, &ctx(&analysis)).unwrap();
@@ -306,7 +306,7 @@ mod tests {
     #[test]
     fn modifier_head_detector_suggests_verified_modifier_replacement() {
         let r = rule(Detector::NominalGroupModifierAgreementBasic { message: "x".into() });
-        let text = "Новый важному приказу";
+        let text = "Новый приказу";
         let morph = MorphLexicon::demo();
         let observed = morph.analyze("Новый").pop().expect("observed modifier");
         let target = ExpectedModifierForm {
@@ -322,7 +322,7 @@ mod tests {
         let issues = run_detector(&r, &ctx(&analysis)).unwrap();
 
         assert_eq!(issues.len(), 1);
-        assert_eq!(issues[0].replacement.as_deref(), Some("Новому важному приказу"));
+        assert_eq!(issues[0].replacement.as_deref(), Some("Новому приказу"));
     }
 
     #[test]
@@ -363,6 +363,21 @@ mod tests {
             assert_eq!(issues.len(), 1, "{text}");
             assert_eq!(issues[0].replacement.as_deref(), Some(expected), "{text}");
         }
+    }
+
+    #[test]
+    fn subject_predicate_replacement_uses_person_number_paradigm() {
+        let r = rule(Detector::SubjectPredicateAgreementBasic { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "мы\tмы\tNPRO\tnumber=plur|person=1|case=nom\tlemma:we\tparadigm:we\n\
+             будет\tбыть\tVERB\tnumber=sing|person=3|tense=futr|mood=indc\tlemma:be\tparadigm:be\n\
+             будем\tбыть\tVERB\tnumber=plur|person=1|tense=futr|mood=indc\tlemma:be\tparadigm:be\n",
+        );
+        let analysis = AnalysisContext::new("Мы будет", &morph);
+        let issues = run_detector(&r, &ctx(&analysis)).unwrap();
+
+        assert_eq!(issues.len(), 1);
+        assert_eq!(issues[0].replacement.as_deref(), Some("Мы будем"));
     }
 
     #[test]

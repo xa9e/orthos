@@ -226,15 +226,19 @@ fn subject_predicate_replacement(
     ctx: &DetectorContext<'_>,
     edge: &crate::syntax::AgreementGraphEdge<'_>,
 ) -> Option<String> {
-    let expected = expected_subject_predicate_form(&edge.left.analyses)?;
     let mut candidates = BTreeSet::new();
 
     for observed in edge
         .right
         .analyses
         .iter()
-        .filter(|analysis| is_past_finite_verb(analysis))
+        .filter(|analysis| is_finite_agreeing_verb(analysis))
     {
+        let Some(expected) =
+            expected_subject_predicate_form(&edge.left.analyses, observed.features.tense)
+        else {
+            continue;
+        };
         for candidate in ctx.morph.analyses_for_lemma(&observed.lemma) {
             if !analysis_matches_predicate_target(&candidate, observed, expected) {
                 continue;
@@ -264,19 +268,38 @@ fn subject_predicate_replacement(
 struct ExpectedPredicateForm {
     number: crate::morph::Number,
     gender: Option<crate::morph::Gender>,
+    person: Option<crate::morph::Person>,
 }
 
 fn expected_subject_predicate_form(
     subjects: &[crate::morph::MorphAnalysis],
+    tense: Option<crate::morph::Tense>,
 ) -> Option<ExpectedPredicateForm> {
-    let number = unique_value(subjects.iter().map(|analysis| analysis.features.number))?;
-    let gender = match number {
-        crate::morph::Number::Singular => {
-            Some(unique_value(subjects.iter().map(|analysis| analysis.features.gender))?)
+    let signatures = subjects
+        .iter()
+        .map(crate::morph::subject_agreement_signature)
+        .collect::<Vec<_>>();
+    let number = unique_value(signatures.iter().map(|signature| signature.number))?;
+    let (gender, person) = match tense? {
+        crate::morph::Tense::Past => {
+            let gender = match number {
+                crate::morph::Number::Singular => {
+                    Some(unique_value(signatures.iter().map(|signature| signature.gender))?)
+                }
+                crate::morph::Number::Plural => None,
+            };
+            (gender, None)
         }
-        crate::morph::Number::Plural => None,
+        crate::morph::Tense::Present | crate::morph::Tense::Future => {
+            let person = unique_value(signatures.iter().map(|signature| signature.person))?;
+            (None, Some(person))
+        }
     };
-    Some(ExpectedPredicateForm { number, gender })
+    Some(ExpectedPredicateForm {
+        number,
+        gender,
+        person,
+    })
 }
 
 fn analysis_matches_predicate_target(
@@ -286,11 +309,15 @@ fn analysis_matches_predicate_target(
 ) -> bool {
     candidate.lemma == observed.lemma
         && candidate.pos == observed.pos
-        && is_past_finite_verb(candidate)
+        && is_finite_agreeing_verb(candidate)
+        && candidate.features.tense == observed.features.tense
         && candidate.features.number == Some(expected.number)
         && expected
             .gender
             .is_none_or(|gender| candidate.features.gender == Some(gender))
+        && expected
+            .person
+            .is_none_or(|person| candidate.features.person == Some(person))
         && same_if_known_for_agreement(candidate.features.aspect, observed.features.aspect)
         && same_if_known_for_agreement(candidate.features.mood, observed.features.mood)
         && same_if_known_for_agreement(candidate.features.voice, observed.features.voice)
@@ -299,6 +326,16 @@ fn analysis_matches_predicate_target(
         && same_dictionary_ref_for_agreement(candidate.paradigm_id.as_ref(), observed.paradigm_id.as_ref())
         && same_dictionary_ref_for_agreement(candidate.source_id.as_ref(), observed.source_id.as_ref())
         && lower_ru(&candidate.form) != lower_ru(&observed.form)
+}
+
+fn is_finite_agreeing_verb(analysis: &crate::morph::MorphAnalysis) -> bool {
+    analysis.pos == crate::morph::PartOfSpeech::Verb
+        && analysis.features.tense.is_some()
+        && analysis.features.mood != Some(crate::morph::Mood::Imperative)
+        && !matches!(
+            analysis.features.verb_form,
+            Some(crate::morph::VerbForm::Infinitive)
+        )
 }
 
 fn unique_value<T>(values: impl Iterator<Item = Option<T>>) -> Option<T>
@@ -328,15 +365,6 @@ fn same_dictionary_ref_for_agreement<T: Eq>(left: Option<&T>, right: Option<&T>)
         (Some(left), Some(right)) => left == right,
         _ => true,
     }
-}
-
-fn is_past_finite_verb(analysis: &crate::morph::MorphAnalysis) -> bool {
-    analysis.pos == crate::morph::PartOfSpeech::Verb
-        && analysis.features.tense == Some(crate::morph::Tense::Past)
-        && !matches!(
-            analysis.features.verb_form,
-            Some(crate::morph::VerbForm::Infinitive)
-        )
 }
 
 fn replace_token_inside_span(
