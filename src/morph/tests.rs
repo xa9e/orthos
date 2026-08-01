@@ -145,6 +145,26 @@ mod tests {
     }
 
     #[test]
+    fn secondary_cases_inherit_primary_preposition_government() {
+        let registry = PrepositionGovernmentRegistry::russian_seed();
+        let lexicon = MorphLexicon::parse_tsv(
+            "виду\tвид\tNOUN\tgender=masc|number=sing|case=loc2\n\
+             борту\tборт\tNOUN\tgender=masc|number=sing|case=loc2\n\
+             чаю\tчай\tNOUN\tgender=masc|number=sing|case=gen2\n",
+        );
+
+        for (preposition, form) in [("в", "виду"), ("на", "борту"), ("до", "чаю")] {
+            let check =
+                preposition_government_check(&registry, preposition, &lexicon.analyze(form));
+            assert_eq!(
+                check.compatibility,
+                MorphCompatibility::Compatible,
+                "{preposition} {form}"
+            );
+        }
+    }
+
+    #[test]
     fn clitic_model_suggests_hyphens_for_seed_groups() {
         let indefinite = RussianCliticModel::suggest_missing_hyphen(
             "Кто",

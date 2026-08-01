@@ -76,7 +76,7 @@ pub fn preposition_government_check(
 
     for analysis in nominals {
         match analysis.features.case {
-            Some(case) if expected.allows_case(case) == MorphCompatibility::Compatible => {
+            Some(case) if entries.iter().any(|entry| entry.allows_case(case)) => {
                 return GovernmentCheck::compatible(GovernmentRelationKind::PrepositionNominal);
             }
             Some(case) => {

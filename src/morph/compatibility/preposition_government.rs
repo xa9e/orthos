@@ -18,6 +18,8 @@ impl PrepositionGovernment {
 
     pub fn allows_case(&self, case: Case) -> bool {
         self.allowed_cases.contains(&case)
+            || (case == Case::Partitive && self.allowed_cases.contains(&Case::Genitive))
+            || (case == Case::Locative && self.allowed_cases.contains(&Case::Prepositional))
     }
 }
 
