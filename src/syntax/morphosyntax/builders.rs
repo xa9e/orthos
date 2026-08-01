@@ -260,14 +260,7 @@ fn numeral_government_relations<'a>(
 fn readings_prove_attributive_modifier(
     analyses: &[crate::morph::MorphAnalysis],
 ) -> bool {
-    let has_modifier = analyses.iter().any(|analysis| {
-        matches!(
-            analysis.pos,
-            crate::morph::PartOfSpeech::Adjective
-                | crate::morph::PartOfSpeech::Participle
-                | crate::morph::PartOfSpeech::Numeral
-        )
-    });
+    let has_modifier = analyses.iter().any(analysis_can_be_attributive_modifier);
     let has_independent_pronoun = analyses
         .iter()
         .any(|analysis| analysis.pos == crate::morph::PartOfSpeech::Pronoun);
@@ -279,15 +272,22 @@ fn project_modifier_analyses(
 ) -> Vec<crate::morph::MorphAnalysis> {
     analyses
         .into_iter()
-        .filter(|analysis| {
-            matches!(
-                analysis.pos,
-                crate::morph::PartOfSpeech::Adjective
-                    | crate::morph::PartOfSpeech::Participle
-                    | crate::morph::PartOfSpeech::Numeral
-            )
-        })
+        .filter(analysis_can_be_attributive_modifier)
         .collect()
+}
+
+fn analysis_can_be_attributive_modifier(analysis: &crate::morph::MorphAnalysis) -> bool {
+    match analysis.pos {
+        crate::morph::PartOfSpeech::Adjective => {
+            analysis.features.adjective_form != Some(crate::morph::AdjectiveForm::Short)
+                && !analysis.features.normalized_tags.contains("adjs")
+        }
+        crate::morph::PartOfSpeech::Participle => {
+            analysis.features.adjective_form == Some(crate::morph::AdjectiveForm::Full)
+                || analysis.features.normalized_tags.contains("prtf")
+        }
+        _ => false,
+    }
 }
 
 fn project_nominal_head_analyses(

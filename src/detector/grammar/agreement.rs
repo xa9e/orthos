@@ -116,7 +116,20 @@ fn nominal_group_modifier_edge(
     edge: &crate::syntax::AgreementGraphEdge<'_>,
 ) -> bool {
     let words = word_tokens_in_span(ctx.tokens(), edge.span);
-    words.len() > 2 && !word_before_span_blocks_demo_agreement(ctx.tokens(), edge.span, ctx.morph)
+    words.len() == 2 && !word_before_span_is_numeral(ctx.tokens(), edge.span, ctx.morph)
+}
+
+fn word_before_span_is_numeral(
+    tokens: &[Token<'_>],
+    span: Span,
+    morph: &dyn MorphAnalyzer,
+) -> bool {
+    tokens
+        .iter()
+        .take_while(|token| token.span.start < span.start)
+        .filter(|token| token.kind == TokenKind::Word)
+        .last()
+        .is_some_and(|token| token_is_known_numeral_component(token, morph))
 }
 
 fn word_before_span_blocks_demo_agreement(
