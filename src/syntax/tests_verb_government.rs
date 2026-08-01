@@ -70,6 +70,73 @@ mod verb_government_syntax_tests {
     }
 
     #[test]
+    fn verb_government_uses_maximal_role_plausible_nominal_groups() {
+        let lexicon = MorphLexicon::parse_tsv(
+            "проверить\tпроверить\tVERB\tverb_form=infinitive|aspect=perf\n\
+             проверять\tпроверять\tVERB\tverb_form=infinitive|aspect=impf\n\
+             это\tэто\tNPRO\tgender=neut|number=sing|case=acc\n\
+             на\tна\tPREP\t\n\
+             деле\tдело\tNOUN\tgender=neut|number=sing|case=prep\n\
+             предмет\tпредмет\tNOUN\tgender=masc|number=sing|case=acc\n\
+             экстремизма\tэкстремизм\tNOUN\tgender=masc|number=sing|case=gen\n\
+             участвовать\tучаствовать\tVERB\tverb_form=infinitive|aspect=impf\n\
+             в\tв\tPREP\t\n\
+             развитии\tразвитие\tNOUN\tgender=neut|number=sing|case=prep\n\
+             сюжета\tсюжет\tNOUN\tgender=masc|number=sing|case=gen\n\
+             помочь\tпомочь\tVERB\tverb_form=infinitive|aspect=perf\n\
+             охранникам\tохранник\tNOUN\tgender=masc|number=plur|case=dat|animacy=anim\n\
+             прекратить\tпрекратить\tVERB\tverb_form=infinitive|aspect=perf\n\
+             эти\tэтот\tADJ\tnumber=plur|case=acc|adj_form=full\n\
+             действия\tдействие\tNOUN\tgender=neut|number=plur|case=acc\n",
+        );
+
+        let direct = LinguisticFactStore::new("проверить это на деле", &lexicon);
+        let direct_frames = direct
+            .government_frames()
+            .iter()
+            .filter(|frame| frame.kind == GovernmentFrameKind::Verb)
+            .collect::<Vec<_>>();
+        assert_eq!(direct_frames.len(), 1);
+        assert_eq!(direct_frames[0].dependent.token.text, "это");
+        assert!(!direct_frames[0].is_conflict());
+
+        let preposition_after_direct =
+            LinguisticFactStore::new("проверять на предмет экстремизма", &lexicon);
+        assert!(preposition_after_direct
+            .government_frames()
+            .iter()
+            .find(|frame| frame.kind == GovernmentFrameKind::Verb)
+            .is_none());
+
+        let prepositional = LinguisticFactStore::new("участвовать в развитии сюжета", &lexicon);
+        let prepositional_frames = prepositional
+            .government_frames()
+            .iter()
+            .filter(|frame| frame.kind == GovernmentFrameKind::Verb)
+            .collect::<Vec<_>>();
+        assert_eq!(prepositional_frames.len(), 1);
+        assert_eq!(prepositional_frames[0].dependent.token.text, "развитии");
+        assert!(!prepositional_frames[0].is_conflict());
+
+        let infinitive_boundary =
+            LinguisticFactStore::new("помочь охранникам прекратить эти действия", &lexicon);
+        let infinitive_frames = infinitive_boundary
+            .government_frames()
+            .iter()
+            .filter(|frame| frame.kind == GovernmentFrameKind::Verb)
+            .collect::<Vec<_>>();
+        assert!(infinitive_frames.iter().any(|frame| {
+            frame.governor.token.text == "помочь"
+                && frame.dependent.token.text == "охранникам"
+                && !frame.is_conflict()
+        }));
+        assert!(infinitive_frames.iter().all(|frame| {
+            !(frame.governor.token.text == "помочь"
+                && frame.dependent.token.text == "действия")
+        }));
+    }
+
+    #[test]
     fn clause_boundary_map_blocks_links_across_subordinator() {
         let tokens = tokenize("проверять что проекту");
         let map = ClauseBoundaryMap::from_text_tokens("проверять что проекту", &tokens);
@@ -91,20 +158,14 @@ mod verb_government_syntax_tests {
         );
         let facts = LinguisticFactStore::new("проверять что проекту", &lexicon);
 
-        let frame = facts
+        assert!(facts
             .government_frames()
             .iter()
-            .find(|frame| {
-                frame.kind == GovernmentFrameKind::Verb
-                    && frame.source == GovernmentFrameSource::VerbValencySeed
+            .all(|frame| {
+                !(frame.kind == GovernmentFrameKind::Verb
                     && frame.governor.token.text == "проверять"
-                    && frame.dependent.token.text == "проекту"
-            })
-            .expect("blocked direct verb-government frame");
-
-        assert_eq!(frame.compatibility, crate::morph::MorphCompatibility::Incompatible);
-        assert!(frame.blockers.contains(&SuppressionReason::ClauseBoundary));
-        assert!(!frame.is_conflict());
+                    && frame.dependent.token.text == "проекту")
+            }));
     }
 
 }

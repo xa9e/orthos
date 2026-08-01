@@ -123,7 +123,7 @@ fn debug_report_records_raw_suppressed_and_emitted_rule_counts() {
 }
 
 #[test]
-fn debug_report_exposes_clause_boundary_blocked_government_frames() {
+fn debug_report_exposes_clause_boundary_without_fabricated_government_frame() {
     let morph = "проверять\tпроверять\tVERB\tverb_form=infinitive|aspect=impf\n\
                  что\tчто\tCONJ\tindecl\n\
                  проекту\tпроект\tNOUN\tgender=masc|number=sing|case=dat|animacy=inan\n";
@@ -145,18 +145,9 @@ fn debug_report_exposes_clause_boundary_blocked_government_frames() {
         fact_store
             .clause_boundaries
             .iter()
-            .any(|boundary| { boundary.marker == "что" && boundary.kind == "BeforeMarker" })
+            .any(|boundary| boundary.marker == "что" && boundary.kind == "BeforeMarker")
     );
-    let frame = fact_store
-        .government_frames
-        .iter()
-        .find(|frame| frame.governor == "проверять" && frame.dependent == "проекту")
-        .expect("blocked verb-government frame");
-    assert!(
-        frame
-            .blockers
-            .iter()
-            .any(|blocker| blocker == "ClauseBoundary")
-    );
-    assert!(!frame.conflict);
+    assert!(fact_store.government_frames.iter().all(|frame| {
+        !(frame.governor == "проверять" && frame.dependent == "проекту")
+    }));
 }

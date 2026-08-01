@@ -58,13 +58,11 @@ fn direct_verb_government_frames<'a>(
     let Some(group_start) = following_word_after_plain_gap(tokens, governor_index) else {
         return Vec::new();
     };
+    let groups = maximal_plausible_nominal_groups(tokens, ambiguity, group_start);
     let mut frames = Vec::new();
     for entry in entries {
         let expected_cases = sorted_cases(entry.allowed_cases.iter().copied());
-        for modifier_count in 0..=2 {
-            let Some(group) = nominal_group_from_start(tokens, group_start, modifier_count) else {
-                continue;
-            };
+        for group in &groups {
             frames.push(case_government_frame(
                 tokens,
                 ambiguity,
@@ -72,7 +70,7 @@ fn direct_verb_government_frames<'a>(
                 clause_boundaries,
                 governor_index,
                 governor_analyses,
-                group,
+                group.clone(),
                 expected_cases.clone(),
                 GovernmentFrameSource::VerbValencySeed,
                 Some(GovernmentFrameModelRef::from_verb_government(entry)),
@@ -109,16 +107,14 @@ fn prepositional_verb_government_frames<'a>(
         return Vec::new();
     };
 
+    let groups = maximal_plausible_nominal_groups(tokens, ambiguity, group_start);
     let mut frames = Vec::new();
     for entry in entries {
         if entry.preposition.as_deref() != Some(preposition_text.as_str()) {
             continue;
         }
         let expected_cases = sorted_cases(entry.allowed_cases.iter().copied());
-        for modifier_count in 0..=2 {
-            let Some(group) = nominal_group_from_start(tokens, group_start, modifier_count) else {
-                continue;
-            };
+        for group in &groups {
             frames.push(case_government_frame(
                 tokens,
                 ambiguity,
@@ -126,7 +122,7 @@ fn prepositional_verb_government_frames<'a>(
                 clause_boundaries,
                 governor_index,
                 governor_analyses,
-                group,
+                group.clone(),
                 expected_cases.clone(),
                 GovernmentFrameSource::VerbPrepositionalValencySeed,
                 Some(GovernmentFrameModelRef::from_verb_government(entry)),
@@ -134,4 +130,24 @@ fn prepositional_verb_government_frames<'a>(
         }
     }
     frames
+}
+fn maximal_plausible_nominal_groups<'a>(
+    tokens: &[Token<'a>],
+    ambiguity: &AmbiguityModel<'a>,
+    group_start: usize,
+) -> Vec<NominalGroupCandidate<'a>> {
+    let analyses_for_token = |token_index| ambiguity.analyses_for_token(token_index).to_vec();
+    let groups = (0..=2)
+        .filter_map(|modifier_count| nominal_group_from_start(tokens, group_start, modifier_count))
+        .filter(|group| nominal_group_roles_have_possible_analyses(group, &analyses_for_token))
+        .collect::<Vec<_>>();
+    groups
+        .iter()
+        .filter(|group| {
+            !groups
+                .iter()
+                .any(|other| other.end_token > group.end_token)
+        })
+        .cloned()
+        .collect()
 }

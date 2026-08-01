@@ -274,26 +274,23 @@ fn verb_government_false_positive_fixtures_do_not_emit_issues() {
             .fact_store
             .as_ref()
             .expect("fact store snapshot");
-        let frame = fact_store
-            .government_frames
-            .iter()
-            .find(|frame| {
-                frame.model_ref.as_ref().is_some_and(|model_ref| {
-                    model_ref.lemma == fixture.key.lemma
-                        && model_ref.complement_kind == fixture.key.complement_kind
-                        && model_ref.preposition == fixture.key.preposition
-                })
+        if let Some(frame) = fact_store.government_frames.iter().find(|frame| {
+            frame.model_ref.as_ref().is_some_and(|model_ref| {
+                model_ref.lemma == fixture.key.lemma
+                    && model_ref.complement_kind == fixture.key.complement_kind
+                    && model_ref.preposition == fixture.key.preposition
             })
-            .expect("blocked model-backed frame should be visible in debug");
-        assert!(
-            frame
-                .blockers
-                .iter()
-                .any(|blocker| blocker == expected_blocker),
-            "fixture {:?} expected blocker {expected_blocker}, got {:?}",
-            fixture,
-            frame.blockers
-        );
-        assert!(!frame.conflict, "blocked frame must not be actionable");
+        }) {
+            assert!(
+                frame
+                    .blockers
+                    .iter()
+                    .any(|blocker| blocker == expected_blocker),
+                "fixture {:?} expected blocker {expected_blocker}, got {:?}",
+                fixture,
+                frame.blockers
+            );
+            assert!(!frame.conflict, "blocked frame must not be actionable");
+        }
     }
 }
