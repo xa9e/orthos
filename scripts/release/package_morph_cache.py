@@ -116,9 +116,10 @@ def main() -> int:
 
 Current native orthos morphology format: `RLM2` cache, `RLI3` form index,
 and `RLL1` lemma index. This release is built directly from OpenCorpora XML
-with linked lexemes inlined, so finite verbs, infinitives and related forms use
-one canonical lemma/paradigm. Source revision and SHA-256 are embedded in the
-manifest. The legacy `morph-cache-v1` (`RLM1`/`RLI2`) release is deprecated and
+with linked lexemes applied as ordered one-time moves, so finite verbs,
+infinitives and related forms use one canonical lemma/paradigm without
+reparenting an already moved shared form. Source revision and SHA-256 are
+embedded in the manifest. The legacy `morph-cache-v1` (`RLM1`/`RLI2`) release is deprecated and
 should not be used for new installations.
 
 Install all three assets as:
