@@ -172,6 +172,20 @@ python scripts/release/build_opencorpora_cache.py \
   --orthos-bin target/release/orthos
 ```
 
+## Publishing the OpenCorpora cache release
+
+After the code commit and annotated `morph-cache-v2` tag are pushed to GitHub,
+publish the package directory produced by `package_morph_cache.py`:
+
+```bash
+scripts/release/publish_morph_cache.sh /path/to/morph-cache-v2/assets
+```
+
+The publisher requires an authenticated GitHub CLI, verifies the remote tag,
+checks `SHA256SUMS` and all zstd streams, then creates or updates the release
+and uploads the three native cache components, manifest, and checksums.
+Set `GH_REPO=OWNER/REPO` when publishing to a fork.
+
 ## Clean OpenCorpora precision audit
 
 Convert an official annotated OpenCorpora export into the normalized clean
