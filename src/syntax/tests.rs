@@ -326,7 +326,24 @@ mod tests {
              Новой\tновый\tADJF\tgender=fem|number=sing|case=gen|adj_form=full\n\
              Зеландии\tЗеландия\tNOUN\tgender=fem|number=sing|case=gen|animacy=inan|Geox\n\
              по\tпо\tPREP\t\n\
-             команды\tкоманда\tNOUN\tgender=fem|number=sing|case=gen|animacy=inan\n",
+             команды\tкоманда\tNOUN\tgender=fem|number=sing|case=gen|animacy=inan\n\
+             первой\tпервый\tADJF\tAnum|gender=fem|number=sing|case=ins|adj_form=full\n\
+             мировой\tмировой\tADJF\tgender=fem|number=sing|case=ins|adj_form=full\n\
+             мировой\tмировой\tNOUN\tgender=masc|number=sing|case=nom|animacy=anim\n\
+             которых\tкоторый\tADJF\tApro|Subx|number=plur|case=prep|adj_form=full\n\
+             читатель\tчитатель\tNOUN\tgender=masc|number=sing|case=nom|animacy=anim\n\
+             у\tу\tPREP\t\n\
+             всех\tвесь\tADJF\tApro|Subx|number=plur|case=gen|adj_form=full\n\
+             всех\tвесь\tADJF\tApro|Subx|number=plur|case=acc|adj_form=full\n\
+             одинаковые\tодинаковый\tADJF\tnumber=plur|case=nom|adj_form=full\n\
+             чувства\tчувство\tNOUN\tgender=neut|number=plur|case=nom|animacy=inan\n\
+             чувства\tчувство\tNOUN\tgender=neut|number=plur|case=acc|animacy=inan\n\
+             чувства\tчувство\tNOUN\tgender=neut|number=sing|case=gen|animacy=inan\n\
+             от\tот\tPREP\t\n\
+             продаваемой\tпродавать\tPRTF\tgender=fem|number=sing|case=gen|PRTF|pres|pssv\n\
+             продаваемой\tпродавать\tPRTF\tgender=fem|number=sing|case=dat|PRTF|pres|pssv\n\
+             Штатам\tштат\tNOUN\tgender=masc|number=plur|case=dat|animacy=inan\n\
+             электроэнергии\tэлектроэнергия\tNOUN\tgender=fem|number=sing|case=gen|animacy=inan\n",
         );
 
         for (text, expected_head) in [
@@ -343,7 +360,14 @@ mod tests {
             assert!(!relations[0].is_confident_rejection(), "{text}");
         }
 
-        for text in ["перед этим военные", "согласно одной из версий"] {
+        for text in [
+            "перед этим военные",
+            "согласно одной из версий",
+            "перед первой мировой",
+            "в которых читатель",
+            "у всех одинаковые чувства",
+            "от продаваемой Штатам электроэнергии",
+        ] {
             let document = MorphosyntaxDocument::new(text, &lexicon);
             assert!(document
                 .relations_by_kind(MorphosyntacticRelationKind::PrepositionCaseGovernment)

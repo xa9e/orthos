@@ -227,6 +227,7 @@ mod tests {
                 "{preposition} {form}"
             );
         }
+        assert!(registry.allows_fixed_surface("на", "счёту"));
         let wrong_surface =
             preposition_government_check(&registry, "в", &lexicon.analyze("рыцаря"));
         assert!(wrong_surface.is_confident_rejection());

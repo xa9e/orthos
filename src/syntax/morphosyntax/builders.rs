@@ -126,7 +126,11 @@ fn preposition_government_relations<'a>(
         .into_iter()
         .filter(|candidate| !fixed_governors.contains(&candidate.governor_token))
         .filter(|candidate| {
-            preposition_candidate_has_safe_roles(candidate, analyses_for_token)
+            preposition_candidate_has_safe_roles(
+                candidate,
+                analyses_for_token,
+                preposition_registry,
+            )
         })
         .collect::<Vec<_>>();
 
@@ -142,7 +146,7 @@ fn preposition_government_relations<'a>(
             let left_index = candidate.governor_token;
             let right_index = candidate.group.end_token;
             let left_analyses = analyses_for_token(left_index);
-            let right_analyses = project_nominal_head_analyses(
+            let right_analyses = project_preposition_head_analyses(
                 &candidate.group.head,
                 analyses_for_token(right_index),
             );
@@ -178,13 +182,14 @@ fn preposition_government_relations<'a>(
 fn preposition_candidate_has_safe_roles(
     candidate: &GovernedNominalGroupCandidate<'_>,
     analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
+    preposition_registry: &crate::morph::PrepositionGovernmentRegistry,
 ) -> bool {
     if crate::morph::is_known_russian_preposition(candidate.group.head.text)
         || is_coordination_conjunction(candidate.group.head.text)
     {
         return false;
     }
-    let head_analyses = project_nominal_head_analyses(
+    let head_analyses = project_preposition_head_analyses(
         &candidate.group.head,
         analyses_for_token(candidate.group.end_token),
     );
@@ -224,8 +229,40 @@ fn preposition_candidate_has_safe_roles(
         if !has_modifier {
             return false;
         }
-        !has_nominal_boundary
-            || analyses.iter().any(|modifier_analysis| {
+        let agrees_with_head = analyses.iter().any(|modifier_analysis| {
+            head_analyses.iter().any(|head_analysis| {
+                crate::morph::adj_noun_agreement_check(
+                    modifier_analysis,
+                    head_analysis,
+                )
+                .compatibility
+                    == crate::morph::MorphCompatibility::Compatible
+            })
+        });
+        let has_participle = analyses
+            .iter()
+            .any(|analysis| analysis.pos == crate::morph::PartOfSpeech::Participle);
+        let preposition_compatible_pronominals = analyses
+            .iter()
+            .filter(|analysis| {
+                analysis.pos == crate::morph::PartOfSpeech::Adjective
+                    && !analysis.features.normalized_tags.contains("anum")
+                    && (analysis.features.normalized_tags.contains("apro")
+                        || analysis.features.normalized_tags.contains("subx"))
+            })
+            .filter(|analysis| {
+                crate::morph::preposition_government_check(
+                    preposition_registry,
+                    candidate.governor.text,
+                    std::slice::from_ref(*analysis),
+                )
+                .compatibility
+                    == crate::morph::MorphCompatibility::Compatible
+            })
+            .collect::<Vec<_>>();
+        let pronominal_continues_to_head = preposition_compatible_pronominals
+            .iter()
+            .any(|modifier_analysis| {
                 head_analyses.iter().any(|head_analysis| {
                     crate::morph::adj_noun_agreement_check(
                         modifier_analysis,
@@ -234,7 +271,13 @@ fn preposition_candidate_has_safe_roles(
                     .compatibility
                         == crate::morph::MorphCompatibility::Compatible
                 })
-            })
+            });
+        if !preposition_compatible_pronominals.is_empty()
+            && !pronominal_continues_to_head
+        {
+            return false;
+        }
+        !(has_nominal_boundary || has_participle) || agrees_with_head
     })
 }
 
@@ -402,7 +445,7 @@ fn analysis_can_be_attributive_modifier(analysis: &crate::morph::MorphAnalysis) 
         && !analysis.features.normalized_tags.contains("adjs")
 }
 
-fn project_nominal_head_analyses(
+fn project_preposition_head_analyses(
     token: &Token<'_>,
     analyses: Vec<crate::morph::MorphAnalysis>,
 ) -> Vec<crate::morph::MorphAnalysis> {
@@ -411,12 +454,15 @@ fn project_nominal_head_analyses(
         analyses
             .into_iter()
             .filter(|analysis| {
-                matches!(
-                    analysis.pos,
-                    crate::morph::PartOfSpeech::Noun
-                        | crate::morph::PartOfSpeech::Pronoun
-                        | crate::morph::PartOfSpeech::Numeral
-                )
+                analysis.features.case.is_some()
+                    && matches!(
+                        analysis.pos,
+                        crate::morph::PartOfSpeech::Noun
+                            | crate::morph::PartOfSpeech::Pronoun
+                            | crate::morph::PartOfSpeech::Numeral
+                            | crate::morph::PartOfSpeech::Adjective
+                            | crate::morph::PartOfSpeech::Participle
+                    )
             })
             .collect(),
     )
