@@ -239,6 +239,17 @@ class ImporterSmokeTests(unittest.TestCase):
                                 'rule_id': 'ru.orthography.ne_common_confusables',
                                 'start': {'line': line_no, 'column': 1},
                                 'end': {'line': line_no, 'column': 7},
+                                'span': {'start': 0, 'end': 6},
+                                'excerpt': 'незнаю',
+                                'replacement': 'не знаю',
+                                'proof': {
+                                    'kind': 'fixture_conflict',
+                                    'confidence': 'strong',
+                                    'facts': [
+                                        {'key': 'left_token', 'value': 'незнаю'},
+                                    ],
+                                    'conflict': {'kind': 'Spacing'},
+                                },
                             })
                     print(json.dumps(issues, ensure_ascii=False))
                     """
@@ -277,6 +288,10 @@ class ImporterSmokeTests(unittest.TestCase):
             source_examples["ru.orthography.ne_common_confusables"][0]["id"],
             "rlc-annotated/sentence-1001",
         )
+        issue = source_examples["ru.orthography.ne_common_confusables"][0]["issues"][0]
+        self.assertEqual(issue["replacement"], "не знаю")
+        self.assertEqual(issue["proof"]["conflict"], {"kind": "Spacing"})
+        self.assertEqual(issue["proof"]["facts"][0]["value"], "незнаю")
         self.assertEqual(payload["target_diagnostic_examples_by_rule_id"], {})
         self.assertEqual(payload["configuration"]["examples_per_rule"], 5)
         self.assertGreaterEqual(payload["runtime"]["checker_invocations"], 2)

@@ -68,10 +68,44 @@ def expected_dirty(record: MappingLike, target: str) -> bool:
 
 def compact_issue(issue: MappingLike) -> dict[str, Any]:
     compact: dict[str, Any] = {}
-    for key in ("rule_id", "severity", "message", "start", "end"):
-        if key in issue:
+    for key in (
+        "rule_id",
+        "severity",
+        "message",
+        "start",
+        "end",
+        "span",
+        "excerpt",
+        "replacement",
+    ):
+        if key in issue and issue[key] not in (None, ""):
             compact[key] = issue[key]
-    if not compact and "rule_id" not in compact:
+
+    proof = issue.get("proof")
+    if isinstance(proof, dict):
+        compact_proof: dict[str, Any] = {}
+        for key in ("kind", "confidence", "conflict", "blockers"):
+            if key in proof and proof[key] not in (None, "", []):
+                compact_proof[key] = proof[key]
+        facts = proof.get("facts")
+        if isinstance(facts, list):
+            compact_facts = []
+            for fact in facts[:8]:
+                if not isinstance(fact, dict):
+                    continue
+                compact_fact = {
+                    key: fact[key]
+                    for key in ("key", "value", "span")
+                    if key in fact and fact[key] not in (None, "")
+                }
+                if compact_fact:
+                    compact_facts.append(compact_fact)
+            if compact_facts:
+                compact_proof["facts"] = compact_facts
+        if compact_proof:
+            compact["proof"] = compact_proof
+
+    if "rule_id" not in compact:
         compact["rule_id"] = clean_text(issue.get("rule_id"))
     return compact
 
