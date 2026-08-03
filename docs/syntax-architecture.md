@@ -1,5 +1,7 @@
 # Syntax architecture for deterministic punctuation
 
+**English** | [Русский](syntax-architecture.ru.md)
+
 `orthos` uses a deliberately shallow syntax layer. It is not a parser and it must not pretend to recover the full grammar of a Russian sentence. Its job is narrower: expose reusable, deterministic facts that let punctuation and grammar heuristics avoid obvious false positives.
 
 The implementation lives in `src/syntax.rs` and is designed around one rule: **miss hard punctuation cases rather than emit noisy local advice**.

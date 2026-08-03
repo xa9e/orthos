@@ -1,5 +1,7 @@
 # Evaluation methodology
 
+**English** | [Русский](evaluation-methodology.ru.md)
+
 The evaluation pipeline measures **deterministic diagnostics** emitted by `orthos` on normalized Russian correction datasets. It does not train models and it does not score generated corrections.
 
 ## Current benchmark contract

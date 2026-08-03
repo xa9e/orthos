@@ -1,5 +1,7 @@
 # Clitic and negation model
 
+**English** | [Русский](05-clitics-negation-model.ru.md)
+
 This layer models two orthographic zones that look deceptively simple but become noisy if implemented as raw regular expressions.
 
 ## Clitic hyphenation

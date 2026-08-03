@@ -1,5 +1,7 @@
 ## `source_refs`
 
+**English** | [Русский](03-sources-risk-templates.ru.md)
+
 Every rule must declare at least one `source_ref`. Sources are declared at the YAML-file level:
 
 ```yaml

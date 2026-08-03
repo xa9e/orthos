@@ -1,5 +1,7 @@
 ## Domain-specific normalized models
 
+**English** | [Русский](06-domain-specific-models.ru.md)
+
 ### Orthography rules
 
 Minimum model:

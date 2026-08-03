@@ -1,5 +1,7 @@
 # Formal rule model
 
+**English** | [Русский](rule-model.ru.md)
+
 The full rule-model reference is split into focused files so each document stays reviewable.
 
 ## Shards

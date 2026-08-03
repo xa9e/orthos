@@ -1,5 +1,7 @@
 # Verb government model
 
+**English** | [Русский](10-verb-government-model.ru.md)
+
 The verb-government seed lives in:
 
 ```text

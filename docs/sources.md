@@ -1,5 +1,5 @@
 # Sources
-
+**English** | [Русский](sources.ru.md)
 This project stores formalized summaries and executable examples, not copied textbook chapters.
 
 ## Primary normative and corpus sources

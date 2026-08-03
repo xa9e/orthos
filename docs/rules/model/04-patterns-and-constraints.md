@@ -1,5 +1,7 @@
 ## Pattern model
 
+**English** | [Русский](04-patterns-and-constraints.ru.md)
+
 `pattern` describes the match target in linguistic terms. It does not replace `detector`; it explains what a future detector must identify.
 
 Allowed `pattern.kind` values:

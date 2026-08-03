@@ -1,5 +1,5 @@
 # Project-authored morpheme seed data
-
+**English** | [Русский](morpheme-seed.ru.md)
 The word-formation layer has a tiny redistributable seed inventory at:
 
 ```text

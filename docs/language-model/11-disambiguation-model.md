@@ -1,5 +1,7 @@
 # Contextual morphological disambiguation
 
+**English** | [Русский](11-disambiguation-model.ru.md)
+
 Most Russian word forms are morphologically ambiguous, and most model-backed
 rules refuse to act on ambiguous tokens. Without contextual disambiguation
 the engine is precise but mute. This layer removes readings that are

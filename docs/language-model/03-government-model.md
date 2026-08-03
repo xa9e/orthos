@@ -1,5 +1,7 @@
 # Government model
 
+**English** | [Русский](03-government-model.ru.md)
+
 The model adds the first executable **government** layer. It is intentionally small, but it changes the architectural direction: case-government rules should not remain a pile of phrase substitutions.
 
 ## Linguistic basis

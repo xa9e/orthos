@@ -1,5 +1,7 @@
 ## Evidence model
 
+**English** | [Русский](05-evidence-and-links.ru.md)
+
 `evidence` records why a rule exists or why its planned implementation is justified.
 
 Allowed `evidence.kind` values:

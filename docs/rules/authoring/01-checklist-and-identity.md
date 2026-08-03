@@ -1,5 +1,7 @@
 # Rule authoring guide
 
+**English** | [Русский](01-checklist-and-identity.ru.md)
+
 This guide is the working contract for adding deterministic Russian-proofreading rules to `orthos`. The rule corpus is source-grounded metadata plus executable examples. A rule is not acceptable just because a regex can be written for it.
 
 ## Authoring checklist

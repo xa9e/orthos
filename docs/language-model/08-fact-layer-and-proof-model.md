@@ -1,5 +1,7 @@
 # Fact layer and proof model
 
+**English** | [Русский](08-fact-layer-and-proof-model.ru.md)
+
 This document describes the current architectural direction for the Russian grammar engine. The goal is to make rules consume typed linguistic facts instead of rescanning raw tokens with ad-hoc windows.
 
 ## Pipeline

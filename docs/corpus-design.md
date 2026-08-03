@@ -1,5 +1,5 @@
 # Corpus design
-
+**English** | [Русский](corpus-design.ru.md)
 ## Why YAML rules, not hard-coded Rust
 
 Rules are linguistic data. The engine should be deployable independently of the corpus, and the corpus must be reviewable by linguists without rebuilding the binary.

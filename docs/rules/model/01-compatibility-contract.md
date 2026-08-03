@@ -1,5 +1,7 @@
 # Formal rule model
 
+**English** | [Русский](01-compatibility-contract.ru.md)
+
 This document defines the normalized, long-term model for the `orthos` rule corpus. The model is intentionally more expressive than the current detector set: some fields are metadata until richer morphology, syntax, and execution primitives are implemented.
 
 The design goal is boring but crucial: every rule should say **what linguistic phenomenon it models**, **which evidence supports it**, **which runtime capabilities it needs**, and **why false positives are expected or bounded**. A YAML rule is not just a detector config.

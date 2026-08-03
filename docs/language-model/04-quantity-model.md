@@ -1,5 +1,7 @@
 # Quantity model: numeral → noun
 
+**English** | [Русский](04-quantity-model.ru.md)
+
 The model adds the first explicit quantity relation layer. The goal is not to
 hard-code `два дома` as a phrase. The goal is to represent the relation:
 

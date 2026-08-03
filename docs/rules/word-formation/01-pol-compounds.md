@@ -1,5 +1,7 @@
 # Пол- compounds: seed implementation
 
+**English** | [Русский](01-pol-compounds.ru.md)
+
 This document describes the first implemented `пол-` word-formation check.
 
 ## Scope

@@ -1,5 +1,7 @@
 # Roadmap
 
+**English** | [Русский](roadmap.ru.md)
+
 Long-term plan for Orthos: a rule-first, deterministic, explainable grammar
 checker for Russian. The north star from `IDEA.md`: formalize the language as
 deeply as a rule-first system allows, instead of imitating intelligence with a

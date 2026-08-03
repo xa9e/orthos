@@ -1,5 +1,7 @@
 # Engine architecture: analysis context, registry, plans, suppressions, scale
 
+**English** | [Русский](engine-architecture.ru.md)
+
 This document describes the deterministic execution layer used by `orthos`. The engine deliberately favors explicit contracts over plugin magic: predictable inputs, stable rule ordering, auditable skipped-rule reasons, and no hidden runtime state.
 
 ## Core execution flow

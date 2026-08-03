@@ -1,5 +1,7 @@
 # Rule authoring guide
 
+**English** | [Русский](rule-authoring-guide.ru.md)
+
 The authoring guide is split into workflow-oriented sections to keep edits small and reviewable.
 
 ## Shards

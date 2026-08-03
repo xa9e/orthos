@@ -1,5 +1,7 @@
 # Evaluation pipeline
 
+**English** | [Русский](EVALUATION.ru.md)
+
 This project evaluates deterministic diagnostics first. It does **not** optimize generative correction metrics yet.
 
 ## Pipeline

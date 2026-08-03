@@ -1,5 +1,7 @@
 # Morphology architecture
 
+**English** | [Русский](morphology.ru.md)
+
 `orthos` treats morphology as an explicit typed capability. The engine is deterministic and conservative: a missing, incomplete, or ambiguous analysis suppresses morphology-backed diagnostics instead of inventing a warning.
 
 See also: `docs/morph-dictionaries.md` for dictionary-source integration, fixture formats, conversion scripts, and licensing policy.

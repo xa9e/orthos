@@ -1,5 +1,7 @@
 # Quantity phrase model
 
+**English** | [Русский](07-quantity-phrase-model.ru.md)
+
 ## Why this layer exists
 
 The the current model quantity model introduced a morphology-backed check for adjacent

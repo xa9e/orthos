@@ -1,5 +1,7 @@
 ## Core fields
 
+**English** | [Русский](03-core-fields.ru.md)
+
 ### `domain`
 
 A broad user-facing subsystem:

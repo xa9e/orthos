@@ -1,5 +1,7 @@
 # Taxonomy of Russian proofreading rules
 
+**English** | [Русский](rule-taxonomy.ru.md)
+
 The corpus is organized by linguistic subsystem, not by source order. A source may motivate several rules, but the YAML rule id must identify the checked phenomenon and implementation scope.
 
 For authoring mechanics, schema fields, validation policy, and source discipline, see `docs/rule-authoring-guide.md`. This taxonomy answers “where does the phenomenon belong?”; the authoring guide answers “how must the YAML rule be written?”.

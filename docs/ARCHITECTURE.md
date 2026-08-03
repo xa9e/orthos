@@ -1,5 +1,7 @@
 # Orthos architecture
 
+**English** | [Русский](ARCHITECTURE.ru.md)
+
 Orthos is a deterministic Russian proofreading engine built around explicit rule, morphology, syntax, and diagnostic-proof layers.
 
 ## Hard goals

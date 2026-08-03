@@ -1,5 +1,7 @@
 # Agreement Model
 
+**English** | [Русский](02-agreement-model.ru.md)
+
 The project now has the first explicit layer for grammatical agreement diagnostics. It is intentionally small, but it moves the engine away from opaque boolean helpers and toward inspectable linguistic constraints.
 
 ## Why this layer exists

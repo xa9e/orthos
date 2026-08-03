@@ -1,5 +1,5 @@
 # Debug layer
-
+**English** | [Русский](debug-layer.ru.md)
 `orthos debug` is the machine-readable inspection path for deterministic grammar diagnostics.
 It is intentionally separate from normal human output: ordinary `check` stays compact,
 while `debug` emits the full `CheckResult` plus a structured `debug` snapshot.

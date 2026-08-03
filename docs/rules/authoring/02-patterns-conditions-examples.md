@@ -1,5 +1,7 @@
 ## `pattern`
 
+**English** | [Русский](02-patterns-conditions-examples.ru.md)
+
 `pattern` describes the linguistic target a detector should find:
 
 ```yaml

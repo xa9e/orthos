@@ -1,5 +1,7 @@
 ## Normalized YAML shape
 
+**English** | [Русский](02-normalized-yaml-and-sources.ru.md)
+
 A rule has the historical core fields plus optional model metadata:
 
 ```yaml

@@ -1,5 +1,7 @@
 # Diagnostic ledger, punctuation slots, and document context
 
+**English** | [Русский](09-diagnostic-ledger-and-document-context.ru.md)
+
 This layer makes diagnostics auditable. The engine should not only emit issues; it should also preserve candidates that were suppressed because the linguistic proof was unsafe.
 
 ## DiagnosticLedger

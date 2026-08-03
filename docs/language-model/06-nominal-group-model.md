@@ -1,5 +1,7 @@
 # Nominal-group candidate model
 
+**English** | [Русский](06-nominal-group-model.ru.md)
+
 The model promotes the the current model `governor + one modifier + head` bridge into a
 small typed nominal-group layer. The goal is still not full Russian parsing; the
 point is to stop making grammar detectors rediscover the same local group shape

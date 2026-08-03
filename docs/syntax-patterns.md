@@ -1,5 +1,5 @@
 # Syntax-aware punctuation pattern layer
-
+**English** | [Русский](syntax-patterns.ru.md)
 `orthos` still avoids a full parser in the MVP. The punctuation layer therefore uses **conservative token patterns**: it can flag clear local omissions, but it must suppress diagnostics when the local context is ambiguous.
 
 ## Goals

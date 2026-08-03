@@ -1,5 +1,7 @@
 # Evaluation datasets
 
+**English** | [Русский](DATASETS.ru.md)
+
 The evaluation layer normalizes external Russian GEC/spellcheck datasets into one local JSONL schema and keeps full third-party corpora out of the repository unless redistribution is explicitly safe.
 
 ## Dataset registry
