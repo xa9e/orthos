@@ -326,6 +326,23 @@ mod tests {
     }
 
     #[test]
+    fn modifier_replacement_preserves_positive_degree_in_linked_paradigm() {
+        let r = rule(Detector::NominalGroupModifierAgreementBasic { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "новый\tновый\tADJF\tADJF|Qual|masc|sing|nomn\tlemma:new\tparadigm:new\n\
+             новому\tновый\tADJF\tADJF|Qual|masc|sing|datv\tlemma:new\tparadigm:new\n\
+             новейшему\tновый\tADJF\tADJF|Qual|Supr|masc|sing|datv\tlemma:new\tparadigm:new\n\
+             наиновейшему\tновый\tADJF\tADJF|Qual|Supr|masc|sing|datv\tlemma:new\tparadigm:new\n\
+             приказу\tприказ\tNOUN\tNOUN|masc|sing|datv|inan\tlemma:order\tparadigm:order\n",
+        );
+        let analysis = AnalysisContext::new("Новый приказу", &morph);
+        let issues = run_detector(&r, &ctx(&analysis)).unwrap();
+
+        assert_eq!(issues.len(), 1);
+        assert_eq!(issues[0].replacement.as_deref(), Some("Новому приказу"));
+    }
+
+    #[test]
     fn subject_predicate_detector_suggests_verified_past_tense_replacement() {
         let r = rule(Detector::SubjectPredicateAgreementBasic { message: "x".into() });
         let text = "Девочка пришёл";

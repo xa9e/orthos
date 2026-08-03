@@ -215,8 +215,8 @@ fn analysis_matches_modifier_target(
         && expected
             .gender
             .is_none_or(|gender| candidate.features.gender == Some(gender))
-        && same_if_known_for_agreement(candidate.features.adjective_form, observed.features.adjective_form)
-        && same_if_known_for_agreement(candidate.features.degree, observed.features.degree)
+        && candidate.features.adjective_form == observed.features.adjective_form
+        && candidate.features.degree == observed.features.degree
         && same_dictionary_ref_for_agreement(candidate.lemma_id.as_ref(), observed.lemma_id.as_ref())
         && same_dictionary_ref_for_agreement(candidate.paradigm_id.as_ref(), observed.paradigm_id.as_ref())
         && lower_ru(&candidate.form) != lower_ru(&observed.form)
