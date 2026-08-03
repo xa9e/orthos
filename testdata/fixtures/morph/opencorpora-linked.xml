@@ -9,6 +9,18 @@
       <l t="говорить"><g v="INFN"/><g v="impf"/><g v="tran"/></l>
       <f t="говорить"/>
     </lemma>
+    <lemma id="30">
+      <l t="красивый"><g v="ADJF"/><g v="Qual"/></l>
+      <f t="красивый"><g v="masc"/><g v="sing"/><g v="nomn"/></f>
+    </lemma>
+    <lemma id="31">
+      <l t="красивее"><g v="COMP"/><g v="Qual"/></l>
+      <f t="красивее"/>
+    </lemma>
+    <lemma id="32">
+      <l t="красиво"><g v="ADVB"/><g v="Qual"/></l>
+      <f t="красиво"/>
+    </lemma>
     <lemma id="20">
       <l t="один"><g v="NUMR"/></l>
       <f t="один"><g v="sing"/><g v="nomn"/></f>
@@ -19,11 +31,15 @@
     </lemma>
   </lemmata>
   <link_types>
+    <type id="2">ADJF-COMP</type>
     <type id="3">INFN-VERB</type>
     <type id="23">CARDINAL-ORDINAL</type>
+    <type id="26">ADVB-COMP</type>
   </link_types>
   <links>
     <link from="11" to="10" type="3"/>
+    <link from="30" to="31" type="2"/>
+    <link from="32" to="31" type="26"/>
     <link from="20" to="21" type="23"/>
   </links>
 </dictionary>

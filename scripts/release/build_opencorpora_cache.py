@@ -183,6 +183,7 @@ def main() -> int:
         "schema": "orthos.opencorpora-cache-build.v1",
         "source_dictionary": dictionary_metadata(args.input),
         "linked_lexemes": True,
+        "link_semantics": "ordered_move_once",
         "excluded_link_types": ["7", "21", "23", "27"],
         "cache": {
             "file": args.output_cache.name,

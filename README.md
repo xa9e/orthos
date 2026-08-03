@@ -222,8 +222,9 @@ The prebuilt sidecars avoid the expensive first-run indexing step and enable
 selective form and lemma-paradigm loading for verified fixes.
 
 The release is built directly from `dict.opcorpora.xml(.zip/.bz2)`. The importer
-inlines OpenCorpora lexeme links before assigning lemma/paradigm ids, so finite
-verbs, infinitives, participles, and gerunds share the canonical source lexeme.
+inlines OpenCorpora lexeme links as ordered one-time moves before assigning
+lemma/paradigm ids, so finite verbs, infinitives, participles, and gerunds share
+the canonical source lexeme without reparenting shared comparative forms.
 The release manifest records the source dictionary revision and SHA-256.
 
 A reproducible source build uses bounded memory:

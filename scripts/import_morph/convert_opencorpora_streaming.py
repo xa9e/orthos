@@ -4,8 +4,10 @@
 The OpenCorpora dictionary stores finite verbs, infinitives, participles and
 other related forms in separate lexemes connected by ``<link>`` records. This
 converter follows the same link inlining direction as the reference pymorphy2
-compiler: linked ``to`` lexemes are moved into the canonical ``from`` lexeme,
-except for link classes that intentionally describe separate lexical entries.
+compiler: linked ``to`` lexemes are moved once into the canonical ``from``
+lexeme, in source order. A later link to an already moved (therefore empty)
+source does not reparent its forms. Link classes that intentionally describe
+separate lexical entries are excluded.
 
 Two streaming passes are used. The first keeps only lemma names and the link
 graph in memory; the second writes the 5M+ forms directly to project TSV.
@@ -99,10 +101,14 @@ class LinkPlan:
         for link_from, link_to, link_type in links:
             if link_type in EXCLUDED_LINK_TYPES:
                 continue
+            # OpenCorpora links are ordered move operations. Once a lexeme has
+            # been moved, its original bucket is empty; a later link pointing
+            # at that same source must not reparent the forms already moved.
+            if link_to in self.parents:
+                continue
             destination = self.canonical_id(link_from)
-            source = self.canonical_id(link_to)
-            if source != destination:
-                self.parents[source] = destination
+            if link_to != destination:
+                self.parents[link_to] = destination
 
     def canonical_id(self, lemma_id: str) -> str:
         path: list[str] = []

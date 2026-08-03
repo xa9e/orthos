@@ -59,7 +59,7 @@ class MorphImporterSmokeTests(unittest.TestCase):
                     rows = list(csv.DictReader(stream, delimiter="\t"))
                 by_form = {row["form"]: row for row in rows}
 
-                self.assertEqual(len(rows), 5, source)
+                self.assertEqual(len(rows), 8, source)
                 self.assertEqual(by_form["говорит"]["lemma"], "говорить")
                 self.assertEqual(by_form["говорит"]["lemma_id"], "opencorpora:11")
                 self.assertEqual(
@@ -67,6 +67,11 @@ class MorphImporterSmokeTests(unittest.TestCase):
                     "opencorpora:paradigm:11",
                 )
                 self.assertEqual(by_form["говорить"]["pos"], "INFN")
+                self.assertEqual(by_form["красивый"]["lemma"], "красивый")
+                self.assertEqual(by_form["красивее"]["lemma"], "красивый")
+                self.assertEqual(by_form["красивее"]["lemma_id"], "opencorpora:30")
+                self.assertEqual(by_form["красиво"]["lemma"], "красиво")
+                self.assertEqual(by_form["красиво"]["lemma_id"], "opencorpora:32")
                 self.assertEqual(by_form["первый"]["lemma"], "первый")
                 self.assertEqual(by_form["первый"]["lemma_id"], "opencorpora:21")
 

@@ -46,7 +46,7 @@ Implemented now:
 - `scripts/import_morph/convert_opencorpora_streaming.py` for production XML,
   BZ2, and ZIP dictionaries:
   - two streaming XML passes;
-  - OpenCorpora linked-lexeme inlining;
+  - OpenCorpora linked-lexeme inlining with ordered one-time move semantics;
   - canonical lemma/paradigm ids;
   - per-lexeme deduplication without a five-million-row in-memory set;
 - `OpenCorporaCsvDictionaryImporter` and `PymorphyExportDictionaryImporter` for
@@ -100,7 +100,7 @@ OpenCorpora is the first-class production source. The release builder consumes i
 Implemented production boundary:
 
 1. parse XML lexemes, grammemes, and `<link>` records in two streaming passes;
-2. inline linked lexemes in the OpenCorpora/pymorphy direction, excluding link types `7`, `21`, `23`, and `27` that intentionally remain separate entries;
+2. inline linked lexemes as ordered one-time moves in the OpenCorpora/pymorphy direction; an already moved source is empty and cannot be reparented by a later link; exclude link types `7`, `21`, `23`, and `27` that intentionally remain separate entries;
 3. assign a stable `source_id`, source version/revision/date, and attribution;
 4. map OpenCorpora POS tags:
    - `NOUN` -> `PartOfSpeech::Noun`;
