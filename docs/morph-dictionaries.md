@@ -1,5 +1,7 @@
 # Morphological dictionary integration
 
+**English** | [Русский](morph-dictionaries.ru.md)
+
 `orthos` morphology must stay deterministic, typed, and conservative. Large third-party dictionaries are integration inputs, not code dependencies to vendor blindly. The production path is:
 
 1. import an external dictionary into a neutral record stream;

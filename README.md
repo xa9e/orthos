@@ -1,5 +1,7 @@
 # orthos
 
+**English** | [Русский](README.ru.md)
+
 Rule-first Russian proofreading engine in Rust.
 
 This is not a regex toy. The project is already building a transparent
@@ -18,7 +20,7 @@ cargo run -- check examples/bad.txt --rules rules --profile strict
 Representative checks that already work:
 
 ```text
-Согласно новому приказа, встреча перенесена.
+Согласно важному приказа, встреча перенесена.
 → preposition + nominal-group government conflict
 
 Два новых дом стояли рядом.
@@ -27,8 +29,8 @@ Representative checks that already work:
 Сто двадцать два новых дом стояли рядом.
 → typed compound-numeral component selects the governing numeral part
 
-Новый важному приказу присвоили номер.
-→ non-adjacent modifier/head agreement conflict inside a nominal group
+Красивый машина стояла рядом.
+→ role-proven adjacent modifier/head agreement conflict with a verified fix
 
 Девочка пришёл.
 → subject/predicate agreement conflict
