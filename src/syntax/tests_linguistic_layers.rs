@@ -79,13 +79,13 @@ mod linguistic_layer_tests {
     }
 
     #[test]
-    fn agreement_graph_exposes_nominal_group_edges_with_proofs() {
+    fn agreement_graph_exposes_role_proven_modifier_edges_with_proofs() {
         let lexicon = MorphLexicon::demo();
-        let facts = LinguisticFactStore::new("красивый новые дома", &lexicon);
+        let facts = LinguisticFactStore::new("красивый машина", &lexicon);
         let edge = facts
             .agreement_graph()
             .conflicts_by_kind(AgreementGraphEdgeKind::ModifierHead)
-            .find(|edge| edge.left.token.text == "красивый" && edge.right.token.text == "дома")
+            .find(|edge| edge.left.token.text == "красивый" && edge.right.token.text == "машина")
             .unwrap();
         let proof = agreement_edge_proof(edge);
 

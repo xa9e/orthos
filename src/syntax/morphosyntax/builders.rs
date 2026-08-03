@@ -7,12 +7,17 @@ fn attributive_relations<'a>(
         .filter_map(|candidate| {
             let left_index = token_index_by_span(tokens, candidate.left.span)?;
             let right_index = token_index_by_span(tokens, candidate.right.span)?;
-            let modifier_readings = analyses_for_token(left_index);
-            if !readings_prove_attributive_modifier(&modifier_readings) {
+            if is_coordination_conjunction(candidate.right.text)
+                || crate::morph::is_known_russian_preposition(candidate.right.text)
+                || !attributive_context_is_safe(tokens, left_index, analyses_for_token)
+            {
                 return None;
             }
-            let left_analyses = project_modifier_analyses(modifier_readings);
-            let right_analyses = project_nominal_head_analyses(
+            let left_analyses = project_proven_attributive_modifier_analyses(
+                &candidate.left,
+                analyses_for_token(left_index),
+            );
+            let right_analyses = project_proven_attributive_head_analyses(
                 &candidate.right,
                 analyses_for_token(right_index),
             );
@@ -295,37 +300,57 @@ fn numeral_government_relations<'a>(
     relations
 }
 
-fn readings_prove_attributive_modifier(
-    analyses: &[crate::morph::MorphAnalysis],
+fn attributive_context_is_safe(
+    tokens: &[Token<'_>],
+    modifier_index: usize,
+    analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
 ) -> bool {
-    let has_modifier = analyses.iter().any(analysis_can_be_attributive_modifier);
-    let has_independent_pronoun = analyses
-        .iter()
-        .any(|analysis| analysis.pos == crate::morph::PartOfSpeech::Pronoun);
-    has_modifier && !has_independent_pronoun
+    let Some(previous_index) = previous_non_space_token(tokens, modifier_index) else {
+        return true;
+    };
+    let previous = &tokens[previous_index];
+    if previous.kind == TokenKind::Number {
+        return false;
+    }
+    if previous.kind != TokenKind::Word {
+        return true;
+    }
+    !is_coordination_conjunction(previous.text)
+        && !analyses_for_token(previous_index)
+            .iter()
+            .any(|analysis| analysis.pos == crate::morph::PartOfSpeech::Numeral)
 }
 
-fn project_modifier_analyses(
+fn project_proven_attributive_modifier_analyses(
+    token: &Token<'_>,
     analyses: Vec<crate::morph::MorphAnalysis>,
 ) -> Vec<crate::morph::MorphAnalysis> {
+    let analyses = prefer_common_readings_for_lowercase(token, analyses);
+    if analyses.is_empty() || !analyses.iter().all(analysis_can_be_attributive_modifier) {
+        return Vec::new();
+    }
     analyses
-        .into_iter()
-        .filter(analysis_can_be_attributive_modifier)
-        .collect()
+}
+
+fn project_proven_attributive_head_analyses(
+    token: &Token<'_>,
+    analyses: Vec<crate::morph::MorphAnalysis>,
+) -> Vec<crate::morph::MorphAnalysis> {
+    let analyses = prefer_common_readings_for_lowercase(token, analyses);
+    if analyses.is_empty()
+        || !analyses
+            .iter()
+            .all(|analysis| analysis.pos == crate::morph::PartOfSpeech::Noun)
+    {
+        return Vec::new();
+    }
+    analyses
 }
 
 fn analysis_can_be_attributive_modifier(analysis: &crate::morph::MorphAnalysis) -> bool {
-    match analysis.pos {
-        crate::morph::PartOfSpeech::Adjective => {
-            analysis.features.adjective_form != Some(crate::morph::AdjectiveForm::Short)
-                && !analysis.features.normalized_tags.contains("adjs")
-        }
-        crate::morph::PartOfSpeech::Participle => {
-            analysis.features.adjective_form == Some(crate::morph::AdjectiveForm::Full)
-                || analysis.features.normalized_tags.contains("prtf")
-        }
-        _ => false,
-    }
+    analysis.pos == crate::morph::PartOfSpeech::Adjective
+        && analysis.features.adjective_form != Some(crate::morph::AdjectiveForm::Short)
+        && !analysis.features.normalized_tags.contains("adjs")
 }
 
 fn project_nominal_head_analyses(

@@ -79,13 +79,8 @@ impl<'a> LinguisticFactStore<'a> {
         let clauses = clause_candidates_from_islands(tokens, &ambiguity, &islands);
         let morphosyntax =
             MorphosyntaxDocument::from_tokens_with_analyses(tokens, |token_index| readings[token_index].clone());
-        let agreement_graph = AgreementGraph::from_facts(
-            &morphosyntax,
-            &clauses,
-            &nominal_groups,
-            &ambiguity,
-            &islands,
-        );
+        let agreement_graph =
+            AgreementGraph::from_facts(&morphosyntax, &clauses, &islands);
         let coordination_groups = coordination_groups_from_facts(tokens, &ambiguity, &islands);
         let punctuation_slots = punctuation_slots_from_facts(tokens, &ambiguity, &islands, &clauses, &coordination_groups);
         let government_frames = government_frames_from_facts(

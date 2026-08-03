@@ -35,8 +35,6 @@ impl<'a> AgreementGraph<'a> {
     pub fn from_facts(
         morphosyntax: &MorphosyntaxDocument<'a>,
         clauses: &[ClauseCandidate<'a>],
-        nominal_groups: &[NominalGroupCandidate<'a>],
-        ambiguity: &AmbiguityModel<'a>,
         islands: &SyntacticIslandMap,
     ) -> Self {
         let mut edges = Vec::new();
@@ -50,11 +48,6 @@ impl<'a> AgreementGraph<'a> {
             clauses
                 .iter()
                 .filter_map(|clause| agreement_edge_from_clause(clause, islands)),
-        );
-        edges.extend(
-            nominal_groups
-                .iter()
-                .flat_map(|group| agreement_edges_from_nominal_group(group, ambiguity, islands)),
         );
         dedup_agreement_edges(&mut edges);
         Self { edges }
@@ -154,68 +147,6 @@ fn agreement_edge_from_clause<'a>(
     Some(edge)
 }
 
-fn agreement_edges_from_nominal_group<'a>(
-    group: &NominalGroupCandidate<'a>,
-    ambiguity: &AmbiguityModel<'a>,
-    islands: &SyntacticIslandMap,
-) -> Vec<AgreementGraphEdge<'a>> {
-    if !nominal_group_roles_are_plausible(group, &|idx| ambiguity.analyses_for_token(idx).to_vec()) {
-        return Vec::new();
-    }
-    let head_analyses = ambiguity.analyses_for_token(group.end_token).to_vec();
-    if head_analyses.is_empty() {
-        return Vec::new();
-    }
-
-    group
-        .modifiers
-        .iter()
-        .filter_map(|modifier| {
-            let modifier_index = token_index_by_span_in_ambiguity(ambiguity, modifier.span)?;
-            let modifier_analyses = ambiguity.analyses_for_token(modifier_index).to_vec();
-            if modifier_analyses.is_empty() {
-                return None;
-            }
-            let mut blockers = group
-                .blockers
-                .iter()
-                .copied()
-                .map(SuppressionReason::from)
-                .collect::<Vec<_>>();
-            blockers.extend(boundary_blockers_for_link(modifier_index, group.end_token, islands));
-            blockers.sort_unstable();
-            blockers.dedup();
-
-            let constraint = MorphosyntacticConstraint::Agreement(agreement_check_for_analyses(
-                crate::morph::AgreementRelationKind::AdjectiveNoun,
-                &modifier_analyses,
-                &head_analyses,
-            ));
-            let mut edge = AgreementGraphEdge {
-                kind: AgreementGraphEdgeKind::ModifierHead,
-                left: MorphosyntacticTerm {
-                    token_index: modifier_index,
-                    token: modifier.clone(),
-                    role: MorphosyntacticRole::Modifier,
-                    analyses: modifier_analyses,
-                },
-                right: MorphosyntacticTerm {
-                    token_index: group.end_token,
-                    token: group.head.clone(),
-                    role: MorphosyntacticRole::Head,
-                    analyses: head_analyses.clone(),
-                },
-                span: Span::new(modifier.span.start, group.head.span.end),
-                constraint,
-                confidence: group.confidence,
-                blockers,
-            };
-            finalize_edge_safety(&mut edge);
-            Some(edge)
-        })
-        .collect()
-}
-
 fn clause_term_to_morphosyntactic_term<'a>(
     term: &ClauseTerm<'a>,
     role: MorphosyntacticRole,
@@ -255,14 +186,6 @@ fn finalize_edge_safety(edge: &mut AgreementGraphEdge<'_>) {
     if !edge.blockers.is_empty() && edge.confidence.is_actionable() {
         edge.confidence = SyntaxConfidence::Ambiguous;
     }
-}
-
-fn token_index_by_span_in_ambiguity(ambiguity: &AmbiguityModel<'_>, span: Span) -> Option<usize> {
-    ambiguity
-        .token_ambiguities()
-        .iter()
-        .find(|item| item.token.span == span)
-        .map(|item| item.token_index)
 }
 
 fn dedup_agreement_edges(edges: &mut Vec<AgreementGraphEdge<'_>>) {

@@ -340,6 +340,59 @@ mod tests {
     }
 
     #[test]
+    fn attributive_relations_require_unambiguous_adjective_and_noun_roles() {
+        let lexicon = crate::morph::MorphLexicon::parse_tsv(
+            "красивый\tкрасивый\tADJF\tgender=masc|number=sing|case=nom|adj_form=full\n\
+             машина\tмашина\tNOUN\tgender=fem|number=sing|case=nom|animacy=inan\n\
+             тренерском\tтренерский\tADJF\tgender=masc|number=sing|case=loct|adj_form=full\n\
+             посту\tпост\tNOUN\tgender=masc|number=sing|case=loc2|animacy=inan\n\
+             кочующим\tкочевать\tPRTF\tnumber=plur|case=datv|PRTF|pres|actv\n\
+             из\tиз\tPREP\t\n\
+             из\tиза\tNOUN\tgender=fem|number=plur|case=gent|animacy=anim|Name\n\
+             другое\tдругой\tADJF\tgender=neut|number=sing|case=nom|adj_form=full\n\
+             и\tи\tCONJ\t\n\
+             и\tи\tNOUN\tgender=common|number=sing|case=nom|animacy=anim|Name\n\
+             парикмахерская\tпарикмахерская\tNOUN\tgender=fem|number=sing|case=nom|animacy=inan\n\
+             парикмахерская\tпарикмахерский\tADJF\tgender=fem|number=sing|case=nom|adj_form=full\n\
+             имени\tимя\tNOUN\tgender=neut|number=sing|case=gent|animacy=inan\n\
+             облицованы\tоблицевать\tPRTS\tnumber=plur|PRTS|past|pssv\n\
+             плиткой\tплитка\tNOUN\tgender=fem|number=sing|case=ablt|animacy=inan\n\
+             официальных\tофициальный\tADJF\tnumber=plur|case=gent|adj_form=full\n\
+             поставщика\tпоставщик\tNOUN\tgender=masc|number=sing|case=gent|animacy=anim\n\
+             домашнюю\tдомашний\tADJF\tgender=fem|number=sing|case=accs|adj_form=full\n\
+             выездную\tвыездной\tADJF\tgender=fem|number=sing|case=accs|adj_form=full\n\
+             формы\tформа\tNOUN\tgender=fem|number=plur|case=accs|animacy=inan\n",
+        );
+
+        let true_error = MorphosyntaxDocument::new("красивый машина", &lexicon);
+        assert!(true_error
+            .relations_by_kind(MorphosyntacticRelationKind::AttributiveAgreement)
+            .any(MorphosyntacticRelation::is_confident_rejection));
+
+        let secondary_case = MorphosyntaxDocument::new("тренерском посту", &lexicon);
+        let relation = secondary_case
+            .relations_by_kind(MorphosyntacticRelationKind::AttributiveAgreement)
+            .next()
+            .expect("secondary-case attributive relation");
+        assert!(!relation.is_confident_rejection());
+
+        for text in [
+            "кочующим из",
+            "другое и",
+            "парикмахерская имени",
+            "облицованы плиткой",
+            "4 официальных поставщика",
+            "домашнюю и выездную формы",
+        ] {
+            let document = MorphosyntaxDocument::new(text, &lexicon);
+            assert!(document
+                .relations_by_kind(MorphosyntacticRelationKind::AttributiveAgreement)
+                .next()
+                .is_none(), "{text}");
+        }
+    }
+
+    #[test]
     fn pronoun_adjective_homonym_is_not_forced_into_attributive_agreement() {
         let lexicon = crate::morph::MorphLexicon::parse_tsv(
             "это\tэто\tNPRO\tgender=neut|number=sing|case=nom\n\
