@@ -141,16 +141,19 @@ impl PrepositionGovernmentRegistry {
         self.insert(government);
     }
 
+    pub fn allows_fixed_surface(&self, preposition: &str, complement: &str) -> bool {
+        self.fixed_complements
+            .contains(&(lower_ru(preposition), lower_ru(complement)))
+    }
+
     pub fn allows_fixed_complement(
         &self,
         preposition: &str,
         analyses: &[MorphAnalysis],
     ) -> bool {
-        let preposition = lower_ru(preposition);
-        analyses.iter().any(|analysis| {
-            self.fixed_complements
-                .contains(&(preposition.clone(), lower_ru(&analysis.form)))
-        })
+        analyses
+            .iter()
+            .any(|analysis| self.allows_fixed_surface(preposition, &analysis.form))
     }
 
     pub fn prepositions(&self) -> BTreeSet<String> {

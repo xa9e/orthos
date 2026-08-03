@@ -106,36 +106,33 @@ fn preposition_government_relations<'a>(
     analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
     preposition_registry: &crate::morph::PrepositionGovernmentRegistry,
 ) -> Vec<MorphosyntacticRelation<'a>> {
-    let candidates = preposition_governed_nominal_group_candidates(
+    let all_candidates = preposition_governed_nominal_group_candidates(
         tokens,
         &preposition_registry.prepositions(),
         3,
-    )
-    .into_iter()
-    .filter(|candidate| {
-        nominal_group_roles_have_possible_analyses(&candidate.group, analyses_for_token)
-    })
-    .collect::<Vec<_>>();
+    );
+    let fixed_governors = all_candidates
+        .iter()
+        .filter(|candidate| candidate.group.modifiers.is_empty())
+        .filter(|candidate| {
+            preposition_registry.allows_fixed_surface(
+                candidate.governor.text,
+                candidate.group.head.text,
+            )
+        })
+        .map(|candidate| candidate.governor_token)
+        .collect::<BTreeSet<_>>();
+    let candidates = all_candidates
+        .into_iter()
+        .filter(|candidate| !fixed_governors.contains(&candidate.governor_token))
+        .filter(|candidate| {
+            preposition_candidate_has_safe_roles(candidate, analyses_for_token)
+        })
+        .collect::<Vec<_>>();
 
     candidates
         .iter()
         .filter(|candidate| {
-            let fixed = preposition_candidate_is_fixed_complement(
-                candidate,
-                analyses_for_token,
-                preposition_registry,
-            );
-            let has_fixed_for_governor = candidates.iter().any(|other| {
-                other.governor_token == candidate.governor_token
-                    && preposition_candidate_is_fixed_complement(
-                        other,
-                        analyses_for_token,
-                        preposition_registry,
-                    )
-            });
-            if has_fixed_for_governor {
-                return fixed;
-            }
             !candidates.iter().any(|other| {
                 other.governor_token == candidate.governor_token
                     && other.group.end_token > candidate.group.end_token
@@ -178,15 +175,67 @@ fn preposition_government_relations<'a>(
         .collect()
 }
 
-fn preposition_candidate_is_fixed_complement(
+fn preposition_candidate_has_safe_roles(
     candidate: &GovernedNominalGroupCandidate<'_>,
     analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
-    registry: &crate::morph::PrepositionGovernmentRegistry,
 ) -> bool {
-    registry.allows_fixed_complement(
-        candidate.governor.text,
-        &analyses_for_token(candidate.group.end_token),
-    )
+    if crate::morph::is_known_russian_preposition(candidate.group.head.text)
+        || is_coordination_conjunction(candidate.group.head.text)
+    {
+        return false;
+    }
+    let head_analyses = project_nominal_head_analyses(
+        &candidate.group.head,
+        analyses_for_token(candidate.group.end_token),
+    );
+    if head_analyses.is_empty() {
+        return false;
+    }
+    if !candidate.group.modifiers.is_empty()
+        && head_analyses
+            .iter()
+            .all(|analysis| analysis.pos == crate::morph::PartOfSpeech::Pronoun)
+    {
+        return false;
+    }
+
+    candidate.group.modifiers.iter().enumerate().all(|(offset, modifier)| {
+        if crate::morph::is_known_russian_preposition(modifier.text)
+            || is_coordination_conjunction(modifier.text)
+        {
+            return false;
+        }
+        let analyses = analyses_for_token(candidate.group.start_token + offset * 2);
+        let has_modifier = analyses.iter().any(|analysis| {
+            matches!(
+                analysis.pos,
+                crate::morph::PartOfSpeech::Adjective
+                    | crate::morph::PartOfSpeech::Participle
+                    | crate::morph::PartOfSpeech::Numeral
+            )
+        });
+        let has_nominal_boundary = analyses.iter().any(|analysis| {
+            matches!(
+                analysis.pos,
+                crate::morph::PartOfSpeech::Noun
+                    | crate::morph::PartOfSpeech::Pronoun
+            )
+        });
+        if !has_modifier {
+            return false;
+        }
+        !has_nominal_boundary
+            || analyses.iter().any(|modifier_analysis| {
+                head_analyses.iter().any(|head_analysis| {
+                    crate::morph::adj_noun_agreement_check(
+                        modifier_analysis,
+                        head_analysis,
+                    )
+                    .compatibility
+                        == crate::morph::MorphCompatibility::Compatible
+                })
+            })
+    })
 }
 
 fn numeral_government_relations<'a>(

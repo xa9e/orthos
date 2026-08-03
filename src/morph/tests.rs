@@ -218,6 +218,7 @@ mod tests {
             ("в", "рыцари"),
             ("в", "президенты"),
         ] {
+            assert!(registry.allows_fixed_surface(preposition, form));
             let check =
                 preposition_government_check(&registry, preposition, &lexicon.analyze(form));
             assert_eq!(

@@ -289,9 +289,7 @@ mod tests {
         let fixed_relations = fixed
             .relations_by_kind(MorphosyntacticRelationKind::PrepositionCaseGovernment)
             .collect::<Vec<_>>();
-        assert_eq!(fixed_relations.len(), 1);
-        assert_eq!(fixed_relations[0].dependent.token.text, "дальнейшем");
-        assert!(!fixed_relations[0].is_confident_rejection());
+        assert!(fixed_relations.is_empty());
 
         let invalid = MorphosyntaxDocument::new("согласно новому приказа", &lexicon);
         let invalid_relations = invalid
@@ -300,6 +298,65 @@ mod tests {
         assert_eq!(invalid_relations.len(), 1);
         assert_eq!(invalid_relations[0].dependent.token.text, "приказа");
         assert!(invalid_relations[0].is_confident_rejection());
+    }
+
+    #[test]
+    fn preposition_government_stops_at_nominal_and_service_boundaries() {
+        let lexicon = crate::morph::MorphLexicon::parse_tsv(
+            "после\tпосле\tPREP\t\n\
+             этого\tэто\tNPRO\tgender=neut|number=sing|case=gen\n\
+             этого\tэтот\tADJF\tgender=neut|number=sing|case=gen|adj_form=full\n\
+             убийца\tубийца\tNOUN\tgender=masc|number=sing|case=nom|animacy=anim\n\
+             при\tпри\tPREP\t\n\
+             этом\tэто\tNPRO\tgender=neut|number=sing|case=prep\n\
+             этом\tэтот\tADJF\tgender=neut|number=sing|case=prep|adj_form=full\n\
+             рост\tрост\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
+             перед\tперед\tPREP\t\n\
+             военные\tвоенный\tADJF\tnumber=plur|case=nom|adj_form=full\n\
+             военные\tвоенный\tNOUN\tgender=masc|number=plur|case=nom|animacy=anim\n\
+             согласно\tсогласно\tPREP\t\n\
+             одной\tодин\tADJF\tgender=fem|number=sing|case=dat|adj_form=full\n\
+             из\tиз\tPREP\t\n\
+             из\tиза\tNOUN\tgender=fem|number=plur|case=gen|animacy=anim|Name\n\
+             версий\tверсия\tNOUN\tgender=fem|number=plur|case=gen|animacy=inan\n\
+             за\tза\tPREP\t\n\
+             национальную\tнациональный\tADJF\tgender=fem|number=sing|case=acc|adj_form=full\n\
+             сборную\tсборная\tNOUN\tgender=fem|number=sing|case=acc|animacy=inan\n\
+             сборную\tсборный\tADJF\tgender=fem|number=sing|case=acc|adj_form=full\n\
+             Новой\tновый\tADJF\tgender=fem|number=sing|case=gen|adj_form=full\n\
+             Зеландии\tЗеландия\tNOUN\tgender=fem|number=sing|case=gen|animacy=inan|Geox\n\
+             по\tпо\tPREP\t\n\
+             команды\tкоманда\tNOUN\tgender=fem|number=sing|case=gen|animacy=inan\n",
+        );
+
+        for (text, expected_head) in [
+            ("после этого убийца", "этого"),
+            ("при этом рост", "этом"),
+            ("за национальную сборную Новой Зеландии", "сборную"),
+        ] {
+            let document = MorphosyntaxDocument::new(text, &lexicon);
+            let relations = document
+                .relations_by_kind(MorphosyntacticRelationKind::PrepositionCaseGovernment)
+                .collect::<Vec<_>>();
+            assert_eq!(relations.len(), 1, "{text}: {relations:#?}");
+            assert_eq!(relations[0].dependent.token.text, expected_head, "{text}");
+            assert!(!relations[0].is_confident_rejection(), "{text}");
+        }
+
+        for text in ["перед этим военные", "согласно одной из версий"] {
+            let document = MorphosyntaxDocument::new(text, &lexicon);
+            assert!(document
+                .relations_by_kind(MorphosyntacticRelationKind::PrepositionCaseGovernment)
+                .all(|relation| !relation.is_confident_rejection()), "{text}");
+        }
+
+        let actual_error = MorphosyntaxDocument::new("по команды", &lexicon);
+        let relation = actual_error
+            .relations_by_kind(MorphosyntacticRelationKind::PrepositionCaseGovernment)
+            .next()
+            .expect("case-government relation");
+        assert_eq!(relation.dependent.token.text, "команды");
+        assert!(relation.is_confident_rejection());
     }
 
     #[test]
