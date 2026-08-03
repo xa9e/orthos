@@ -12,7 +12,21 @@ impl MorphCompatibility {
 }
 
 pub fn case_compatibility(left: Option<Case>, right: Option<Case>) -> MorphCompatibility {
-    optional_value_compatibility(left, right)
+    match (left, right) {
+        (Some(left), Some(right)) if case_agreement_family(left) == case_agreement_family(right) => {
+            MorphCompatibility::Compatible
+        }
+        (Some(_), Some(_)) => MorphCompatibility::Incompatible,
+        _ => MorphCompatibility::Unknown,
+    }
+}
+
+fn case_agreement_family(case: Case) -> Case {
+    match case {
+        Case::Locative => Case::Prepositional,
+        Case::Partitive => Case::Genitive,
+        other => other,
+    }
 }
 
 pub fn number_compatibility(left: Option<Number>, right: Option<Number>) -> MorphCompatibility {

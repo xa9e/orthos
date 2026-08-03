@@ -115,12 +115,7 @@ pub fn adjective_noun_feature_unification(
     let left = AgreementFeatureBuckets::from_adj_noun_side(&left_candidates);
     let right = AgreementFeatureBuckets::from_adj_noun_side(&right_candidates);
     unification = unification
-        .with_step(unify_typed_sets(
-            AgreementFeatureKind::Case,
-            &left.cases,
-            &right.cases,
-            false,
-        ))
+        .with_step(unify_case_sets(&left.cases, &right.cases))
         .with_step(unify_typed_sets(
             AgreementFeatureKind::Number,
             &left.numbers,

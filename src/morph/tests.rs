@@ -152,6 +152,36 @@ mod tests {
     }
 
     #[test]
+    fn secondary_cases_inherit_primary_nominal_agreement() {
+        assert_eq!(
+            case_compatibility(Some(Case::Prepositional), Some(Case::Locative)),
+            MorphCompatibility::Compatible
+        );
+        assert_eq!(
+            case_compatibility(Some(Case::Genitive), Some(Case::Partitive)),
+            MorphCompatibility::Compatible
+        );
+        assert_eq!(
+            case_compatibility(Some(Case::Dative), Some(Case::Locative)),
+            MorphCompatibility::Incompatible
+        );
+
+        let lexicon = MorphLexicon::parse_tsv(
+            "тренерском\tтренерский\tADJF\tgender=masc|number=sing|case=loct|adj_form=full\n\
+             посту\tпост\tNOUN\tgender=masc|number=sing|case=loc2|animacy=inan\n",
+        );
+        let adjective = first(&lexicon, "тренерском");
+        let noun = first(&lexicon, "посту");
+        assert!(can_agree_as_adj_noun(&adjective, &noun));
+        let unification = adjective_noun_feature_unification(&[adjective], &[noun]);
+        assert_eq!(unification.compatibility(), MorphCompatibility::Compatible);
+        assert!(unification.steps.iter().any(|step| {
+            step.feature == AgreementFeatureKind::Case
+                && step.note.as_deref().is_some_and(|note| note.contains("secondary case"))
+        }));
+    }
+
+    #[test]
     fn secondary_cases_inherit_primary_preposition_government() {
         let registry = PrepositionGovernmentRegistry::russian_seed();
         let lexicon = MorphLexicon::parse_tsv(

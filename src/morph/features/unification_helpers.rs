@@ -31,6 +31,50 @@ where
     }
 }
 
+fn unify_case_sets(
+    left: &BTreeSet<Case>,
+    right: &BTreeSet<Case>,
+) -> FeatureUnificationStep {
+    let left_values = describe_typed_set(left);
+    let right_values = describe_typed_set(right);
+    let mut intersection = Vec::new();
+    let mut used_secondary_equivalence = false;
+    for left_case in left {
+        for right_case in right {
+            if case_compatibility(Some(*left_case), Some(*right_case))
+                != MorphCompatibility::Compatible
+            {
+                continue;
+            }
+            if left_case == right_case {
+                intersection.push(format!("{left_case:?}"));
+            } else {
+                used_secondary_equivalence = true;
+                intersection.push(format!("{left_case:?} ~ {right_case:?}"));
+            }
+        }
+    }
+    intersection.sort();
+    intersection.dedup();
+    let status = if left.is_empty() || right.is_empty() {
+        FeatureUnificationStatus::Unknown
+    } else if intersection.is_empty() {
+        FeatureUnificationStatus::Conflict
+    } else {
+        FeatureUnificationStatus::Compatible
+    };
+    FeatureUnificationStep {
+        feature: AgreementFeatureKind::Case,
+        left_values,
+        right_values,
+        intersection,
+        status,
+        note: used_secondary_equivalence.then(|| {
+            "secondary case inherits primary agreement (loc2→loct, gen2→gent)".to_owned()
+        }),
+    }
+}
+
 fn unify_gender_sets(
     left: &BTreeSet<Gender>,
     right: &BTreeSet<Gender>,
