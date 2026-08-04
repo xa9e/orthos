@@ -143,6 +143,25 @@ python scripts/eval/benchmark_jsonl.py \
   --checker-arg=--domain=orthography
 ```
 
+## Audited diagnostic expectations
+
+A diagnostic on a nominally clean corpus is only a false-positive *candidate*: the source sentence itself may contain an error. `benchmark_jsonl.py` accepts an optional strict TSV audit:
+
+```text
+record_id<TAB>rule_id<TAB>verdict<TAB>note
+```
+
+Allowed verdicts are `source_error`, `false_positive`, and `needs_review`:
+
+```bash
+python scripts/eval/benchmark_jsonl.py \
+  --input data/eval/opencorpora-clean.jsonl \
+  --audit-expectations data/eval/opencorpora_grammar_audit.tsv \
+  --output data/eval/opencorpora-clean-report.json
+```
+
+The JSON report stores `source_diagnostic_audit` with counts by verdict, unaudited diagnostics, and missing expectations. A missing expectation is a deliberate drift signal: the audited behavior disappeared or its record/rule id changed.
+
 ## Report fields
 
 The benchmark reports:
@@ -160,7 +179,8 @@ The benchmark reports:
 - issues and detected records grouped by dataset label;
 - examples with unexpected diagnostics on corrected targets;
 - label-domain hit rate for labels that can be mapped to rough rule domains;
-- runtime summary with checker invocation count and average checker time.
+- runtime summary with checker invocation count and average checker time;
+- optional source-diagnostic audit counts, unaudited diagnostics, and missing expectations.
 
 The precision/recall/F0.5 fields are proxies, not exact GEC metrics. The label-domain hit rate is intentionally coarse: it maps labels to domains such as `orthography`, `punctuation`, `grammar`, and `style`, then checks whether any fired rule belongs to the same broad domain. See `docs/evaluation-methodology.md` for the ugly caveats before using these numbers in public quality claims.
 

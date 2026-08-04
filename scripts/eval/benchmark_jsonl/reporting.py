@@ -64,6 +64,7 @@ def configuration_block(args: argparse.Namespace) -> dict[str, Any]:
         "mode": args.mode,
         "batch_size": args.batch_size,
         "examples_per_rule": args.examples_per_rule,
+        "audit_expectations": str(args.audit_expectations) if args.audit_expectations else "",
         "reused_identical_targets": bool(getattr(args, "reused_identical_targets", False)),
         "limit": args.limit,
         "rules_path": str(args.rules),
@@ -170,6 +171,11 @@ def build_report(
         ),
         "top_source_rule_ids": source_rule_counts.most_common(20),
         "top_target_rule_ids": target_rule_counts.most_common(20),
+        "source_diagnostic_audit": diagnostic_audit_report(
+            records,
+            source_results,
+            getattr(args, "audit_expectations_map", {}),
+        ),
         "runtime": runtime.as_report(total_seconds),
         "metric_notes": {
             "precision_proxy": "Detected dirty source records divided by detected dirty source records plus diagnostics on corrected targets.",
@@ -177,6 +183,7 @@ def build_report(
             "f0_5_proxy": "F0.5 over the precision/recall proxies; it is not M2/ERRANT scoring.",
             "label_domain_hit_rate": "Coarse label-domain overlap between dataset labels and fired rule-id domains.",
             "unexpected_target_diagnostic_examples": "Corrected targets that still triggered diagnostics; inspect these first for false positives or imperfect references.",
+            "source_diagnostic_audit": "Optional manual verdicts keyed by record_id and rule_id; unaudited diagnostics remain visible and missing expectations detect behavior drift.",
         },
     }
     return report

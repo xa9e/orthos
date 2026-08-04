@@ -59,6 +59,11 @@ def parse_args() -> argparse.Namespace:
         default=5,
         help="Maximum representative records stored for each fired rule (default: 5; 0 disables).",
     )
+    parser.add_argument(
+        "--audit-expectations",
+        type=Path,
+        help="Optional TSV mapping record_id + rule_id to audited diagnostic verdicts.",
+    )
     parser.add_argument("--output", type=Path, help="Optional JSON report path")
     return parser.parse_args()
 

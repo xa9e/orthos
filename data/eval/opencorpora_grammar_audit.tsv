@@ -1,0 +1,10 @@
+# record_id	rule_id	verdict	note
+opencorpora-clean/37991	ru.grammar.nominal_group_modifier_agreement_basic	source_error	modifier case disagrees with the noun
+opencorpora-clean/23835	ru.grammar.subject_predicate_agreement_basic	source_error	subject and predicate gender disagree
+opencorpora-clean/30194	ru.grammar.subject_predicate_agreement_basic	source_error	subject and predicate number disagree
+opencorpora-clean/32283	ru.grammar.subject_predicate_agreement_basic	source_error	first-person plural subject requires plural predicate
+opencorpora-clean/63434	ru.grammar.subject_predicate_agreement_basic	source_error	feminine singular subject has masculine predicate
+opencorpora-clean/6013	ru.grammar.preposition_nominal_group_government_basic	source_error	preposition phrase contains wrong dependent case
+opencorpora-clean/28364	ru.grammar.preposition_nominal_group_government_basic	source_error	preposition phrase contains wrong modifier case
+opencorpora-clean/34258	ru.grammar.preposition_nominal_group_government_basic	source_error	preposition phrase contains wrong modifier case
+opencorpora-clean/59396	ru.grammar.repeated_word	source_error	repeated preposition in source sentence

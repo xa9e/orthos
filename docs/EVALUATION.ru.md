@@ -144,6 +144,25 @@ python scripts/eval/benchmark_jsonl.py \
   --checker-arg=--domain=orthography
 ```
 
+## Проверенные ожидания диагностик
+
+Диагностика на формально чистом корпусе является только *кандидатом* на ложное срабатывание: ошибка может находиться в самом исходном предложении. `benchmark_jsonl.py` принимает необязательный строгий TSV-аудит:
+
+```text
+record_id<TAB>rule_id<TAB>verdict<TAB>note
+```
+
+Допустимые verdict-ы: `source_error`, `false_positive`, `needs_review`:
+
+```bash
+python scripts/eval/benchmark_jsonl.py \
+  --input data/eval/opencorpora-clean.jsonl \
+  --audit-expectations data/eval/opencorpora_grammar_audit.tsv \
+  --output data/eval/opencorpora-clean-report.json
+```
+
+JSON-отчёт сохраняет `source_diagnostic_audit`: число диагностик по verdict-ам, непроверенные диагностики и пропавшие ожидания. Пропавшее ожидание является намеренным сигналом drift-а: проверенное поведение исчезло либо изменился id записи/правила.
+
 ## Поля отчёта
 
 Benchmark сообщает:
@@ -159,7 +178,8 @@ Benchmark сообщает:
 - диагностики и обнаруженные записи по меткам набора;
 - примеры неожиданных диагностик на исправленных целях;
 - грубое попадание домена метки (`orthography`, `punctuation`, `grammar`, `style`);
-- время, число запусков проверяющего модуля и среднее время запуска.
+- время, число запусков проверяющего модуля и среднее время запуска;
+- необязательные результаты аудита источника, непроверенные диагностики и пропавшие ожидания.
 
 Precision/recall/F0.5 здесь — прокси, а не точные GEC-метрики. Ограничения подробно описаны в [`evaluation-methodology.ru.md`](evaluation-methodology.ru.md).
 

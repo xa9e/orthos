@@ -38,6 +38,7 @@ def _exec_script_shard(relative_path: str) -> None:
     exec(shard.read_text(), globals())
 
 _exec_script_shard("types_and_args.py")
+_exec_script_shard("audit.py")
 _exec_script_shard("execution.py")
 _exec_script_shard("metrics.py")
 _exec_script_shard("reporting.py")

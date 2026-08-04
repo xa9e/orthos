@@ -23,6 +23,12 @@ def print_human(report: dict[str, Any]) -> None:
     print(f"  source detection F0.5 proxy: {report['source_detection_f0_5_proxy']}")
     print(f"  label-domain hit rate: {report['label_domain_hit_rate']}")
     print(f"  mappable labeled examples: {report['target_rule_mappable_examples']}")
+    audit = report.get("source_diagnostic_audit")
+    if audit:
+        print("  source diagnostic audit:")
+        for verdict, count in audit["diagnostics_by_verdict"].items():
+            print(f"    {verdict}: {count}")
+        print(f"    missing expectations: {len(audit['missing_expectations'])}")
     print("  runtime:")
     for key, value in report["runtime"].items():
         print(f"    {key}: {value}")
@@ -46,6 +52,7 @@ def main() -> int:
     started = time.perf_counter()
     runtime = RuntimeStats()
     records = list(read_jsonl(args.input))
+    args.audit_expectations_map = load_audit_expectations(args.audit_expectations)
     if args.limit is not None:
         records = records[: args.limit]
     targets = [primary_target(record) for record in records]

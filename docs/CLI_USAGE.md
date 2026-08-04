@@ -214,6 +214,7 @@ python scripts/eval/benchmark_jsonl.py \
   --checker-bin target/release/orthos \
   --mode batch \
   --batch-size 500 \
+  --audit-expectations data/eval/opencorpora_grammar_audit.tsv \
   --output data/eval/opencorpora-clean-report.json
 ```
 
