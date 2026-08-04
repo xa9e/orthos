@@ -1495,3 +1495,7 @@
 десятерых	десятеро	NUMR	case=prep|Coll
 женщинах	женщина	NOUN	gender=fem|number=plur|case=prep|animacy=anim
 проверил	проверить	VERB	gender=masc|number=sing|tense=past|verb_form=finite|aspect=perf|tran
+двоим	двое	NUMR	case=dat|Coll
+двоим	двоить	VERB	number=plur|person=1|tense=pres|verb_form=finite
+троим	трое	NUMR	case=dat|Coll
+троим	троить	VERB	number=plur|person=1|tense=pres|verb_form=finite

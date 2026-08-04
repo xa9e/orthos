@@ -592,6 +592,55 @@ mod tests {
     }
 
     #[test]
+    fn dative_collective_homonyms_require_unique_preposition_government() {
+        let rule = rule(Detector::CollectiveFeminineNounBasic { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "двоим\tдвое\tNUMR\tcase=dat|Coll\ttwo-coll\ttwo-coll\n\
+             двоим\tдвоить\tVERB\tnumber=plur|person=1|tense=pres|verb_form=finite\n\
+             троим\tтрое\tNUMR\tcase=dat|Coll\tthree-coll\tthree-coll\n\
+             троим\tтроить\tVERB\tnumber=plur|person=1|tense=pres|verb_form=finite\n\
+             девушкам\tдевушка\tNOUN\tgender=fem|number=plur|case=dat|animacy=anim\tgirl\tgirl\n\
+             девушек\tдевушка\tNOUN\tgender=fem|number=plur|case=gen|animacy=anim\tgirl\tgirl\n\
+             женщинам\tженщина\tNOUN\tgender=fem|number=plur|case=dat|animacy=anim\twoman\twoman\n\
+             мужчинам\tмужчина\tNOUN\tgender=masc|number=plur|case=dat|animacy=anim\tman\tman\n\
+             коллегам\tколлега\tNOUN\tgender=fem|number=plur|case=dat|animacy=anim|Ms-f\tcolleague\tcolleague\n\
+             саням\tсани\tNOUN\tnumber=plur|case=dat|animacy=inan|Pltm\tsled\tsled\n",
+        );
+
+        for (text, expected) in [
+            ("к двоим девушкам", "двум девушкам"),
+            ("благодаря троим женщинам", "трём женщинам"),
+            ("Согласно Двоим девушкам", "Двум девушкам"),
+            ("вопреки троим женщинам", "трём женщинам"),
+        ] {
+            let analysis = AnalysisContext::new(text, &morph);
+            let issues = run_detector(&rule, &ctx(&analysis)).unwrap();
+            assert_eq!(issues.len(), 1, "{text}");
+            assert_eq!(issues[0].replacement.as_deref(), Some(expected), "{text}");
+            let proof = issues[0].proof.as_ref().expect("proof");
+            assert_eq!(proof.kind, DiagnosticProofKind::QuantityConflict);
+            assert!(proof.facts.iter().any(|fact| fact.key == "preposition"));
+            assert!(proof
+                .facts
+                .iter()
+                .any(|fact| fact.key == "resolved_case" && fact.value == "dative"));
+        }
+
+        for text in [
+            "двоим девушкам",
+            "о двоим девушкам",
+            "к двоим мужчинам",
+            "к двоим коллегам",
+            "к двоим саням",
+            "к двоим, девушкам",
+            "к двоим девушек",
+        ] {
+            let analysis = AnalysisContext::new(text, &morph);
+            assert!(run_detector(&rule, &ctx(&analysis)).unwrap().is_empty(), "{text}");
+        }
+    }
+
+    #[test]
     fn collective_range_uses_paucal_and_many_cardinal_targets() {
         let rule = rule(Detector::CollectiveFeminineNounBasic { message: "x".into() });
         let morph = MorphLexicon::parse_tsv(

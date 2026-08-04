@@ -47,6 +47,7 @@ include!("detector/grammar/poltora_oblique.rs");
 include!("detector/grammar/collective_numerals.rs");
 include!("detector/grammar/collective_numerals_range.rs");
 include!("detector/grammar/collective_numerals_oblique.rs");
+include!("detector/grammar/collective_numerals_dative_preposition.rs");
 include!("detector/grammar/collective_numerals_erykh.rs");
 include!("detector/grammar/collective_numerals_erykh_verb.rs");
 include!("detector/orthography/token_maps.rs");
