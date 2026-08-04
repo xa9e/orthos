@@ -75,9 +75,10 @@ NUMR NUMR NUMR ADJ NOUN
 ```
 
 The syntax layer gives each component a conservative surface class. It does not
-pretend that surface classification is enough for diagnostics. Detectors still
-require morphology to prove that every phrase token has an unambiguous `NUMR`
-analysis.
+pretend that surface classification is enough for diagnostics. The fact builder
+requires morphology to prove a `NUMR` reading for every component before it
+creates a compound-numeral relation. Ordinary nouns and nested prepositions are
+therefore not absorbed into false phrases such as `три дня на`.
 
 ## Governing component
 

@@ -317,7 +317,7 @@ fn numeral_government_relations<'a>(
             nominal_group_roles_have_possible_analyses(&candidate.group, analyses_for_token)
         })
         .filter(|candidate| {
-            candidate.numeral_phrase.governing_component().is_some_and(|component| {
+            candidate.numeral_phrase.components.iter().all(|component| {
                 analyses_may_govern_quantity(&analyses_for_token(component.token_index))
             })
         })
