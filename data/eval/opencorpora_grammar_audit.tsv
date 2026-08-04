@@ -8,3 +8,5 @@ opencorpora-clean/6013	ru.grammar.preposition_nominal_group_government_basic	sou
 opencorpora-clean/28364	ru.grammar.preposition_nominal_group_government_basic	source_error	preposition phrase contains wrong modifier case
 opencorpora-clean/34258	ru.grammar.preposition_nominal_group_government_basic	source_error	preposition phrase contains wrong modifier case
 opencorpora-clean/59396	ru.grammar.repeated_word	source_error	repeated preposition in source sentence
+opencorpora-clean/70160	ru.grammar.nominal_group_modifier_agreement_basic	source_error	modifier case disagrees with dative plural noun
+opencorpora-clean/33342	ru.grammar.preposition_government_basic	source_error	preposition po requires dative rather than instrumental
