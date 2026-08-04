@@ -780,6 +780,78 @@ mod tests {
     }
 
     #[test]
+    fn erykh_collective_uses_proven_accusative_verb_frame() {
+        let rule = rule(Detector::CollectiveFeminineNounBasic { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "проверил\tпроверить\tVERB\tgender=masc|number=sing|tense=past|verb_form=finite|aspect=perf|tran\n\
+             помог\tпомочь\tVERB\tgender=masc|number=sing|tense=past|verb_form=finite|aspect=perf\n\
+             ждал\tждать\tVERB\tgender=masc|number=sing|tense=past|verb_form=finite|aspect=impf|tran\n\
+             пятерых\tпятеро\tNUMR\tcase=gen|Coll\tfive\tfive\n\
+             пятерых\tпятеро\tNUMR\tcase=acc|animacy=anim|Coll\tfive\tfive\n\
+             пятерых\tпятеро\tNUMR\tcase=prep|Coll\tfive\tfive\n\
+             шестерых\tшестеро\tNUMR\tcase=gen|Coll\tsix\tsix\n\
+             шестерых\tшестеро\tNUMR\tcase=acc|animacy=anim|Coll\tsix\tsix\n\
+             шестерых\tшестеро\tNUMR\tcase=prep|Coll\tsix\tsix\n\
+             семерых\tсемеро\tNUMR\tcase=gen|Coll\tseven\tseven\n\
+             семерых\tсемеро\tNUMR\tcase=acc|animacy=anim|Coll\tseven\tseven\n\
+             семерых\tсемеро\tNUMR\tcase=prep|Coll\tseven\tseven\n\
+             восьмерых\tвосьмеро\tNUMR\tcase=gen|Coll\teight\teight\n\
+             восьмерых\tвосьмеро\tNUMR\tcase=acc|animacy=anim|Coll\teight\teight\n\
+             восьмерых\tвосьмеро\tNUMR\tcase=prep|Coll\teight\teight\n\
+             девятерых\tдевятеро\tNUMR\tcase=gen|Coll\tnine\tnine\n\
+             девятерых\tдевятеро\tNUMR\tcase=acc|animacy=anim|Coll\tnine\tnine\n\
+             девятерых\tдевятеро\tNUMR\tcase=prep|Coll\tnine\tnine\n\
+             десятерых\tдесятеро\tNUMR\tcase=gen|Coll\tten\tten\n\
+             десятерых\tдесятеро\tNUMR\tcase=acc|animacy=anim|Coll\tten\tten\n\
+             десятерых\tдесятеро\tNUMR\tcase=prep|Coll\tten\tten\n\
+             женщин\tженщина\tNOUN\tgender=fem|number=plur|case=gen|animacy=anim\twoman\twoman\n\
+             женщин\tженщина\tNOUN\tgender=fem|number=plur|case=acc|animacy=anim\twoman\twoman\n\
+             женщинами\tженщина\tNOUN\tgender=fem|number=plur|case=ins|animacy=anim\twoman\twoman\n\
+             мужчин\tмужчина\tNOUN\tgender=masc|number=plur|case=gen|animacy=anim\tman\tman\n\
+             мужчин\tмужчина\tNOUN\tgender=masc|number=plur|case=acc|animacy=anim\tman\tman\n\
+             коллег\tколлега\tNOUN\tgender=fem|number=plur|case=gen|animacy=anim|Ms-f\tcolleague\tcolleague\n\
+             коллег\tколлега\tNOUN\tgender=fem|number=plur|case=acc|animacy=anim|Ms-f\tcolleague\tcolleague\n",
+        );
+
+        for (text, expected) in [
+            ("проверил пятерых женщин", "пять женщин"),
+            ("проверил шестерых женщин", "шесть женщин"),
+            ("проверил семерых женщин", "семь женщин"),
+            ("проверил восьмерых женщин", "восемь женщин"),
+            ("проверил девятерых женщин", "девять женщин"),
+            ("проверил десятерых женщин", "десять женщин"),
+            ("Проверил Пятерых женщин", "Пять женщин"),
+        ] {
+            let analysis = AnalysisContext::new(text, &morph);
+            let issues = run_detector(&rule, &ctx(&analysis)).unwrap();
+            assert_eq!(issues.len(), 1, "{text}");
+            assert_eq!(issues[0].replacement.as_deref(), Some(expected), "{text}");
+            let proof = issues[0].proof.as_ref().expect("proof");
+            assert_eq!(proof.kind, DiagnosticProofKind::QuantityConflict);
+            assert!(proof.facts.iter().any(|fact| {
+                fact.key == "verb_governor" && lower_ru(&fact.value) == "проверил"
+            }));
+            assert!(proof
+                .facts
+                .iter()
+                .any(|fact| fact.key == "resolved_case" && fact.value == "accusative"));
+        }
+
+        for text in [
+            "пятерых женщин",
+            "проверил пятерых мужчин",
+            "проверил пятерых коллег",
+            "помог пятерых женщин",
+            "ждал пятерых женщин",
+            "проверил пятерых женщинами",
+            "проверил пятерых, женщин",
+        ] {
+            let analysis = AnalysisContext::new(text, &morph);
+            assert!(run_detector(&rule, &ctx(&analysis)).unwrap().is_empty(), "{text}");
+        }
+    }
+
+    #[test]
     fn typed_compound_numeral_accepts_known_components_with_noun_homonyms() {
         let r = rule(Detector::TypedCompoundNumeralNominalGroupAgreementBasic {
             message: "x".into(),

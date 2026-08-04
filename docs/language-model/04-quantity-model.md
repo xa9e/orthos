@@ -104,11 +104,11 @@ For oblique `полутора`, the noun must be plural in a compatible genitive
 
 Direct `четверо`–`десятеро` are handled by the same typed layer. `четверо` maps to cardinal `четыре` and a genitive-singular noun; 5–10 map to their cardinal form and keep the genitive-plural noun (`четверо женщин` → `четыре женщины`, `пятеро девушек` → `пять девушек`).
 
-Safe oblique 4–10 are also covered: `четверых` always maps to `четырёх`, and dative/instrumental forms map directly (`четверым` → `четырём`, `пятерыми` → `пятью`, …). The `-ерых` forms for 5–10 remain silent because accusative requires `пять/шесть/...`, while genitive and prepositional require `пяти/шести/...`.
+Safe oblique 4–10 are also covered: `четверых` always maps to `четырёх`, and dative/instrumental forms map directly (`четверым` → `четырём`, `пятерыми` → `пятью`, …). The `-ерых` forms for 5–10 cannot be mapped from surface alone because accusative requires `пять/шесть/...`, while genitive and prepositional require `пяти/шести/...`; they therefore require contextual case proof.
 
-The ambiguous `пятерых`–`десятерых` forms are handled only when a preceding preposition and the noun jointly prove genitive or prepositional case (`для пятерых женщин` → `для пяти женщин`, `о шестерых женщинах` → `о шести женщинах`). Accusative or mixed government stays silent.
+The ambiguous `пятерых`–`десятерых` forms are handled when context proves one case. A preceding preposition and the noun can prove genitive or prepositional (`для пятерых женщин` → `для пяти женщин`, `о шестерых женщинах` → `о шести женщинах`). A strong compatible direct-object frame whose only expected case is accusative can prove that case (`проверил пятерых женщин` → `проверил пять женщин`). Unmodeled verbs, blocked frames, mixed government and incompatible noun cases stay silent.
 
-The rule is deliberately silent for masculine person nouns, common gender, children, pluralia tantum, punctuation, ambiguous lexemes, dative `двоим/троим` (also verb forms in OpenCorpora), unlicensed `-ерых` and non-adjacent groups.
+The rule is deliberately silent for masculine person nouns, common gender, children, pluralia tantum, punctuation, ambiguous lexemes, dative `двоим/троим` (also verb forms in OpenCorpora), context-unlicensed `-ерых` and non-adjacent groups.
 
 ## Known limitations
 
