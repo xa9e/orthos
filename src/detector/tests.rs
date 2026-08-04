@@ -722,6 +722,64 @@ mod tests {
     }
 
     #[test]
+    fn erykh_collective_requires_preposition_proven_non_accusative_case() {
+        let rule = rule(Detector::CollectiveFeminineNounBasic { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "пятерых\tпятеро\tNUMR\tcase=gen|Coll\tfive\tfive\n\
+             пятерых\tпятеро\tNUMR\tcase=acc|animacy=anim|Coll\tfive\tfive\n\
+             пятерых\tпятеро\tNUMR\tcase=prep|Coll\tfive\tfive\n\
+             шестерых\tшестеро\tNUMR\tcase=gen|Coll\tsix\tsix\n\
+             шестерых\tшестеро\tNUMR\tcase=acc|animacy=anim|Coll\tsix\tsix\n\
+             шестерых\tшестеро\tNUMR\tcase=prep|Coll\tsix\tsix\n\
+             семерых\tсемеро\tNUMR\tcase=gen|Coll\tseven\tseven\n\
+             семерых\tсемеро\tNUMR\tcase=acc|animacy=anim|Coll\tseven\tseven\n\
+             семерых\tсемеро\tNUMR\tcase=prep|Coll\tseven\tseven\n\
+             восьмерых\tвосьмеро\tNUMR\tcase=gen|Coll\teight\teight\n\
+             восьмерых\tвосьмеро\tNUMR\tcase=acc|animacy=anim|Coll\teight\teight\n\
+             восьмерых\tвосьмеро\tNUMR\tcase=prep|Coll\teight\teight\n\
+             девятерых\tдевятеро\tNUMR\tcase=gen|Coll\tnine\tnine\n\
+             девятерых\tдевятеро\tNUMR\tcase=acc|animacy=anim|Coll\tnine\tnine\n\
+             девятерых\tдевятеро\tNUMR\tcase=prep|Coll\tnine\tnine\n\
+             десятерых\tдесятеро\tNUMR\tcase=gen|Coll\tten\tten\n\
+             десятерых\tдесятеро\tNUMR\tcase=acc|animacy=anim|Coll\tten\tten\n\
+             десятерых\tдесятеро\tNUMR\tcase=prep|Coll\tten\tten\n\
+             женщин\tженщина\tNOUN\tgender=fem|number=plur|case=gen|animacy=anim\twoman\twoman\n\
+             женщин\tженщина\tNOUN\tgender=fem|number=plur|case=acc|animacy=anim\twoman\twoman\n\
+             женщинах\tженщина\tNOUN\tgender=fem|number=plur|case=prep|animacy=anim\twoman\twoman\n\
+             мужчин\tмужчина\tNOUN\tgender=masc|number=plur|case=gen|animacy=anim\tman\tman\n",
+        );
+
+        for (text, expected) in [
+            ("для пятерых женщин", "пяти женщин"),
+            ("о шестерых женщинах", "шести женщинах"),
+            ("после семерых женщин", "семи женщин"),
+            ("при восьмерых женщинах", "восьми женщинах"),
+            ("около девятерых женщин", "девяти женщин"),
+            ("без десятерых женщин", "десяти женщин"),
+            ("Для Пятерых женщин", "Пяти женщин"),
+        ] {
+            let analysis = AnalysisContext::new(text, &morph);
+            let issues = run_detector(&rule, &ctx(&analysis)).unwrap();
+            assert_eq!(issues.len(), 1, "{text}");
+            assert_eq!(issues[0].replacement.as_deref(), Some(expected), "{text}");
+            let proof = issues[0].proof.as_ref().expect("proof");
+            assert_eq!(proof.kind, DiagnosticProofKind::QuantityConflict);
+            assert!(proof.facts.iter().any(|fact| fact.key == "preposition"));
+        }
+
+        for text in [
+            "пятерых женщин",
+            "на пятерых женщин",
+            "с пятерых женщин",
+            "для пятерых мужчин",
+            "для пятерых, женщин",
+        ] {
+            let analysis = AnalysisContext::new(text, &morph);
+            assert!(run_detector(&rule, &ctx(&analysis)).unwrap().is_empty(), "{text}");
+        }
+    }
+
+    #[test]
     fn typed_compound_numeral_accepts_known_components_with_noun_homonyms() {
         let r = rule(Detector::TypedCompoundNumeralNominalGroupAgreementBasic {
             message: "x".into(),
