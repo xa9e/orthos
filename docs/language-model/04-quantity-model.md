@@ -76,9 +76,9 @@ valid:   оба брата, обе сестры, обоих братьев, об
 invalid: оба сестры, обе брата, обоих сестёр, обеих братьев
 ```
 
-## Direct `полтора/полторы` groups
+## Adjacent `полтора/полторы/полутора` groups
 
-`ru.grammar.poltora_agreement_basic` checks only adjacent nominative/accusative forms. `полтора` selects masculine or neuter count nouns, `полторы` selects feminine nouns, and ordinary count nouns must have a unique genitive-singular form.
+`ru.grammar.poltora_agreement_basic` checks adjacent direct and oblique forms. `полтора` selects masculine or neuter count nouns, `полторы` selects feminine nouns, and direct groups require a unique genitive-singular form.
 
 The detector can repair either side or both sides when the same dictionary paradigms prove one target:
 
@@ -89,7 +89,7 @@ The detector can repair either side or both sides when the same dictionary parad
 полторы часов   -> полтора часа
 ```
 
-Pluralia tantum such as `сутки`, oblique `полутора`, mixed lexeme targets and punctuation boundaries are deliberately silent. The full declension model remains planned.
+For oblique `полутора`, the noun must be plural in a compatible genitive, dative, instrumental or prepositional case. A unique case-preserving plural form is suggested (`полутора часа` → `полутора часов`); when several readings remain possible (`полутора часу`), the diagnostic stays actionable but has no replacement. Valid pluralia tantum are accepted. Punctuation, unsupported cases and mixed lexeme targets remain silent; the full non-adjacent model stays planned.
 
 ## Known limitations
 

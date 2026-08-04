@@ -121,6 +121,7 @@ fn poltora_agreement_basic_detector(
         out.push(issue);
     }
 
+    out.extend(poltora_oblique_agreement_issues(rule, ctx, message));
     Ok(out)
 }
 
