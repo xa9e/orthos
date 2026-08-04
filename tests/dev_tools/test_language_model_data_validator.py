@@ -14,6 +14,10 @@ class LanguageModelDataValidatorTest(unittest.TestCase):
             root = Path(tmp)
             grammar = root / "data" / "grammar"
             grammar.mkdir(parents=True)
+            (grammar / "adjective_government.seed.tsv").write_text(
+                "равноценный\tdat\tproject.test\tnote\n",
+                encoding="utf-8",
+            )
             (grammar / "verb_government.seed.tsv").write_text(
                 "ждать\tdirect_object\t\tweird\tproject.test\tnote\n",
                 encoding="utf-8",

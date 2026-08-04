@@ -646,6 +646,36 @@ mod tests {
     }
 
     #[test]
+    fn adjective_government_is_not_misclassified_as_modifier_agreement() {
+        let lexicon = crate::morph::MorphLexicon::parse_tsv(
+            "равноценные\tравноценный\tADJF\tnumber=plur|case=nom|adj_form=full\n\
+             истребителям\tистребитель\tNOUN\tgender=masc|number=plur|case=dat|animacy=inan\n\
+             истребители\tистребитель\tNOUN\tgender=masc|number=plur|case=nom|animacy=inan\n\
+             красивые\tкрасивый\tADJF\tnumber=plur|case=nom|adj_form=full\n",
+        );
+
+        let governed = LinguisticFactStore::new("равноценные истребителям", &lexicon);
+        assert!(governed
+            .agreement_graph()
+            .conflicts_by_kind(AgreementGraphEdgeKind::ModifierHead)
+            .next()
+            .is_none());
+
+        let modifier = LinguisticFactStore::new("равноценные истребители", &lexicon);
+        assert!(modifier
+            .morphosyntax()
+            .relations_by_kind(MorphosyntacticRelationKind::AttributiveAgreement)
+            .any(|relation| !relation.is_confident_rejection()));
+
+        let true_error = LinguisticFactStore::new("красивые истребителям", &lexicon);
+        assert!(true_error
+            .agreement_graph()
+            .conflicts_by_kind(AgreementGraphEdgeKind::ModifierHead)
+            .next()
+            .is_some());
+    }
+
+    #[test]
     fn adjacent_subject_relation_requires_safe_uncoordinated_context() {
         let lexicon = crate::morph::MorphLexicon::parse_tsv(
             "мальчик\tмальчик\tNOUN\tgender=masc|number=sing|case=nom|animacy=anim\n\

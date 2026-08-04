@@ -39,7 +39,8 @@ pub use fix::{
 };
 pub use issue::{Issue, Position, Span};
 pub use morph::{
-    AdjectiveForm, AgreementCheck, AgreementConflict, AgreementFeatureKind, AgreementRelationKind,
+    AdjectiveForm, AdjectiveGovernment, AdjectiveGovernmentRegistry, AdjectiveGovernmentSeedError,
+    AgreementCheck, AgreementConflict, AgreementFeatureKind, AgreementRelationKind,
     AgreementSignature, AmbiguityPolicy, Analysis, AnalyzerCapabilities, Animacy, Aspect, Case,
     CliticHyphenGroup, CliticHyphenSuggestion, CliticPosition, Degree, DerivationConfidence,
     DictionaryFormat, DictionaryImportError, DictionaryImporter, DictionaryMetadata,
@@ -57,12 +58,13 @@ pub use morph::{
     VerbGovernmentFalsePositiveFixture, VerbGovernmentFalsePositiveFixtureSet,
     VerbGovernmentFixture, VerbGovernmentFixtureSet, VerbGovernmentKey, VerbGovernmentRegistry,
     VerbGovernmentSeedError, Voice, WordFormationParse, adj_noun_agreement_check,
-    animacy_aware_accusative_compatibility, can_agree_as_adj_noun, case_compatibility,
-    confidently_reject_adj_noun_agreement, confidently_reject_subject_predicate_agreement,
-    gender_compatibility, has_compatible_case_number_gender, number_compatibility,
-    numeral_government_class, numeral_government_compatibility, numeral_noun_agreement_check,
-    numeral_noun_compatibility, predicate_agreement_signature, prefix_final_z_s_suggestion,
-    preposition_government_check, split_negated_verb_candidate, subject_agreement_signature,
+    adjective_government_allows_nominal_complement, animacy_aware_accusative_compatibility,
+    can_agree_as_adj_noun, case_compatibility, confidently_reject_adj_noun_agreement,
+    confidently_reject_subject_predicate_agreement, gender_compatibility,
+    has_compatible_case_number_gender, number_compatibility, numeral_government_class,
+    numeral_government_compatibility, numeral_noun_agreement_check, numeral_noun_compatibility,
+    predicate_agreement_signature, prefix_final_z_s_suggestion, preposition_government_check,
+    split_negated_verb_candidate, subject_agreement_signature,
     subject_allows_feminine_semantic_agreement, subject_predicate_agreement_check,
     subject_predicate_compatibility,
 };

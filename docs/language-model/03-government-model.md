@@ -29,6 +29,10 @@ Stores a normalized preposition and its allowed cases. adds a curated seed regis
 
 Ambiguous prepositions such as `в`, `на`, `с`, `за`, and broad `по` are intentionally not in the first executable seed. They need semantic/syntactic disambiguation, so adding them now would create noisy diagnostics.
 
+### `AdjectiveGovernmentRegistry`
+
+Stores adjective lemmas with the case sets licensed for nominal complements. The first executable seed is deliberately narrow: `равноценный` licenses a dative complement (`равноценные истребителям`). The fact builder consults this typed registry before creating an attributive-agreement relation, so government is not misreported as failed agreement.
+
 ### `FeatureConstraintSet`
 
 A reusable constraint container for grammatical features. It starts with case constraints and reserves room for number and gender constraints. The point is to let future rules share the same typed representation instead of hand-rolling one more `Option<Case>` comparison.

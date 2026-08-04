@@ -508,6 +508,39 @@ mod tests {
 
 
     #[test]
+    fn adjective_government_seed_registry_is_typed_and_validated() {
+        let registry = AdjectiveGovernmentRegistry::russian_seed();
+        assert_eq!(registry.len(), 1);
+        let entries = registry.lookup("равноценный");
+        assert_eq!(entries.len(), 1);
+        assert!(entries[0].allows_case(Case::Dative));
+        assert!(!entries[0].allows_case(Case::Accusative));
+
+        let error = AdjectiveGovernmentRegistry::parse_seed_tsv(
+            "равноценный\tweird\tproject.test\tnote\n",
+        )
+        .unwrap_err();
+        assert!(error.message.contains("unknown case"));
+    }
+
+    #[test]
+    fn adjective_government_distinguishes_complements_from_modifiers() {
+        let lexicon = MorphLexicon::parse_tsv(
+            "равноценные\tравноценный\tADJF\tnumber=plur|case=nom|adj_form=full\n\
+             истребителям\tистребитель\tNOUN\tgender=masc|number=plur|case=dat|animacy=inan\n\
+             истребители\tистребитель\tNOUN\tgender=masc|number=plur|case=nom|animacy=inan\n",
+        );
+        assert!(adjective_government_allows_nominal_complement(
+            &lexicon.analyze("равноценные"),
+            &lexicon.analyze("истребителям")
+        ));
+        assert!(!adjective_government_allows_nominal_complement(
+            &lexicon.analyze("равноценные"),
+            &lexicon.analyze("истребители")
+        ));
+    }
+
+    #[test]
     fn verb_government_seed_registry_loads_direct_and_prepositional_entries() {
         let registry = VerbGovernmentRegistry::russian_seed();
 

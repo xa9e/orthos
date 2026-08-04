@@ -24,6 +24,12 @@ fn attributive_relations<'a>(
             if left_analyses.is_empty() || right_analyses.is_empty() {
                 return None;
             }
+            if crate::morph::adjective_government_allows_nominal_complement(
+                &left_analyses,
+                &right_analyses,
+            ) {
+                return None;
+            }
             if attributive_relation_has_competing_right_head(
                 tokens,
                 right_index,
