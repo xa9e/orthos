@@ -27,6 +27,9 @@ fn attributive_relations<'a>(
             if crate::morph::adjective_government_allows_nominal_complement(
                 &left_analyses,
                 &right_analyses,
+            ) || crate::morph::distributive_period_allows_number_mismatch(
+                &left_analyses,
+                &right_analyses,
             ) {
                 return None;
             }

@@ -80,6 +80,10 @@ requires morphology to prove a `NUMR` reading for every component before it
 creates a compound-numeral relation. Ordinary nouns and nested prepositions are
 therefore not absorbed into false phrases such as `три дня на`.
 
+## Distributive periods
+
+`DistributivePeriodRegistry` models licensed number mismatch in exact interval constructions. The initial reviewed pair is `каждый + полгода`: plural direct-case `каждые` combines with singular direct-case `полгода`. The agreement graph consults this typed seed before creating a modifier conflict; unrelated pairs such as `каждые событие` remain ordinary agreement errors.
+
 ## Governing component
 
 `NumeralPhraseCandidate::governing_component()` returns the final component that

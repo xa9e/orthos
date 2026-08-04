@@ -541,6 +541,48 @@ mod tests {
     }
 
     #[test]
+    fn distributive_period_seed_is_exact_and_typed() {
+        let registry = DistributivePeriodRegistry::russian_seed();
+        assert_eq!(registry.len(), 1);
+        assert!(registry.lookup("каждый", "полгода").is_some());
+        assert!(registry.lookup("каждый", "событие").is_none());
+
+        let error = DistributivePeriodRegistry::parse_seed_tsv(
+            "каждый\tполгода\tproject.test\tnote\n\
+             каждый\tполгода\tproject.test\tnote\n",
+        )
+        .unwrap_err();
+        assert!(error.message.contains("duplicate"));
+    }
+
+    #[test]
+    fn distributive_period_requires_proven_morphological_shape() {
+        let lexicon = MorphLexicon::parse_tsv(
+            "каждые\tкаждый\tADJF\tnumber=plur|case=nom|adj_form=full|Apro\n\
+             каждое\tкаждый\tADJF\tgender=neut|number=sing|case=nom|adj_form=full|Apro\n\
+             полгода\tполгода\tNOUN\tgender=neut|number=sing|case=nom|animacy=inan\n\
+             события\tсобытие\tNOUN\tgender=neut|number=plur|case=nom|animacy=inan\n\
+             событие\tсобытие\tNOUN\tgender=neut|number=sing|case=nom|animacy=inan\n",
+        );
+        assert!(distributive_period_allows_number_mismatch(
+            &lexicon.analyze("каждые"),
+            &lexicon.analyze("полгода")
+        ));
+        assert!(!distributive_period_allows_number_mismatch(
+            &lexicon.analyze("каждое"),
+            &lexicon.analyze("полгода")
+        ));
+        assert!(!distributive_period_allows_number_mismatch(
+            &lexicon.analyze("каждые"),
+            &lexicon.analyze("событие")
+        ));
+        assert!(!distributive_period_allows_number_mismatch(
+            &lexicon.analyze("каждые"),
+            &lexicon.analyze("события")
+        ));
+    }
+
+    #[test]
     fn verb_government_seed_registry_loads_direct_and_prepositional_entries() {
         let registry = VerbGovernmentRegistry::russian_seed();
 

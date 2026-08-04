@@ -12,6 +12,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from scripts.morph.validate_adjective_government_seed import validate as validate_adjective_seed
+from scripts.morph.validate_distributive_periods_seed import validate as validate_distributive_periods
 from scripts.morph.validate_verb_government_false_positives import validate as validate_verb_false_positives
 from scripts.morph.validate_verb_government_fixtures import validate as validate_verb_fixtures
 from scripts.morph.validate_verb_government_seed import validate as validate_verb_seed
@@ -19,11 +20,13 @@ from scripts.morph.validate_verb_government_seed import validate as validate_ver
 
 def validate_all(root: Path) -> list[str]:
     adjective_seed = root / "data/grammar/adjective_government.seed.tsv"
+    distributive_seed = root / "data/grammar/distributive_periods.seed.tsv"
     seed = root / "data/grammar/verb_government.seed.tsv"
     fixtures = root / "data/grammar/verb_government.fixtures.tsv"
     false_positives = root / "data/grammar/verb_government.false_positive.tsv"
     errors: list[str] = []
     errors.extend(validate_adjective_seed(adjective_seed))
+    errors.extend(validate_distributive_periods(distributive_seed))
     errors.extend(validate_verb_seed(seed))
     errors.extend(validate_verb_fixtures(seed, fixtures))
     errors.extend(validate_verb_false_positives(seed, false_positives))

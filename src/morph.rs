@@ -39,6 +39,7 @@ include!("morph/importers/delimited_and_helpers.rs");
 include!("morph/stress/records.rs");
 include!("morph/compatibility/agreement.rs");
 include!("morph/compatibility/adjective_government.rs");
+include!("morph/compatibility/distributive_periods.rs");
 include!("morph/compatibility/predicate.rs");
 include!("morph/compatibility/numerals.rs");
 include!("morph/compatibility/preposition_government.rs");

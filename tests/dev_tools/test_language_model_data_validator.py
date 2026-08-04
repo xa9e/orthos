@@ -18,6 +18,10 @@ class LanguageModelDataValidatorTest(unittest.TestCase):
                 "равноценный\tdat\tproject.test\tnote\n",
                 encoding="utf-8",
             )
+            (grammar / "distributive_periods.seed.tsv").write_text(
+                "каждый\tполгода\tproject.test\tnote\n",
+                encoding="utf-8",
+            )
             (grammar / "verb_government.seed.tsv").write_text(
                 "ждать\tdirect_object\t\tweird\tproject.test\tnote\n",
                 encoding="utf-8",

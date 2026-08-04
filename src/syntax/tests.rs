@@ -676,6 +676,36 @@ mod tests {
     }
 
     #[test]
+    fn distributive_period_is_not_misclassified_as_modifier_agreement() {
+        let lexicon = crate::morph::MorphLexicon::parse_tsv(
+            "каждые\tкаждый\tADJF\tnumber=plur|case=nom|adj_form=full|Apro\n\
+             полгода\tполгода\tNOUN\tgender=neut|number=sing|case=nom|animacy=inan\n\
+             событие\tсобытие\tNOUN\tgender=neut|number=sing|case=nom|animacy=inan\n\
+             события\tсобытие\tNOUN\tgender=neut|number=plur|case=nom|animacy=inan\n",
+        );
+
+        let period = LinguisticFactStore::new("каждые полгода", &lexicon);
+        assert!(period
+            .agreement_graph()
+            .conflicts_by_kind(AgreementGraphEdgeKind::ModifierHead)
+            .next()
+            .is_none());
+
+        let true_error = LinguisticFactStore::new("каждые событие", &lexicon);
+        assert!(true_error
+            .agreement_graph()
+            .conflicts_by_kind(AgreementGraphEdgeKind::ModifierHead)
+            .next()
+            .is_some());
+
+        let ordinary = LinguisticFactStore::new("каждые события", &lexicon);
+        assert!(ordinary
+            .morphosyntax()
+            .relations_by_kind(MorphosyntacticRelationKind::AttributiveAgreement)
+            .any(|relation| !relation.is_confident_rejection()));
+    }
+
+    #[test]
     fn adjacent_subject_relation_requires_safe_uncoordinated_context() {
         let lexicon = crate::morph::MorphLexicon::parse_tsv(
             "мальчик\tмальчик\tNOUN\tgender=masc|number=sing|case=nom|animacy=anim\n\
