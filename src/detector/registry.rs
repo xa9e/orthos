@@ -149,6 +149,7 @@ impl Default for DetectorRegistry {
         registry.register(NumeralNounAgreementBasicRunner);
         registry.register(ObaObeGenderAgreementBasicRunner);
         registry.register(PoltoraAgreementBasicRunner);
+        registry.register(CollectiveFeminineNounBasicRunner);
         registry.register(NumeralNominalGroupAgreementBasicRunner);
         registry.register(CompoundNumeralNominalGroupAgreementBasicRunner);
         registry.register(TypedCompoundNumeralNominalGroupAgreementBasicRunner);

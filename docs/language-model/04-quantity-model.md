@@ -91,6 +91,17 @@ The detector can repair either side or both sides when the same dictionary parad
 
 For oblique `полутора`, the noun must be plural in a compatible genitive, dative, instrumental or prepositional case. A unique case-preserving plural form is suggested (`полутора часа` → `полутора часов`); when several readings remain possible (`полутора часу`), the diagnostic stays actionable but has no replacement. Valid pluralia tantum are accepted. Punctuation, unsupported cases and mixed lexeme targets remain silent; the full non-adjacent model stays planned.
 
+## Direct collective numerals with feminine person nouns
+
+`ru.grammar.collective_feminine_noun_basic` replaces the former literal phrase seed for `двое/трое + feminine animate noun`. In strict literary usage, feminine person nouns select cardinal `две/три`; the detector derives both the numeral and genitive-singular noun form from morphology:
+
+```text
+двое девушек -> две девушки
+трое женщин  -> три женщины
+```
+
+The rule is deliberately silent for masculine person nouns, common gender, children, pluralia tantum, oblique collective forms, punctuation and ambiguous lexemes. The broader `четверо`–`десятеро` and non-adjacent model remains planned.
+
 ## Known limitations
 
 The original seed detector intentionally ignored intervening modifiers. handles one-modifier groups such as `два новых дома`, but still intentionally ignores:

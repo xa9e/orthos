@@ -479,6 +479,64 @@ mod tests {
     }
 
     #[test]
+    fn collective_numeral_detector_rejects_feminine_person_nouns_only() {
+        let rule = rule(Detector::CollectiveFeminineNounBasic { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "двое\tдвое\tNUMR\tcase=nom|Coll\ttwo-coll\ttwo-coll\n\
+             двое\tдвое\tNUMR\tcase=acc|animacy=inan|Coll\ttwo-coll\ttwo-coll\n\
+             трое\tтрое\tNUMR\tcase=nom|Coll\tthree-coll\tthree-coll\n\
+             трое\tтрое\tNUMR\tcase=acc|animacy=inan|Coll\tthree-coll\tthree-coll\n\
+             двоих\tдвое\tNUMR\tcase=gen|Coll\ttwo-coll\ttwo-coll\n\
+             двоих\tдвое\tNUMR\tcase=acc|animacy=anim|Coll\ttwo-coll\ttwo-coll\n\
+             двоих\tдвое\tNUMR\tcase=prep|Coll\ttwo-coll\ttwo-coll\n\
+             две\tдва\tNUMR\tgender=fem|case=nom\ttwo-card\ttwo-card\n\
+             две\tдва\tNUMR\tgender=fem|case=acc|animacy=inan\ttwo-card\ttwo-card\n\
+             три\tтри\tNUMR\tcase=nom\tthree-card\tthree-card\n\
+             три\tтри\tNUMR\tcase=acc|animacy=inan\tthree-card\tthree-card\n\
+             девушек\tдевушка\tNOUN\tgender=fem|number=plur|case=gen|animacy=anim\tgirl\tgirl\n\
+             девушек\tдевушка\tNOUN\tgender=fem|number=plur|case=acc|animacy=anim\tgirl\tgirl\n\
+             девушки\tдевушка\tNOUN\tgender=fem|number=sing|case=gen|animacy=anim\tgirl\tgirl\n\
+             женщин\tженщина\tNOUN\tgender=fem|number=plur|case=gen|animacy=anim\twoman\twoman\n\
+             женщин\tженщина\tNOUN\tgender=fem|number=plur|case=acc|animacy=anim\twoman\twoman\n\
+             женщины\tженщина\tNOUN\tgender=fem|number=sing|case=gen|animacy=anim\twoman\twoman\n\
+             мужчин\tмужчина\tNOUN\tgender=masc|number=plur|case=gen|animacy=anim\tman\tman\n\
+             мужчин\tмужчина\tNOUN\tgender=masc|number=plur|case=acc|animacy=anim\tman\tman\n\
+             детей\tребёнок\tNOUN\tgender=masc|number=plur|case=gen|animacy=anim\tchild\tchild\n\
+             детей\tребёнок\tNOUN\tgender=masc|number=plur|case=acc|animacy=anim\tchild\tchild\n\
+             суток\tсутки\tNOUN\tnumber=plur|case=gen|animacy=inan|Pltm\tday\tday\n\
+             коллег\tколлега\tNOUN\tgender=fem|number=plur|case=gen|animacy=anim|Ms-f\tcolleague\tcolleague\n\
+             девушка\tдевушка\tNOUN\tgender=fem|number=sing|case=nom|animacy=anim\tgirl\tgirl\n",
+        );
+
+        for text in ["двое мужчин", "трое детей", "двое суток", "двое коллег"] {
+            let analysis = AnalysisContext::new(text, &morph);
+            assert!(run_detector(&rule, &ctx(&analysis)).unwrap().is_empty(), "{text}");
+        }
+
+        for (text, expected) in [
+            ("двое девушек", "две девушки"),
+            ("трое женщин", "три женщины"),
+            ("Двое девушек", "Две девушки"),
+        ] {
+            let analysis = AnalysisContext::new(text, &morph);
+            let issues = run_detector(&rule, &ctx(&analysis)).unwrap();
+            assert_eq!(issues.len(), 1, "{text}");
+            assert_eq!(issues[0].replacement.as_deref(), Some(expected), "{text}");
+            assert_eq!(
+                issues[0].proof.as_ref().map(|proof| proof.kind),
+                Some(DiagnosticProofKind::QuantityConflict),
+                "{text}"
+            );
+            assert!(issues[0].proof.as_ref().is_some_and(|proof| proof.is_actionable()));
+        }
+
+        for text in ["двоих девушек", "двое, девушек", "двое девушка"] {
+            let analysis = AnalysisContext::new(text, &morph);
+            assert!(run_detector(&rule, &ctx(&analysis)).unwrap().is_empty(), "{text}");
+        }
+    }
+
+    #[test]
     fn typed_compound_numeral_accepts_known_components_with_noun_homonyms() {
         let r = rule(Detector::TypedCompoundNumeralNominalGroupAgreementBasic {
             message: "x".into(),

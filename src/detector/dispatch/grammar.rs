@@ -51,6 +51,15 @@ detector_runner!(
     }
 );
 detector_runner!(
+    CollectiveFeminineNounBasicRunner,
+    "collective_feminine_noun_basic",
+    [Capability::Tokenization, Capability::Morphology, Capability::Syntax],
+    "Conservative detector for direct collective numerals with feminine animate nouns.",
+    |rule, ctx| Detector::CollectiveFeminineNounBasic { message } => {
+        collective_feminine_noun_basic_detector(rule, ctx, message)
+    }
+);
+detector_runner!(
     NumeralNominalGroupAgreementBasicRunner,
     "numeral_nominal_group_agreement_basic",
     [Capability::Tokenization, Capability::Morphology, Capability::Syntax],

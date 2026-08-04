@@ -129,30 +129,30 @@ rules:
   confidence: medium
   false_positive_risk: medium
 - id: ru.grammar.numeral_phrase_seed
-  title: Фразовые маркеры собирательных числительных
+  title: Полная модель собирательных числительных
   domain: grammar
-  level: school
-  status: implemented
+  level: advanced
+  status: planned
   severity: warning
   source_refs:
   - rulang_mvp
   - gramota_lopatin_full
-  explanation: 'Seed-правило для ещё не типизированных сочетаний собирательных числительных. Формы оба/обе и полтора/полторы перенесены в морфологические детекторы.'
+  explanation: Начальные literal-формы двое/трое с названиями лиц женского пола перенесены в типизированное правило; остаются четверо-десятеро, косвенные падежи и более длинные именные группы.
   requires:
   - tokenization
-  - lexicon
   - morphology
+  - syntax
+  - lexicon
   detector:
-    kind: phrase_map
-    forms:
-    - двое девушек=>две девушки
-    - трое девушек=>три девушки
-    message: Возможна ошибка согласования числительного с существительным.
+    kind: manual
+    note: Базовый прямой слой реализован в ru.grammar.collective_feminine_noun_basic; нужна полная модель собирательных числительных.
+  related_rules:
+  - ru.grammar.collective_feminine_noun_basic
   examples:
     valid:
-    - Две девушки пришли.
+    - Четверо мужчин пришли.
     invalid:
-    - Двое девушек пришли.
+    - Четверо женщин пришли.
   confidence: medium
   false_positive_risk: medium
 - id: ru.style.pleonasm_phrase_seed

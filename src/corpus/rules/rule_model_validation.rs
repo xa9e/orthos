@@ -223,6 +223,7 @@ impl Rule {
             | Detector::NumeralNounAgreementBasic { .. }
             | Detector::ObaObeGenderAgreementBasic { .. }
             | Detector::PoltoraAgreementBasic { .. }
+            | Detector::CollectiveFeminineNounBasic { .. }
             | Detector::NumeralNominalGroupAgreementBasic { .. }
             | Detector::CompoundNumeralNominalGroupAgreementBasic { .. }
             | Detector::TypedCompoundNumeralNominalGroupAgreementBasic { .. }
@@ -280,6 +281,7 @@ impl Rule {
             | Detector::NumeralNounAgreementBasic { message }
             | Detector::ObaObeGenderAgreementBasic { message }
             | Detector::PoltoraAgreementBasic { message }
+            | Detector::CollectiveFeminineNounBasic { message }
             | Detector::NumeralNominalGroupAgreementBasic { message }
             | Detector::CompoundNumeralNominalGroupAgreementBasic { message }
             | Detector::TypedCompoundNumeralNominalGroupAgreementBasic { message }

@@ -138,11 +138,10 @@ fn detects_phrase_seed_rules() {
     options.rule_filter.include_rule_ids.extend([
         "ru.style.pleonasm_phrase_seed".to_owned(),
         "ru.grammar.preposition_case_phrase_seed".to_owned(),
-        "ru.grammar.numeral_phrase_seed".to_owned(),
     ]);
     let issues = checker()
         .check_with_options(
-            "Открылась свободная вакансия. Согласно приказа, двое девушек пришли.",
+            "Открылась свободная вакансия. Согласно приказа, встреча перенесена.",
             &options,
         )
         .unwrap()
@@ -156,11 +155,6 @@ fn detects_phrase_seed_rules() {
         issues
             .iter()
             .any(|i| i.rule_id == "ru.grammar.preposition_case_phrase_seed")
-    );
-    assert!(
-        issues
-            .iter()
-            .any(|i| i.rule_id == "ru.grammar.numeral_phrase_seed")
     );
 }
 

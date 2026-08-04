@@ -132,6 +132,9 @@ pub enum Detector {
     PoltoraAgreementBasic {
         message: String,
     },
+    CollectiveFeminineNounBasic {
+        message: String,
+    },
     NumeralNominalGroupAgreementBasic {
         message: String,
     },
@@ -211,6 +214,7 @@ impl Detector {
             Self::NumeralNounAgreementBasic { .. } => "numeral_noun_agreement_basic",
             Self::ObaObeGenderAgreementBasic { .. } => "oba_obe_gender_agreement_basic",
             Self::PoltoraAgreementBasic { .. } => "poltora_agreement_basic",
+            Self::CollectiveFeminineNounBasic { .. } => "collective_feminine_noun_basic",
             Self::NumeralNominalGroupAgreementBasic { .. } => "numeral_nominal_group_agreement_basic",
             Self::CompoundNumeralNominalGroupAgreementBasic { .. } => {
                 "compound_numeral_nominal_group_agreement_basic"
