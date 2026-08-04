@@ -445,12 +445,27 @@ mod tests {
     #[test]
     fn explicit_yo_token_disambiguates_within_folded_bucket() {
         let lexicon = MorphLexicon::parse_tsv(
-            "колёса\tколесо\tNOUN\tgender=neut|number=plur|case=nom\n\
-             колеса\tколесо\tNOUN\tgender=neut|number=sing|case=gen\n",
+            "колёса\tколесо\tNOUN\tgender=neut|number=plur|case=nom\topencorpora:1\topencorpora:paradigm:1\topencorpora\n\
+             колеса\tколесо\tNOUN\tgender=neut|number=sing|case=gen\topencorpora:1\topencorpora:paradigm:1\topencorpora\n",
         );
         let analyses = lexicon.analyze("колёса");
         assert_eq!(analyses.len(), 1);
         assert_eq!(analyses[0].features.number, Some(Number::Plural));
+    }
+
+    #[test]
+    fn explicit_yo_token_inherits_secondary_case_from_same_paradigm() {
+        let lexicon = MorphLexicon::parse_tsv(
+            "счёту\tсчёт\tNOUN\tgender=masc|number=sing|case=dat\topencorpora:2\topencorpora:paradigm:2\topencorpora\n\
+             счету\tсчёт\tNOUN\tgender=masc|number=sing|case=loc2\topencorpora:2\topencorpora:paradigm:2\topencorpora\n\
+             счету\tсчет\tNOUN\tgender=masc|number=sing|case=gen\topencorpora:3\topencorpora:paradigm:3\topencorpora\n",
+        );
+        let cases = lexicon
+            .analyze("счёту")
+            .into_iter()
+            .filter_map(|analysis| analysis.features.case)
+            .collect::<BTreeSet<_>>();
+        assert_eq!(cases, [Case::Dative, Case::Locative].into_iter().collect());
     }
 
     #[test]

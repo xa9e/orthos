@@ -47,7 +47,11 @@ Lookup policy:
 - a token written without `ё` returns the whole bucket — both spellings are a
   genuine ambiguity and conservative rules must treat them as such;
 - a token with an explicit `ё` is trusted as a disambiguator: if the bucket
-  contains exact-spelling analyses, only those are returned;
+  contains exact-spelling analyses, only those are normally returned;
+- typed secondary-case readings (`loc2`, `gen2`, `voct`) may also be inherited
+  from an `е` spelling when `lemma_id`, `paradigm_id`, and source all match the
+  exact `ё` analysis; this repairs source spellings such as `счёту`/`счету`
+  without reopening unrelated ambiguity;
 - a `ё` token with no exact entry still falls back to the folded bucket.
 
 This removes a classic false-positive class (е-spelled plural subjects such as

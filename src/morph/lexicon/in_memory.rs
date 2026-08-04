@@ -126,6 +126,22 @@ impl MorphLexicon {
     }
 }
 
+
+fn analysis_has_secondary_case(analysis: &MorphAnalysis) -> bool {
+    matches!(
+        analysis.features.case,
+        Some(Case::Locative | Case::Partitive | Case::Vocative)
+    )
+}
+
+fn analyses_share_canonical_paradigm(left: &MorphAnalysis, right: &MorphAnalysis) -> bool {
+    left.lemma_id.is_some()
+        && left.lemma_id == right.lemma_id
+        && left.paradigm_id.is_some()
+        && left.paradigm_id == right.paradigm_id
+        && left.source_id == right.source_id
+}
+
 impl MorphAnalyzer for MorphLexicon {
     fn analyze(&self, token: &str) -> Vec<MorphAnalysis> {
         let Some(bucket) = self.entries.get(&morph_lookup_key(token)) else {
@@ -134,16 +150,31 @@ impl MorphAnalyzer for MorphLexicon {
         // Entries are bucketed under the ё-folded key, so a bucket can mix
         // analyses for spellings that differ only in ё (колеса/колёса).
         // An explicit ё in the token is trusted as a disambiguator; a token
-        // without ё keeps the whole bucket as genuine ambiguity.
+        // without ё keeps the whole bucket as genuine ambiguity. OpenCorpora
+        // occasionally spells only a secondary-case form without ё inside the
+        // same canonical paradigm (счёту/datv, счету/loc2). Preserve only such
+        // typed secondary cases instead of reopening the whole folded bucket.
         let lowered = lower_ru(token);
         if lowered.contains('ё') {
             let exact = bucket
                 .iter()
                 .filter(|analysis| lower_ru(&analysis.form) == lowered)
-                .cloned()
                 .collect::<Vec<_>>();
             if !exact.is_empty() {
-                return exact;
+                return bucket
+                    .iter()
+                    .filter(|analysis| {
+                        lower_ru(&analysis.form) == lowered
+                            || (analysis_has_secondary_case(analysis)
+                                && exact.iter().any(|exact_analysis| {
+                                    analyses_share_canonical_paradigm(
+                                        exact_analysis,
+                                        analysis,
+                                    )
+                                }))
+                    })
+                    .cloned()
+                    .collect();
             }
         }
         bucket.clone()
