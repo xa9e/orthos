@@ -114,3 +114,40 @@ def summarize_issues(issues: Iterable[MappingLike]) -> CheckResult:
     compact = tuple(compact_issue(issue) for issue in issues)
     rule_ids = tuple(clean_text(issue.get("rule_id")) for issue in compact if clean_text(issue.get("rule_id")))
     return CheckResult(issue_count=len(rule_ids), rule_ids=rule_ids, issues=compact)
+
+
+def run_checker_on_lines(texts: Sequence[str], args: argparse.Namespace, runtime: RuntimeStats) -> list[list[dict[str, Any]]]:
+    if not texts:
+        return []
+    with tempfile.NamedTemporaryFile("w", suffix=".txt", encoding="utf-8", delete=False) as tmp:
+        tmp.write("\n".join(one_line(text) for text in texts))
+        tmp.write("\n")
+        tmp_path = Path(tmp.name)
+    try:
+        command = checker_command_for_lines_file(tmp_path, args)
+        started = time.perf_counter()
+        completed = subprocess.run(command, capture_output=True, text=True, cwd=ROOT)
+        runtime.observe_checker_call(time.perf_counter() - started)
+        if completed.returncode != 0:
+            raise RuntimeError(
+                "checker failed: "
+                + shell_join(command)
+                + "\nstdout:\n"
+                + completed.stdout
+                + "\nstderr:\n"
+                + completed.stderr
+            )
+        output_lines = completed.stdout.splitlines()
+        if len(output_lines) != len(texts):
+            raise RuntimeError(
+                f"check-lines returned {len(output_lines)} rows for {len(texts)} input records"
+            )
+        rows: list[list[dict[str, Any]]] = []
+        for index, raw in enumerate(output_lines, 1):
+            payload = json.loads(raw)
+            if not isinstance(payload, list):
+                raise RuntimeError(f"check-lines row {index} is not a JSON array")
+            rows.append(payload)
+        return rows
+    finally:
+        tmp_path.unlink(missing_ok=True)

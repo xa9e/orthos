@@ -41,7 +41,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--checker-bin", type=Path, help="Compiled checker or compatible fake checker")
     parser.add_argument("--morph-lexicon", type=Path)
     parser.add_argument("--profile", default="default", choices=("default", "strict", "typography-only", "grammar-research"))
-    parser.add_argument("--mode", choices=("per-record", "batch"), help="Override registry benchmark mode")
+    parser.add_argument("--mode", choices=("per-record", "batch", "isolated-batch"), help="Override registry benchmark mode")
     parser.add_argument("--limit", type=int)
     parser.add_argument("--skip-import", action="store_true", help="Reuse existing normalized JSONL")
     parser.add_argument("--dry-run", action="store_true", help="Print commands without executing")

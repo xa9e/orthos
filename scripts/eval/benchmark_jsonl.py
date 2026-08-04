@@ -2,10 +2,10 @@
 """Run orthos over normalized JSONL examples and report detection metrics.
 
 This benchmark deliberately evaluates diagnostic behavior, not generative
-correction quality. It can run in two modes:
-- per-record: accurate per-example invocation, best for regression/smoke tests;
-- batch: one checker call for all inputs and one for targets, faster for large
-  exploratory runs, but line/global detectors can differ from per-record runs.
+correction quality. It can run in three modes:
+- per-record: one checker process per example, exact but expensive with large dictionaries;
+- isolated-batch: one persistent checker process per bounded chunk, while every line remains an independent document;
+- batch: joined multi-line documents for exploratory speed, where document/line context can cross record boundaries.
 """
 
 from __future__ import annotations

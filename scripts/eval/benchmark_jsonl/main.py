@@ -57,7 +57,11 @@ def main() -> int:
         records = records[: args.limit]
     targets = [primary_target(record) for record in records]
 
-    runner = per_record_results if args.mode == "per-record" else batch_results
+    runner = {
+        "per-record": per_record_results,
+        "batch": batch_results,
+        "isolated-batch": isolated_batch_results,
+    }[args.mode]
     sources = [record["input"] for record in records]
     source_results = runner(sources, args, runtime)
     args.reused_identical_targets = sources == targets

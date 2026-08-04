@@ -35,6 +35,28 @@ enum Command {
         execution_strategy: ExecutionStrategyArg,
     },
 
+    /// Check newline-delimited independent documents and emit one JSON issue array per line.
+    CheckLines {
+        /// Input text file. If omitted, reads STDIN.
+        input: Option<PathBuf>,
+        /// Directory with YAML rule corpus.
+        #[arg(short, long, default_value = "rules")]
+        rules: PathBuf,
+        /// Optional TSV or binary base lexicon for morphology-backed rules.
+        #[arg(long)]
+        morph_lexicon: Option<PathBuf>,
+        /// Load only the explicitly supplied morphology source, without the built-in project supplement.
+        #[arg(long, requires = "morph_lexicon")]
+        no_curated_morph_supplement: bool,
+        #[command(flatten)]
+        selection: RuleSelectionArgs,
+        #[command(flatten)]
+        suppressions: SuppressionArgs,
+        /// Execution strategy used inside each independent document.
+        #[arg(long, value_enum, default_value = "serial")]
+        execution_strategy: ExecutionStrategyArg,
+    },
+
     /// Apply only exact, non-overlapping replacements proven by the checker.
     Fix {
         /// Input text file. If omitted, reads STDIN.

@@ -57,7 +57,11 @@ def diagnostic_examples_by_rule(
 
 def configuration_block(args: argparse.Namespace) -> dict[str, Any]:
     sample_file = Path("<record>.txt")
-    sample_command = checker_command_for_file(sample_file, args)
+    sample_command = (
+        checker_command_for_lines_file(sample_file, args)
+        if args.mode == "isolated-batch"
+        else checker_command_for_file(sample_file, args)
+    )
     return {
         "input_path": str(args.input),
         "output_path": str(args.output) if args.output else "",

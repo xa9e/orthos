@@ -19,6 +19,22 @@ Read from STDIN by omitting the input path:
 cat examples/bad.txt | cargo run -- check --rules rules --format json
 ```
 
+## Independent line protocol
+
+`check-lines` loads rules and morphology once, then checks every physical input line as an independent document. It writes one compact JSON issue array per input line:
+
+```bash
+cargo run -- check-lines records.txt \
+  --rules rules \
+  --profile strict \
+  --morph-lexicon data/lexicon/opencorpora.bincache \
+  > issues.jsonl
+```
+
+A blank input line produces `[]`. Every issue uses coordinates local to its own document, so its first line is always `1`. The number of JSONL output rows must equal the number of newline-delimited input records. Embedded newlines inside one record are not supported by this protocol; use ordinary `check` for a real multi-line document.
+
+The command accepts the same profile, rule, suppression, execution-strategy, morphology-overlay, domain, severity, and status controls as `check`. It intentionally has no human output mode: stdout is always JSONL and stderr is reserved for errors.
+
 ## Plan/debug command
 
 Use `plan` to inspect selected and skipped rules without running detectors:
@@ -212,8 +228,8 @@ python scripts/eval/benchmark_jsonl.py \
   --profile strict \
   --morph-lexicon data/lexicon/opencorpora.bincache \
   --checker-bin target/release/orthos \
-  --mode batch \
-  --batch-size 500 \
+  --mode isolated-batch \
+  --batch-size 5000 \
   --audit-expectations data/eval/opencorpora_grammar_audit.tsv \
   --output data/eval/opencorpora-clean-report.json
 ```

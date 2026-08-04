@@ -25,6 +25,21 @@ def batch_results(texts: Sequence[str], args: argparse.Namespace, runtime: Runti
     return results
 
 
+
+def isolated_batch_results(
+    texts: Sequence[str], args: argparse.Namespace, runtime: RuntimeStats
+) -> list[CheckResult]:
+    if not texts:
+        return []
+    if args.batch_size < 1:
+        raise ValueError("--batch-size must be at least 1")
+    results: list[CheckResult] = []
+    for start in range(0, len(texts), args.batch_size):
+        batch = texts[start : start + args.batch_size]
+        rows = run_checker_on_lines(batch, args, runtime)
+        results.extend(summarize_issues(issues) for issues in rows)
+    return results
+
 def label_domains(labels: Sequence[str]) -> set[str]:
     domains: set[str] = set()
     joined = " ".join(labels).casefold()

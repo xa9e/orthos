@@ -19,6 +19,22 @@ cargo run -- test-examples --rules rules
 cat examples/bad.txt | cargo run -- check --rules rules --format json
 ```
 
+## Протокол независимых строк
+
+`check-lines` один раз загружает правила и морфологию, затем проверяет каждую физическую строку входа как отдельный документ. На каждую входную строку выводится один компактный JSON-массив диагностик:
+
+```bash
+cargo run -- check-lines records.txt \
+  --rules rules \
+  --profile strict \
+  --morph-lexicon data/lexicon/opencorpora.bincache \
+  > issues.jsonl
+```
+
+Пустая входная строка даёт `[]`. Координаты каждой диагностики локальны для своего документа, поэтому первая строка всегда имеет номер `1`. Число строк JSONL на выходе обязано совпадать с числом входных записей. Встроенные переводы строк внутри одной записи этим протоколом не поддерживаются; для настоящего многострочного документа используйте обычный `check`.
+
+Команда принимает те же профили, фильтры правил, suppressions, execution strategy, морфологический overlay, домены, severity и статусы, что и `check`. Человеческого формата намеренно нет: stdout всегда содержит JSONL, stderr предназначен для ошибок.
+
 ## Команда plan/debug
 
 `plan` показывает выбранные и пропущенные правила без запуска детекторов:
@@ -197,8 +213,8 @@ python scripts/eval/benchmark_jsonl.py \
   --profile strict \
   --morph-lexicon data/lexicon/opencorpora.bincache \
   --checker-bin target/release/orthos \
-  --mode batch \
-  --batch-size 500 \
+  --mode isolated-batch \
+  --batch-size 5000 \
   --audit-expectations data/eval/opencorpora_grammar_audit.tsv \
   --output data/eval/opencorpora-clean-report.json
 ```

@@ -22,6 +22,23 @@ fn main() -> Result<()> {
             timings,
             execution_strategy.into(),
         ),
+        Command::CheckLines {
+            input,
+            rules,
+            morph_lexicon,
+            no_curated_morph_supplement,
+            selection,
+            suppressions,
+            execution_strategy,
+        } => check_lines_cmd(
+            input,
+            rules,
+            morph_lexicon,
+            no_curated_morph_supplement,
+            selection,
+            suppressions,
+            execution_strategy.into(),
+        ),
         Command::Fix {
             input,
             rules,
@@ -123,6 +140,37 @@ fn check_cmd(
         }
     }
 
+    Ok(())
+}
+
+fn check_lines_cmd(
+    input: Option<PathBuf>,
+    rules: PathBuf,
+    morph_lexicon: Option<PathBuf>,
+    no_curated_morph_supplement: bool,
+    selection: RuleSelectionArgs,
+    suppressions: SuppressionArgs,
+    execution_strategy: ExecutionStrategy,
+) -> Result<()> {
+    let text = read_input(input)?;
+    let checker = checker_from_paths_for_text(
+        rules,
+        morph_lexicon,
+        !no_curated_morph_supplement,
+        &text,
+    )?;
+    let mut options = check_options(selection, suppressions);
+    options.execution_strategy = execution_strategy;
+
+    let stdout = std::io::stdout();
+    let mut output = std::io::BufWriter::new(stdout.lock());
+    for line in text.split_terminator('\n') {
+        let line = line.strip_suffix('\r').unwrap_or(line);
+        let result = checker.check_with_options(line, &options)?;
+        serde_json::to_writer(&mut output, &result.issues)?;
+        std::io::Write::write_all(&mut output, b"\n")?;
+    }
+    std::io::Write::flush(&mut output)?;
     Ok(())
 }
 

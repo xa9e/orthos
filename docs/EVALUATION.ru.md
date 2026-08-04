@@ -75,7 +75,21 @@ python scripts/eval/benchmark_jsonl.py \
   --output reports/eval/lorugec-smoke.json
 ```
 
-Более быстрый исследовательский batch-режим:
+Быстрый изолированный запуск с одним загруженным checker-ом на ограниченный блок:
+
+```bash
+python scripts/eval/benchmark_jsonl.py \
+  --input data/eval/gec/rlc-annotated.jsonl \
+  --rules rules \
+  --profile default \
+  --mode isolated-batch \
+  --batch-size 5000 \
+  --output reports/eval/rlc-annotated-isolated.json
+```
+
+`isolated-batch` использует протокол `check-lines`: правила и морфология загружаются один раз на блок, но каждая запись проверяется как отдельный документ с локальными координатами. Это рекомендуемый режим precision-аудита больших корпусов. Увеличивайте `--batch-size`, чтобы реже загружать словарь; уменьшайте его, если набор запрошенных форм занимает слишком много памяти.
+
+Исследовательский режим объединённого документа остаётся доступен:
 
 ```bash
 python scripts/eval/benchmark_jsonl.py \
@@ -83,10 +97,11 @@ python scripts/eval/benchmark_jsonl.py \
   --rules rules \
   --profile default \
   --mode batch \
+  --batch-size 500 \
   --output reports/eval/rlc-annotated-batch.json
 ```
 
-`batch` проверяет все исходные предложения одним запуском и исправленные цели вторым. Это быстрее, но глобальные и чувствительные к строкам детекторы могут отличаться от `per-record`. Для release gates и регрессий используйте `per-record`.
+`batch` объединяет записи блока в один многострочный документ. Поэтому document context, чувствительные к строкам правила, заголовки и диапазоны suppressions могут пересекать границы записей. Используйте его для исследовательского ранжирования, а не финальных заявлений о precision. `per-record` остаётся простым точным smoke-режимом, а `isolated-batch` сохраняет ту же изоляцию с намного меньшими затратами на повторную загрузку морфологии.
 
 При наличии бинарного файла избегайте накладных расходов `cargo run`:
 

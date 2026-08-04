@@ -74,7 +74,21 @@ python scripts/eval/benchmark_jsonl.py \
   --output reports/eval/lorugec-smoke.json
 ```
 
-Faster exploratory batch run:
+Fast, record-isolated run with one loaded checker per bounded chunk:
+
+```bash
+python scripts/eval/benchmark_jsonl.py \
+  --input data/eval/gec/rlc-annotated.jsonl \
+  --rules rules \
+  --profile default \
+  --mode isolated-batch \
+  --batch-size 5000 \
+  --output reports/eval/rlc-annotated-isolated.json
+```
+
+`isolated-batch` uses the `check-lines` protocol: rules and morphology are loaded once per chunk, but each record is checked as its own document with local coordinates. It is the preferred large-corpus precision mode. Increase `--batch-size` to reduce dictionary reloads; reduce it when the requested-form working set is too large.
+
+Exploratory joined-document mode remains available:
 
 ```bash
 python scripts/eval/benchmark_jsonl.py \
@@ -82,10 +96,11 @@ python scripts/eval/benchmark_jsonl.py \
   --rules rules \
   --profile default \
   --mode batch \
+  --batch-size 500 \
   --output reports/eval/rlc-annotated-batch.json
 ```
 
-`batch` mode runs the checker once for all source sentences and once for corrected targets. It is faster, but global/line-sensitive detectors can differ from `per-record`. Use `per-record` for release gates and regression decisions.
+`batch` joins each chunk into one multi-line document. Document context, line-sensitive rules, headings, and suppression ranges can therefore cross record boundaries. Use it for exploratory ranking, not final precision claims. `per-record` remains the simplest exact smoke mode, while `isolated-batch` provides the same record isolation with much lower morphology startup overhead.
 
 When a compiled binary exists, avoid `cargo run` overhead:
 
