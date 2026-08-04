@@ -88,10 +88,11 @@ fn government_frame_replacement(
     ctx: &DetectorContext<'_>,
     frame: &GovernmentFrame<'_>,
 ) -> Option<String> {
-    if frame.expected_cases.is_empty() {
+    let expected_cases = replacement_expected_cases(ctx, frame);
+    if expected_cases.is_empty() {
         return None;
     }
-    let replacement = governed_token_replacement(ctx, frame)?;
+    let replacement = governed_token_replacement(ctx, frame, &expected_cases)?;
     Some(replace_governed_token_inside_span(
         ctx.text,
         frame.span,
@@ -100,9 +101,57 @@ fn government_frame_replacement(
     ))
 }
 
+fn replacement_expected_cases(
+    ctx: &DetectorContext<'_>,
+    frame: &GovernmentFrame<'_>,
+) -> Vec<crate::morph::Case> {
+    if frame.kind == GovernmentFrameKind::Preposition
+        && lower_ru(frame.governor.token.text) == "по"
+        && frame.expected_cases.contains(&crate::morph::Case::Dative)
+        && governed_group_starts_with_distributive_one(ctx, frame)
+    {
+        return vec![crate::morph::Case::Dative];
+    }
+    frame.expected_cases.clone()
+}
+
+fn governed_group_starts_with_distributive_one(
+    ctx: &DetectorContext<'_>,
+    frame: &GovernmentFrame<'_>,
+) -> bool {
+    let words = word_tokens_in_span(ctx.tokens(), frame.span);
+    if words.len() < 3
+        || words.first().is_none_or(|token| token.span != frame.governor.token.span)
+        || words.last().is_none_or(|token| token.span != frame.dependent.token.span)
+    {
+        return false;
+    }
+    let readings = ctx
+        .morph
+        .analyze(words[1].text)
+        .into_iter()
+        .filter(|analysis| {
+            lower_ru(&analysis.lemma) == "один"
+                && matches!(
+                    analysis.pos,
+                    PartOfSpeech::Adjective | PartOfSpeech::Numeral
+                )
+                && analysis.features.number == Some(crate::morph::Number::Singular)
+        })
+        .collect::<Vec<_>>();
+    !readings.is_empty()
+        && readings
+            .iter()
+            .any(|analysis| analysis.features.case == Some(crate::morph::Case::Dative))
+        && readings
+            .iter()
+            .all(|analysis| analysis.features.case != Some(crate::morph::Case::Accusative))
+}
+
 fn governed_token_replacement(
     ctx: &DetectorContext<'_>,
     frame: &GovernmentFrame<'_>,
+    expected_cases: &[crate::morph::Case],
 ) -> Option<String> {
     let mut candidates = BTreeSet::new();
     for observed in &frame.dependent.analyses {
@@ -110,7 +159,7 @@ fn governed_token_replacement(
             if !analysis_matches_government_target(
                 &candidate,
                 observed,
-                &frame.expected_cases,
+                expected_cases,
                 &frame.expected_numbers,
             ) {
                 continue;

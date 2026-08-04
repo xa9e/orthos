@@ -221,6 +221,50 @@ mod tests {
     }
 
     #[test]
+    fn distributive_po_one_narrows_replacement_to_dative() {
+        let rule = rule(Detector::PrepositionNominalGroupGovernmentBasic {
+            message: "x".into(),
+        });
+        let morph = MorphLexicon::parse_tsv(
+            "одной\tодин\tADJF\tgender=fem|number=sing|case=dat|adj_form=full|Anum|Apro\tone\tone\n\
+             одной\tодин\tADJF\tgender=fem|number=sing|case=prep|adj_form=full|Anum|Apro\tone\tone\n\
+             команды\tкоманда\tNOUN\tgender=fem|number=sing|case=gen|animacy=inan\tteam\tteam\n\
+             команде\tкоманда\tNOUN\tgender=fem|number=sing|case=dat|animacy=inan\tteam\tteam\n\
+             команде\tкоманда\tNOUN\tgender=fem|number=sing|case=prep|animacy=inan\tteam\tteam\n\
+             команду\tкоманда\tNOUN\tgender=fem|number=sing|case=acc|animacy=inan\tteam\tteam\n",
+        );
+        let analysis = AnalysisContext::new("по одной команды", &morph);
+        let issues = run_detector(&rule, &ctx(&analysis)).unwrap();
+
+        assert_eq!(issues.len(), 1);
+        assert_eq!(issues[0].replacement.as_deref(), Some("по одной команде"));
+        assert_eq!(
+            issues[0]
+                .proof
+                .as_ref()
+                .and_then(|proof| proof.conflict.as_ref())
+                .map(|conflict| conflict.expected.clone()),
+            Some(vec!["Dative".into(), "Accusative".into(), "Prepositional".into()])
+        );
+    }
+
+    #[test]
+    fn ambiguous_po_case_without_distributive_one_has_no_replacement() {
+        let rule = rule(Detector::PrepositionGovernmentBasic { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "пытками\tпытка\tNOUN\tgender=fem|number=plur|case=ins|animacy=inan\ttorture\ttorture\n\
+             пыткам\tпытка\tNOUN\tgender=fem|number=plur|case=dat|animacy=inan\ttorture\ttorture\n\
+             пытки\tпытка\tNOUN\tgender=fem|number=plur|case=acc|animacy=inan\ttorture\ttorture\n\
+             пытках\tпытка\tNOUN\tgender=fem|number=plur|case=prep|animacy=inan\ttorture\ttorture\n",
+        );
+        let analysis = AnalysisContext::new("по пытками", &morph);
+        let issues = run_detector(&rule, &ctx(&analysis)).unwrap();
+
+        assert_eq!(issues.len(), 1);
+        assert_eq!(issues[0].replacement, None);
+    }
+
+    #[test]
     fn adjective_noun_detector_prefers_lowercase_common_noun_over_surname_homonym() {
         let r = rule(Detector::AdjNounAgreementDemo { message: "x".into() });
         let morph = MorphLexicon::parse_tsv(

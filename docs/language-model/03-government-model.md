@@ -82,6 +82,8 @@ The detector is conservative:
 - missing case feature -> suppress;
 - all known cases incompatible -> diagnostic.
 
+Replacement generation is stricter than detection. For the proven distributive shape `по + один + noun`, it narrows the replacement target to dative (`по одной команды` → `по одной команде`). Other polysemous `по` and `в` frames remain without an automatic fix unless context proves one case.
+
 ## Why this matters
 
 The old phrase seed is still useful as a baseline, but it cannot scale. `согласно приказа` and `к дом` are not the same surface phrase problem; they are instances of a more general government mechanism. The new layer gives future rules a place to grow without becoming regex soup.
