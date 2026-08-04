@@ -638,6 +638,51 @@ mod tests {
     }
 
     #[test]
+    fn subject_candidates_reject_reciprocals_appositions_and_incomplete_names() {
+        let lexicon = crate::morph::MorphLexicon::parse_tsv(
+            "мохамад\tмохамад\tNOUN\tgender=masc|number=sing|case=nom|animacy=anim|Name\n\
+             гавдат\tгавдат\tNOUN\tgender=masc|number=sing|case=nom|animacy=anim|Surn\n\
+             и\tи\tCONJ\t\n\
+             вице-президент\tвице-президент\tNOUN\tgender=masc|number=sing|case=nom|animacy=anim\n\
+             нельсон\tнельсон\tNOUN\tgender=masc|number=sing|case=nom|animacy=anim|Name\n\
+             выступали\tвыступать\tVERB\tnumber=plur|tense=past|mood=ind\n\
+             украина\tукраина\tNOUN\tgender=fem|number=sing|case=nom|animacy=inan|Geox\n\
+             турция\tтурция\tNOUN\tgender=fem|number=sing|case=nom|animacy=inan|Geox\n\
+             друг\tдруг\tNOUN\tgender=masc|number=sing|case=nom|animacy=anim\n\
+             другу\tдруг\tNOUN\tgender=masc|number=sing|case=dat|animacy=anim\n\
+             помогают\tпомогать\tVERB\tnumber=plur|person=3|tense=pres|mood=ind\n\
+             президент\tпрезидент\tNOUN\tgender=masc|number=sing|case=nom|animacy=anim\n\
+             фифа\tфифа\tNOUN\tgender=fem|number=sing|case=nom|animacy=inan\n\
+             сказал\tсказать\tVERB\tgender=masc|number=sing|tense=past|mood=ind\n\
+             проблема\tпроблема\tNOUN\tgender=fem|number=sing|case=nom|animacy=inan\n\
+             решилось\tрешиться\tVERB\tgender=neut|number=sing|tense=past|mood=ind\n",
+        );
+
+        for text in [
+            "Мохамад Гавдат и вице-президент Google Нельсон Маттос выступали",
+            "Украина и Турция друг другу помогают",
+            "Президент ФИФА сказал",
+        ] {
+            let facts = LinguisticFactStore::new(text, &lexicon);
+            assert!(
+                facts
+                    .agreement_graph()
+                    .conflicts_by_kind(AgreementGraphEdgeKind::SubjectPredicate)
+                    .next()
+                    .is_none(),
+                "{text}"
+            );
+        }
+
+        let true_error = LinguisticFactStore::new("проблема решилось", &lexicon);
+        assert!(true_error
+            .agreement_graph()
+            .conflicts_by_kind(AgreementGraphEdgeKind::SubjectPredicate)
+            .next()
+            .is_some());
+    }
+
+    #[test]
     fn accusative_ambiguous_object_is_not_promoted_to_adjacent_subject() {
         let lexicon = crate::morph::MorphLexicon::parse_tsv(
             "протокол\tпротокол\tNOUN\tgender=masc|number=sing|case=nom\n\

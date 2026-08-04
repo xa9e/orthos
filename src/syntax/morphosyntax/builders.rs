@@ -71,6 +71,7 @@ fn subject_predicate_relations<'a>(
                 || !adjacent_subject_context_is_safe(
                     tokens,
                     left_index,
+                    right_index,
                     &subject_readings,
                     analyses_for_token,
                 )
@@ -552,9 +553,19 @@ fn project_quantified_noun_analyses(
 fn adjacent_subject_context_is_safe(
     tokens: &[Token<'_>],
     subject_index: usize,
+    predicate_index: usize,
     subject_readings: &[crate::morph::MorphAnalysis],
     analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
 ) -> bool {
+    if subject_candidate_has_competing_nominal_structure(
+        tokens,
+        subject_index,
+        predicate_index,
+        subject_readings,
+        analyses_for_token,
+    ) {
+        return false;
+    }
     let Some(previous_index) = previous_non_space_token(tokens, subject_index) else {
         return true;
     };
@@ -584,6 +595,126 @@ fn adjacent_subject_context_is_safe(
                     .contains(&crate::morph::Grammeme::ProperName)
             })
     })
+}
+
+fn subject_candidate_has_competing_nominal_structure(
+    tokens: &[Token<'_>],
+    subject_index: usize,
+    predicate_index: usize,
+    subject_readings: &[crate::morph::MorphAnalysis],
+    analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
+) -> bool {
+    subject_is_reciprocal_group_head(
+        tokens,
+        subject_index,
+        predicate_index,
+        subject_readings,
+        analyses_for_token,
+    ) || subject_is_appositive_name_tail(
+        tokens,
+        subject_index,
+        subject_readings,
+        analyses_for_token,
+    ) || subject_has_unknown_capitalized_name_part(
+        tokens,
+        subject_index,
+        predicate_index,
+        subject_readings,
+        analyses_for_token,
+    )
+}
+
+fn subject_is_reciprocal_group_head(
+    tokens: &[Token<'_>],
+    subject_index: usize,
+    predicate_index: usize,
+    subject_readings: &[crate::morph::MorphAnalysis],
+    analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
+) -> bool {
+    if !subject_readings
+        .iter()
+        .any(|analysis| morph_lookup_key(&analysis.lemma) == "друг")
+    {
+        return false;
+    }
+    let Some(next_index) = next_word_token(tokens, subject_index) else {
+        return false;
+    };
+    if next_index >= predicate_index || !only_whitespace_between(tokens, subject_index, next_index) {
+        return false;
+    }
+    analyses_for_token(next_index).iter().any(|analysis| {
+        morph_lookup_key(&analysis.lemma) == "друг"
+            && matches!(analysis.features.case, Some(case) if case != crate::morph::Case::Nominative)
+    })
+}
+
+fn subject_is_appositive_name_tail(
+    tokens: &[Token<'_>],
+    subject_index: usize,
+    subject_readings: &[crate::morph::MorphAnalysis],
+    analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
+) -> bool {
+    let subject_looks_named = token_is_uppercase_abbreviation(&tokens[subject_index])
+        || subject_readings.iter().any(|analysis| {
+            analysis
+                .features
+                .grammemes
+                .contains(&crate::morph::Grammeme::ProperName)
+        });
+    if !subject_looks_named {
+        return false;
+    }
+    let Some(previous_index) = previous_word_token(tokens, subject_index) else {
+        return false;
+    };
+    if !only_whitespace_between(tokens, previous_index, subject_index) {
+        return false;
+    }
+    let previous_readings = analyses_for_token(previous_index);
+    !previous_readings.is_empty()
+        && previous_readings.iter().all(|analysis| {
+            analysis.pos == crate::morph::PartOfSpeech::Noun
+                && analysis.features.case == Some(crate::morph::Case::Nominative)
+                && !analysis
+                    .features
+                    .grammemes
+                    .contains(&crate::morph::Grammeme::ProperName)
+        })
+}
+
+fn subject_has_unknown_capitalized_name_part(
+    tokens: &[Token<'_>],
+    subject_index: usize,
+    predicate_index: usize,
+    subject_readings: &[crate::morph::MorphAnalysis],
+    analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
+) -> bool {
+    let subject_is_proper = subject_readings.iter().any(|analysis| {
+        analysis
+            .features
+            .grammemes
+            .contains(&crate::morph::Grammeme::ProperName)
+    });
+    subject_is_proper
+        && tokens[subject_index + 1..predicate_index]
+            .iter()
+            .enumerate()
+            .any(|(offset, token)| {
+                let token_index = subject_index + 1 + offset;
+                token.kind == TokenKind::Word
+                    && token.text.chars().next().is_some_and(char::is_uppercase)
+                    && analyses_for_token(token_index).is_empty()
+            })
+}
+
+fn token_is_uppercase_abbreviation(token: &Token<'_>) -> bool {
+    let letters = token
+        .text
+        .chars()
+        .filter(|character| character.is_alphabetic())
+        .collect::<Vec<_>>();
+    letters.len() >= 2 && letters.iter().all(|character| character.is_uppercase())
 }
 
 fn readings_prove_nominative_subject(analyses: &[crate::morph::MorphAnalysis]) -> bool {

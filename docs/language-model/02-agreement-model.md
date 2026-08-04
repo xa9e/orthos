@@ -61,7 +61,8 @@ The current implementation also generates proven replacements from a shared para
 The detector currently ignores:
 
 - inverted word order;
-- coordinated subjects;
+- coordinated subjects and reciprocal groups such as `друг другу`;
+- title/name or title/abbreviation appositions and incomplete multiword names;
 - long-distance dependencies;
 - punctuation-separated clauses;
 - quantitative groups;

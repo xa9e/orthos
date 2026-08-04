@@ -172,6 +172,16 @@ fn clause_subject_context_is_safe(
     subject_index: usize,
     predicate_index: usize,
 ) -> bool {
+    if subject_candidate_has_competing_nominal_structure(
+        tokens,
+        subject_index,
+        predicate_index,
+        ambiguity.analyses_for_token(subject_index),
+        &|token_index| ambiguity.analyses_for_token(token_index).to_vec(),
+    ) {
+        return false;
+    }
+
     if tokens[subject_index + 1..predicate_index]
         .iter()
         .enumerate()
