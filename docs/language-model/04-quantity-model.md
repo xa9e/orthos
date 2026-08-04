@@ -102,7 +102,9 @@ For oblique `полутора`, the noun must be plural in a compatible genitive
 двоими девушками  -> двумя девушками
 ```
 
-The rule is deliberately silent for masculine person nouns, common gender, children, pluralia tantum, punctuation, ambiguous lexemes and dative `двоим/троим`, which are also verb forms in OpenCorpora. The broader `четверо`–`десятеро` and non-adjacent model remains planned.
+Direct `четверо`–`десятеро` are handled by the same typed layer. `четверо` maps to cardinal `четыре` and a genitive-singular noun; 5–10 map to their cardinal form and keep the genitive-plural noun (`четверо женщин` → `четыре женщины`, `пятеро девушек` → `пять девушек`).
+
+The rule is deliberately silent for masculine person nouns, common gender, children, pluralia tantum, punctuation, ambiguous lexemes, dative `двоим/троим` (also verb forms in OpenCorpora), oblique 4–10 and non-adjacent groups.
 
 ## Known limitations
 

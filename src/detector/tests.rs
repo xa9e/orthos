@@ -592,6 +592,74 @@ mod tests {
     }
 
     #[test]
+    fn collective_range_uses_paucal_and_many_cardinal_targets() {
+        let rule = rule(Detector::CollectiveFeminineNounBasic { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "четверо\tчетверо\tNUMR\tcase=nom|Coll\tfour-coll\tfour-coll\n\
+             четверо\tчетверо\tNUMR\tcase=acc|animacy=inan|Coll\tfour-coll\tfour-coll\n\
+             пятеро\tпятеро\tNUMR\tcase=nom|Coll\tfive-coll\tfive-coll\n\
+             пятеро\tпятеро\tNUMR\tcase=acc|animacy=inan|Coll\tfive-coll\tfive-coll\n\
+             шестеро\tшестеро\tNUMR\tcase=nom|Coll\tsix-coll\tsix-coll\n\
+             шестеро\tшестеро\tNUMR\tcase=acc|animacy=inan|Coll\tsix-coll\tsix-coll\n\
+             семеро\tсемеро\tNUMR\tcase=nom|Coll\tseven-coll\tseven-coll\n\
+             семеро\tсемеро\tNUMR\tcase=acc|animacy=inan|Coll\tseven-coll\tseven-coll\n\
+             восьмеро\tвосьмеро\tNUMR\tcase=nom|Coll\teight-coll\teight-coll\n\
+             восьмеро\tвосьмеро\tNUMR\tcase=acc|animacy=inan|Coll\teight-coll\teight-coll\n\
+             девятеро\tдевятеро\tNUMR\tcase=nom|Coll\tnine-coll\tnine-coll\n\
+             девятеро\tдевятеро\tNUMR\tcase=acc|animacy=inan|Coll\tnine-coll\tnine-coll\n\
+             десятеро\tдесятеро\tNUMR\tcase=nom|Coll\tten-coll\tten-coll\n\
+             десятеро\tдесятеро\tNUMR\tcase=acc|animacy=inan|Coll\tten-coll\tten-coll\n\
+             женщин\tженщина\tNOUN\tgender=fem|number=plur|case=gen|animacy=anim\twoman\twoman\n\
+             женщин\tженщина\tNOUN\tgender=fem|number=plur|case=acc|animacy=anim\twoman\twoman\n\
+             женщины\tженщина\tNOUN\tgender=fem|number=sing|case=gen|animacy=anim\twoman\twoman\n\
+             девушек\tдевушка\tNOUN\tgender=fem|number=plur|case=gen|animacy=anim\tgirl\tgirl\n\
+             девушек\tдевушка\tNOUN\tgender=fem|number=plur|case=acc|animacy=anim\tgirl\tgirl\n\
+             девушки\tдевушка\tNOUN\tgender=fem|number=sing|case=gen|animacy=anim\tgirl\tgirl\n\
+             девочек\tдевочка\tNOUN\tgender=fem|number=plur|case=gen|animacy=anim\tlittle-girl\tlittle-girl\n\
+             девочек\tдевочка\tNOUN\tgender=fem|number=plur|case=acc|animacy=anim\tlittle-girl\tlittle-girl\n\
+             девочки\tдевочка\tNOUN\tgender=fem|number=sing|case=gen|animacy=anim\tlittle-girl\tlittle-girl\n\
+             мужчин\tмужчина\tNOUN\tgender=masc|number=plur|case=gen|animacy=anim\tman\tman\n\
+             детей\tребёнок\tNOUN\tgender=masc|number=plur|case=gen|animacy=anim\tchild\tchild\n\
+             суток\tсутки\tNOUN\tnumber=plur|case=gen|animacy=inan|Pltm\tday\tday\n\
+             коллег\tколлега\tNOUN\tgender=fem|number=plur|case=gen|animacy=anim|Ms-f\tcolleague\tcolleague\n",
+        );
+
+        for text in [
+            "четверо мужчин",
+            "пятеро детей",
+            "шестеро суток",
+            "семеро коллег",
+        ] {
+            let analysis = AnalysisContext::new(text, &morph);
+            assert!(run_detector(&rule, &ctx(&analysis)).unwrap().is_empty(), "{text}");
+        }
+
+        for (text, expected) in [
+            ("четверо женщин", "четыре женщины"),
+            ("пятеро девушек", "пять девушек"),
+            ("шестеро девочек", "шесть девочек"),
+            ("семеро женщин", "семь женщин"),
+            ("восьмеро девушек", "восемь девушек"),
+            ("девятеро женщин", "девять женщин"),
+            ("десятеро девушек", "десять девушек"),
+            ("Четверо женщин", "Четыре женщины"),
+        ] {
+            let analysis = AnalysisContext::new(text, &morph);
+            let issues = run_detector(&rule, &ctx(&analysis)).unwrap();
+            assert_eq!(issues.len(), 1, "{text}");
+            assert_eq!(issues[0].replacement.as_deref(), Some(expected), "{text}");
+            assert_eq!(
+                issues[0].proof.as_ref().map(|proof| proof.kind),
+                Some(DiagnosticProofKind::QuantityConflict),
+                "{text}"
+            );
+        }
+
+        let punctuation = AnalysisContext::new("четверо, женщин", &morph);
+        assert!(run_detector(&rule, &ctx(&punctuation)).unwrap().is_empty());
+    }
+
+    #[test]
     fn typed_compound_numeral_accepts_known_components_with_noun_homonyms() {
         let r = rule(Detector::TypedCompoundNumeralNominalGroupAgreementBasic {
             message: "x".into(),
