@@ -217,7 +217,7 @@ This helper is intentionally narrow. It prevents detectors from treating every g
 - `Incompatible` when the preposition is known but none of its entries allow the case;
 - `Unknown` when the preposition is not in the registry.
 
-No production preposition-government diagnostics are added in this iteration.
+Production rules consume this registry through adjacent and role-aware nominal-group facts, exact lexicalized complements, and secondary cases. A conflict is suppressed when capitalization or proper-name-only readings make name inflection unproven. Exact role-transition forms such as `в прачки` and `в жёны` live in the reviewed surface-exception seed.
 
 ## Swapping analyzers
 

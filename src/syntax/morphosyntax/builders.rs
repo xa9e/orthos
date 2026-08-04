@@ -206,6 +206,19 @@ fn preposition_candidate_has_safe_roles(
     if head_analyses.is_empty() {
         return false;
     }
+    let government_check = crate::morph::preposition_government_check(
+        preposition_registry,
+        candidate.governor.text,
+        &head_analyses,
+    );
+    if government_check.compatibility == crate::morph::MorphCompatibility::Incompatible
+        && preposition_head_has_unresolved_name_inflection(
+            &candidate.group.head,
+            &head_analyses,
+        )
+    {
+        return false;
+    }
     if !candidate.group.modifiers.is_empty()
         && head_analyses
             .iter()
@@ -535,6 +548,21 @@ fn project_preposition_head_analyses(
             })
             .collect(),
     )
+}
+
+fn preposition_head_has_unresolved_name_inflection(
+    token: &Token<'_>,
+    analyses: &[crate::morph::MorphAnalysis],
+) -> bool {
+    let starts_uppercase = token.text.chars().next().is_some_and(char::is_uppercase);
+    let proper_name_only = !analyses.is_empty()
+        && analyses.iter().all(|analysis| {
+            analysis
+                .features
+                .grammemes
+                .contains(&crate::morph::Grammeme::ProperName)
+        });
+    starts_uppercase || proper_name_only
 }
 
 fn project_quantified_noun_analyses(

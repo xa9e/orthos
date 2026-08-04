@@ -220,7 +220,9 @@ mod tests {
              тернии\tтерние\tNOUN\tgender=neut|number=sing|case=prep\n\
              рыцари\tрыцарь\tNOUN\tgender=masc|number=plur|case=nom\n\
              рыцаря\tрыцарь\tNOUN\tgender=masc|number=sing|case=gen\n\
-             президенты\tпрезидент\tNOUN\tgender=masc|number=plur|case=nom\n",
+             президенты\tпрезидент\tNOUN\tgender=masc|number=plur|case=nom\n\
+             прачки\tпрачка\tNOUN\tgender=fem|number=plur|case=nom|animacy=anim\n\
+             жёны\tжена\tNOUN\tgender=fem|number=plur|case=nom|animacy=anim\n",
         );
 
         for (preposition, form) in [
@@ -228,6 +230,8 @@ mod tests {
             ("через", "тернии"),
             ("в", "рыцари"),
             ("в", "президенты"),
+            ("в", "прачки"),
+            ("в", "жёны"),
         ] {
             assert!(registry.allows_fixed_surface(preposition, form));
             let check =

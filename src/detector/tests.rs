@@ -170,6 +170,37 @@ mod tests {
     }
 
     #[test]
+    fn preposition_government_suppresses_name_uncertainty_and_fixed_role_forms() {
+        let r = rule(Detector::PrepositionGovernmentBasic { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "магнус\tмагнус\tNOUN\tgender=masc|number=sing|case=nom|animacy=anim|Name\n\
+             финка\tфинка\tNOUN\tgender=fem|number=sing|case=nom|animacy=anim\n\
+             тан\tтан\tNOUN\tgender=masc|number=sing|case=nom|animacy=anim\n\
+             выселок\tвыселок\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
+             моника\tмоника\tNOUN\tgender=fem|number=sing|case=nom|animacy=anim|Name\n\
+             прачки\tпрачка\tNOUN\tgender=fem|number=plur|case=nom|animacy=anim\n\
+             жёны\tжена\tNOUN\tgender=fem|number=plur|case=nom|animacy=anim\n\
+             проект\tпроект\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n",
+        );
+
+        for text in [
+            "для Магнус",
+            "для Финка",
+            "У Тан",
+            "от Выселок",
+            "у моника",
+            "в прачки",
+            "в жёны",
+        ] {
+            let analysis = AnalysisContext::new(text, &morph);
+            assert!(run_detector(&r, &ctx(&analysis)).unwrap().is_empty(), "{text}");
+        }
+
+        let true_error = AnalysisContext::new("для проект", &morph);
+        assert_eq!(run_detector(&r, &ctx(&true_error)).unwrap().len(), 1);
+    }
+
+    #[test]
     fn detects_preposition_nominal_group_government_through_fact_store() {
         let r = rule(Detector::PrepositionNominalGroupGovernmentBasic { message: "x".into() });
         let text = "согласно новому приказа";
