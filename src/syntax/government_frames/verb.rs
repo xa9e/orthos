@@ -75,11 +75,23 @@ fn direct_verb_government_frames<'a>(
                 GovernmentFrameSource::VerbValencySeed,
                 Some(GovernmentFrameModelRef::from_verb_government(entry)),
             );
-            if frame.compatibility == crate::morph::MorphCompatibility::Incompatible
-                && postverbal_group_can_be_subject(group, ambiguity, governor_analyses)
-            {
-                frame.blockers.push(SuppressionReason::CompetingSubjectRole);
-                finalize_government_frame_safety(&mut frame);
+            if frame.compatibility == crate::morph::MorphCompatibility::Incompatible {
+                if direct_group_can_be_recipient_before_modeled_prepositional_object(
+                    tokens,
+                    ambiguity,
+                    governor_index,
+                    governor_analyses,
+                    group,
+                    registry,
+                ) {
+                    frame
+                        .blockers
+                        .push(SuppressionReason::CompetingRecipientRole);
+                    finalize_government_frame_safety(&mut frame);
+                } else if postverbal_group_can_be_subject(group, ambiguity, governor_analyses) {
+                    frame.blockers.push(SuppressionReason::CompetingSubjectRole);
+                    finalize_government_frame_safety(&mut frame);
+                }
             }
             frames.push(frame);
         }
@@ -157,6 +169,74 @@ fn maximal_plausible_nominal_groups<'a>(
         })
         .cloned()
         .collect()
+}
+
+fn direct_group_can_be_recipient_before_modeled_prepositional_object(
+    tokens: &[Token<'_>],
+    ambiguity: &AmbiguityModel<'_>,
+    governor_index: usize,
+    governor_analyses: &[crate::morph::MorphAnalysis],
+    group: &NominalGroupCandidate<'_>,
+    registry: &crate::morph::VerbGovernmentRegistry,
+) -> bool {
+    let recipient_analyses = ambiguity.analyses_for_token(group.end_token);
+    let recipient_has_dative = recipient_analyses
+        .iter()
+        .any(|analysis| analysis.features.case == Some(crate::morph::Case::Dative));
+    let recipient_is_animate_or_named = recipient_analyses.iter().any(|analysis| {
+        analysis.features.animacy == Some(crate::morph::Animacy::Animate)
+            || analysis
+                .features
+                .grammemes
+                .contains(&crate::morph::Grammeme::ProperName)
+    });
+    let recipient_readings_are_oblique_nominals = !recipient_analyses.is_empty()
+        && recipient_analyses.iter().all(|analysis| {
+            matches!(
+                analysis.pos,
+                crate::morph::PartOfSpeech::Noun | crate::morph::PartOfSpeech::Pronoun
+            ) && matches!(
+                analysis.features.case,
+                Some(crate::morph::Case::Dative | crate::morph::Case::Prepositional)
+            )
+        });
+    if !recipient_has_dative
+        || !recipient_is_animate_or_named
+        || !recipient_readings_are_oblique_nominals
+    {
+        return false;
+    }
+
+    let Some(preposition_index) = following_word_after_plain_gap(tokens, group.end_token) else {
+        return false;
+    };
+    let preposition = lower_ru(tokens[preposition_index].text);
+    let matching_entries = prepositional_entries_for_verb_governor(
+        tokens[governor_index].text,
+        governor_analyses,
+        registry,
+    )
+    .into_iter()
+    .filter(|entry| entry.preposition.as_deref() == Some(preposition.as_str()))
+    .collect::<Vec<_>>();
+    if matching_entries.is_empty() {
+        return false;
+    }
+
+    let Some(complement_start) = following_word_after_plain_gap(tokens, preposition_index) else {
+        return false;
+    };
+    let complement_groups = maximal_plausible_nominal_groups(tokens, ambiguity, complement_start);
+    matching_entries.iter().any(|entry| {
+        let expected_cases = sorted_cases(entry.allowed_cases.iter().copied());
+        complement_groups.iter().any(|complement_group| {
+            case_government_result(
+                &expected_cases,
+                ambiguity.analyses_for_token(complement_group.end_token),
+            )
+            .0 == crate::morph::MorphCompatibility::Compatible
+        })
+    })
 }
 
 fn postverbal_group_can_be_subject(

@@ -34,6 +34,7 @@ pub enum SuppressionReason {
     InsufficientMorphology,
     ConflictNotProven,
     CompetingSubjectRole,
+    CompetingRecipientRole,
     NonActionableConfidence,
     PunctuationBetween,
     NewlineBetween,

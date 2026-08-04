@@ -137,6 +137,51 @@ mod verb_government_syntax_tests {
     }
 
     #[test]
+    fn dative_recipient_before_modeled_content_complement_blocks_direct_object_conflict() {
+        let lexicon = MorphLexicon::parse_tsv(
+            "читать\tчитать\tVERB\tverb_form=infinitive|aspect=impf\n\
+             другу\tдруг\tNOUN\tgender=masc|number=sing|case=dat|animacy=anim\n\
+             книге\tкнига\tNOUN\tgender=fem|number=sing|case=dat|animacy=inan\n\
+             про\tпро\tPREP\t\n\
+             мальчика\tмальчик\tNOUN\tgender=masc|number=sing|case=acc|animacy=anim\n\
+             мальчику\tмальчик\tNOUN\tgender=masc|number=sing|case=dat|animacy=anim\n",
+        );
+
+        let facts = LinguisticFactStore::new("читать другу про мальчика", &lexicon);
+        let recipient_frame = facts
+            .government_frames()
+            .iter()
+            .find(|frame| {
+                frame.kind == GovernmentFrameKind::Verb
+                    && frame.source == GovernmentFrameSource::VerbValencySeed
+                    && frame.governor.token.text == "читать"
+                    && frame.dependent.token.text == "другу"
+            })
+            .expect("direct frame for recipient candidate");
+        assert!(recipient_frame
+            .blockers
+            .contains(&SuppressionReason::CompetingRecipientRole));
+        assert!(!recipient_frame.is_conflict());
+
+        for text in [
+            "читать книге про мальчика",
+            "читать другу",
+            "читать другу про мальчику",
+        ] {
+            let facts = LinguisticFactStore::new(text, &lexicon);
+            assert!(
+                facts.government_frames().iter().any(|frame| {
+                    frame.kind == GovernmentFrameKind::Verb
+                        && frame.source == GovernmentFrameSource::VerbValencySeed
+                        && frame.governor.token.text == "читать"
+                        && frame.is_conflict()
+                }),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
     fn clause_boundary_map_blocks_links_across_subordinator() {
         let tokens = tokenize("проверять что проекту");
         let map = ClauseBoundaryMap::from_text_tokens("проверять что проекту", &tokens);

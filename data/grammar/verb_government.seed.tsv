@@ -12,6 +12,7 @@
 проверить	direct_object		acc	project.verb_government_seed	direct accusative object
 проверять	direct_object		acc	project.verb_government_seed	direct accusative object
 читать	direct_object		acc	project.verb_government_seed	direct accusative object
+читать	prepositional_object	про	acc	project.verb_government_seed	content introduced by pro
 исправить	direct_object		acc	project.verb_government_seed	direct accusative object
 исправлять	direct_object		acc	project.verb_government_seed	direct accusative object
 помочь	direct_object		dat	project.verb_government_seed	direct dative object

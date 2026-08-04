@@ -33,6 +33,10 @@ Ambiguous prepositions such as `в`, `на`, `с`, `за`, and broad `по` are 
 
 Stores adjective lemmas with the case sets licensed for nominal complements. The first executable seed is deliberately narrow: `равноценный` licenses a dative complement (`равноценные истребителям`). The fact builder consults this typed registry before creating an attributive-agreement relation, so government is not misreported as failed agreement.
 
+### Recipient before a modeled content complement
+
+A conflicting direct-object candidate is blocked as `CompetingRecipientRole` only when all of the following are proven: the candidate is an animate or proper-name oblique nominal with a dative reading, the next word is a preposition licensed by another valency entry of the same verb, and the following nominal group satisfies that prepositional entry. For example, `читать Лехе про мальчика` uses `Лехе` as the recipient and `про мальчика` as the modeled content complement. Dative is not added to the verb's direct-object case set, so `читать книге`, bare `читать Лехе`, and an invalid prepositional complement remain actionable.
+
 ### `FeatureConstraintSet`
 
 A reusable constraint container for grammatical features. It starts with case constraints and reserves room for number and gender constraints. The point is to let future rules share the same typed representation instead of hand-rolling one more `Option<Case>` comparison.

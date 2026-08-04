@@ -10,3 +10,4 @@ clause_marker_prepositional	говорить	prepositional_object	о	говор�
 postverbal_subject_dative	следовать	direct_object		следует песня	следует песня	CompetingSubjectRole	nominative postverbal subject must not be treated as a dative complement
 postverbal_subject_accusative	оплатить	direct_object		оплатила Германия	оплатила Германия	CompetingSubjectRole	nominative postverbal subject must not be treated as an accusative object
 postverbal_subject_instrumental	управлять	direct_object		управляют другие Жнецы	управляют другие Жнецы	CompetingSubjectRole	nominative postverbal subject group must not be treated as an instrumental object
+recipient_before_prepositional	читать	direct_object		читать другу про мальчика	читать другу	CompetingRecipientRole	dative animate recipient precedes a modeled prepositional content complement

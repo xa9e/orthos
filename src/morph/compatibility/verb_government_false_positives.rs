@@ -132,5 +132,6 @@ fn is_known_false_positive_blocker(value: &str) -> bool {
             | "UnsafeBoundary"
             | "ClauseBoundary"
             | "CompetingSubjectRole"
+            | "CompetingRecipientRole"
     )
 }

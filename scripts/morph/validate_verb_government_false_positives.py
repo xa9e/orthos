@@ -16,6 +16,7 @@ KNOWN_BLOCKERS = {
     "UnsafeBoundary",
     "ClauseBoundary",
     "CompetingSubjectRole",
+    "CompetingRecipientRole",
 }
 
 

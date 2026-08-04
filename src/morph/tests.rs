@@ -789,6 +789,11 @@ mod tests {
                 && fixture.key.lemma == "говорить"
                 && fixture.expected_blocker.as_deref() == Some("DirectSpeechBoundary")
         }));
+        assert!(fixtures.fixtures().iter().any(|fixture| {
+            fixture.id == "recipient_before_prepositional"
+                && fixture.key.lemma == "читать"
+                && fixture.expected_blocker.as_deref() == Some("CompetingRecipientRole")
+        }));
     }
 
     #[test]
