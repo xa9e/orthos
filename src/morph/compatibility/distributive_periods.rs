@@ -87,6 +87,15 @@ impl DistributivePeriodRegistry {
         ))
     }
 
+    pub fn entries(&self) -> Vec<&DistributivePeriod> {
+        let mut entries = self.entries.values().collect::<Vec<_>>();
+        entries.sort_by(|left, right| {
+            (left.determiner_lemma.as_str(), left.period_lemma.as_str())
+                .cmp(&(right.determiner_lemma.as_str(), right.period_lemma.as_str()))
+        });
+        entries
+    }
+
     pub fn len(&self) -> usize {
         self.entries.len()
     }

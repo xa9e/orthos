@@ -1,6 +1,9 @@
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LanguageModelDebugSnapshot {
     pub verb_government: VerbGovernmentInventoryDebug,
+    pub adjective_government: AdjectiveGovernmentInventoryDebug,
+    pub distributive_periods: DistributivePeriodInventoryDebug,
+    pub partitive_quantifiers: PartitiveQuantifierInventoryDebug,
 }
 
 impl LanguageModelDebugSnapshot {
@@ -21,6 +24,9 @@ impl LanguageModelDebugSnapshot {
             .take(options.limits.max_language_model_entries)
             .cloned()
             .collect::<Vec<_>>();
+        let adjective_registry = crate::morph::AdjectiveGovernmentRegistry::russian_seed();
+        let distributive_registry = crate::morph::DistributivePeriodRegistry::russian_seed();
+        let partitive_registry = crate::morph::PartitiveQuantifierRegistry::russian_seed();
         Self {
             verb_government: VerbGovernmentInventoryDebug {
                 entry_count: registry.len(),
@@ -28,6 +34,33 @@ impl LanguageModelDebugSnapshot {
                 false_positive_fixture_count: false_positives.len(),
                 entries_without_fixture,
                 entries,
+            },
+            adjective_government: AdjectiveGovernmentInventoryDebug {
+                entry_count: adjective_registry.len(),
+                entries: adjective_registry
+                    .entries()
+                    .into_iter()
+                    .take(options.limits.max_language_model_entries)
+                    .cloned()
+                    .collect(),
+            },
+            distributive_periods: DistributivePeriodInventoryDebug {
+                entry_count: distributive_registry.len(),
+                entries: distributive_registry
+                    .entries()
+                    .into_iter()
+                    .take(options.limits.max_language_model_entries)
+                    .cloned()
+                    .collect(),
+            },
+            partitive_quantifiers: PartitiveQuantifierInventoryDebug {
+                entry_count: partitive_registry.len(),
+                entries: partitive_registry
+                    .entries()
+                    .into_iter()
+                    .take(options.limits.max_language_model_entries)
+                    .cloned()
+                    .collect(),
             },
         }
     }
@@ -40,4 +73,23 @@ pub struct VerbGovernmentInventoryDebug {
     pub false_positive_fixture_count: usize,
     pub entries_without_fixture: Vec<crate::morph::VerbGovernmentKey>,
     pub entries: Vec<crate::morph::VerbGovernment>,
+}
+
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AdjectiveGovernmentInventoryDebug {
+    pub entry_count: usize,
+    pub entries: Vec<crate::morph::AdjectiveGovernment>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DistributivePeriodInventoryDebug {
+    pub entry_count: usize,
+    pub entries: Vec<crate::morph::DistributivePeriod>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PartitiveQuantifierInventoryDebug {
+    pub entry_count: usize,
+    pub entries: Vec<crate::morph::PartitiveQuantifier>,
 }

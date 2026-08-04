@@ -34,7 +34,7 @@ fn debug_report_exposes_language_model_inventory_and_fact_store_frames() {
         .unwrap();
     let debug = result.debug.expect("debug report");
 
-    assert_eq!(debug.schema_version, 4);
+    assert_eq!(debug.schema_version, 5);
     assert!(debug.analysis.summary_after.fact_store_cached);
     let verb_government_inventory = &debug
         .language_model
@@ -52,6 +52,35 @@ fn debug_report_exposes_language_model_inventory_and_fact_store_frames() {
             .entries
             .iter()
             .any(|entry| entry.lemma == "говорить" && entry.preposition.as_deref() == Some("о"))
+    );
+
+    let language_model = debug
+        .language_model
+        .as_ref()
+        .expect("language model snapshot");
+    assert_eq!(language_model.adjective_government.entry_count, 1);
+    assert!(
+        language_model
+            .adjective_government
+            .entries
+            .iter()
+            .any(|entry| entry.lemma == "равноценный")
+    );
+    assert_eq!(language_model.distributive_periods.entry_count, 1);
+    assert!(
+        language_model
+            .distributive_periods
+            .entries
+            .iter()
+            .any(|entry| entry.determiner_lemma == "каждый" && entry.period_lemma == "полгода")
+    );
+    assert_eq!(language_model.partitive_quantifiers.entry_count, 1);
+    assert!(
+        language_model
+            .partitive_quantifiers
+            .entries
+            .iter()
+            .any(|entry| entry.lemma == "большинство")
     );
 
     let fact_store = debug.analysis.fact_store.expect("fact store snapshot");
@@ -78,6 +107,30 @@ fn debug_report_exposes_language_model_inventory_and_fact_store_frames() {
         model_ref.source_id.as_ref().map(|source| source.as_str()),
         Some("project.verb_government_seed")
     );
+}
+
+#[test]
+fn language_model_debug_limits_entries_without_hiding_counts() {
+    let mut options = strict_options();
+    options.debug = DebugOptions::enabled();
+    options.debug.limits.max_language_model_entries = 0;
+    let result = checker_with_morph("")
+        .check_with_options("текст", &options)
+        .unwrap();
+    let language_model = result
+        .debug
+        .expect("debug report")
+        .language_model
+        .expect("language model snapshot");
+
+    assert!(language_model.verb_government.entry_count > 0);
+    assert!(language_model.verb_government.entries.is_empty());
+    assert_eq!(language_model.adjective_government.entry_count, 1);
+    assert!(language_model.adjective_government.entries.is_empty());
+    assert_eq!(language_model.distributive_periods.entry_count, 1);
+    assert!(language_model.distributive_periods.entries.is_empty());
+    assert_eq!(language_model.partitive_quantifiers.entry_count, 1);
+    assert!(language_model.partitive_quantifiers.entries.is_empty());
 }
 
 #[test]

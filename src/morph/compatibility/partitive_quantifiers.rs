@@ -81,6 +81,12 @@ impl PartitiveQuantifierRegistry {
         self.entries.get(&morph_lookup_key(lemma))
     }
 
+    pub fn entries(&self) -> Vec<&PartitiveQuantifier> {
+        let mut entries = self.entries.values().collect::<Vec<_>>();
+        entries.sort_by(|left, right| left.lemma.cmp(&right.lemma));
+        entries
+    }
+
     pub fn len(&self) -> usize {
         self.entries.len()
     }

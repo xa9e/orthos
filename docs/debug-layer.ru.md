@@ -20,7 +20,7 @@ jq '.debug.language_model.verb_government.entries[] | select(.lemma == "гово
 
 ## Структура снимка
 
-Текущая версия схемы — `4`.
+Текущая версия схемы — `5`.
 
 Снимок содержит:
 
@@ -50,6 +50,20 @@ jq '.debug.language_model.verb_government.entries[] | select(.lemma == "гово
 3. `debug.engine.rule_outputs` — правило, выдавшее или подавившее итоговую диагностику.
 
 Тот же след источника копируется в `DiagnosticProof.facts` как `model_lemma`, `model_complement_kind`, `model_preposition` и `model_source_id`.
+
+## Дополнительные seed-инвентари
+
+Версия debug-схемы `5` добавляет ограниченные инвентари новых типизированных моделей:
+
+```bash
+jq '.debug.language_model | {
+  adjective_government,
+  distributive_periods,
+  partitive_quantifiers
+}' debug.json
+```
+
+В каждом инвентаре полный `entry_count` сохраняется, а `entries` обрезается лимитом `DebugLimits.max_language_model_entries`. Поэтому нулевой или малый лимит можно отличить от действительно пустой модели.
 
 ## Контракт разработки
 

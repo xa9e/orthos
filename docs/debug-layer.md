@@ -20,7 +20,7 @@ jq '.debug.language_model.verb_government.entries[] | select(.lemma == "гово
 
 ## Snapshot shape
 
-The current schema version is `4`.
+The current schema version is `5`.
 
 The snapshot contains:
 
@@ -33,7 +33,7 @@ The snapshot contains:
 - verb-government frame `model_ref` when a frame was produced from the language model;
 - `engine.execution_plan`;
 - per-rule raw/suppressed/emitted issue counts;
-- verb-government model inventory.
+- language-model inventories for verb/adjective government, distributive periods, and partitive quantifiers.
 
 `model_ref` is intentionally source-facing. For a verb-government frame it records:
 
@@ -50,6 +50,20 @@ This lets a developer compare three layers without guessing:
 3. `debug.engine.rule_outputs`: which rule emitted or suppressed the final issue.
 
 The same source trace is also copied into `DiagnosticProof.facts` for emitted issues as `model_lemma`, `model_complement_kind`, `model_preposition`, and `model_source_id`.
+
+## Additional seed inventories
+
+Debug schema version `5` adds bounded inventories for the newer typed seed models:
+
+```bash
+jq '.debug.language_model | {
+  adjective_government,
+  distributive_periods,
+  partitive_quantifiers
+}' debug.json
+```
+
+Each inventory keeps the full `entry_count`, while `entries` is truncated by `DebugLimits.max_language_model_entries`. This makes a disabled or low limit distinguishable from an empty model.
 
 ## Development contract
 

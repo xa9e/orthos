@@ -67,7 +67,7 @@ impl DebugReport {
             return None;
         }
         Some(Self {
-            schema_version: 4,
+            schema_version: 5,
             analysis: AnalysisDebugSnapshot::from_analysis(analysis, summary_before, options),
             engine,
             language_model: options

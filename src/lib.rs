@@ -21,9 +21,10 @@ pub use corpus::{
     RuleStatus, Severity, SourceAuthority, SourceRef, SourceType,
 };
 pub use debug::{
-    AnalysisDebugSnapshot, DebugLimits, DebugOptions, DebugReport, EngineDebugSnapshot,
-    FactStoreDebugSnapshot, GovernmentFrameDebugEntry, GovernmentFrameModelRefDebug,
-    LanguageModelDebugSnapshot, RuleExecutionDebug, TokenDebugEntry, TokenMorphDebugEntry,
+    AdjectiveGovernmentInventoryDebug, AnalysisDebugSnapshot, DebugLimits, DebugOptions,
+    DebugReport, DistributivePeriodInventoryDebug, EngineDebugSnapshot, FactStoreDebugSnapshot,
+    GovernmentFrameDebugEntry, GovernmentFrameModelRefDebug, LanguageModelDebugSnapshot,
+    PartitiveQuantifierInventoryDebug, RuleExecutionDebug, TokenDebugEntry, TokenMorphDebugEntry,
     VerbGovernmentInventoryDebug,
 };
 pub use detector::{DetectorMetadata, DetectorRegistry, DetectorRunner, default_detector_registry};
