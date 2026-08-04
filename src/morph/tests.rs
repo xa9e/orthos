@@ -486,6 +486,14 @@ mod tests {
             registry.direct_cases_for_lemma("проверять"),
             [Case::Accusative].into_iter().collect()
         );
+        assert_eq!(
+            registry.direct_cases_for_lemma("ждать"),
+            [Case::Genitive, Case::Accusative].into_iter().collect()
+        );
+        assert_eq!(
+            registry.direct_cases_for_lemma("угрожать"),
+            [Case::Dative, Case::Instrumental].into_iter().collect()
+        );
         let entries = registry.prepositional_entries_for_lemma("говорить");
         assert!(entries.iter().any(|entry| {
             entry.preposition.as_deref() == Some("о")

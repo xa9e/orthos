@@ -72,7 +72,8 @@ mod linguistic_layer_tests {
                 && frame.source == GovernmentFrameSource::VerbValencySeed
                 && frame.governor.token.text == "Ждать"
                 && frame.dependent.token.text == "ответу"
-                && frame.expected_cases == vec![crate::morph::Case::Genitive]
+                && frame.expected_cases
+                    == vec![crate::morph::Case::Genitive, crate::morph::Case::Accusative]
                 && frame.observed_cases == vec![crate::morph::Case::Dative]
                 && frame.is_conflict()
         }));

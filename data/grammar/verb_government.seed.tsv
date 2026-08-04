@@ -1,5 +1,5 @@
 # lemma	complement_kind	preposition	cases	source_id	note
-ждать	direct_object		gen	project.verb_government_seed	direct genitive object
+ждать	direct_object		gen|acc	project.verb_government_seed	direct genitive or accusative object
 дождаться	direct_object		gen	project.verb_government_seed	direct genitive object
 достичь	direct_object		gen	project.verb_government_seed	direct genitive object
 добиться	direct_object		gen	project.verb_government_seed	direct genitive object
@@ -18,7 +18,7 @@
 помогать	direct_object		dat	project.verb_government_seed	direct dative object
 мешать	direct_object		dat	project.verb_government_seed	direct dative object
 доверять	direct_object		dat	project.verb_government_seed	direct dative object
-угрожать	direct_object		dat	project.verb_government_seed	direct dative object
+угрожать	direct_object		dat|ins	project.verb_government_seed	dative recipient or instrumental threat complement
 следовать	direct_object		dat	project.verb_government_seed	direct dative object
 говорить	prepositional_object	о	prep	project.verb_government_seed	topic complement о + prepositional
 рассказывать	prepositional_object	о	prep	project.verb_government_seed	topic complement о + prepositional

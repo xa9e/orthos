@@ -9,7 +9,14 @@ from pathlib import Path
 
 from scripts.morph.validate_verb_government_fixtures import VALID_COMPLEMENT_KINDS, Key, seed_keys
 
-KNOWN_BLOCKERS = {"", "DirectSpeechBoundary", "ParenthesisBoundary", "UnsafeBoundary", "ClauseBoundary"}
+KNOWN_BLOCKERS = {
+    "",
+    "DirectSpeechBoundary",
+    "ParenthesisBoundary",
+    "UnsafeBoundary",
+    "ClauseBoundary",
+    "CompetingSubjectRole",
+}
 
 
 def _data_rows(path: Path) -> list[tuple[int, list[str]]]:

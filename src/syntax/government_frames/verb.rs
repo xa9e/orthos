@@ -63,7 +63,7 @@ fn direct_verb_government_frames<'a>(
     for entry in entries {
         let expected_cases = sorted_cases(entry.allowed_cases.iter().copied());
         for group in &groups {
-            frames.push(case_government_frame(
+            let mut frame = case_government_frame(
                 tokens,
                 ambiguity,
                 islands,
@@ -74,7 +74,14 @@ fn direct_verb_government_frames<'a>(
                 expected_cases.clone(),
                 GovernmentFrameSource::VerbValencySeed,
                 Some(GovernmentFrameModelRef::from_verb_government(entry)),
-            ));
+            );
+            if frame.compatibility == crate::morph::MorphCompatibility::Incompatible
+                && postverbal_group_can_be_subject(group, ambiguity, governor_analyses)
+            {
+                frame.blockers.push(SuppressionReason::CompetingSubjectRole);
+                finalize_government_frame_safety(&mut frame);
+            }
+            frames.push(frame);
         }
     }
     frames
@@ -150,4 +157,53 @@ fn maximal_plausible_nominal_groups<'a>(
         })
         .cloned()
         .collect()
+}
+
+fn postverbal_group_can_be_subject(
+    group: &NominalGroupCandidate<'_>,
+    ambiguity: &AmbiguityModel<'_>,
+    governor_analyses: &[crate::morph::MorphAnalysis],
+) -> bool {
+    if !readings_prove_predicate_role(governor_analyses) {
+        return false;
+    }
+    let subject_analyses = ambiguity
+        .analyses_for_token(group.end_token)
+        .iter()
+        .filter(|analysis| {
+            is_subject_analysis(analysis)
+                && analysis.features.case == Some(crate::morph::Case::Nominative)
+        })
+        .collect::<Vec<_>>();
+    if subject_analyses.is_empty() {
+        return false;
+    }
+    let predicate_analyses = governor_analyses
+        .iter()
+        .filter(|analysis| is_predicate_analysis(analysis))
+        .collect::<Vec<_>>();
+    let agrees_with_predicate = subject_analyses.iter().any(|subject| {
+        predicate_analyses.iter().any(|predicate| {
+            crate::morph::subject_predicate_compatibility(subject, predicate)
+                == crate::morph::MorphCompatibility::Compatible
+        })
+    });
+    if !agrees_with_predicate {
+        return false;
+    }
+
+    group.modifiers.iter().enumerate().all(|(offset, _)| {
+        let modifier_index = group.start_token + offset * 2;
+        ambiguity.analyses_for_token(modifier_index).iter().any(|modifier| {
+            matches!(
+                modifier.pos,
+                crate::morph::PartOfSpeech::Adjective
+                    | crate::morph::PartOfSpeech::Participle
+                    | crate::morph::PartOfSpeech::Numeral
+            ) && subject_analyses.iter().any(|subject| {
+                crate::morph::adj_noun_agreement_check(modifier, subject).compatibility
+                    == crate::morph::MorphCompatibility::Compatible
+            })
+        })
+    })
 }

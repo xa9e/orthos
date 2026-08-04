@@ -127,6 +127,10 @@ fn parse_verb_government_false_positive_line(
 fn is_known_false_positive_blocker(value: &str) -> bool {
     matches!(
         value,
-        "DirectSpeechBoundary" | "ParenthesisBoundary" | "UnsafeBoundary" | "ClauseBoundary"
+        "DirectSpeechBoundary"
+            | "ParenthesisBoundary"
+            | "UnsafeBoundary"
+            | "ClauseBoundary"
+            | "CompetingSubjectRole"
     )
 }

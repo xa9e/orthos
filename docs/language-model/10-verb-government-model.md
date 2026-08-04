@@ -39,6 +39,7 @@ The model must remain conservative:
 
 - no issue without nominal morphology for the dependent head;
 - no issue across unsafe syntactic islands;
+- a postverbal nominative group compatible with the finite verb as a subject keeps the frame visible in debug but blocks it with `CompetingSubjectRole`;
 - no issue across actionable clause boundaries such as unpunctuated `что`;
 - no prepositional-object shortcut through the generic preposition detector;
 - no direct-object fallback when the registry only knows a prepositional complement.

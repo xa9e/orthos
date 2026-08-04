@@ -215,7 +215,7 @@ fn detects_basic_subject_predicate_agreement() {
 }
 
 #[test]
-fn detects_basic_verb_government_with_replacement() {
+fn detects_basic_verb_government_without_guessing_between_valid_cases() {
     let issues = checker()
         .check_with_options(
             "Ждать ответу нельзя. Ждать ответа можно.",
@@ -227,7 +227,7 @@ fn detects_basic_verb_government_with_replacement() {
         .iter()
         .find(|i| i.rule_id == "ru.grammar.verb_government_basic")
         .expect("verb government issue");
-    assert_eq!(issue.replacement.as_deref(), Some("Ждать ответа"));
+    assert_eq!(issue.replacement, None);
     assert!(
         issue
             .suggestion

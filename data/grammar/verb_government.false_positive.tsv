@@ -7,3 +7,6 @@ parenthetical_prepositional	говорить	prepositional_object	о	(говор
 comma_gap_prepositional	говорить	prepositional_object	о	говорить, о задачу	говорить, о задачу		punctuation gap between verb and preposition is not a plain governor-preposition link
 clause_marker_direct	проверять	direct_object		проверять что проекту	проверять что проекту	ClauseBoundary	unpunctuated subordinate marker must block direct verb-government links
 clause_marker_prepositional	говорить	prepositional_object	о	говорить о что задачу	говорить о что задачу	ClauseBoundary	unpunctuated subordinate marker must block prepositional verb-government links
+postverbal_subject_dative	следовать	direct_object		следует песня	следует песня	CompetingSubjectRole	nominative postverbal subject must not be treated as a dative complement
+postverbal_subject_accusative	оплатить	direct_object		оплатила Германия	оплатила Германия	CompetingSubjectRole	nominative postverbal subject must not be treated as an accusative object
+postverbal_subject_instrumental	управлять	direct_object		управляют другие Жнецы	управляют другие Жнецы	CompetingSubjectRole	nominative postverbal subject group must not be treated as an instrumental object
