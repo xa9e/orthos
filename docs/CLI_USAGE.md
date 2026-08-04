@@ -217,6 +217,22 @@ python scripts/eval/benchmark_jsonl.py \
   --output data/eval/opencorpora-clean-report.json
 ```
 
+By default, the checker adds the small project morphology supplement to the supplied OpenCorpora cache. To audit the external dictionary in isolation, forward the explicit opt-out:
+
+```bash
+python scripts/eval/benchmark_jsonl.py \
+  --input data/eval/opencorpora-clean.jsonl \
+  --rules rules \
+  --profile strict \
+  --morph-lexicon data/lexicon/opencorpora.bincache \
+  --checker-bin target/release/orthos \
+  --checker-arg=--no-curated-morph-supplement \
+  --mode batch \
+  --batch-size 500
+```
+
+The same flag is accepted by `check`, `fix`, `debug`, and `test-examples`, and requires `--morph-lexicon`.
+
 Use `--limit` for quick iterations. Batch mode is fast for exploratory rule
 ranking and processes bounded chunks (`--batch-size`, default 500) to avoid
 loading a corpus-sized morphology working set. For clean controls where every

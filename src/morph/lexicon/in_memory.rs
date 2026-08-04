@@ -59,6 +59,55 @@ impl MorphLexicon {
         let metadata = DictionaryMetadata::curated_project("project.demo_morph", "Built-in demo morphology TSV");
         Self::parse_tsv_with_metadata(include_str!("../../../data/lexicon/demo_morph.tsv"), metadata)
             .unwrap_or_else(|_| Self::parse_tsv(include_str!("../../../data/lexicon/demo_morph.tsv")))
+            .with_curated_project_supplement()
+    }
+
+    pub fn curated_project_supplement() -> Self {
+        let metadata = DictionaryMetadata::curated_project(
+            "project.curated_morph_supplement",
+            "Built-in curated morphology supplement",
+        );
+        Self::parse_tsv_with_metadata(
+            include_str!("../../../data/lexicon/curated_morph_supplement.tsv"),
+            metadata,
+        )
+        .expect("built-in curated morphology supplement must be valid")
+    }
+
+    pub fn merge(&mut self, other: Self) {
+        for (key, analyses) in other.entries {
+            let bucket = self.entries.entry(key).or_default();
+            bucket.extend(analyses);
+            bucket.sort_by(|left, right| {
+                left.form
+                    .cmp(&right.form)
+                    .then_with(|| left.lemma.cmp(&right.lemma))
+                    .then_with(|| left.pos.cmp(&right.pos))
+                    .then_with(|| left.features.raw_tags.cmp(&right.features.raw_tags))
+                    .then_with(|| left.lemma_id.cmp(&right.lemma_id))
+                    .then_with(|| left.paradigm_id.cmp(&right.paradigm_id))
+                    .then_with(|| left.source_id.cmp(&right.source_id))
+            });
+            bucket.dedup();
+        }
+        for metadata in other.metadata {
+            if !self
+                .metadata
+                .iter()
+                .any(|existing| existing.source_id == metadata.source_id)
+            {
+                self.metadata.push(metadata);
+            }
+        }
+        self.metadata
+            .sort_by(|left, right| left.source_id.cmp(&right.source_id));
+        self.capabilities = AnalyzerCapabilities::project_lexicon(&self.metadata);
+        self.lemma_index = std::sync::OnceLock::new();
+    }
+
+    pub fn with_curated_project_supplement(mut self) -> Self {
+        self.merge(Self::curated_project_supplement());
+        self
     }
 
     pub fn load_tsv(path: impl AsRef<Path>) -> Result<Self, io::Error> {

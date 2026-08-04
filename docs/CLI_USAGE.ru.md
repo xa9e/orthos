@@ -202,6 +202,22 @@ python scripts/eval/benchmark_jsonl.py \
   --output data/eval/opencorpora-clean-report.json
 ```
 
+По умолчанию checker добавляет к указанному кэшу OpenCorpora небольшое морфологическое дополнение проекта. Для изолированного аудита внешнего словаря передайте явный opt-out:
+
+```bash
+python scripts/eval/benchmark_jsonl.py \
+  --input data/eval/opencorpora-clean.jsonl \
+  --rules rules \
+  --profile strict \
+  --morph-lexicon data/lexicon/opencorpora.bincache \
+  --checker-bin target/release/orthos \
+  --checker-arg=--no-curated-morph-supplement \
+  --mode batch \
+  --batch-size 500
+```
+
+Тот же флаг принимают `check`, `fix`, `debug` и `test-examples`; он требует `--morph-lexicon`.
+
 Для быстрых итераций используйте `--limit`. Режим batch подходит для ранжирования правил и обрабатывает ограниченные блоки (`--batch-size`, по умолчанию 500), чтобы не создавать морфологический рабочий набор размером с корпус. Когда `input` совпадает с target, результат исходной проверки переиспользуется вместо второго запуска проверяющего модуля. Финальным барьером точности на уровне отдельных предложений служит режим `per-record`: он не позволяет документным правилам видеть соседние предложения корпуса.
 
 ## Перекрёстный аудит примеров правил

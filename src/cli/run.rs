@@ -5,6 +5,7 @@ fn main() -> Result<()> {
             input,
             rules,
             morph_lexicon,
+            no_curated_morph_supplement,
             format,
             selection,
             suppressions,
@@ -14,6 +15,7 @@ fn main() -> Result<()> {
             input,
             rules,
             morph_lexicon,
+            no_curated_morph_supplement,
             format,
             selection,
             suppressions,
@@ -24,6 +26,7 @@ fn main() -> Result<()> {
             input,
             rules,
             morph_lexicon,
+            no_curated_morph_supplement,
             output,
             in_place,
             selection,
@@ -33,6 +36,7 @@ fn main() -> Result<()> {
             input,
             rules,
             morph_lexicon,
+            no_curated_morph_supplement,
             output,
             in_place,
             selection,
@@ -43,6 +47,7 @@ fn main() -> Result<()> {
             input,
             rules,
             morph_lexicon,
+            no_curated_morph_supplement,
             selection,
             suppressions,
             execution_strategy,
@@ -50,6 +55,7 @@ fn main() -> Result<()> {
             input,
             rules,
             morph_lexicon,
+            no_curated_morph_supplement,
             selection,
             suppressions,
             execution_strategy.into(),
@@ -60,9 +66,16 @@ fn main() -> Result<()> {
         Command::TestExamples {
             rules,
             morph_lexicon,
+            no_curated_morph_supplement,
             cross_rule_valid,
             selection,
-        } => test_examples_cmd(rules, morph_lexicon, cross_rule_valid, selection),
+        } => test_examples_cmd(
+            rules,
+            morph_lexicon,
+            !no_curated_morph_supplement,
+            cross_rule_valid,
+            selection,
+        ),
         Command::CompileLexicon {
             input,
             output,
@@ -76,6 +89,7 @@ fn check_cmd(
     input: Option<PathBuf>,
     rules: PathBuf,
     morph_lexicon: Option<PathBuf>,
+    no_curated_morph_supplement: bool,
     format: Format,
     selection: RuleSelectionArgs,
     suppressions: SuppressionArgs,
@@ -83,7 +97,12 @@ fn check_cmd(
     execution_strategy: ExecutionStrategy,
 ) -> Result<()> {
     let text = read_input(input)?;
-    let checker = checker_from_paths_for_text(rules, morph_lexicon, &text)?;
+    let checker = checker_from_paths_for_text(
+        rules,
+        morph_lexicon,
+        !no_curated_morph_supplement,
+        &text,
+    )?;
     let mut options = check_options(selection, suppressions);
     options.collect_timings = timings;
     options.execution_strategy = execution_strategy;
@@ -112,6 +131,7 @@ fn fix_cmd(
     input: Option<PathBuf>,
     rules: PathBuf,
     morph_lexicon: Option<PathBuf>,
+    no_curated_morph_supplement: bool,
     output: Option<PathBuf>,
     in_place: bool,
     selection: RuleSelectionArgs,
@@ -127,7 +147,12 @@ fn fix_cmd(
     let corpus = Corpus::load_dir(&rules)?;
     let fix_rules = corpus.rules.clone();
     let forms = morph_forms_for_text(&text);
-    let checker = checker_from_corpus_and_morph(corpus, morph_lexicon, Some(&forms))?;
+    let checker = checker_from_corpus_and_morph(
+        corpus,
+        morph_lexicon,
+        !no_curated_morph_supplement,
+        Some(&forms),
+    )?;
     let mut options = check_options(selection, suppressions);
     options.execution_strategy = execution_strategy;
     let checked = checker.check_with_options(&text, &options)?;
@@ -249,12 +274,18 @@ fn debug_cmd(
     input: Option<PathBuf>,
     rules: PathBuf,
     morph_lexicon: Option<PathBuf>,
+    no_curated_morph_supplement: bool,
     selection: RuleSelectionArgs,
     suppressions: SuppressionArgs,
     execution_strategy: ExecutionStrategy,
 ) -> Result<()> {
     let text = read_input(input)?;
-    let checker = checker_from_paths_for_text(rules, morph_lexicon, &text)?;
+    let checker = checker_from_paths_for_text(
+        rules,
+        morph_lexicon,
+        !no_curated_morph_supplement,
+        &text,
+    )?;
     let mut options = check_options(selection, suppressions);
     options.collect_timings = true;
     options.execution_strategy = execution_strategy;

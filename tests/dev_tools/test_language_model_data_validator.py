@@ -14,6 +14,21 @@ class LanguageModelDataValidatorTest(unittest.TestCase):
             root = Path(tmp)
             grammar = root / "data" / "grammar"
             grammar.mkdir(parents=True)
+            lexicon = root / "data" / "lexicon"
+            lexicon.mkdir(parents=True)
+            supplement_rows = []
+            for number in ("sing", "plur"):
+                for case in ("nom", "gen", "dat", "acc", "ins", "prep"):
+                    supplement_rows.append(
+                        "слово\tслово\tNOUN\t"
+                        f"gender=neut|number={number}|case={case}|animacy=inan\t"
+                        "project:word\tproject:paradigm:word\t"
+                        "project.curated_morph_supplement"
+                    )
+            (lexicon / "curated_morph_supplement.tsv").write_text(
+                "\n".join(supplement_rows) + "\n",
+                encoding="utf-8",
+            )
             (grammar / "adjective_government.seed.tsv").write_text(
                 "равноценный\tdat\tproject.test\tnote\n",
                 encoding="utf-8",

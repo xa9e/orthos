@@ -37,6 +37,12 @@ Rule code should depend on:
 
 The concrete analyzer is `MorphLexicon`. Tests use the tiny committed TSV, while production uses the separately distributed OpenCorpora `RLM2/RLI3/RLL1` cache. Runtime loading is selective by document forms and canonical lemma paradigms; no Python process is used by the checker.
 
+## Curated morphology overlay
+
+CLI-loaded morphology combines the external dictionary with `data/lexicon/curated_morph_supplement.tsv`. The overlay is additive: every OpenCorpora analysis remains available, while project analyses carry the separate source id `project.curated_morph_supplement`.
+
+The layer is reserved for source-coverage gaps confirmed against the original dictionary, not for hiding parser or syntax errors. Library users can apply the same merge explicitly with `MorphLexicon::with_curated_project_supplement()`.
+
 ## ё/е lookup folding
 
 Russian text routinely drops `ё`, so `MorphLexicon` buckets entries under a

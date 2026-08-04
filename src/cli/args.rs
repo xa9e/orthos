@@ -17,6 +17,9 @@ enum Command {
         /// Optional TSV lexicon for morphology-backed rules.
         #[arg(long)]
         morph_lexicon: Option<PathBuf>,
+        /// Load only the explicitly supplied morphology source, without the built-in project supplement.
+        #[arg(long, requires = "morph_lexicon")]
+        no_curated_morph_supplement: bool,
         /// Output format.
         #[arg(short, long, default_value = "human")]
         format: Format,
@@ -42,6 +45,9 @@ enum Command {
         /// Optional TSV or binary morphology lexicon.
         #[arg(long)]
         morph_lexicon: Option<PathBuf>,
+        /// Load only the explicitly supplied morphology source, without the built-in project supplement.
+        #[arg(long, requires = "morph_lexicon")]
+        no_curated_morph_supplement: bool,
         /// Write corrected text to this path instead of STDOUT.
         #[arg(short, long, conflicts_with = "in_place")]
         output: Option<PathBuf>,
@@ -67,6 +73,9 @@ enum Command {
         /// Optional TSV lexicon for morphology-backed rules.
         #[arg(long)]
         morph_lexicon: Option<PathBuf>,
+        /// Load only the explicitly supplied morphology source, without the built-in project supplement.
+        #[arg(long, requires = "morph_lexicon")]
+        no_curated_morph_supplement: bool,
         #[command(flatten)]
         selection: RuleSelectionArgs,
         #[command(flatten)]
@@ -111,6 +120,9 @@ enum Command {
         /// Optional TSV or binary lexicon for morphology-backed rules.
         #[arg(long)]
         morph_lexicon: Option<PathBuf>,
+        /// Load only the explicitly supplied morphology source, without the built-in project supplement.
+        #[arg(long, requires = "morph_lexicon")]
+        no_curated_morph_supplement: bool,
         /// Run every selected rule on each valid example and fail on any diagnostic.
         #[arg(long)]
         cross_rule_valid: bool,
@@ -202,5 +214,34 @@ impl From<ExecutionStrategyArg> for ExecutionStrategy {
             ExecutionStrategyArg::Serial => Self::Serial,
             ExecutionStrategyArg::DeterministicParallel => Self::DeterministicParallel,
         }
+    }
+}
+
+#[cfg(test)]
+mod cli_args_tests {
+    use super::*;
+
+    #[test]
+    fn pure_morphology_flag_requires_explicit_lexicon() {
+        assert!(Cli::try_parse_from(["orthos", "check", "--no-curated-morph-supplement"]).is_err());
+
+        let cli = Cli::try_parse_from([
+            "orthos",
+            "check",
+            "--morph-lexicon",
+            "fixture.tsv",
+            "--no-curated-morph-supplement",
+        ])
+        .expect("pure morphology mode parses with an explicit lexicon");
+        let Command::Check {
+            morph_lexicon,
+            no_curated_morph_supplement,
+            ..
+        } = cli.command
+        else {
+            panic!("check command expected");
+        };
+        assert_eq!(morph_lexicon, Some(PathBuf::from("fixture.tsv")));
+        assert!(no_curated_morph_supplement);
     }
 }

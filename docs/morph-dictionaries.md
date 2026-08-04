@@ -12,6 +12,14 @@
 
 The committed lexicon is intentionally tiny and remains a contract fixture. The production dictionary is distributed separately as the OpenCorpora-derived `morph-cache-v2` release (`RLM2/RLI3/RLL1`).
 
+## Curated project supplement
+
+The external OpenCorpora cache remains an immutable, separately attributable source. At checker load time the CLI merges `data/lexicon/curated_morph_supplement.tsv` as a second dictionary with source id `project.curated_morph_supplement`.
+
+The supplement is intentionally small and currently contains complete noun paradigms for gaps confirmed against the source XML: common-noun `неоромантика`, beverage `кола`, and plural-capable `центромера`. Existing OpenCorpora homonyms are retained; the merge only adds analyses, deduplicates exact repeats, preserves per-source metadata, and invalidates the lazy lemma index.
+
+Library users that construct a `MorphLexicon` directly can opt into the same behavior with `with_curated_project_supplement()`. `MorphLexicon::demo()` and CLI-loaded external dictionaries include it by default. The supplement validator requires a complete six-case singular/plural paradigm, stable lemma/paradigm ids, and explicit provenance for every entry.
+
 ## Core interfaces
 
 Morphology-facing code should depend on these Rust concepts:

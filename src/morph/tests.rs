@@ -26,6 +26,67 @@ mod tests {
     }
 
     #[test]
+    fn curated_project_supplement_merges_without_losing_primary_ambiguity() {
+        let mut lexicon = MorphLexicon::parse_tsv_with_metadata(
+            "колу\tкол\tNOUN\tgender=masc|number=sing|case=dat|animacy=inan\tprimary:kol\tprimary:paradigm:kol\tprimary\n",
+            DictionaryMetadata::curated_project("primary", "Primary fixture"),
+        )
+        .expect("primary fixture parses");
+        assert_eq!(lexicon.analyze("колу").len(), 1);
+
+        lexicon.merge(MorphLexicon::curated_project_supplement());
+        let analyses = lexicon.analyze("колу");
+        assert!(analyses.iter().any(|analysis| {
+            analysis.lemma == "кол"
+                && analysis.source_id.as_ref().is_some_and(|source| source.as_str() == "primary")
+        }));
+        assert!(analyses.iter().any(|analysis| {
+            analysis.lemma == "кола"
+                && analysis.features.case == Some(Case::Accusative)
+                && analysis.source_id.as_ref().is_some_and(|source| {
+                    source.as_str() == "project.curated_morph_supplement"
+                })
+        }));
+        assert_eq!(
+            lexicon
+                .metadata()
+                .iter()
+                .filter(|metadata| metadata.source_id.as_str() == "project.curated_morph_supplement")
+                .count(),
+            1
+        );
+        assert!(lexicon
+            .analyses_for_lemma("центромера")
+            .iter()
+            .any(|analysis| {
+                analysis.features.number == Some(Number::Plural)
+                    && analysis.features.case == Some(Case::Nominative)
+            }));
+    }
+
+    #[test]
+    fn curated_project_supplement_merge_is_idempotent_and_resets_lemma_index() {
+        let mut lexicon = MorphLexicon::parse_tsv(
+            "дом\tдом\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n",
+        );
+        let _ = lexicon.analyses_for_lemma("дом");
+        assert!(lexicon.lemma_index.get().is_some());
+        lexicon.merge(MorphLexicon::curated_project_supplement());
+        assert!(lexicon.lemma_index.get().is_none());
+        let first_len = lexicon.len();
+        lexicon.merge(MorphLexicon::curated_project_supplement());
+        assert_eq!(lexicon.len(), first_len);
+        assert_eq!(
+            lexicon
+                .metadata()
+                .iter()
+                .filter(|metadata| metadata.source_id.as_str() == "project.curated_morph_supplement")
+                .count(),
+            1
+        );
+    }
+
+    #[test]
     fn lemma_lookup_builds_one_lazy_locator_index_without_stale_analysis_copies() {
         let mut lexicon = MorphLexicon::parse_tsv(
             "пришёл\tприйти\tVERB\tgender=masc|number=sing|tense=past\n\

@@ -1,16 +1,23 @@
 fn checker_from_paths_for_text(
     rules: PathBuf,
     morph_lexicon: Option<PathBuf>,
+    include_curated_supplement: bool,
     text: &str,
 ) -> Result<Checker> {
     let corpus = Corpus::load_dir(&rules)?;
     let forms = morph_forms_for_text(text);
-    checker_from_corpus_and_morph(corpus, morph_lexicon, Some(&forms))
+    checker_from_corpus_and_morph(
+        corpus,
+        morph_lexicon,
+        include_curated_supplement,
+        Some(&forms),
+    )
 }
 
 fn checker_from_corpus_and_morph(
     corpus: Corpus,
     morph_lexicon: Option<PathBuf>,
+    include_curated_supplement: bool,
     requested_forms: Option<&BTreeSet<String>>,
 ) -> Result<Checker> {
     let Some(path) = morph_lexicon else {
@@ -18,7 +25,7 @@ fn checker_from_corpus_and_morph(
         let morph = load_default_morph_lexicon(default_cache, requested_forms);
         return Ok(Checker::with_morph_lexicon(corpus, morph));
     };
-    let morph = load_morph_lexicon(path, requested_forms)?;
+    let morph = load_morph_lexicon(path, requested_forms, include_curated_supplement)?;
     Ok(Checker::with_morph_lexicon(corpus, morph))
 }
 
@@ -27,7 +34,7 @@ fn load_default_morph_lexicon(
     requested_forms: Option<&BTreeSet<String>>,
 ) -> MorphLexicon {
     if cache_path.exists() {
-        match load_morph_lexicon(cache_path.to_path_buf(), requested_forms) {
+        match load_morph_lexicon(cache_path.to_path_buf(), requested_forms, true) {
             Ok(morph) => return morph,
             Err(err) => eprintln!(
                 "warning: failed to load default morph cache {} ({err:#}); falling back to bundled demo lexicon",
@@ -41,18 +48,24 @@ fn load_default_morph_lexicon(
 fn load_morph_lexicon(
     path: PathBuf,
     requested_forms: Option<&BTreeSet<String>>,
+    include_curated_supplement: bool,
 ) -> Result<MorphLexicon> {
-    if path.extension().is_some_and(|ext| ext == "bincache") {
+    let loaded = if path.extension().is_some_and(|ext| ext == "bincache") {
         let loaded = if let Some(forms) = requested_forms {
             MorphLexicon::load_cache_for_forms(&path, forms)
         } else {
             MorphLexicon::load_cache(&path)
         };
-        loaded.with_context(|| format!("failed to load morph cache {}", path.display()))
+        loaded.with_context(|| format!("failed to load morph cache {}", path.display()))?
     } else {
         MorphLexicon::load_tsv(&path)
-            .with_context(|| format!("failed to load morph lexicon {}", path.display()))
-    }
+            .with_context(|| format!("failed to load morph lexicon {}", path.display()))?
+    };
+    Ok(if include_curated_supplement {
+        loaded.with_curated_project_supplement()
+    } else {
+        loaded
+    })
 }
 
 fn morph_forms_for_text(text: &str) -> BTreeSet<String> {
@@ -187,6 +200,50 @@ mod cli_output_tests {
         assert_eq!(fs::read_dir(&dir).expect("directory reads").count(), 1);
 
         fs::remove_dir_all(dir).expect("fixture cleans up");
+    }
+
+    #[test]
+    fn explicit_morph_lexicon_loads_curated_project_supplement() {
+        let path = std::env::temp_dir().join(format!(
+            "orthos-primary-morph-{}-supplement.tsv",
+            std::process::id()
+        ));
+        fs::write(
+            &path,
+            "колу\tкол\tNOUN\tgender=masc|number=sing|case=dat|animacy=inan\n",
+        )
+        .expect("primary fixture writes");
+
+        let lexicon = load_morph_lexicon(path.clone(), None, true).expect("lexicon loads");
+        let _ = fs::remove_file(path);
+        assert!(lexicon.analyze("колу").iter().any(|analysis| {
+            analysis.lemma == "кола"
+                && analysis.source_id.as_ref().is_some_and(|source| {
+                    source.as_str() == "project.curated_morph_supplement"
+                })
+        }));
+    }
+
+    #[test]
+    fn explicit_morph_lexicon_can_disable_curated_project_supplement() {
+        let path = std::env::temp_dir().join(format!(
+            "orthos-primary-morph-{}-pure.tsv",
+            std::process::id()
+        ));
+        fs::write(
+            &path,
+            "колу	кол	NOUN	gender=masc|number=sing|case=dat|animacy=inan
+",
+        )
+        .expect("primary fixture writes");
+
+        let lexicon = load_morph_lexicon(path.clone(), None, false).expect("lexicon loads");
+        let _ = fs::remove_file(path);
+        assert!(lexicon.analyze("колу").iter().all(|analysis| {
+            analysis.source_id.as_ref().is_none_or(|source| {
+                source.as_str() != "project.curated_morph_supplement"
+            })
+        }));
     }
 
     #[test]

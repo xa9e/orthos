@@ -78,6 +78,7 @@ fn validate_cmd(rules: PathBuf) -> Result<()> {
 fn test_examples_cmd(
     rules: PathBuf,
     morph_lexicon: Option<PathBuf>,
+    include_curated_supplement: bool,
     cross_rule_valid: bool,
     selection: RuleSelectionArgs,
 ) -> Result<()> {
@@ -96,7 +97,12 @@ fn test_examples_cmd(
         .join("\n");
     let requested_forms = morph_forms_for_text(&example_text);
     let checker = if morph_lexicon.is_some() {
-        checker_from_corpus_and_morph(corpus, morph_lexicon, Some(&requested_forms))?
+        checker_from_corpus_and_morph(
+            corpus,
+            morph_lexicon,
+            include_curated_supplement,
+            Some(&requested_forms),
+        )?
     } else {
         Checker::new(corpus)
     };
