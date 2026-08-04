@@ -138,6 +138,81 @@ fn oblique_collective_cardinal_seed(
             cardinal_lemma: "три",
             cardinal_form: "тремя",
         }),
+        ("четверых", "четверо") => Some(ObliqueCollectiveCardinalSeed {
+            collective_lemma: "четверо",
+            cardinal_lemma: "четыре",
+            cardinal_form: "четырёх",
+        }),
+        ("четверым", "четверо") => Some(ObliqueCollectiveCardinalSeed {
+            collective_lemma: "четверо",
+            cardinal_lemma: "четыре",
+            cardinal_form: "четырём",
+        }),
+        ("четверыми", "четверо") => Some(ObliqueCollectiveCardinalSeed {
+            collective_lemma: "четверо",
+            cardinal_lemma: "четыре",
+            cardinal_form: "четырьмя",
+        }),
+        ("пятерым", "пятеро") => Some(ObliqueCollectiveCardinalSeed {
+            collective_lemma: "пятеро",
+            cardinal_lemma: "пять",
+            cardinal_form: "пяти",
+        }),
+        ("пятерыми", "пятеро") => Some(ObliqueCollectiveCardinalSeed {
+            collective_lemma: "пятеро",
+            cardinal_lemma: "пять",
+            cardinal_form: "пятью",
+        }),
+        ("шестерым", "шестеро") => Some(ObliqueCollectiveCardinalSeed {
+            collective_lemma: "шестеро",
+            cardinal_lemma: "шесть",
+            cardinal_form: "шести",
+        }),
+        ("шестерыми", "шестеро") => Some(ObliqueCollectiveCardinalSeed {
+            collective_lemma: "шестеро",
+            cardinal_lemma: "шесть",
+            cardinal_form: "шестью",
+        }),
+        ("семерым", "семеро") => Some(ObliqueCollectiveCardinalSeed {
+            collective_lemma: "семеро",
+            cardinal_lemma: "семь",
+            cardinal_form: "семи",
+        }),
+        ("семерыми", "семеро") => Some(ObliqueCollectiveCardinalSeed {
+            collective_lemma: "семеро",
+            cardinal_lemma: "семь",
+            cardinal_form: "семью",
+        }),
+        ("восьмерым", "восьмеро") => Some(ObliqueCollectiveCardinalSeed {
+            collective_lemma: "восьмеро",
+            cardinal_lemma: "восемь",
+            cardinal_form: "восьми",
+        }),
+        ("восьмерыми", "восьмеро") => Some(ObliqueCollectiveCardinalSeed {
+            collective_lemma: "восьмеро",
+            cardinal_lemma: "восемь",
+            cardinal_form: "восемью",
+        }),
+        ("девятерым", "девятеро") => Some(ObliqueCollectiveCardinalSeed {
+            collective_lemma: "девятеро",
+            cardinal_lemma: "девять",
+            cardinal_form: "девяти",
+        }),
+        ("девятерыми", "девятеро") => Some(ObliqueCollectiveCardinalSeed {
+            collective_lemma: "девятеро",
+            cardinal_lemma: "девять",
+            cardinal_form: "девятью",
+        }),
+        ("десятерым", "десятеро") => Some(ObliqueCollectiveCardinalSeed {
+            collective_lemma: "десятеро",
+            cardinal_lemma: "десять",
+            cardinal_form: "десяти",
+        }),
+        ("десятерыми", "десятеро") => Some(ObliqueCollectiveCardinalSeed {
+            collective_lemma: "десятеро",
+            cardinal_lemma: "десять",
+            cardinal_form: "десятью",
+        }),
         _ => None,
     }
 }

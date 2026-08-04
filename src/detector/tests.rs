@@ -660,6 +660,68 @@ mod tests {
     }
 
     #[test]
+    fn safe_oblique_collective_range_avoids_erykh_case_guessing() {
+        let rule = rule(Detector::CollectiveFeminineNounBasic { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "четверых\tчетверо\tNUMR\tcase=gen|Coll\tfour\tfour\n\
+             четверых\tчетверо\tNUMR\tcase=acc|animacy=anim|Coll\tfour\tfour\n\
+             четверых\tчетверо\tNUMR\tcase=prep|Coll\tfour\tfour\n\
+             четверым\tчетверо\tNUMR\tcase=dat|Coll\tfour\tfour\n\
+             четверыми\tчетверо\tNUMR\tcase=ins|Coll\tfour\tfour\n\
+             пятерых\tпятеро\tNUMR\tcase=gen|Coll\tfive\tfive\n\
+             пятерых\tпятеро\tNUMR\tcase=acc|animacy=anim|Coll\tfive\tfive\n\
+             пятерых\tпятеро\tNUMR\tcase=prep|Coll\tfive\tfive\n\
+             пятерым\tпятеро\tNUMR\tcase=dat|Coll\tfive\tfive\n\
+             пятерыми\tпятеро\tNUMR\tcase=ins|Coll\tfive\tfive\n\
+             шестерым\tшестеро\tNUMR\tcase=dat|Coll\tsix\tsix\n\
+             шестерыми\tшестеро\tNUMR\tcase=ins|Coll\tsix\tsix\n\
+             семерым\tсемеро\tNUMR\tcase=dat|Coll\tseven\tseven\n\
+             семерыми\tсемеро\tNUMR\tcase=ins|Coll\tseven\tseven\n\
+             восьмерым\tвосьмеро\tNUMR\tcase=dat|Coll\teight\teight\n\
+             восьмерыми\tвосьмеро\tNUMR\tcase=ins|Coll\teight\teight\n\
+             девятерым\tдевятеро\tNUMR\tcase=dat|Coll\tnine\tnine\n\
+             девятерыми\tдевятеро\tNUMR\tcase=ins|Coll\tnine\tnine\n\
+             десятерым\tдесятеро\tNUMR\tcase=dat|Coll\tten\tten\n\
+             десятерыми\tдесятеро\tNUMR\tcase=ins|Coll\tten\tten\n\
+             женщин\tженщина\tNOUN\tgender=fem|number=plur|case=gen|animacy=anim\twoman\twoman\n\
+             женщин\tженщина\tNOUN\tgender=fem|number=plur|case=acc|animacy=anim\twoman\twoman\n\
+             женщинах\tженщина\tNOUN\tgender=fem|number=plur|case=prep|animacy=anim\twoman\twoman\n\
+             женщинам\tженщина\tNOUN\tgender=fem|number=plur|case=dat|animacy=anim\twoman\twoman\n\
+             женщинами\tженщина\tNOUN\tgender=fem|number=plur|case=ins|animacy=anim\twoman\twoman\n\
+             мужчинам\tмужчина\tNOUN\tgender=masc|number=plur|case=dat|animacy=anim\tman\tman\n",
+        );
+
+        for (text, expected) in [
+            ("четверых женщин", "четырёх женщин"),
+            ("четверым женщинам", "четырём женщинам"),
+            ("четверыми женщинами", "четырьмя женщинами"),
+            ("пятерым женщинам", "пяти женщинам"),
+            ("пятерыми женщинами", "пятью женщинами"),
+            ("шестерым женщинам", "шести женщинам"),
+            ("шестерыми женщинами", "шестью женщинами"),
+            ("семерым женщинам", "семи женщинам"),
+            ("семерыми женщинами", "семью женщинами"),
+            ("восьмерым женщинам", "восьми женщинам"),
+            ("восьмерыми женщинами", "восемью женщинами"),
+            ("девятерым женщинам", "девяти женщинам"),
+            ("девятерыми женщинами", "девятью женщинами"),
+            ("десятерым женщинам", "десяти женщинам"),
+            ("десятерыми женщинами", "десятью женщинами"),
+            ("Четверых женщин", "Четырёх женщин"),
+        ] {
+            let analysis = AnalysisContext::new(text, &morph);
+            let issues = run_detector(&rule, &ctx(&analysis)).unwrap();
+            assert_eq!(issues.len(), 1, "{text}");
+            assert_eq!(issues[0].replacement.as_deref(), Some(expected), "{text}");
+        }
+
+        for text in ["пятерых женщин", "четверым мужчинам"] {
+            let analysis = AnalysisContext::new(text, &morph);
+            assert!(run_detector(&rule, &ctx(&analysis)).unwrap().is_empty(), "{text}");
+        }
+    }
+
+    #[test]
     fn typed_compound_numeral_accepts_known_components_with_noun_homonyms() {
         let r = rule(Detector::TypedCompoundNumeralNominalGroupAgreementBasic {
             message: "x".into(),

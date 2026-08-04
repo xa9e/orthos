@@ -104,7 +104,9 @@ For oblique `полутора`, the noun must be plural in a compatible genitive
 
 Direct `четверо`–`десятеро` are handled by the same typed layer. `четверо` maps to cardinal `четыре` and a genitive-singular noun; 5–10 map to their cardinal form and keep the genitive-plural noun (`четверо женщин` → `четыре женщины`, `пятеро девушек` → `пять девушек`).
 
-The rule is deliberately silent for masculine person nouns, common gender, children, pluralia tantum, punctuation, ambiguous lexemes, dative `двоим/троим` (also verb forms in OpenCorpora), oblique 4–10 and non-adjacent groups.
+Safe oblique 4–10 are also covered: `четверых` always maps to `четырёх`, and dative/instrumental forms map directly (`четверым` → `четырём`, `пятерыми` → `пятью`, …). The `-ерых` forms for 5–10 remain silent because accusative requires `пять/шесть/...`, while genitive and prepositional require `пяти/шести/...`.
+
+The rule is deliberately silent for masculine person nouns, common gender, children, pluralia tantum, punctuation, ambiguous lexemes, dative `двоим/троим` (also verb forms in OpenCorpora), ambiguous `пятерых`–`десятерых` and non-adjacent groups.
 
 ## Known limitations
 
