@@ -443,6 +443,17 @@ fn analysis_can_be_attributive_modifier(analysis: &crate::morph::MorphAnalysis) 
     analysis.pos == crate::morph::PartOfSpeech::Adjective
         && analysis.features.adjective_form != Some(crate::morph::AdjectiveForm::Short)
         && !analysis.features.normalized_tags.contains("adjs")
+        && !analysis_is_unproven_relative_pronoun(analysis)
+}
+
+fn analysis_is_unproven_relative_pronoun(analysis: &crate::morph::MorphAnalysis) -> bool {
+    lower_ru(&analysis.lemma) == "который"
+        && (analysis.features.normalized_tags.contains("apro")
+            || analysis.features.normalized_tags.contains("subx")
+            || analysis
+                .features
+                .grammemes
+                .contains(&crate::morph::Grammeme::Relative))
 }
 
 fn project_preposition_head_analyses(

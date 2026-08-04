@@ -479,7 +479,11 @@ mod tests {
             "это\tэто\tNPRO\tgender=neut|number=sing|case=nom\n\
              это\tэтот\tADJF\tgender=neut|number=sing|case=nom|adj_form=full|Apro\n\
              риск\tриск\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
-             этот\tэтот\tADJF\tgender=masc|number=sing|case=nom|adj_form=full|Apro\n",
+             этот\tэтот\tADJF\tgender=masc|number=sing|case=nom|adj_form=full|Apro\n\
+             которых\tкоторый\tADJF\tnumber=plur|case=gen|adj_form=full|Apro|Subx\n\
+             которые\tкоторый\tADJF\tnumber=plur|case=nom|adj_form=full|Apro|Subx\n\
+             пользователи\tпользователь\tNOUN\tgender=masc|number=plur|case=nom|animacy=anim\n\
+             государство\tгосударство\tNOUN\tgender=neut|number=sing|case=nom|animacy=inan\n",
         );
 
         let identity = MorphosyntaxDocument::new("это риск", &lexicon);
@@ -496,6 +500,17 @@ mod tests {
                 .relations_by_kind(MorphosyntacticRelationKind::AttributiveAgreement)
                 .any(|relation| !relation.is_confident_rejection())
         );
+
+        for text in ["которых пользователи", "которые государство"] {
+            let relative = MorphosyntaxDocument::new(text, &lexicon);
+            assert!(
+                relative
+                    .relations_by_kind(MorphosyntacticRelationKind::AttributiveAgreement)
+                    .next()
+                    .is_none(),
+                "{text}"
+            );
+        }
     }
 
     #[test]

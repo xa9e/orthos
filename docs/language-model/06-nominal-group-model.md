@@ -101,6 +101,7 @@ The model is intentionally small:
 - punctuation-separated groups are blocked by construction;
 - group length is capped by the detector call site, currently up to three modifiers;
 - morphology still decides whether a candidate is actually usable;
+- relative-pronoun readings such as `который` are not treated as proven modifiers without separate syntactic evidence;
 - ambiguous analyses suppress diagnostics;
 - coordination, apposition, detached modifiers and participial clauses are not parsed.
 
