@@ -283,7 +283,13 @@ mod tests {
              рыцаря\tрыцарь\tNOUN\tgender=masc|number=sing|case=gen\n\
              президенты\tпрезидент\tNOUN\tgender=masc|number=plur|case=nom\n\
              прачки\tпрачка\tNOUN\tgender=fem|number=plur|case=nom|animacy=anim\n\
-             жёны\tжена\tNOUN\tgender=fem|number=plur|case=nom|animacy=anim\n",
+             жёны\tжена\tNOUN\tgender=fem|number=plur|case=nom|animacy=anim\n\
+             строк\tстрока\tNOUN\tgender=fem|number=plur|case=gen|animacy=inan\n\
+             дочки\tдочка\tNOUN\tgender=fem|number=plur|case=nom|animacy=anim\n\
+             лидеры\tлидер\tNOUN\tgender=masc|number=plur|case=nom|animacy=anim\n\
+             гости\tгость\tNOUN\tgender=masc|number=plur|case=nom|animacy=anim\n\
+             священники\tсвященник\tNOUN\tgender=masc|number=plur|case=nom|animacy=anim\n\
+             деды\tдед\tNOUN\tgender=masc|number=plur|case=nom|animacy=anim\n",
         );
 
         for (preposition, form) in [
@@ -293,6 +299,12 @@ mod tests {
             ("в", "президенты"),
             ("в", "прачки"),
             ("в", "жёны"),
+            ("между", "строк"),
+            ("в", "дочки"),
+            ("в", "лидеры"),
+            ("в", "гости"),
+            ("во", "священники"),
+            ("в", "деды"),
         ] {
             assert!(registry.allows_fixed_surface(preposition, form));
             let check =
