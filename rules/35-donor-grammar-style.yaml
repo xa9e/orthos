@@ -137,7 +137,7 @@ rules:
   source_refs:
   - rulang_mvp
   - gramota_lopatin_full
-  explanation: Начальные literal-формы двое/трое с названиями лиц женского пола перенесены в типизированное правило; остаются четверо-десятеро, косвенные падежи и более длинные именные группы.
+  explanation: Формы двое/трое, двоих/троих и двоими/троими с названиями лиц женского пола перенесены в типизированное правило; остаются четверо-десятеро, омонимичный дательный и более длинные именные группы.
   requires:
   - tokenization
   - morphology
@@ -145,7 +145,7 @@ rules:
   - lexicon
   detector:
     kind: manual
-    note: Базовый прямой слой реализован в ru.grammar.collective_feminine_noun_basic; нужна полная модель собирательных числительных.
+    note: Прямой и безопасный косвенный слой реализованы в ru.grammar.collective_feminine_noun_basic; нужна полная модель собирательных числительных.
   related_rules:
   - ru.grammar.collective_feminine_noun_basic
   examples:

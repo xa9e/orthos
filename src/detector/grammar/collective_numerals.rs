@@ -98,6 +98,7 @@ fn collective_feminine_noun_basic_detector(
         out.push(issue);
     }
 
+    out.extend(collective_feminine_oblique_issues(rule, ctx, message));
     Ok(out)
 }
 

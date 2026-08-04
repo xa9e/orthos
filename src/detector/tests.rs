@@ -530,7 +530,62 @@ mod tests {
             assert!(issues[0].proof.as_ref().is_some_and(|proof| proof.is_actionable()));
         }
 
-        for text in ["двоих девушек", "двое, девушек", "двое девушка"] {
+        for text in ["двое, девушек", "двое девушка"] {
+            let analysis = AnalysisContext::new(text, &morph);
+            assert!(run_detector(&rule, &ctx(&analysis)).unwrap().is_empty(), "{text}");
+        }
+    }
+
+    #[test]
+    fn oblique_collective_numerals_preserve_case_for_feminine_person_nouns() {
+        let rule = rule(Detector::CollectiveFeminineNounBasic { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "двоих\tдвое\tNUMR\tcase=gen|Coll\ttwo-coll\ttwo-coll\n\
+             двоих\tдвое\tNUMR\tcase=acc|animacy=anim|Coll\ttwo-coll\ttwo-coll\n\
+             двоих\tдвое\tNUMR\tcase=prep|Coll\ttwo-coll\ttwo-coll\n\
+             троих\tтрое\tNUMR\tcase=gen|Coll\tthree-coll\tthree-coll\n\
+             троих\tтрое\tNUMR\tcase=acc|animacy=anim|Coll\tthree-coll\tthree-coll\n\
+             троих\tтрое\tNUMR\tcase=prep|Coll\tthree-coll\tthree-coll\n\
+             двоими\tдвое\tNUMR\tcase=ins|Coll\ttwo-coll\ttwo-coll\n\
+             троими\tтрое\tNUMR\tcase=ins|Coll\tthree-coll\tthree-coll\n\
+             двоим\tдвое\tNUMR\tcase=dat|Coll\ttwo-coll\ttwo-coll\n\
+             девушек\tдевушка\tNOUN\tgender=fem|number=plur|case=gen|animacy=anim\tgirl\tgirl\n\
+             девушек\tдевушка\tNOUN\tgender=fem|number=plur|case=acc|animacy=anim\tgirl\tgirl\n\
+             девушках\tдевушка\tNOUN\tgender=fem|number=plur|case=prep|animacy=anim\tgirl\tgirl\n\
+             девушками\tдевушка\tNOUN\tgender=fem|number=plur|case=ins|animacy=anim\tgirl\tgirl\n\
+             девушкам\tдевушка\tNOUN\tgender=fem|number=plur|case=dat|animacy=anim\tgirl\tgirl\n\
+             женщин\tженщина\tNOUN\tgender=fem|number=plur|case=gen|animacy=anim\twoman\twoman\n\
+             женщин\tженщина\tNOUN\tgender=fem|number=plur|case=acc|animacy=anim\twoman\twoman\n\
+             женщинами\tженщина\tNOUN\tgender=fem|number=plur|case=ins|animacy=anim\twoman\twoman\n\
+             мужчин\tмужчина\tNOUN\tgender=masc|number=plur|case=gen|animacy=anim\tman\tman\n\
+             коллег\tколлега\tNOUN\tgender=fem|number=plur|case=gen|animacy=anim|Ms-f\tcolleague\tcolleague\n",
+        );
+
+        for text in ["двоих мужчин", "двоих коллег"] {
+            let analysis = AnalysisContext::new(text, &morph);
+            assert!(run_detector(&rule, &ctx(&analysis)).unwrap().is_empty(), "{text}");
+        }
+
+        for (text, expected) in [
+            ("двоих девушек", "двух девушек"),
+            ("троих женщин", "трёх женщин"),
+            ("двоих девушках", "двух девушках"),
+            ("двоими девушками", "двумя девушками"),
+            ("троими женщинами", "тремя женщинами"),
+            ("Двоих девушек", "Двух девушек"),
+        ] {
+            let analysis = AnalysisContext::new(text, &morph);
+            let issues = run_detector(&rule, &ctx(&analysis)).unwrap();
+            assert_eq!(issues.len(), 1, "{text}");
+            assert_eq!(issues[0].replacement.as_deref(), Some(expected), "{text}");
+            assert_eq!(
+                issues[0].proof.as_ref().map(|proof| proof.kind),
+                Some(DiagnosticProofKind::QuantityConflict),
+                "{text}"
+            );
+        }
+
+        for text in ["двоим девушкам", "двоих, девушек"] {
             let analysis = AnalysisContext::new(text, &morph);
             assert!(run_detector(&rule, &ctx(&analysis)).unwrap().is_empty(), "{text}");
         }

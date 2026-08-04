@@ -93,14 +93,16 @@ For oblique `полутора`, the noun must be plural in a compatible genitive
 
 ## Direct collective numerals with feminine person nouns
 
-`ru.grammar.collective_feminine_noun_basic` replaces the former literal phrase seed for `двое/трое + feminine animate noun`. In strict literary usage, feminine person nouns select cardinal `две/три`; the detector derives both the numeral and genitive-singular noun form from morphology:
+`ru.grammar.collective_feminine_noun_basic` replaces the former literal phrase seed for collective numerals with feminine animate person nouns. In strict literary usage, these nouns select cardinal forms. Direct pairs derive both the numeral and genitive-singular noun form; safe oblique pairs preserve the noun and replace only the numeral:
 
 ```text
-двое девушек -> две девушки
-трое женщин  -> три женщины
+двое девушек      -> две девушки
+трое женщин       -> три женщины
+двоих девушек     -> двух девушек
+двоими девушками  -> двумя девушками
 ```
 
-The rule is deliberately silent for masculine person nouns, common gender, children, pluralia tantum, oblique collective forms, punctuation and ambiguous lexemes. The broader `четверо`–`десятеро` and non-adjacent model remains planned.
+The rule is deliberately silent for masculine person nouns, common gender, children, pluralia tantum, punctuation, ambiguous lexemes and dative `двоим/троим`, which are also verb forms in OpenCorpora. The broader `четверо`–`десятеро` and non-adjacent model remains planned.
 
 ## Known limitations
 
