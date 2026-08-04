@@ -30,6 +30,9 @@ fn attributive_relations<'a>(
             ) || crate::morph::distributive_period_allows_number_mismatch(
                 &left_analyses,
                 &right_analyses,
+            ) || crate::morph::partitive_quantifier_allows_preposed_dependent(
+                &left_analyses,
+                &right_analyses,
             ) {
                 return None;
             }

@@ -84,6 +84,10 @@ therefore not absorbed into false phrases such as `три дня на`.
 
 `DistributivePeriodRegistry` models licensed number mismatch in exact interval constructions. The initial reviewed pair is `каждый + полгода`: plural direct-case `каждые` combines with singular direct-case `полгода`. The agreement graph consults this typed seed before creating a modifier conflict; unrelated pairs such as `каждые событие` remain ordinary agreement errors.
 
+## Partitive quantifiers
+
+`PartitiveQuantifierRegistry` models preposed partitive dependents before collective quantity heads. The first seed head is `большинство`: a genitive-plural adjective or substantivized adjective can precede singular direct-case `большинство` (`таких большинство`, `красивых большинство`). Nominative-plural `такие большинство` and unrelated heads remain agreement conflicts.
+
 ## Governing component
 
 `NumeralPhraseCandidate::governing_component()` returns the final component that

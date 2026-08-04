@@ -583,6 +583,43 @@ mod tests {
     }
 
     #[test]
+    fn partitive_quantifier_seed_is_exact_and_typed() {
+        let registry = PartitiveQuantifierRegistry::russian_seed();
+        assert_eq!(registry.len(), 1);
+        assert!(registry.lookup("большинство").is_some());
+        assert!(registry.lookup("событие").is_none());
+
+        let error = PartitiveQuantifierRegistry::parse_seed_tsv(
+            "большинство\tproject.test\tnote\n\
+             большинство\tproject.test\tnote\n",
+        )
+        .unwrap_err();
+        assert!(error.message.contains("duplicate"));
+    }
+
+    #[test]
+    fn partitive_quantifier_requires_genitive_plural_dependent() {
+        let lexicon = MorphLexicon::parse_tsv(
+            "таких\tтакой\tADJF\tnumber=plur|case=gen|adj_form=full|Apro\n\
+             такие\tтакой\tADJF\tnumber=plur|case=nom|adj_form=full|Apro\n\
+             большинство\tбольшинство\tNOUN\tgender=neut|number=sing|case=nom|animacy=inan\n\
+             событие\tсобытие\tNOUN\tgender=neut|number=sing|case=nom|animacy=inan\n",
+        );
+        assert!(partitive_quantifier_allows_preposed_dependent(
+            &lexicon.analyze("таких"),
+            &lexicon.analyze("большинство")
+        ));
+        assert!(!partitive_quantifier_allows_preposed_dependent(
+            &lexicon.analyze("такие"),
+            &lexicon.analyze("большинство")
+        ));
+        assert!(!partitive_quantifier_allows_preposed_dependent(
+            &lexicon.analyze("таких"),
+            &lexicon.analyze("событие")
+        ));
+    }
+
+    #[test]
     fn verb_government_seed_registry_loads_direct_and_prepositional_entries() {
         let registry = VerbGovernmentRegistry::russian_seed();
 

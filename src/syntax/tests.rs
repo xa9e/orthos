@@ -706,6 +706,35 @@ mod tests {
     }
 
     #[test]
+    fn preposed_partitive_dependent_is_not_modifier_agreement() {
+        let lexicon = crate::morph::MorphLexicon::parse_tsv(
+            "таких\tтакой\tADJF\tnumber=plur|case=gen|adj_form=full|Apro\n\
+             такие\tтакой\tADJF\tnumber=plur|case=nom|adj_form=full|Apro\n\
+             красивых\tкрасивый\tADJF\tnumber=plur|case=gen|adj_form=full\n\
+             большинство\tбольшинство\tNOUN\tgender=neut|number=sing|case=nom|animacy=inan\n\
+             событие\tсобытие\tNOUN\tgender=neut|number=sing|case=nom|animacy=inan\n",
+        );
+
+        for text in ["таких большинство", "красивых большинство"] {
+            let facts = LinguisticFactStore::new(text, &lexicon);
+            assert!(facts
+                .agreement_graph()
+                .conflicts_by_kind(AgreementGraphEdgeKind::ModifierHead)
+                .next()
+                .is_none(), "{text}");
+        }
+
+        for text in ["такие большинство", "таких событие"] {
+            let facts = LinguisticFactStore::new(text, &lexicon);
+            assert!(facts
+                .agreement_graph()
+                .conflicts_by_kind(AgreementGraphEdgeKind::ModifierHead)
+                .next()
+                .is_some(), "{text}");
+        }
+    }
+
+    #[test]
     fn adjacent_subject_relation_requires_safe_uncoordinated_context() {
         let lexicon = crate::morph::MorphLexicon::parse_tsv(
             "мальчик\tмальчик\tNOUN\tgender=masc|number=sing|case=nom|animacy=anim\n\

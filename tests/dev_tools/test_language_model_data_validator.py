@@ -22,6 +22,10 @@ class LanguageModelDataValidatorTest(unittest.TestCase):
                 "каждый\tполгода\tproject.test\tnote\n",
                 encoding="utf-8",
             )
+            (grammar / "partitive_quantifiers.seed.tsv").write_text(
+                "большинство\tproject.test\tnote\n",
+                encoding="utf-8",
+            )
             (grammar / "verb_government.seed.tsv").write_text(
                 "ждать\tdirect_object\t\tweird\tproject.test\tnote\n",
                 encoding="utf-8",
