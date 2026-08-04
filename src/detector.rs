@@ -42,6 +42,7 @@ include!("detector/grammar/agreement.rs");
 include!("detector/grammar/government.rs");
 include!("detector/grammar/quantity.rs");
 include!("detector/grammar/special_numerals.rs");
+include!("detector/grammar/poltora.rs");
 include!("detector/orthography/token_maps.rs");
 include!("detector/orthography/clitics.rs");
 include!("detector/typography/typography_and_agreement.rs");

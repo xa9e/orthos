@@ -70,7 +70,8 @@ fn proof_signals_for_detector(detector: &crate::corpus::Detector) -> BTreeSet<Pr
         crate::corpus::Detector::NumeralNounAgreementBasic { .. }
         | crate::corpus::Detector::NumeralNominalGroupAgreementBasic { .. }
         | crate::corpus::Detector::CompoundNumeralNominalGroupAgreementBasic { .. }
-        | crate::corpus::Detector::TypedCompoundNumeralNominalGroupAgreementBasic { .. } => {
+        | crate::corpus::Detector::TypedCompoundNumeralNominalGroupAgreementBasic { .. }
+        | crate::corpus::Detector::PoltoraAgreementBasic { .. } => {
             out.insert(ProofSignalKind::QuantityConflict);
         }
         crate::corpus::Detector::MissingCommaBeforeSubordinator { .. }

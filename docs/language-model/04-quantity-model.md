@@ -76,6 +76,21 @@ valid:   оба брата, обе сестры, обоих братьев, об
 invalid: оба сестры, обе брата, обоих сестёр, обеих братьев
 ```
 
+## Direct `полтора/полторы` groups
+
+`ru.grammar.poltora_agreement_basic` checks only adjacent nominative/accusative forms. `полтора` selects masculine or neuter count nouns, `полторы` selects feminine nouns, and ordinary count nouns must have a unique genitive-singular form.
+
+The detector can repair either side or both sides when the same dictionary paradigms prove one target:
+
+```text
+полтора часов   -> полтора часа
+полторы часа    -> полтора часа
+полтора недели  -> полторы недели
+полторы часов   -> полтора часа
+```
+
+Pluralia tantum such as `сутки`, oblique `полутора`, mixed lexeme targets and punctuation boundaries are deliberately silent. The full declension model remains planned.
+
 ## Known limitations
 
 The original seed detector intentionally ignored intervening modifiers. handles one-modifier groups such as `два новых дома`, but still intentionally ignores:

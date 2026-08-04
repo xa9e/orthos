@@ -351,6 +351,66 @@ mod tests {
     }
 
     #[test]
+    fn poltora_detector_checks_gender_count_and_pluralia_tantum() {
+        let rule = rule(Detector::PoltoraAgreementBasic { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "полтора\tполтора\tNUMR\tgender=masc|case=nom\tpoltora\tpoltora\n\
+             полтора\tполтора\tNUMR\tgender=neut|case=nom\tpoltora\tpoltora\n\
+             полтора\tполтора\tNUMR\tgender=masc|case=acc\tpoltora\tpoltora\n\
+             полтора\tполтора\tNUMR\tgender=neut|case=acc\tpoltora\tpoltora\n\
+             полторы\tполтора\tNUMR\tgender=fem|case=nom\tpoltora\tpoltora\n\
+             полторы\tполтора\tNUMR\tgender=fem|case=acc\tpoltora\tpoltora\n\
+             полутора\tполтора\tNUMR\tcase=gen\tpoltora\tpoltora\n\
+             часу\tчас\tNOUN\tgender=masc|number=sing|case=dat|animacy=inan\thour\thour\n\
+             часа\tчас\tNOUN\tgender=masc|number=sing|case=gen|animacy=inan\thour\thour\n\
+             часов\tчас\tNOUN\tgender=masc|number=plur|case=gen|animacy=inan\thour\thour\n\
+             часов\tчасы\tNOUN\tnumber=plur|case=gen|animacy=inan|Pltm\tclock\tclock\n\
+             недели\tнеделя\tNOUN\tgender=fem|number=sing|case=gen|animacy=inan\tweek\tweek\n\
+             недели\tнеделя\tNOUN\tgender=fem|number=plur|case=nom|animacy=inan\tweek\tweek\n\
+             недели\tнеделя\tNOUN\tgender=fem|number=plur|case=acc|animacy=inan\tweek\tweek\n\
+             недель\tнеделя\tNOUN\tgender=fem|number=plur|case=gen|animacy=inan\tweek\tweek\n\
+             окна\tокно\tNOUN\tgender=neut|number=sing|case=gen|animacy=inan\twindow\twindow\n\
+             суток\tсутки\tNOUN\tnumber=plur|case=gen|animacy=inan|Pltm\tday\tday\n",
+        );
+
+        for text in ["полтора часа", "полторы недели", "полтора окна"] {
+            let analysis = AnalysisContext::new(text, &morph);
+            assert!(run_detector(&rule, &ctx(&analysis)).unwrap().is_empty(), "{text}");
+        }
+
+        for (text, expected) in [
+            ("полтора часов", "полтора часа"),
+            ("полторы часа", "полтора часа"),
+            ("полтора недели", "полторы недели"),
+            ("полторы часов", "полтора часа"),
+            ("полтора недель", "полторы недели"),
+            ("Полторы часа", "Полтора часа"),
+            ("полтора часу", "полтора часа"),
+        ] {
+            let analysis = AnalysisContext::new(text, &morph);
+            let issues = run_detector(&rule, &ctx(&analysis)).unwrap();
+            assert_eq!(issues.len(), 1, "{text}");
+            assert_eq!(issues[0].replacement.as_deref(), Some(expected), "{text}");
+            assert_eq!(
+                issues[0].proof.as_ref().map(|proof| proof.kind),
+                Some(DiagnosticProofKind::QuantityConflict),
+                "{text}"
+            );
+            assert!(issues[0].proof.as_ref().is_some_and(|proof| proof.is_actionable()));
+        }
+
+        for text in [
+            "полтора суток",
+            "полторы суток",
+            "полутора часов",
+            "полтора, часов",
+        ] {
+            let analysis = AnalysisContext::new(text, &morph);
+            assert!(run_detector(&rule, &ctx(&analysis)).unwrap().is_empty(), "{text}");
+        }
+    }
+
+    #[test]
     fn typed_compound_numeral_accepts_known_components_with_noun_homonyms() {
         let r = rule(Detector::TypedCompoundNumeralNominalGroupAgreementBasic {
             message: "x".into(),

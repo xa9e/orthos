@@ -222,6 +222,7 @@ impl Rule {
             | Detector::PrepositionNominalGroupGovernmentBasic { .. }
             | Detector::NumeralNounAgreementBasic { .. }
             | Detector::ObaObeGenderAgreementBasic { .. }
+            | Detector::PoltoraAgreementBasic { .. }
             | Detector::NumeralNominalGroupAgreementBasic { .. }
             | Detector::CompoundNumeralNominalGroupAgreementBasic { .. }
             | Detector::TypedCompoundNumeralNominalGroupAgreementBasic { .. }
@@ -278,6 +279,7 @@ impl Rule {
             | Detector::PrepositionNominalGroupGovernmentBasic { message }
             | Detector::NumeralNounAgreementBasic { message }
             | Detector::ObaObeGenderAgreementBasic { message }
+            | Detector::PoltoraAgreementBasic { message }
             | Detector::NumeralNominalGroupAgreementBasic { message }
             | Detector::CompoundNumeralNominalGroupAgreementBasic { message }
             | Detector::TypedCompoundNumeralNominalGroupAgreementBasic { message }

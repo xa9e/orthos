@@ -49,6 +49,54 @@ rules:
   - numeral
   - gender
   - agreement
+- id: ru.grammar.poltora_agreement_basic
+  title: Род и форма существительного после полтора/полторы
+  domain: grammar
+  level: school
+  status: implemented
+  severity: warning
+  source_refs:
+  - russian_grammar_1980
+  requires:
+  - tokenization
+  - morphology
+  - syntax
+  confidence: high
+  false_positive_risk: low
+  rule_family: morphology_dependent
+  pattern:
+    kind: morphological
+    description: Соседняя пара прямой формы полтора/полторы и обычного счётного существительного.
+    captures: [numeral, noun]
+  constraints:
+  - kind: agreement
+    features: [gender, case, number]
+    description: Полтора употребляется с мужским и средним родом, полторы — с женским; существительное имеет родительный единственного числа.
+  evidence:
+  - kind: normative_source
+    source_ref: russian_grammar_1980
+  related_rules:
+  - ru.grammar.poltora_declension_full
+  detector:
+    kind: poltora_agreement_basic
+    message: Форма «полтора/полторы» или существительного не согласована с количественной конструкцией.
+  explanation: Проверяются только прямые формы и обычные существительные с единственной доказанной формой родительного единственного; pluralia tantum и косвенное «полутора» остаются вне базового правила.
+  suggestion: Выберите форму «полтора/полторы» по роду и родительный падеж единственного числа существительного.
+  examples:
+    valid:
+    - полтора часа
+    - полторы недели
+    - полтора суток
+    - полутора часов
+    invalid:
+    - полтора часов
+    - полторы часа
+    - полтора недели
+    - полторы часов
+  tags:
+  - numeral
+  - gender
+  - government
 - id: ru.grammar.poltora_declension_full
   title: Склонение числительного полтора
   domain: grammar

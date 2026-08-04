@@ -129,7 +129,7 @@ rules:
   confidence: medium
   false_positive_risk: medium
 - id: ru.grammar.numeral_phrase_seed
-  title: Фразовые маркеры согласования числительных
+  title: Фразовые маркеры собирательных числительных
   domain: grammar
   level: school
   status: implemented
@@ -137,8 +137,7 @@ rules:
   source_refs:
   - rulang_mvp
   - gramota_lopatin_full
-  explanation: 'Seed-правило для известных фраз: оба/обе, полтора/полторы, собирательные числительные. Нужна полноценная
-    модель числительных.'
+  explanation: 'Seed-правило для ещё не типизированных сочетаний собирательных числительных. Формы оба/обе и полтора/полторы перенесены в морфологические детекторы.'
   requires:
   - tokenization
   - lexicon
@@ -146,20 +145,14 @@ rules:
   detector:
     kind: phrase_map
     forms:
-    - оба стороны=>обе стороны
-    - оба девушки=>обе девушки
-    - обе мужчины=>оба мужчины
-    - полтора недели=>полторы недели
-    - полтора минуты=>полторы минуты
-    - полторы года=>полтора года
     - двое девушек=>две девушки
     - трое девушек=>три девушки
     message: Возможна ошибка согласования числительного с существительным.
   examples:
     valid:
-    - Обе стороны согласились.
+    - Две девушки пришли.
     invalid:
-    - Оба стороны согласились.
+    - Двое девушек пришли.
   confidence: medium
   false_positive_risk: medium
 - id: ru.style.pleonasm_phrase_seed
