@@ -54,7 +54,7 @@ It accepts:
 - `Девочка пришла.`
 - `Дети пришли.`
 
-The current implementation also generates proven replacements from a shared paradigm, strictly checks subject and predicate roles, and permits masculine/feminine past-tense agreement for OpenCorpora common-gender (`Ms-f`) nouns plus a narrow reviewed seed of masculine role nouns.
+The current implementation also generates proven replacements from a shared paradigm, strictly checks subject and predicate roles, and permits masculine/feminine past-tense agreement for OpenCorpora common-gender (`Ms-f`) nouns plus a narrow reviewed seed of masculine role nouns. A singular nearest noun is not selected as the subject of a plural predicate when its agreeing phrase is proven to be the final member of a comma-separated nominal list with at least two preceding predicateless nominal members.
 
 ## Deliberate limitations
 

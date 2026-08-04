@@ -856,7 +856,15 @@ mod tests {
              отправятся\tотправиться\tVERB\tnumber=plur|tense=fut|mood=ind\n\
              в\tв\tPREP\t\n\
              президенты\tпрезидент\tNOUN\tgender=masc|number=plur|case=nom|animacy=anim\n\
-             пройдёт\tпройти\tVERB\tgender=masc|number=sing|tense=fut|mood=ind\n",
+             пройдёт\tпройти\tVERB\tgender=masc|number=sing|tense=fut|mood=ind\n\
+             проект\tпроект\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
+             задача\tзадача\tNOUN\tgender=fem|number=sing|case=nom|animacy=inan\n\
+             новая\tновый\tADJF\tgender=fem|number=sing|case=nom|adj_form=full\n\
+             работа\tработа\tNOUN\tgender=fem|number=sing|case=nom|animacy=inan\n\
+             набрали\tнабрать\tVERB\tnumber=plur|tense=past|mood=ind\n\
+             набрала\tнабрать\tVERB\tgender=fem|number=sing|tense=past|mood=ind\n\
+             в\tв\tPREP\t\n\
+             комнате\tкомната\tNOUN\tgender=fem|number=sing|case=prep|animacy=inan\n",
         );
 
         let true_error = MorphosyntaxDocument::new("мальчик пришли", &lexicon);
@@ -870,6 +878,7 @@ mod tests {
             "Украина и Турция помогают",
             "Михаил Тюрин отправятся",
             "в президенты пройдёт",
+            "Проект, задача, новая работа набрали",
         ] {
             let document = MorphosyntaxDocument::new(text, &lexicon);
             assert!(
@@ -877,6 +886,27 @@ mod tests {
                     .relations_by_kind(MorphosyntacticRelationKind::SubjectPredicateAgreement)
                     .next()
                     .is_none(),
+                "{text}"
+            );
+        }
+
+        let compatible_tail = MorphosyntaxDocument::new(
+            "Проект, задача, новая работа набрала",
+            &lexicon,
+        );
+        assert!(compatible_tail
+            .relations_by_kind(MorphosyntacticRelationKind::SubjectPredicateAgreement)
+            .any(|relation| !relation.is_confident_rejection()));
+
+        for text in [
+            "Проект, новая работа набрали",
+            "В комнате, новая работа набрали",
+        ] {
+            let document = MorphosyntaxDocument::new(text, &lexicon);
+            assert!(
+                document
+                    .relations_by_kind(MorphosyntacticRelationKind::SubjectPredicateAgreement)
+                    .any(MorphosyntacticRelation::is_confident_rejection),
                 "{text}"
             );
         }
