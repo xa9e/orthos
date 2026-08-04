@@ -30,6 +30,16 @@ fn attributive_relations<'a>(
                 &left_analyses,
                 &right_analyses,
                 analyses_for_token,
+            ) || attributive_relation_has_unresolved_proper_name_inflection(
+                &candidate.right,
+                &left_analyses,
+                &right_analyses,
+            ) || attributive_relation_is_predicative_instrumental(
+                tokens,
+                right_index,
+                &left_analyses,
+                &right_analyses,
+                analyses_for_token,
             ) {
                 return None;
             }
@@ -464,6 +474,64 @@ fn attributive_relation_has_competing_right_head(
         modifier_analyses,
         &analyses_for_token(later_head_index),
     )
+}
+
+fn attributive_relation_has_unresolved_proper_name_inflection(
+    head: &Token<'_>,
+    modifier_analyses: &[crate::morph::MorphAnalysis],
+    head_analyses: &[crate::morph::MorphAnalysis],
+) -> bool {
+    let head_is_proper_oblique_singular = head.text.chars().next().is_some_and(char::is_uppercase)
+        && !head_analyses.is_empty()
+        && head_analyses.iter().all(|analysis| {
+            analysis
+                .features
+                .grammemes
+                .contains(&crate::morph::Grammeme::ProperName)
+                && analysis.features.number == Some(crate::morph::Number::Singular)
+                && matches!(
+                    analysis.features.case,
+                    Some(
+                        crate::morph::Case::Genitive
+                            | crate::morph::Case::Dative
+                            | crate::morph::Case::Instrumental
+                            | crate::morph::Case::Prepositional
+                            | crate::morph::Case::Locative
+                            | crate::morph::Case::Partitive
+                    )
+                )
+        });
+    let modifier_can_be_direct_plural = modifier_analyses.iter().any(|analysis| {
+        analysis.features.number == Some(crate::morph::Number::Plural)
+            && matches!(
+                analysis.features.case,
+                Some(crate::morph::Case::Nominative | crate::morph::Case::Accusative)
+            )
+    });
+    head_is_proper_oblique_singular && modifier_can_be_direct_plural
+}
+
+fn attributive_relation_is_predicative_instrumental(
+    tokens: &[Token<'_>],
+    head_index: usize,
+    modifier_analyses: &[crate::morph::MorphAnalysis],
+    head_analyses: &[crate::morph::MorphAnalysis],
+    analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
+) -> bool {
+    let modifier_has_instrumental = modifier_analyses.iter().any(|analysis| {
+        analysis.features.case == Some(crate::morph::Case::Instrumental)
+    });
+    let head_is_nominative = !head_analyses.is_empty()
+        && head_analyses.iter().all(|analysis| {
+            analysis.features.case == Some(crate::morph::Case::Nominative)
+        });
+    if !modifier_has_instrumental || !head_is_nominative {
+        return false;
+    }
+    let Some(predicate_index) = following_word_after_plain_gap(tokens, head_index) else {
+        return false;
+    };
+    readings_prove_predicate_role(&analyses_for_token(predicate_index))
 }
 
 fn attributive_modifier_agrees_with_nominal(

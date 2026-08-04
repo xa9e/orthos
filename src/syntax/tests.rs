@@ -607,6 +607,45 @@ mod tests {
     }
 
     #[test]
+    fn attributive_relations_suppress_unresolved_names_and_predicative_instrumentals() {
+        let lexicon = crate::morph::MorphLexicon::parse_tsv(
+            "разные\tразный\tADJF\tnumber=plur|case=nom|adj_form=full\n\
+             везувии\tвезувий\tNOUN\tgender=masc|number=sing|case=loct|animacy=inan|Geox\n\
+             последним\tпоследний\tADJF\tgender=masc|number=sing|case=ablt|adj_form=full\n\
+             профессор\tпрофессор\tNOUN\tgender=masc|number=sing|case=nom|animacy=anim\n\
+             спросил\tспросить\tVERB\tgender=masc|number=sing|tense=past|mood=ind\n\
+             красивая\tкрасивый\tADJF\tgender=fem|number=sing|case=nom|adj_form=full\n\
+             иван\tиван\tNOUN\tgender=masc|number=sing|case=nom|animacy=anim|Name\n\
+             красивый\tкрасивый\tADJF\tgender=masc|number=sing|case=nom|adj_form=full\n\
+             машина\tмашина\tNOUN\tgender=fem|number=sing|case=nom|animacy=inan\n",
+        );
+
+        for text in ["разные Везувии", "Последним профессор спросил"] {
+            let facts = LinguisticFactStore::new(text, &lexicon);
+            assert!(
+                facts
+                    .agreement_graph()
+                    .conflicts_by_kind(AgreementGraphEdgeKind::ModifierHead)
+                    .next()
+                    .is_none(),
+                "{text}"
+            );
+        }
+
+        for text in ["красивая Иван", "красивый машина"] {
+            let facts = LinguisticFactStore::new(text, &lexicon);
+            assert!(
+                facts
+                    .agreement_graph()
+                    .conflicts_by_kind(AgreementGraphEdgeKind::ModifierHead)
+                    .next()
+                    .is_some(),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
     fn adjacent_subject_relation_requires_safe_uncoordinated_context() {
         let lexicon = crate::morph::MorphLexicon::parse_tsv(
             "мальчик\tмальчик\tNOUN\tgender=masc|number=sing|case=nom|animacy=anim\n\
