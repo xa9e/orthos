@@ -103,6 +103,33 @@ mod disambiguation_tests {
     }
 
     #[test]
+    fn preposition_licensed_substantive_reading_is_not_pruned_as_modifier() {
+        let tsv = "у\tу\tNOUN\tgender=masc|number=sing|case=gen|animacy=anim|Name\n\
+             всех\tвесь\tADJF\tnumber=plur|case=acc|animacy=anim|adj_form=full|Apro|Subx\n\
+             всех\tвесь\tADJF\tnumber=plur|case=gen|adj_form=full|Apro|Subx\n\
+             деньги\tденьги\tNOUN\tgender=fem|number=plur|case=acc|animacy=inan\n\
+             деньги\tденьги\tNOUN\tgender=fem|number=plur|case=nom|animacy=inan\n\
+             людей\tчеловек\tNOUN\tgender=masc|number=plur|case=gen|animacy=anim\n";
+
+        let (standalone, trace) = run("у всех деньги", tsv);
+        assert!(standalone[2].iter().any(|analysis| {
+            analysis.features.case == Some(crate::morph::Case::Genitive)
+                && analysis.features.normalized_tags.contains("subx")
+        }));
+        assert!(trace.eliminations.iter().all(|elimination| {
+            !(elimination.token_index == 2
+                && elimination.constraint == DisambiguationConstraint::ModifierHeadAgreement)
+        }));
+
+        let (attributive, _) = run("у всех людей", tsv);
+        assert_eq!(attributive[2].len(), 1);
+        assert_eq!(
+            attributive[2][0].features.case,
+            Some(crate::morph::Case::Genitive)
+        );
+    }
+
+    #[test]
     fn real_agreement_error_is_not_pruned_away() {
         let tsv = "красивая\tкрасивый\tADJ\tgender=fem|number=sing|case=nom|adj_form=full\n\
              дом\tдом\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n";

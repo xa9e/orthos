@@ -28,7 +28,7 @@ pub fn disambiguate_readings(
         trace.passes += 1;
         apply_lowercase_common_noun_preference(tokens, readings, &mut trace);
         apply_preposition_constraints(tokens, readings, prepositions, &mut trace);
-        apply_modifier_head_agreement(tokens, readings, &mut trace);
+        apply_modifier_head_agreement(tokens, readings, prepositions, &mut trace);
         apply_subject_predicate_agreement(tokens, readings, &mut trace);
         if trace.eliminations.len() == before {
             break;
@@ -150,6 +150,7 @@ fn apply_preposition_constraints(
 fn apply_modifier_head_agreement(
     tokens: &[Token<'_>],
     readings: &mut [Vec<crate::morph::MorphAnalysis>],
+    prepositions: &crate::morph::PrepositionGovernmentRegistry,
     trace: &mut DisambiguationTrace,
 ) {
     for left_idx in 0..tokens.len() {
@@ -157,6 +158,15 @@ fn apply_modifier_head_agreement(
             continue;
         };
         if tokens[left_idx].kind != TokenKind::Word {
+            continue;
+        }
+        if modifier_has_competing_prepositional_substantive_reading(
+            tokens,
+            readings,
+            left_idx,
+            right_idx,
+            prepositions,
+        ) {
             continue;
         }
         let modifier_reliable = is_reliable_modifier(&readings[left_idx]);
@@ -215,6 +225,42 @@ fn apply_modifier_head_agreement(
             );
         }
     }
+}
+
+fn modifier_has_competing_prepositional_substantive_reading(
+    tokens: &[Token<'_>],
+    readings: &[Vec<crate::morph::MorphAnalysis>],
+    modifier_index: usize,
+    head_index: usize,
+    prepositions: &crate::morph::PrepositionGovernmentRegistry,
+) -> bool {
+    let Some(preposition_index) = previous_adjacent_word_index(tokens, modifier_index) else {
+        return false;
+    };
+    let preposition = lower_ru(tokens[preposition_index].text);
+    let allowed_cases = prepositions
+        .lookup(&preposition)
+        .iter()
+        .flat_map(|entry| entry.allowed_cases.iter().copied())
+        .collect::<BTreeSet<_>>();
+    if allowed_cases.is_empty() {
+        return false;
+    }
+
+    readings[modifier_index].iter().any(|analysis| {
+        is_full_modifier(analysis)
+            && !analysis.features.normalized_tags.contains("anum")
+            && (analysis.features.normalized_tags.contains("apro")
+                || analysis.features.normalized_tags.contains("subx"))
+            && analysis
+                .features
+                .case
+                .is_some_and(|case| allowed_cases.contains(&case))
+            && !readings[head_index].iter().any(|head| {
+                head.pos == crate::morph::PartOfSpeech::Noun
+                    && crate::morph::can_agree_as_adj_noun(analysis, head)
+            })
+    })
 }
 
 /// Prunes local subject-predicate ambiguities after a compatible pair is

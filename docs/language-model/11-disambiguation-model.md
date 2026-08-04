@@ -15,6 +15,12 @@ deterministic, rule-based, and fully explainable.
 downstream model (ambiguity classes, agreement graph, coordination,
 punctuation slots, government frames) sees the reduced reading sets.
 
+## Competing substantivized role after a preposition
+
+Modifier-head pruning does not force a pronominal or substantivized adjective onto the following noun when an adjacent known preposition licenses one of its non-agreeing case readings. This preserves the standalone complement analysis in constructions such as `у всех деньги`: genitive `всех` remains available for the preposition, so the fact layer can stop the group before `деньги`. Ordinary attributive phrases such as `у всех людей` still prune to the agreeing genitive reading.
+
+The guard requires a reviewed preposition entry, an `Apro` or `Subx` modifier reading with a licensed case, and proof that this reading does not agree with any adjacent noun reading. It therefore does not disable normal modifier disambiguation globally.
+
 ## Safety invariants
 
 - a token never loses its last reading;
