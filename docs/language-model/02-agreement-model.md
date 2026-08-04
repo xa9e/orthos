@@ -54,6 +54,8 @@ It accepts:
 - `Девочка пришла.`
 - `Дети пришли.`
 
+The current implementation also generates proven replacements from a shared paradigm, strictly checks subject and predicate roles, and permits masculine/feminine past-tense agreement for OpenCorpora common-gender (`Ms-f`) nouns plus a narrow reviewed seed of masculine role nouns.
+
 ## Deliberate limitations
 
 The detector currently ignores:

@@ -26,28 +26,37 @@ fn subject_predicate_edge_is_reportable(
     _ctx: &DetectorContext<'_>,
     edge: &crate::syntax::AgreementGraphEdge<'_>,
 ) -> bool {
-    !semantic_gender_feminine_predicate_is_allowed(edge)
+    !semantic_gender_predicate_is_allowed(edge)
 }
 
-fn semantic_gender_feminine_predicate_is_allowed(
-    edge: &crate::syntax::AgreementGraphEdge<'_>,
-) -> bool {
-    let subject_can_denote_woman = edge
-        .left
+fn semantic_gender_predicate_is_allowed(edge: &crate::syntax::AgreementGraphEdge<'_>) -> bool {
+    if edge.right.analyses.is_empty() {
+        return false;
+    }
+    let predicate_genders = edge
+        .right
         .analyses
         .iter()
-        .any(crate::morph::subject_allows_feminine_semantic_agreement);
-    let predicate_is_feminine_past_singular = !edge.right.analyses.is_empty()
-        && edge.right.analyses.iter().all(|analysis| {
+        .filter(|analysis| {
             matches!(
                 analysis.pos,
                 crate::morph::PartOfSpeech::Verb | crate::morph::PartOfSpeech::Participle
             ) && analysis.features.tense == Some(crate::morph::Tense::Past)
                 && analysis.features.number == Some(crate::morph::Number::Singular)
-                && analysis.features.gender == Some(crate::morph::Gender::Feminine)
-        });
+        })
+        .filter_map(|analysis| analysis.features.gender)
+        .collect::<BTreeSet<_>>();
+    let mut predicate_genders = predicate_genders.into_iter();
+    let Some(predicate_gender) = predicate_genders.next() else {
+        return false;
+    };
+    if predicate_genders.next().is_some() {
+        return false;
+    }
 
-    subject_can_denote_woman && predicate_is_feminine_past_singular
+    edge.left.analyses.iter().any(|analysis| {
+        crate::morph::subject_allows_semantic_gender_agreement(analysis, predicate_gender)
+    })
 }
 
 fn nominal_group_modifier_agreement_basic_detector(

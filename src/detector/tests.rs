@@ -420,6 +420,10 @@ mod tests {
         let morph = MorphLexicon::parse_tsv(
             "врач\tврач\tNOUN\tgender=masc|number=sing|case=nom|animacy=anim\tlemma:doctor\tparadigm:doctor\n\
              мальчик\tмальчик\tNOUN\tgender=masc|number=sing|case=nom|animacy=anim\tlemma:boy\tparadigm:boy\n\
+             убийца\tубийца\tNOUN\tgender=fem|number=sing|case=nom|animacy=anim|Ms-f\tlemma:killer\tparadigm:killer\n\
+             коллега\tколлега\tNOUN\tgender=fem|number=sing|case=nom|animacy=anim|Ms-f\tlemma:colleague\tparadigm:colleague\n\
+             госсекретарь\tгоссекретарь\tNOUN\tgender=masc|number=sing|case=nom|animacy=anim\tlemma:secretary\tparadigm:secretary\n\
+             девочка\tдевочка\tNOUN\tgender=fem|number=sing|case=nom|animacy=anim\tlemma:girl\tparadigm:girl\n\
              пришла\tприйти\tVERB\tgender=fem|number=sing|tense=past\tlemma:come\tparadigm:come\n\
              пришёл\tприйти\tVERB\tgender=masc|number=sing|tense=past\tlemma:come\tparadigm:come\n\
              пришли\tприйти\tVERB\tnumber=plur|tense=past\tlemma:come\tparadigm:come\n",
@@ -428,8 +432,22 @@ mod tests {
         let valid = AnalysisContext::new("Врач пришла", &morph);
         assert!(run_detector(&r, &ctx(&valid)).unwrap().is_empty());
 
+        for text in [
+            "Убийца пришёл",
+            "Коллега пришёл",
+            "Госсекретарь пришла",
+        ] {
+            let semantic_gender = AnalysisContext::new(text, &morph);
+            assert!(run_detector(&r, &ctx(&semantic_gender)).unwrap().is_empty(), "{text}");
+        }
+
         let lexical_gender = AnalysisContext::new("Мальчик пришла", &morph);
         assert_eq!(run_detector(&r, &ctx(&lexical_gender)).unwrap().len(), 1);
+        let feminine_lexical_gender = AnalysisContext::new("Девочка пришёл", &morph);
+        assert_eq!(
+            run_detector(&r, &ctx(&feminine_lexical_gender)).unwrap().len(),
+            1
+        );
 
         let number_conflict = AnalysisContext::new("Врач пришли", &morph);
         assert_eq!(run_detector(&r, &ctx(&number_conflict)).unwrap().len(), 1);

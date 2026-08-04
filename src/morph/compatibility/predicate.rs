@@ -89,12 +89,30 @@ pub fn subject_predicate_compatibility(
     }
 }
 
-pub fn subject_allows_feminine_semantic_agreement(analysis: &MorphAnalysis) -> bool {
-    analysis.pos == PartOfSpeech::Noun
-        && analysis.features.number == Some(Number::Singular)
+pub fn subject_allows_semantic_gender_agreement(
+    analysis: &MorphAnalysis,
+    predicate_gender: Gender,
+) -> bool {
+    if analysis.pos != PartOfSpeech::Noun
+        || analysis.features.number != Some(Number::Singular)
+        || analysis.features.animacy != Some(Animacy::Animate)
+    {
+        return false;
+    }
+
+    let common_gender = analysis.features.gender == Some(Gender::Common)
+        || analysis.features.normalized_tags.contains("ms_f");
+    if common_gender {
+        return matches!(predicate_gender, Gender::Masculine | Gender::Feminine);
+    }
+
+    predicate_gender == Gender::Feminine
         && analysis.features.gender == Some(Gender::Masculine)
-        && analysis.features.animacy == Some(Animacy::Animate)
         && semantic_gender_flexible_subject_lemmas().contains(&morph_lookup_key(&analysis.lemma))
+}
+
+pub fn subject_allows_feminine_semantic_agreement(analysis: &MorphAnalysis) -> bool {
+    subject_allows_semantic_gender_agreement(analysis, Gender::Feminine)
 }
 
 fn semantic_gender_flexible_subject_lemmas() -> &'static BTreeSet<String> {
