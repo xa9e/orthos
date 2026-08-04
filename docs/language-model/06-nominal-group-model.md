@@ -102,6 +102,7 @@ The model is intentionally small:
 - group length is capped by the detector call site, currently up to three modifiers;
 - morphology still decides whether a candidate is actually usable;
 - relative-pronoun readings such as `который` are not treated as proven modifiers without separate syntactic evidence;
+- a modifier is not attached rightward when it already agrees with a plain left head, or when a genitive complement separates it from a later agreeing head;
 - ambiguous analyses suppress diagnostics;
 - coordination, apposition, detached modifiers and participial clauses are not parsed.
 

@@ -24,6 +24,15 @@ fn attributive_relations<'a>(
             if left_analyses.is_empty() || right_analyses.is_empty() {
                 return None;
             }
+            if attributive_relation_has_competing_right_head(
+                tokens,
+                right_index,
+                &left_analyses,
+                &right_analyses,
+                analyses_for_token,
+            ) {
+                return None;
+            }
             let constraint = MorphosyntacticConstraint::Agreement(agreement_check_for_analyses(
                 crate::morph::AgreementRelationKind::AdjectiveNoun,
                 &left_analyses,
@@ -407,10 +416,58 @@ fn attributive_context_is_safe(
     if previous.kind != TokenKind::Word {
         return true;
     }
-    !is_coordination_conjunction(previous.text)
-        && !analyses_for_token(previous_index)
+    if is_coordination_conjunction(previous.text)
+        || analyses_for_token(previous_index)
             .iter()
             .any(|analysis| analysis.pos == crate::morph::PartOfSpeech::Numeral)
+    {
+        return false;
+    }
+
+    !attributive_modifier_agrees_with_nominal(
+        &analyses_for_token(modifier_index),
+        &analyses_for_token(previous_index),
+    )
+}
+
+fn attributive_relation_has_competing_right_head(
+    tokens: &[Token<'_>],
+    adjacent_head_index: usize,
+    modifier_analyses: &[crate::morph::MorphAnalysis],
+    adjacent_head_analyses: &[crate::morph::MorphAnalysis],
+    analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
+) -> bool {
+    if !adjacent_head_analyses
+        .iter()
+        .any(|analysis| analysis.features.case == Some(crate::morph::Case::Genitive))
+    {
+        return false;
+    }
+    let Some(later_head_index) = following_word_after_plain_gap(tokens, adjacent_head_index) else {
+        return false;
+    };
+    attributive_modifier_agrees_with_nominal(
+        modifier_analyses,
+        &analyses_for_token(later_head_index),
+    )
+}
+
+fn attributive_modifier_agrees_with_nominal(
+    modifier_analyses: &[crate::morph::MorphAnalysis],
+    nominal_analyses: &[crate::morph::MorphAnalysis],
+) -> bool {
+    modifier_analyses
+        .iter()
+        .filter(|analysis| analysis_can_be_attributive_modifier(analysis))
+        .any(|modifier| {
+            nominal_analyses
+                .iter()
+                .filter(|analysis| analysis.pos == crate::morph::PartOfSpeech::Noun)
+                .any(|head| {
+                    crate::morph::adj_noun_agreement_check(modifier, head).compatibility
+                        == crate::morph::MorphCompatibility::Compatible
+                })
+        })
 }
 
 fn project_proven_attributive_modifier_analyses(

@@ -514,6 +514,54 @@ mod tests {
     }
 
     #[test]
+    fn attributive_relations_prefer_proven_left_and_later_heads() {
+        let lexicon = crate::morph::MorphLexicon::parse_tsv(
+            "в\tв\tPREP\t\n\
+             большинстве\tбольшинство\tNOUN\tgender=neut|number=sing|case=prep|animacy=inan\n\
+             своем\tсвой\tADJF\tgender=neut|number=sing|case=prep|adj_form=full|Apro\n\
+             верования\tверование\tNOUN\tgender=neut|number=plur|case=nom|animacy=inan\n\
+             полными\tполный\tADJF\tnumber=plur|case=ins|adj_form=full\n\
+             грязи\tгрязь\tNOUN\tgender=fem|number=sing|case=gen|animacy=inan\n\
+             калошами\tкалоша\tNOUN\tgender=fem|number=plur|case=ins|animacy=inan\n\
+             новый\tновый\tADJF\tgender=masc|number=sing|case=nom|adj_form=full\n\
+             проект\tпроект\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
+             команды\tкоманда\tNOUN\tgender=fem|number=sing|case=gen|animacy=inan\n\
+             красивый\tкрасивый\tADJF\tgender=masc|number=sing|case=nom|adj_form=full\n\
+             машина\tмашина\tNOUN\tgender=fem|number=sing|case=nom|animacy=inan\n",
+        );
+
+        for (text, modifier, false_head) in [
+            ("в большинстве своем верования", "своем", "верования"),
+            ("полными грязи калошами", "полными", "грязи"),
+        ] {
+            let document = MorphosyntaxDocument::new(text, &lexicon);
+            assert!(
+                document
+                    .relations_by_kind(MorphosyntacticRelationKind::AttributiveAgreement)
+                    .all(|relation| {
+                        !(relation.governor.token.text == modifier
+                            && relation.dependent.token.text == false_head)
+                    }),
+                "{text}"
+            );
+        }
+
+        let ordinary = MorphosyntaxDocument::new("новый проект команды", &lexicon);
+        assert!(ordinary
+            .relations_by_kind(MorphosyntacticRelationKind::AttributiveAgreement)
+            .any(|relation| {
+                relation.governor.token.text == "новый"
+                    && relation.dependent.token.text == "проект"
+                    && !relation.is_confident_rejection()
+            }));
+
+        let error = MorphosyntaxDocument::new("красивый машина", &lexicon);
+        assert!(error
+            .relations_by_kind(MorphosyntacticRelationKind::AttributiveAgreement)
+            .any(MorphosyntacticRelation::is_confident_rejection));
+    }
+
+    #[test]
     fn adjacent_subject_relation_requires_safe_uncoordinated_context() {
         let lexicon = crate::morph::MorphLexicon::parse_tsv(
             "мальчик\tмальчик\tNOUN\tgender=masc|number=sing|case=nom|animacy=anim\n\
