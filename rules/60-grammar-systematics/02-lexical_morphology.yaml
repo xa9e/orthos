@@ -1,5 +1,54 @@
 version: 1
 rules:
+- id: ru.grammar.oba_obe_gender_agreement_basic
+  title: Род числительных оба и обе
+  domain: grammar
+  level: school
+  status: implemented
+  severity: warning
+  source_refs:
+  - russian_grammar_1980
+  requires:
+  - tokenization
+  - morphology
+  - syntax
+  confidence: high
+  false_positive_risk: low
+  rule_family: morphology_dependent
+  pattern:
+    kind: morphological
+    description: Соседняя пара формы числительного оба/обе и существительного с доказанным родом.
+    captures: [numeral, noun]
+  constraints:
+  - kind: agreement
+    features: [gender]
+    description: Формы оба/обоих/обоим/обоими употребляются с мужским и средним родом, формы обе/обеих/обеим/обеими — с женским.
+  evidence:
+  - kind: normative_source
+    source_ref: russian_grammar_1980
+  related_rules:
+  - ru.grammar.oba_obe_declension_full
+  detector:
+    kind: oba_obe_gender_agreement_basic
+    message: Форма числительного «оба/обе» не согласована с родом существительного.
+  explanation: Проверяется только непрерывная морфологически доказанная пара; неоднозначный и общий род подавляют диагностику.
+  suggestion: Выберите форму «оба» или «обе» по роду существительного.
+  examples:
+    valid:
+    - оба брата
+    - оба окна
+    - обе сестры
+    - обоих братьев
+    - обеих сестёр
+    invalid:
+    - оба сестры
+    - обе брата
+    - обоих сестёр
+    - обеих братьев
+  tags:
+  - numeral
+  - gender
+  - agreement
 - id: ru.grammar.poltora_declension_full
   title: Склонение числительного полтора
   domain: grammar

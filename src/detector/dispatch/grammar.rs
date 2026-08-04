@@ -33,6 +33,15 @@ detector_runner!(
     }
 );
 detector_runner!(
+    ObaObeGenderAgreementBasicRunner,
+    "oba_obe_gender_agreement_basic",
+    [Capability::Tokenization, Capability::Morphology, Capability::Syntax],
+    "Conservative gender agreement detector for adjacent оба/обе + noun pairs.",
+    |rule, ctx| Detector::ObaObeGenderAgreementBasic { message } => {
+        oba_obe_gender_agreement_basic_detector(rule, ctx, message)
+    }
+);
+detector_runner!(
     NumeralNominalGroupAgreementBasicRunner,
     "numeral_nominal_group_agreement_basic",
     [Capability::Tokenization, Capability::Morphology, Capability::Syntax],

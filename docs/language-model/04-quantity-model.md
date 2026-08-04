@@ -65,6 +65,17 @@ valid:   два дома, пять домов
 invalid: два дом, пять дома
 ```
 
+## Special numeral gender: `оба/обе`
+
+`ru.grammar.oba_obe_gender_agreement_basic` checks adjacent pairs whose morphology proves lemma `оба` and a noun with one gender class. Masculine and neuter nouns select `оба/обоих/обоим/обоими`; feminine nouns select `обе/обеих/обеим/обеими`.
+
+The detector also validates the local case/number shape before reporting: nominative forms require a genitive-singular counted noun, while oblique forms require a plural noun in a matching case. Common gender, mixed noun homonyms, punctuation and malformed quantity shapes suppress the diagnostic. A replacement is emitted only when one counterpart surface in the same dictionary paradigm preserves the full case set.
+
+```text
+valid:   оба брата, обе сестры, обоих братьев, обеих сестёр
+invalid: оба сестры, обе брата, обоих сестёр, обеих братьев
+```
+
 ## Known limitations
 
 The original seed detector intentionally ignored intervening modifiers. handles one-modifier groups such as `два новых дома`, but still intentionally ignores:

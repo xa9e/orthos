@@ -282,6 +282,75 @@ mod tests {
     }
 
     #[test]
+    fn oba_obe_gender_detector_is_typed_conservative_and_fixable() {
+        let rule = rule(Detector::ObaObeGenderAgreementBasic { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "оба\tоба\tNUMR\tgender=masc|case=nom\toba\toba\n\
+             оба\tоба\tNUMR\tgender=neut|case=nom\toba\toba\n\
+             оба\tоба\tNUMR\tgender=masc|case=acc|animacy=inan\toba\toba\n\
+             оба\tоба\tNUMR\tgender=neut|case=acc|animacy=inan\toba\toba\n\
+             обе\tоба\tNUMR\tgender=fem|case=nom\toba\toba\n\
+             обе\tоба\tNUMR\tgender=fem|case=acc|animacy=inan\toba\toba\n\
+             обоих\tоба\tNUMR\tgender=masc|case=gen\toba\toba\n\
+             обоих\tоба\tNUMR\tgender=masc|case=acc|animacy=anim\toba\toba\n\
+             обоих\tоба\tNUMR\tgender=masc|case=prep\toba\toba\n\
+             обоих\tоба\tNUMR\tgender=neut|case=gen\toba\toba\n\
+             обоих\tоба\tNUMR\tgender=neut|case=prep\toba\toba\n\
+             обеих\tоба\tNUMR\tgender=fem|case=gen\toba\toba\n\
+             обеих\tоба\tNUMR\tgender=fem|case=acc|animacy=anim\toba\toba\n\
+             обеих\tоба\tNUMR\tgender=fem|case=prep\toba\toba\n\
+             обоим\tоба\tNUMR\tgender=masc|case=dat\toba\toba\n\
+             обоим\tоба\tNUMR\tgender=neut|case=dat\toba\toba\n\
+             обеим\tоба\tNUMR\tgender=fem|case=dat\toba\toba\n\
+             обоими\tоба\tNUMR\tgender=masc|case=ins\toba\toba\n\
+             обоими\tоба\tNUMR\tgender=neut|case=ins\toba\toba\n\
+             обеими\tоба\tNUMR\tgender=fem|case=ins\toba\toba\n\
+             брата\tбрат\tNOUN\tgender=masc|number=sing|case=gen|animacy=anim\tbrother\tbrother\n\
+             окна\tокно\tNOUN\tgender=neut|number=sing|case=gen|animacy=inan\twindow\twindow\n\
+             сестры\tсестра\tNOUN\tgender=fem|number=sing|case=gen|animacy=anim\tsister\tsister\n\
+             братьев\tбрат\tNOUN\tgender=masc|number=plur|case=gen|animacy=anim\tbrother\tbrother\n\
+             сестёр\tсестра\tNOUN\tgender=fem|number=plur|case=gen|animacy=anim\tsister\tsister\n\
+             коллеги\tколлега\tNOUN\tgender=common|number=sing|case=gen|animacy=anim\tcolleague\tcolleague\n\
+             сестра\tсестра\tNOUN\tgender=fem|number=sing|case=nom|animacy=anim\tsister\tsister\n",
+        );
+
+        for text in [
+            "оба брата",
+            "оба окна",
+            "обе сестры",
+            "обоих братьев",
+            "обеих сестёр",
+        ] {
+            let analysis = AnalysisContext::new(text, &morph);
+            assert!(run_detector(&rule, &ctx(&analysis)).unwrap().is_empty(), "{text}");
+        }
+
+        for (text, expected) in [
+            ("оба сестры", "обе сестры"),
+            ("обе брата", "оба брата"),
+            ("обоих сестёр", "обеих сестёр"),
+            ("обеих братьев", "обоих братьев"),
+            ("Обоих сестёр", "Обеих сестёр"),
+        ] {
+            let analysis = AnalysisContext::new(text, &morph);
+            let issues = run_detector(&rule, &ctx(&analysis)).unwrap();
+            assert_eq!(issues.len(), 1, "{text}");
+            assert_eq!(issues[0].replacement.as_deref(), Some(expected), "{text}");
+            assert_eq!(
+                issues[0].proof.as_ref().map(|proof| proof.kind),
+                Some(DiagnosticProofKind::AgreementConflict),
+                "{text}"
+            );
+            assert!(issues[0].proof.as_ref().is_some_and(|proof| proof.is_actionable()));
+        }
+
+        for text in ["оба коллеги", "обоих, сестёр", "обе сестра"] {
+            let analysis = AnalysisContext::new(text, &morph);
+            assert!(run_detector(&rule, &ctx(&analysis)).unwrap().is_empty(), "{text}");
+        }
+    }
+
+    #[test]
     fn typed_compound_numeral_accepts_known_components_with_noun_homonyms() {
         let r = rule(Detector::TypedCompoundNumeralNominalGroupAgreementBasic {
             message: "x".into(),

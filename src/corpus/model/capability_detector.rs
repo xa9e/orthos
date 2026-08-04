@@ -126,6 +126,9 @@ pub enum Detector {
     NumeralNounAgreementBasic {
         message: String,
     },
+    ObaObeGenderAgreementBasic {
+        message: String,
+    },
     NumeralNominalGroupAgreementBasic {
         message: String,
     },
@@ -203,6 +206,7 @@ impl Detector {
             Self::PrepositionNominalGroupGovernmentBasic { .. } => "preposition_nominal_group_government_basic",
             Self::VerbGovernmentBasic { .. } => "verb_government_basic",
             Self::NumeralNounAgreementBasic { .. } => "numeral_noun_agreement_basic",
+            Self::ObaObeGenderAgreementBasic { .. } => "oba_obe_gender_agreement_basic",
             Self::NumeralNominalGroupAgreementBasic { .. } => "numeral_nominal_group_agreement_basic",
             Self::CompoundNumeralNominalGroupAgreementBasic { .. } => {
                 "compound_numeral_nominal_group_agreement_basic"

@@ -58,7 +58,8 @@ fn proof_signals_for_detector(detector: &crate::corpus::Detector) -> BTreeSet<Pr
     match detector {
         crate::corpus::Detector::AdjNounAgreementDemo { .. }
         | crate::corpus::Detector::NominalGroupModifierAgreementBasic { .. }
-        | crate::corpus::Detector::SubjectPredicateAgreementBasic { .. } => {
+        | crate::corpus::Detector::SubjectPredicateAgreementBasic { .. }
+        | crate::corpus::Detector::ObaObeGenderAgreementBasic { .. } => {
             out.insert(ProofSignalKind::AgreementConflict);
         }
         crate::corpus::Detector::PrepositionGovernmentBasic { .. }
