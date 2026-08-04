@@ -223,7 +223,7 @@ This helper is intentionally narrow. It prevents detectors from treating every g
 - `Incompatible` when the preposition is known but none of its entries allow the case;
 - `Unknown` when the preposition is not in the registry.
 
-Production rules consume this registry through adjacent and role-aware nominal-group facts, exact lexicalized complements, and secondary cases. A conflict is suppressed when capitalization or proper-name-only readings make name inflection unproven. Exact lexicalized and role-transition forms such as `между строк`, `в гости`, `в лидеры`, `во священники`, `в прачки`, and `в жёны` live in the reviewed surface-exception seed.
+Production rules consume this registry through adjacent and role-aware nominal-group facts, exact lexicalized complements, and secondary cases. A conflict is suppressed when capitalization or proper-name-only readings make name inflection unproven. Exact lexicalized, discourse, and role-transition forms such as `между строк`, `в общем`, `в гости`, `в лидеры`, `во священники`, `в прачки`, and `в жёны` live in the reviewed surface-exception seed.
 
 ## Swapping analyzers
 

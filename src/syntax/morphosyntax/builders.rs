@@ -46,9 +46,11 @@ fn attributive_relations<'a>(
                 &candidate.right,
                 &left_analyses,
                 &right_analyses,
-            ) || attributive_relation_is_predicative_instrumental(
+            ) || attributive_relation_has_competing_nonmodifier_role(
                 tokens,
+                left_index,
                 right_index,
+                &candidate.left,
                 &left_analyses,
                 &right_analyses,
                 analyses_for_token,
@@ -296,25 +298,20 @@ fn preposition_candidate_has_safe_roles(
                         || analysis.features.normalized_tags.contains("subx"))
             })
             .filter(|analysis| {
-                crate::morph::preposition_government_check(
-                    preposition_registry,
-                    candidate.governor.text,
-                    std::slice::from_ref(*analysis),
-                )
-                .compatibility
-                    == crate::morph::MorphCompatibility::Compatible
+                analysis.features.case.is_some_and(|case| {
+                    preposition_registry.allows_case(candidate.governor.text, case)
+                        == crate::morph::MorphCompatibility::Compatible
+                })
             })
             .collect::<Vec<_>>();
         let pronominal_continues_to_head = preposition_compatible_pronominals
             .iter()
             .any(|modifier_analysis| {
                 head_analyses.iter().any(|head_analysis| {
-                    crate::morph::adj_noun_agreement_check(
+                    nominal_modifier_features_are_compatible(
                         modifier_analysis,
                         head_analysis,
                     )
-                    .compatibility
-                        == crate::morph::MorphCompatibility::Compatible
                 })
             });
         if !preposition_compatible_pronominals.is_empty()
@@ -523,8 +520,82 @@ fn attributive_relation_has_unresolved_proper_name_inflection(
     head_is_proper_oblique_singular && modifier_can_be_direct_plural
 }
 
+fn attributive_relation_has_competing_nonmodifier_role(
+    tokens: &[Token<'_>],
+    modifier_index: usize,
+    head_index: usize,
+    modifier: &Token<'_>,
+    modifier_analyses: &[crate::morph::MorphAnalysis],
+    head_analyses: &[crate::morph::MorphAnalysis],
+    analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
+) -> bool {
+    let agreement = agreement_check_for_analyses(
+        crate::morph::AgreementRelationKind::AdjectiveNoun,
+        modifier_analyses,
+        head_analyses,
+    );
+    if agreement.compatibility != crate::morph::MorphCompatibility::Incompatible {
+        return false;
+    }
+
+    modifier_readings_are_substantivized(modifier_analyses)
+        || pronominal_plural_can_stand_before_proper_name(
+            modifier_analyses,
+            head_analyses,
+        )
+        || attributive_relation_is_predicative_instrumental(
+            tokens,
+            modifier_index,
+            head_index,
+            modifier_analyses,
+            head_analyses,
+            analyses_for_token,
+        )
+        || capitalized_adjective_can_be_object_before_postposed_subject(
+            tokens,
+            modifier_index,
+            modifier,
+            modifier_analyses,
+            head_analyses,
+            analyses_for_token,
+        )
+}
+
+fn modifier_readings_are_substantivized(
+    analyses: &[crate::morph::MorphAnalysis],
+) -> bool {
+    !analyses.is_empty()
+        && analyses
+            .iter()
+            .all(|analysis| analysis.features.normalized_tags.contains("subx"))
+}
+
+fn pronominal_plural_can_stand_before_proper_name(
+    modifier_analyses: &[crate::morph::MorphAnalysis],
+    head_analyses: &[crate::morph::MorphAnalysis],
+) -> bool {
+    let modifier_is_direct_plural_pronominal = modifier_analyses.iter().any(|analysis| {
+        analysis.features.normalized_tags.contains("apro")
+            && analysis.features.number == Some(crate::morph::Number::Plural)
+            && matches!(
+                analysis.features.case,
+                Some(crate::morph::Case::Nominative | crate::morph::Case::Accusative)
+            )
+    });
+    let head_is_singular_proper_name = !head_analyses.is_empty()
+        && head_analyses.iter().all(|analysis| {
+            analysis.features.number == Some(crate::morph::Number::Singular)
+                && analysis
+                    .features
+                    .grammemes
+                    .contains(&crate::morph::Grammeme::ProperName)
+        });
+    modifier_is_direct_plural_pronominal && head_is_singular_proper_name
+}
+
 fn attributive_relation_is_predicative_instrumental(
     tokens: &[Token<'_>],
+    modifier_index: usize,
     head_index: usize,
     modifier_analyses: &[crate::morph::MorphAnalysis],
     head_analyses: &[crate::morph::MorphAnalysis],
@@ -540,10 +611,52 @@ fn attributive_relation_is_predicative_instrumental(
     if !modifier_has_instrumental || !head_is_nominative {
         return false;
     }
-    let Some(predicate_index) = following_word_after_plain_gap(tokens, head_index) else {
+
+    let predicate_before = previous_word_token(tokens, modifier_index)
+        .is_some_and(|predicate_index| {
+            readings_prove_predicate_role(&analyses_for_token(predicate_index))
+        });
+    let predicate_after = following_word_after_plain_gap(tokens, head_index)
+        .is_some_and(|predicate_index| {
+            readings_prove_predicate_role(&analyses_for_token(predicate_index))
+        });
+    predicate_before || predicate_after
+}
+
+fn capitalized_adjective_can_be_object_before_postposed_subject(
+    tokens: &[Token<'_>],
+    modifier_index: usize,
+    modifier: &Token<'_>,
+    modifier_analyses: &[crate::morph::MorphAnalysis],
+    head_analyses: &[crate::morph::MorphAnalysis],
+    analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
+) -> bool {
+    let modifier_is_capitalized_accusative = modifier
+        .text
+        .chars()
+        .next()
+        .is_some_and(char::is_uppercase)
+        && modifier_analyses.iter().any(|analysis| {
+            analysis.features.case == Some(crate::morph::Case::Accusative)
+        });
+    let head_is_nominative = !head_analyses.is_empty()
+        && head_analyses.iter().all(|analysis| {
+            analysis.features.case == Some(crate::morph::Case::Nominative)
+        });
+    if !modifier_is_capitalized_accusative || !head_is_nominative {
         return false;
-    };
-    readings_prove_predicate_role(&analyses_for_token(predicate_index))
+    }
+
+    previous_word_token(tokens, modifier_index).is_some_and(|predicate_index| {
+        let predicate_analyses = analyses_for_token(predicate_index);
+        readings_prove_predicate_role(&predicate_analyses)
+            && predicate_analyses.iter().any(|analysis| {
+                analysis
+                    .features
+                    .grammemes
+                    .contains(&crate::morph::Grammeme::Transitive)
+            })
+    })
 }
 
 fn attributive_modifier_agrees_with_nominal(
@@ -556,12 +669,58 @@ fn attributive_modifier_agrees_with_nominal(
         .any(|modifier| {
             nominal_analyses
                 .iter()
-                .filter(|analysis| analysis.pos == crate::morph::PartOfSpeech::Noun)
-                .any(|head| {
-                    crate::morph::adj_noun_agreement_check(modifier, head).compatibility
-                        == crate::morph::MorphCompatibility::Compatible
+                .filter(|analysis| {
+                    matches!(
+                        analysis.pos,
+                        crate::morph::PartOfSpeech::Noun
+                            | crate::morph::PartOfSpeech::Pronoun
+                    )
+                })
+                .any(|head| match head.pos {
+                    crate::morph::PartOfSpeech::Noun => {
+                        crate::morph::adj_noun_agreement_check(modifier, head).compatibility
+                            == crate::morph::MorphCompatibility::Compatible
+                    }
+                    crate::morph::PartOfSpeech::Pronoun => {
+                        nominal_modifier_features_are_compatible(modifier, head)
+                    }
+                    _ => false,
                 })
         })
+}
+
+fn nominal_modifier_features_are_compatible(
+    modifier: &crate::morph::MorphAnalysis,
+    head: &crate::morph::MorphAnalysis,
+) -> bool {
+    let cases_compatible = match (modifier.features.case, head.features.case) {
+        (Some(left), Some(right)) => {
+            left == right
+                || matches!(
+                    (left, right),
+                    (crate::morph::Case::Locative, crate::morph::Case::Prepositional)
+                        | (crate::morph::Case::Prepositional, crate::morph::Case::Locative)
+                        | (crate::morph::Case::Partitive, crate::morph::Case::Genitive)
+                        | (crate::morph::Case::Genitive, crate::morph::Case::Partitive)
+                )
+        }
+        _ => true,
+    };
+    let numbers_compatible = match (modifier.features.number, head.features.number) {
+        (Some(left), Some(right)) => left == right,
+        _ => true,
+    };
+    let gender_is_relevant = matches!(
+        (modifier.features.number, head.features.number),
+        (Some(crate::morph::Number::Singular), _)
+            | (_, Some(crate::morph::Number::Singular))
+    );
+    let genders_compatible = !gender_is_relevant
+        || match (modifier.features.gender, head.features.gender) {
+            (Some(left), Some(right)) => left == right,
+            _ => true,
+        };
+    cases_compatible && numbers_compatible && genders_compatible
 }
 
 fn project_proven_attributive_modifier_analyses(

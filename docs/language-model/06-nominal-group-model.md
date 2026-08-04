@@ -103,7 +103,8 @@ The model is intentionally small:
 - morphology still decides whether a candidate is actually usable;
 - relative-pronoun readings such as `который` are not treated as proven modifiers without separate syntactic evidence;
 - a modifier is not attached rightward when it already agrees with a plain left head, or when a genitive complement separates it from a later agreeing head;
-- a direct-plural modifier is not forced onto a capitalized proper name known only in oblique singular forms, and an instrumental adjective before a nominative noun plus finite predicate is treated as potentially predicative;
+- a direct-plural modifier is not forced onto a capitalized proper name known only in oblique singular forms, and an instrumental adjective before or after a finite predicate is treated as potentially predicative;
+- `Subx` readings, pronominal plural forms before a singular proper name, adjectives agreeing with a pronoun to the left, and a capitalized accusative adjective after a transitive predicate are treated as competing non-modifier roles when agreement would otherwise conflict;
 - ambiguous analyses suppress diagnostics;
 - coordination, apposition, detached modifiers and participial clauses are not parsed.
 

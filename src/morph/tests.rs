@@ -289,7 +289,8 @@ mod tests {
              лидеры\tлидер\tNOUN\tgender=masc|number=plur|case=nom|animacy=anim\n\
              гости\tгость\tNOUN\tgender=masc|number=plur|case=nom|animacy=anim\n\
              священники\tсвященник\tNOUN\tgender=masc|number=plur|case=nom|animacy=anim\n\
-             деды\tдед\tNOUN\tgender=masc|number=plur|case=nom|animacy=anim\n",
+             деды\tдед\tNOUN\tgender=masc|number=plur|case=nom|animacy=anim\n\
+             общем\tобщий\tADJF\tgender=neut|number=sing|case=prep|adj_form=full\n",
         );
 
         for (preposition, form) in [
@@ -305,6 +306,7 @@ mod tests {
             ("в", "гости"),
             ("во", "священники"),
             ("в", "деды"),
+            ("в", "общем"),
         ] {
             assert!(registry.allows_fixed_surface(preposition, form));
             let check =
