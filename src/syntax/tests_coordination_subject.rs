@@ -74,8 +74,6 @@ mod coordination_subject_tests {
             .iter()
             .all(|edge| edge.kind != AgreementGraphEdgeKind::CoordinatedSubjectPredicate));
     }
-}
-
     #[test]
     fn first_or_second_person_coordination_waits_for_person_resolution() {
         let morph = MorphLexicon::parse_tsv(
@@ -91,3 +89,4 @@ mod coordination_subject_tests {
             .iter()
             .all(|edge| edge.kind != AgreementGraphEdgeKind::CoordinatedSubjectPredicate));
     }
+}

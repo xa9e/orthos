@@ -51,8 +51,8 @@ fn apply_adjective_case_government(
                 |analysis| {
                     can_be_case_governed_for_disambiguation(analysis)
                         && analysis.features.case.is_some_and(|case| {
-                            !(preserve_nominative && case == crate::morph::Case::Nominative)
-                                && !allowed_cases.contains(&case)
+                            !(allowed_cases.contains(&case)
+                                || preserve_nominative && case == crate::morph::Case::Nominative)
                         })
                 },
                 |analysis| {

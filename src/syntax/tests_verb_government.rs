@@ -102,11 +102,10 @@ mod verb_government_syntax_tests {
 
         let preposition_after_direct =
             LinguisticFactStore::new("проверять на предмет экстремизма", &lexicon);
-        assert!(preposition_after_direct
+        assert!(!preposition_after_direct
             .government_frames()
             .iter()
-            .find(|frame| frame.kind == GovernmentFrameKind::Verb)
-            .is_none());
+            .any(|frame| frame.kind == GovernmentFrameKind::Verb));
 
         let prepositional = LinguisticFactStore::new("участвовать в развитии сюжета", &lexicon);
         let prepositional_frames = prepositional
