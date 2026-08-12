@@ -37,7 +37,7 @@ fn empty_registry_reports_unknown_detector_in_plan() {
     options
         .rule_filter
         .include_rule_ids
-        .insert("ru.punctuation.no_space_before_mark".to_owned());
+        .insert(orthos::RuleId::new("ru.punctuation.no_space_before_mark").unwrap());
 
     let plan = lint.execution_plan(&options);
     assert!(plan.rules.is_empty());

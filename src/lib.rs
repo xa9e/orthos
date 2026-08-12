@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 //! Rule-based Russian proofreading core.
 //!
 //! The library deliberately separates the rule corpus from the engine. Rules are
@@ -14,61 +16,68 @@ pub mod morph;
 pub mod syntax;
 pub mod text;
 
-pub use analysis::{AnalysisContext, AnalysisContextSummary, TokenMorphAnalysisCache};
+pub use analysis::{
+    AnalysisContext, AnalysisContextSummary, TokenIndex, TokenMorphAnalysisCache, TokenRange,
+};
 pub use corpus::{
     Capability, Confidence, Corpus, Detector, Domain, EvidenceKind, FalsePositiveRisk, Level,
-    LinguisticConcept, PatternKind, Rule, RuleCondition, RuleEvidence, RuleFamily, RulePattern,
-    RuleStatus, Severity, SourceAuthority, SourceRef, SourceType,
+    LinguisticConcept, PatternKind, Rule, RuleCondition, RuleEvidence, RuleFamily, RuleId,
+    RuleIdError, RulePattern, RuleStatus, Severity, SourceAuthority, SourceRef, SourceRefId,
+    SourceRefIdError, SourceType,
 };
 pub use debug::{
-    AdjectiveGovernmentInventoryDebug, AnalysisDebugSnapshot, DebugLimits, DebugOptions,
-    DebugReport, DistributivePeriodInventoryDebug, EngineDebugSnapshot, FactStoreDebugSnapshot,
-    GovernmentFrameDebugEntry, GovernmentFrameModelRefDebug, LanguageModelDebugSnapshot,
-    PartitiveQuantifierInventoryDebug, RuleExecutionDebug, TokenDebugEntry, TokenMorphDebugEntry,
-    VerbGovernmentInventoryDebug,
+    AdjectiveGovernmentDebugEntry, AdjectiveGovernmentInventoryDebug, AnalysisDebugSnapshot,
+    DebugLimits, DebugOptions, DebugReport, DistributivePeriodInventoryDebug, EngineDebugSnapshot,
+    FactStoreDebugSnapshot, GovernmentFrameDebugEntry, GovernmentFrameModelRefDebug,
+    LanguageModelDebugSnapshot, PartitiveQuantifierInventoryDebug, RuleExecutionDebug,
+    TokenDebugEntry, TokenMorphDebugEntry, VerbGovernmentInventoryDebug,
 };
 pub use detector::{DetectorMetadata, DetectorRegistry, DetectorRunner, default_detector_registry};
 pub use engine::{
-    CapabilityRegistry, CheckOptions, CheckResult, Checker, CheckerBuilder, EngineTimings,
-    ExecutionPlan, ExecutionPlanSummary, ExecutionStrategy, PlannedRuleSummary, Profile,
-    RuleFilter, RuleTiming, SkippedRule, SkippedRuleReason, StatusFilter, SuppressionOptions,
-    check_text,
+    CapabilityRegistry, CheckOptions, CheckResult, CheckedIssues, Checker, CheckerBuilder,
+    EngineTimings, ExecutionPlan, ExecutionPlanSummary, ExecutionStrategy, PlannedRuleSummary,
+    Profile, RuleFilter, RuleTiming, SkippedRule, SkippedRuleReason, StatusFilter,
+    SuppressionOptions, check_text,
 };
 pub use fix::{
-    AppliedFix, FixResult, FixSkipReason, SkippedFix, apply_issue_replacements,
-    apply_verified_issue_replacements, retain_postcondition_safe_fixes,
+    AppliedFix, FixClosureStage, FixSkipReason, PlannedFixes, PostconditionSafeFixClosure,
+    PostconditionSafeFixes, SkippedFix, apply_issue_replacements,
+    apply_verified_issue_replacements, retain_postcondition_safe_fix_closure,
+    retain_postcondition_safe_fixes,
 };
 pub use issue::{Issue, Position, Span};
 pub use morph::{
-    AdjectiveForm, AdjectiveGovernment, AdjectiveGovernmentRegistry, AdjectiveGovernmentSeedError,
-    AgreementCheck, AgreementConflict, AgreementFeatureKind, AgreementRelationKind,
-    AgreementSignature, AmbiguityPolicy, Analysis, AnalyzerCapabilities, Animacy, Aspect, Case,
-    CliticHyphenGroup, CliticHyphenSuggestion, CliticPosition, Degree, DerivationConfidence,
-    DictionaryFormat, DictionaryImportError, DictionaryImporter, DictionaryMetadata,
-    DistributivePeriod, DistributivePeriodRegistry, DistributivePeriodSeedError,
-    FeatureConstraintSet, Gender, GovernmentCheck, GovernmentConflict, GovernmentRelationKind,
-    Grammeme, LemmaId, LicenseStatus, Mood, MorphAnalysis, MorphAnalyzer, MorphCompatibility,
-    MorphFeatures, MorphLexicon, MorphemeEntry, MorphemeInventory, MorphemeKind,
-    MorphemeProductivity, MorphemeSegment, NegationSpacingSuggestion, Number,
-    NumeralGovernmentClass, NumeralNounCompatibility, OpenCorporaCsvDictionaryImporter,
-    OpenCorporaXmlDictionaryImporter, ParadigmId, PartOfSpeech, PartitiveQuantifier,
-    PartitiveQuantifierRegistry, PartitiveQuantifierSeedError, Person, PredicateAgreementSignature,
-    PrefixAssimilationSuggestion, PrepositionGovernment, PrepositionGovernmentRegistry,
-    ProjectTsvDictionaryImporter, PymorphyExportDictionaryImporter, RussianCliticModel,
-    RussianDerivationModel, SourceId, StressAvailability, StressInfo, StressRecord,
-    StressTsvImporter, SubjectAgreementSignature, SubjectPredicateRole, Tense,
-    UnknownTokenBehavior, VerbForm, VerbGovernment, VerbGovernmentComplementKind,
-    VerbGovernmentFalsePositiveFixture, VerbGovernmentFalsePositiveFixtureSet,
-    VerbGovernmentFixture, VerbGovernmentFixtureSet, VerbGovernmentKey, VerbGovernmentRegistry,
-    VerbGovernmentSeedError, Voice, WordFormationParse, adj_noun_agreement_check,
-    adjective_government_allows_nominal_complement, animacy_aware_accusative_compatibility,
-    can_agree_as_adj_noun, case_compatibility, confidently_reject_adj_noun_agreement,
-    confidently_reject_subject_predicate_agreement, distributive_period_allows_number_mismatch,
-    gender_compatibility, has_compatible_case_number_gender, number_compatibility,
-    numeral_government_class, numeral_government_compatibility, numeral_noun_agreement_check,
+    AdjectiveForm, AdjectiveGovernment, AdjectiveGovernmentComplementKind,
+    AdjectiveGovernmentFixture, AdjectiveGovernmentFixtureSet, AdjectiveGovernmentRegistry,
+    AdjectiveGovernmentSeedError, AgreementCheck, AgreementConflict, AgreementFeatureKind,
+    AgreementRelationKind, AgreementSignature, AmbiguityPolicy, Analysis, AnalyzerCapabilities,
+    Animacy, Aspect, Case, CliticHyphenGroup, CliticHyphenSuggestion, CliticPosition, Degree,
+    DerivationConfidence, DictionaryFormat, DictionaryImportError, DictionaryImporter,
+    DictionaryMetadata, DistributivePeriod, DistributivePeriodRegistry,
+    DistributivePeriodSeedError, FeatureConstraintSet, Gender, GovernmentCheck, GovernmentConflict,
+    GovernmentRelationKind, Grammeme, LemmaId, LicenseStatus, Mood, MorphAnalysis, MorphAnalyzer,
+    MorphCompatibility, MorphFeatures, MorphLexicon, MorphemeEntry, MorphemeInventory,
+    MorphemeKind, MorphemeProductivity, MorphemeSegment, NegationSpacingSuggestion, Number,
+    NumeralGovernmentClass, NumeralGovernmentExpectation, NumeralNounCompatibility,
+    OpenCorporaCsvDictionaryImporter, OpenCorporaXmlDictionaryImporter, ParadigmId, PartOfSpeech,
+    PartitiveQuantifier, PartitiveQuantifierRegistry, PartitiveQuantifierSeedError, Person,
+    PredicateAgreementSignature, PrefixAssimilationSuggestion, PrefixInitialIYShiftSuggestion,
+    PrepositionGovernment, PrepositionGovernmentRegistry, ProjectTsvDictionaryImporter,
+    PymorphyExportDictionaryImporter, RussianCliticModel, RussianDerivationModel, SourceId,
+    StressAvailability, StressInfo, StressRecord, StressTsvImporter, SubjectAgreementSignature,
+    SubjectPredicateRole, Tense, UnknownTokenBehavior, VerbForm, VerbGovernment,
+    VerbGovernmentComplementKind, VerbGovernmentFalsePositiveFixture,
+    VerbGovernmentFalsePositiveFixtureSet, VerbGovernmentFixture, VerbGovernmentFixtureSet,
+    VerbGovernmentKey, VerbGovernmentRegistry, VerbGovernmentSeedError, Voice, WordFormationParse,
+    adj_noun_agreement_check, adjective_government_allows_nominal_complement,
+    animacy_aware_accusative_compatibility, can_agree_as_adj_noun, case_compatibility,
+    confidently_reject_adj_noun_agreement, confidently_reject_subject_predicate_agreement,
+    distributive_period_allows_number_mismatch, gender_compatibility,
+    has_compatible_case_number_gender, number_compatibility, numeral_government_class,
+    numeral_government_compatibility, numeral_government_expectation, numeral_noun_agreement_check,
     numeral_noun_compatibility, partitive_quantifier_allows_preposed_dependent,
-    predicate_agreement_signature, prefix_final_z_s_suggestion, preposition_government_check,
-    split_negated_verb_candidate, subject_agreement_signature,
+    predicate_agreement_signature, prefix_final_z_s_suggestion, prefix_initial_i_y_suggestion,
+    preposition_government_check, split_negated_verb_candidate, subject_agreement_signature,
     subject_allows_feminine_semantic_agreement, subject_predicate_agreement_check,
     subject_predicate_compatibility,
 };

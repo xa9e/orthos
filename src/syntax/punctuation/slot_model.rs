@@ -56,8 +56,8 @@ impl PunctuationSlotEvidence {
 pub struct PunctuationSlot<'a> {
     pub id: usize,
     pub span: Span,
-    pub left_token_index: usize,
-    pub right_token_index: usize,
+    pub left_token_index: crate::analysis::TokenIndex,
+    pub right_token_index: crate::analysis::TokenIndex,
     pub left_token: Token<'a>,
     pub right_token: Token<'a>,
     pub boundary_strength: PunctuationBoundaryStrength,

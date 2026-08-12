@@ -104,9 +104,10 @@ fn token_is_unambiguous_numeral(token: &Token<'_>, morph: &dyn MorphAnalyzer) ->
 }
 
 fn token_is_known_numeral_component(token: &Token<'_>, morph: &dyn MorphAnalyzer) -> bool {
-    numeral_component_class_for_surface(token.text) != NumeralComponentClass::Unknown
-        && morph
-            .analyze(token.text)
-            .iter()
-            .any(|analysis| analysis.pos == PartOfSpeech::Numeral)
+    morph.analyze(token.text).iter().any(|analysis| {
+        analysis.pos == PartOfSpeech::Numeral
+            && (numeral_component_class_for_surface(token.text) != NumeralComponentClass::Unknown
+                || numeral_component_class_for_surface(&analysis.lemma)
+                    != NumeralComponentClass::Unknown)
+    })
 }

@@ -1,7 +1,19 @@
+#[derive(Debug, Copy, Clone, Eq, PartialEq)]
+enum MalformedLinePolicy {
+    Reject,
+    Skip,
+}
+
+impl MalformedLinePolicy {
+    fn rejects_malformed(self) -> bool {
+        matches!(self, Self::Reject)
+    }
+}
+
 fn parse_project_tsv(
     content: &str,
     mut metadata: DictionaryMetadata,
-    strict: bool,
+    malformed_line_policy: MalformedLinePolicy,
 ) -> Result<MorphLexicon, DictionaryImportError> {
     let mut entries: HashMap<String, Vec<MorphAnalysis>> = HashMap::new();
     let mut has_stress = false;
@@ -12,7 +24,7 @@ fn parse_project_tsv(
             raw_line,
             line_no,
             &metadata.source_id,
-            strict,
+            malformed_line_policy,
         )? else {
             continue;
         };
@@ -36,7 +48,7 @@ fn parse_project_tsv_analysis(
     raw_line: &str,
     line_no: usize,
     fallback_source_id: &SourceId,
-    strict: bool,
+    malformed_line_policy: MalformedLinePolicy,
 ) -> Result<Option<MorphAnalysis>, DictionaryImportError> {
     let line = raw_line.trim();
     if line.is_empty() || line.starts_with('#') {
@@ -52,7 +64,7 @@ fn parse_project_tsv_analysis(
         return Ok(None);
     }
     if cols.len() < 4 {
-        if strict {
+        if malformed_line_policy.rejects_malformed() {
             return Err(DictionaryImportError::new(
                 Some(line_no),
                 "expected at least 4 TSV columns: form, lemma, pos, features",
@@ -64,7 +76,7 @@ fn parse_project_tsv_analysis(
     let form = lower_ru(cols[0].trim());
     let lemma = cols[1].trim();
     if form.is_empty() || lemma.is_empty() {
-        if strict {
+        if malformed_line_policy.rejects_malformed() {
             return Err(DictionaryImportError::new(
                 Some(line_no),
                 "form and lemma columns must be non-empty",

@@ -106,7 +106,7 @@ rules:
     );
 
     let corpus = Corpus::load_dir(&dir).expect("source metadata fixture loads");
-    assert_eq!(corpus.sources.len(), 1);
+    assert_eq!(corpus.sources().len(), 1);
 }
 
 #[test]

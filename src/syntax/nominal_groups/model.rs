@@ -1,15 +1,34 @@
 #[derive(Debug, Clone, Eq, PartialEq)]
+pub struct NominalModifierSlot<'a> {
+    pub token_index: crate::analysis::TokenIndex,
+    pub token: Token<'a>,
+}
+
+#[derive(Debug, Clone, Eq, PartialEq)]
+pub struct NominalHeadSlot<'a> {
+    pub token_index: crate::analysis::TokenIndex,
+    pub token: Token<'a>,
+}
+
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct NominalGroupCandidate<'a> {
-    pub start_token: usize,
-    pub end_token: usize,
-    pub modifiers: Vec<Token<'a>>,
-    pub head: Token<'a>,
+    pub token_range: crate::analysis::TokenRange,
+    pub modifiers: Vec<NominalModifierSlot<'a>>,
+    pub head: NominalHeadSlot<'a>,
     pub span: Span,
     pub confidence: SyntaxConfidence,
     pub blockers: Vec<SyntaxRelationBlocker>,
 }
 
 impl<'a> NominalGroupCandidate<'a> {
+    pub fn start_token(&self) -> usize {
+        self.token_range.start().get()
+    }
+
+    pub fn end_token(&self) -> usize {
+        self.token_range.end().get()
+    }
+
     pub fn is_actionable(&self) -> bool {
         self.confidence.is_actionable() && self.blockers.is_empty()
     }
@@ -24,7 +43,7 @@ pub enum NominalGroupGovernorKind {
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub struct GovernedNominalGroupCandidate<'a> {
     pub kind: NominalGroupGovernorKind,
-    pub governor_token: usize,
+    pub governor_token: crate::analysis::TokenIndex,
     pub governor: Token<'a>,
     pub group: NominalGroupCandidate<'a>,
     pub span: Span,
@@ -85,46 +104,34 @@ pub fn nominal_group_roles_have_possible_analyses(
     group: &NominalGroupCandidate<'_>,
     analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
 ) -> bool {
-    analyses_may_head_nominal_group(&analyses_for_token(group.end_token))
-        && group.modifiers.iter().enumerate().all(|(offset, _)| {
-            analyses_may_modify_nominal_group(&analyses_for_token(
-                group.start_token + offset * 2,
-            ))
+    resolve_nominal_group_roles(group.clone(), analyses_for_token).is_some()
+}
+
+pub fn project_nominal_head_analyses(
+    analyses: &[crate::morph::MorphAnalysis],
+) -> Vec<crate::morph::MorphAnalysis> {
+    analyses
+        .iter()
+        .filter(|analysis| {
+            matches!(
+                analysis.pos,
+                crate::morph::PartOfSpeech::Noun
+                    | crate::morph::PartOfSpeech::Pronoun
+                    | crate::morph::PartOfSpeech::Numeral
+            )
         })
-}
-
-fn analyses_may_head_nominal_group(analyses: &[crate::morph::MorphAnalysis]) -> bool {
-    analyses.iter().any(|analysis| {
-        matches!(
-            analysis.pos,
-            crate::morph::PartOfSpeech::Noun
-                | crate::morph::PartOfSpeech::Pronoun
-                | crate::morph::PartOfSpeech::Numeral
-        )
-    })
-}
-
-fn analyses_may_modify_nominal_group(analyses: &[crate::morph::MorphAnalysis]) -> bool {
-    analyses.iter().any(|analysis| {
-        matches!(
-            analysis.pos,
-            crate::morph::PartOfSpeech::Adjective
-                | crate::morph::PartOfSpeech::Participle
-                | crate::morph::PartOfSpeech::Numeral
-        )
-    })
+        .cloned()
+        .collect()
 }
 
 pub fn nominal_group_roles_are_plausible(
     group: &NominalGroupCandidate<'_>,
     analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
 ) -> bool {
-    analyses_can_head_nominal_group(&analyses_for_token(group.end_token))
-        && group
-            .modifiers
-            .iter()
-            .enumerate()
-            .all(|(offset, _)| analyses_can_modify_nominal_group(&analyses_for_token(group.start_token + offset * 2)))
+    analyses_can_head_nominal_group(&analyses_for_token(group.head.token_index.get()))
+        && group.modifiers.iter().all(|modifier| {
+            analyses_can_modify_nominal_group(&analyses_for_token(modifier.token_index.get()))
+        })
 }
 
 fn analyses_can_head_nominal_group(analyses: &[crate::morph::MorphAnalysis]) -> bool {
@@ -174,7 +181,7 @@ fn governed_nominal_group_candidates<'a>(
             let confidence = confidence_from_blockers(&blockers);
             out.push(GovernedNominalGroupCandidate {
                 kind,
-                governor_token: governor_index,
+                governor_token: crate::analysis::TokenIndex::new(governor_index),
                 governor: governor.clone(),
                 span: Span::new(governor.span.start, group.span.end),
                 group,
@@ -199,7 +206,10 @@ fn nominal_group_from_start<'a>(
         if tokens.get(current)?.kind != TokenKind::Word {
             return None;
         }
-        modifiers.push(tokens[current].clone());
+        modifiers.push(NominalModifierSlot {
+            token_index: crate::analysis::TokenIndex::new(current),
+            token: tokens[current].clone(),
+        });
         blockers.extend(gap_blockers_after(tokens, current));
         current = following_word_after_plain_gap(tokens, current)?;
     }
@@ -210,11 +220,14 @@ fn nominal_group_from_start<'a>(
     }
 
     let span = Span::new(tokens[start].span.start, head.span.end);
+    let token_range = crate::analysis::TokenRange::from_usize(start, current)?;
     Some(NominalGroupCandidate {
-        start_token: start,
-        end_token: current,
+        token_range,
         modifiers,
-        head: head.clone(),
+        head: NominalHeadSlot {
+            token_index: crate::analysis::TokenIndex::new(current),
+            token: head.clone(),
+        },
         span,
         confidence: confidence_from_blockers(&blockers),
         blockers,

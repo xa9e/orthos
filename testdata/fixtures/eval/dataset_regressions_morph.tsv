@@ -37,3 +37,127 @@
 директор	директор	NOUN	gender=masc|number=sing|case=nom|animacy=anim	lemma:director	paradigm:director
 пришла	прийти	VERB	gender=fem|number=sing|tense=past	lemma:come	paradigm:come
 выступила	выступить	VERB	gender=fem|number=sing|tense=past	lemma:speak	paradigm:speak
+# Verb-government ambiguity regression.
+помогает	помогать	VERB	number=sing|person=3|tense=pres|verb_form=finite
+цели	цель	NOUN	gender=fem|number=sing|case=gen|animacy=inan
+цели	цель	NOUN	gender=fem|number=sing|case=dat|animacy=inan
+целью	цель	NOUN	gender=fem|number=sing|case=ins|animacy=inan
+# Whole nominal-group verb-government regression.
+проверяет	проверять	VERB	number=sing|person=3|tense=pres|verb_form=finite
+важной	важный	ADJ	gender=fem|number=sing|case=ins|adj_form=full|degree=pos
+важную	важный	ADJ	gender=fem|number=sing|case=acc|adj_form=full|degree=pos
+задачей	задача	NOUN	gender=fem|number=sing|case=ins|animacy=inan
+задачу	задача	NOUN	gender=fem|number=sing|case=acc|animacy=inan
+# Short-adjective government regression with noun/verb surface homonymy.
+рад	рад	ADJ	gender=masc|number=sing|adj_form=short
+встречу	встретить	VERB	number=sing|person=1|tense=futr|verb_form=finite
+встречу	встреча	NOUN	gender=fem|number=sing|case=acc|animacy=inan
+встрече	встреча	NOUN	gender=fem|number=sing|case=dat|animacy=inan
+# Prepositional short-adjective government regression.
+уверен	уверенный	ADJ	gender=masc|number=sing|adj_form=short
+в	в	PREP	indecl
+проект	проект	NOUN	gender=masc|number=sing|case=acc|animacy=inan
+проекте	проект	NOUN	gender=masc|number=sing|case=prep|animacy=inan
+# Adjective-government adjunct precision regressions.
+согласен	согласный	ADJ	gender=masc|number=sing|adj_form=short
+с	с	PREP	indecl
+утра	утро	NOUN	gender=neut|number=sing|case=gen|animacy=inan
+работать	работать	VERB	verb_form=infinitive|aspect=impf
+похож	похожий	ADJ	gender=masc|number=sing|adj_form=short
+на	на	PREP	indecl
+фотографии	фотография	NOUN	gender=fem|number=sing|case=prep|animacy=inan
+фотографии	фотография	NOUN	gender=fem|number=plur|case=acc|animacy=inan
+# Whole-group short-adjective government regressions.
+долгую	долгий	ADJ	gender=fem|number=sing|case=acc|adj_form=full|degree=pos
+долгой	долгий	ADJ	gender=fem|number=sing|case=dat|adj_form=full|degree=pos
+новый	новый	ADJ	gender=masc|number=sing|case=acc|adj_form=full|degree=pos
+новом	новый	ADJ	gender=masc|number=sing|case=prep|adj_form=full|degree=pos
+# Oblique and contextual cardinal-government regressions.
+к	к	PREP	indecl
+для	для	PREP	indecl
+для	длить	GRND	verb_form=gerund|aspect=impf
+о	о	PREP	indecl
+двум	два	NUMR	case=dat|num_class=paucal
+двух	два	NUMR	case=acc|animacy=anim|num_class=paucal
+двух	два	NUMR	case=gen|num_class=paucal
+двух	два	NUMR	case=prep|num_class=paucal
+дому	дом	NOUN	gender=masc|number=sing|case=dat|animacy=inan
+дому	дом	NOUN	gender=masc|number=sing|case=part|animacy=inan
+дому	дом	NOUN	gender=masc|number=sing|case=loc|animacy=inan
+домам	дом	NOUN	gender=masc|number=plur|case=dat|animacy=inan
+дома	дом	NOUN	gender=masc|number=sing|case=gen|animacy=inan
+дома	дом	NOUN	gender=masc|number=plur|case=nom|animacy=inan
+дома	дом	NOUN	gender=masc|number=plur|case=acc|animacy=inan
+домов	дом	NOUN	gender=masc|number=plur|case=gen|animacy=inan
+домах	дом	NOUN	gender=masc|number=plur|case=prep|animacy=inan
+говорили	говорить	VERB	number=plur|tense=past|verb_form=finite
+# Compound-cardinal case propagation regression.
+двадцати	двадцать	NUMR	case=gen|num_class=many
+двадцати	двадцать	NUMR	case=dat|num_class=many
+# Animate-accusative compound numeral regression.
+проверяю	проверять	VERB	number=sing|person=1|tense=pres|verb_form=finite
+двадцать	двадцать	NUMR	case=nom|num_class=many
+двадцать	двадцать	NUMR	case=acc|num_class=many
+сотрудника	сотрудник	NOUN	gender=masc|number=sing|case=acc|animacy=anim
+сотрудника	сотрудник	NOUN	gender=masc|number=sing|case=gen|animacy=anim
+сотрудников	сотрудник	NOUN	gender=masc|number=plur|case=acc|animacy=anim
+сотрудников	сотрудник	NOUN	gender=masc|number=plur|case=gen|animacy=anim
+# Simple postposed subject-predicate agreement regression.
+пришёл	прийти	VERB	gender=masc|number=sing|tense=past|mood=ind
+пришла	прийти	VERB	gender=fem|number=sing|tense=past|mood=ind
+девочка	девочка	NOUN	gender=fem|number=sing|case=nom|animacy=anim
+# Postposed subject number/homonym and modified-group regressions.
+пришли	прийти	VERB	number=plur|tense=past|mood=ind
+пришли	прислать	VERB	number=sing|mood=impr
+студент	студент	NOUN	gender=masc|number=sing|case=nom|animacy=anim
+новая	новый	ADJ	gender=fem|number=sing|case=nom|adj_form=full|degree=pos
+студентка	студентка	NOUN	gender=fem|number=sing|case=nom|animacy=anim
+# Short-predicate and ADV/short-ADJ ambiguity regressions.
+готов	гот	NOUN	gender=masc|number=plur|case=acc|animacy=anim
+готов	гот	NOUN	gender=masc|number=plur|case=gen|animacy=anim
+готов	готовый	ADJ	gender=masc|number=sing|adj_form=short|degree=pos
+готова	готовый	ADJ	gender=fem|number=sing|adj_form=short|degree=pos
+быстро	быстро	ADVB	indecl
+быстро	быстрый	ADJ	gender=neut|number=sing|adj_form=short|degree=pos
+окно	окно	NOUN	gender=neut|number=sing|case=nom|animacy=inan
+закрылось	закрыться	VERB	gender=neut|number=sing|tense=past|mood=ind|verb_form=finite
+# Short-participle subject-predicate role-projection regressions.
+дверь	дверь	NOUN	gender=fem|number=sing|case=acc|animacy=inan
+дверь	дверь	NOUN	gender=fem|number=sing|case=nom|animacy=inan
+закрыт	закрыть	PRTS	gender=masc|number=sing|tense=past|aspect=perf|voice=pass|adj_form=short
+закрыта	закрыть	PRTS	gender=fem|number=sing|tense=past|aspect=perf|voice=pass|adj_form=short
+задачи	задача	NOUN	gender=fem|number=plur|case=acc|animacy=inan
+задачи	задача	NOUN	gender=fem|number=plur|case=nom|animacy=inan
+задачи	задача	NOUN	gender=fem|number=sing|case=gen|animacy=inan
+решён	решить	PRTS	gender=masc|number=sing|tense=past|aspect=perf|voice=pass|adj_form=short
+решены	решить	PRTS	number=plur|tense=past|aspect=perf|voice=pass|adj_form=short
+закрыл	закрыть	VERB	gender=masc|number=sing|tense=past|mood=ind|verb_form=finite
+мастер	мастер	NOUN	gender=masc|number=sing|case=nom|animacy=anim
+# Full-participle modifier-head agreement regression.
+прочитанный	прочитать	PRTF	gender=masc|number=sing|case=nom|tense=past|aspect=perf|voice=pass
+прочитанная	прочитать	PRTF	gender=fem|number=sing|case=nom|tense=past|aspect=perf|voice=pass
+прочитавшая	прочитать	PRTF	gender=fem|number=sing|case=nom|tense=past|aspect=perf|voice=act
+книга	книга	NOUN	gender=fem|number=sing|case=nom|animacy=inan
+новый	новый	ADJ	gender=masc|number=sing|case=nom|adj_form=full|degree=pos
+важный	важный	ADJ	gender=masc|number=sing|case=nom|adj_form=full|degree=pos
+важная	важный	ADJ	gender=fem|number=sing|case=nom|adj_form=full|degree=pos
+способствует	способствовать	VERB	number=sing|person=3|tense=pres|verb_form=finite|aspect=impf
+развитием	развитие	NOUN	gender=neut|number=sing|case=ins|animacy=inan
+развитию	развитие	NOUN	gender=neut|number=sing|case=dat|animacy=inan
+развитью	развитие	NOUN	gender=neut|number=sing|case=dat|animacy=inan|v_be
+обладает	обладать	VERB	number=sing|person=3|tense=pres|verb_form=finite|aspect=impf
+опыту	опыт	NOUN	gender=masc|number=sing|case=dat|animacy=inan
+опытом	опыт	NOUN	gender=masc|number=sing|case=ins|animacy=inan
+результат	результат	NOUN	gender=masc|number=sing|case=nom|animacy=inan
+зависит	зависеть	VERB	number=sing|person=3|tense=pres|verb_form=finite|aspect=impf
+от	от	PREP	indecl
+обстоятельствам	обстоятельство	NOUN	gender=neut|number=plur|case=dat|animacy=inan
+обстоятельств	обстоятельство	NOUN	gender=neut|number=plur|case=gen|animacy=inan
+стремится	стремиться	VERB	number=sing|person=3|tense=pres|verb_form=finite|aspect=impf
+равен	равный	ADJ	gender=masc|number=sing|adj_form=short|degree=pos
+нулём	ноль	NOUN	gender=masc|number=sing|case=ins|animacy=inan
+нулю	ноль	NOUN	gender=masc|number=sing|case=dat|animacy=inan
+интересен	интересный	ADJ	gender=masc|number=sing|adj_form=short|degree=pos
+детьми	ребёнок	NOUN	gender=masc|number=plur|case=ins|animacy=anim
+детям	ребёнок	NOUN	gender=masc|number=plur|case=dat|animacy=anim
+проект	проект	NOUN	gender=masc|number=sing|case=nom|animacy=inan

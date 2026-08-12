@@ -20,7 +20,7 @@ pub enum MorphosyntacticRole {
 
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub struct MorphosyntacticTerm<'a> {
-    pub token_index: usize,
+    pub token_index: crate::analysis::TokenIndex,
     pub token: Token<'a>,
     pub role: MorphosyntacticRole,
     pub analyses: Vec<crate::morph::MorphAnalysis>,

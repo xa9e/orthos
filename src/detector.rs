@@ -3,7 +3,7 @@ use crate::corpus::{Capability, Detector, Rule};
 use crate::issue::{Issue, Span};
 use crate::morph::{
     CliticHyphenGroup, MorphAnalyzer, PartOfSpeech, RussianCliticModel,
-    prefix_final_z_s_suggestion, split_negated_verb_candidate,
+    prefix_final_z_s_suggestion, prefix_initial_i_y_suggestion, split_negated_verb_candidate,
 };
 use crate::syntax::{
     AgreementGraphEdgeKind, ClauseBoundaryKind, GovernmentFrame, GovernmentFrameKind,
@@ -39,7 +39,12 @@ include!("detector/surface/spacing_and_sentence.rs");
 include!("detector/syntax/punctuation.rs");
 include!("detector/syntax/document.rs");
 include!("detector/grammar/agreement.rs");
+include!("detector/grammar/replacement_identity.rs");
+include!("detector/grammar/agreement_replacement.rs");
+include!("detector/grammar/agreement_predicate_replacement.rs");
 include!("detector/grammar/government.rs");
+include!("detector/grammar/government_replacement.rs");
+include!("detector/grammar/government_target_inference.rs");
 include!("detector/grammar/quantity.rs");
 include!("detector/grammar/special_numerals.rs");
 include!("detector/grammar/poltora.rs");

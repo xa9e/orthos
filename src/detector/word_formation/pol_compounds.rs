@@ -65,3 +65,25 @@ fn prefix_final_z_s_detector(rule: &Rule, ctx: &DetectorContext<'_>, message: &s
 
     Ok(out)
 }
+
+
+fn prefix_initial_i_y_detector(
+    rule: &Rule,
+    ctx: &DetectorContext<'_>,
+    message: &str,
+) -> Result<Vec<Issue>> {
+    let mut out = Vec::new();
+    for token in ctx.word_tokens() {
+        let Some(suggestion) = prefix_initial_i_y_suggestion(token.text) else {
+            continue;
+        };
+        out.push(mk_issue(
+            rule,
+            ctx,
+            token.span,
+            message.to_owned(),
+            Some(match_case(token.text, &suggestion.replacement)),
+        ));
+    }
+    Ok(out)
+}

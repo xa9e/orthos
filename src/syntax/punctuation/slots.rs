@@ -54,7 +54,7 @@ fn punctuation_slot_for_pair<'a>(
     let existing_marks = punctuation_marks_between(tokens, left_idx, right_idx);
     let in_coordination = coordination_groups.iter().any(|group| {
         group.members.windows(2).any(|pair| {
-            pair[0].token_index == left_idx && pair[1].token_index == right_idx
+            pair[0].token_index.get() == left_idx && pair[1].token_index.get() == right_idx
         })
     });
     let coordination_candidate = in_coordination
@@ -97,8 +97,8 @@ fn punctuation_slot_for_pair<'a>(
     Some(PunctuationSlot {
         id,
         span,
-        left_token_index: left_idx,
-        right_token_index: right_idx,
+        left_token_index: crate::analysis::TokenIndex::new(left_idx),
+        right_token_index: crate::analysis::TokenIndex::new(right_idx),
         left_token: left,
         right_token: right,
         boundary_strength,
@@ -149,7 +149,9 @@ fn between_clause_candidates(
 }
 
 fn clause_contains_token(clause: &ClauseCandidate<'_>, token_index: usize) -> bool {
-    matches!((clause.start_token, clause.end_token), (Some(start), Some(end)) if start <= token_index && token_index <= end)
+    clause
+        .token_range
+        .contains(crate::analysis::TokenIndex::new(token_index))
 }
 
 fn punctuation_marks_between(tokens: &[Token<'_>], left_idx: usize, right_idx: usize) -> Vec<PunctuationMark> {

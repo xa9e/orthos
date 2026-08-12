@@ -27,4 +27,29 @@ mod derivation_tests {
         assert!(prefix_final_z_s_suggestion("расист").is_none());
         assert!(prefix_final_z_s_suggestion("рассказать").is_none());
     }
+    #[test]
+    fn i_y_after_native_prefix_uses_known_base_and_exceptions() {
+        for (bad, good) in [
+            ("предистория", "предыстория"),
+            ("сиграть", "сыграть"),
+            ("разискать", "разыскать"),
+            ("безидейный", "безыдейный"),
+        ] {
+            let suggestion = prefix_initial_i_y_suggestion(bad).expect(bad);
+            assert_eq!(suggestion.replacement, good, "{bad}");
+        }
+
+        for valid in [
+            "предыстория",
+            "сыграть",
+            "разыскать",
+            "безыдейный",
+            "взимать",
+            "межинститутский",
+            "синий",
+        ] {
+            assert!(prefix_initial_i_y_suggestion(valid).is_none(), "{valid}");
+        }
+    }
+
 }

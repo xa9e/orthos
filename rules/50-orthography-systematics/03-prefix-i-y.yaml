@@ -1,0 +1,62 @@
+version: 1
+rules:
+- id: ru.orthography.i_y_after_native_prefix
+  title: И/ы после русских приставок на согласную
+  domain: orthography
+  level: school
+  status: implemented
+  severity: error
+  source_refs:
+  - gramota_lopatin_full
+  - gramota_rules_1956
+  - gramota_morphemics
+  rationale: >-
+    Проверка опирается на границу русской приставки и известной основы, а не на поиск буквосочетания.
+    Это позволяет не трогать сверх-, меж- и иноязычные приставки и держать словарные исключения отдельно.
+  explanation: >-
+    После большинства русских приставок на согласную начальное и корня переходит в ы: сыграть,
+    разыскать, предыстория. После меж-, сверх- и ряда иноязычных приставок и сохраняется; взимать — исключение.
+  suggestion: Заменить начальное и основы на ы, если словообразовательная граница подтверждена моделью.
+  requires:
+  - tokenization
+  - word_formation
+  - lexicon
+  tags:
+  - spelling
+  - prefix-vowel
+  - word-formation
+  rule_family: word_formation
+  confidence: high
+  false_positive_risk: low
+  pattern:
+    kind: word_formation
+    description: Русская приставка на согласную + известная основа, начинающаяся с и.
+    captures:
+    - prefix
+    - root_or_base
+  constraints:
+  - kind: derivation
+    description: Основа должна быть известна seed-инвентарю; исключения и приставки с сохранением и не допускаются.
+  evidence:
+  - kind: normative_source
+    source_ref: gramota_lopatin_full
+  - kind: morphology
+    source_ref: gramota_morphemics
+  implementation_notes: >-
+    Первая практическая версия покрывает проверенные native-prefix/base пары и намеренно молчит на неизвестных
+    основах. Расширение должно идти через инвентарь корней и исключений, а не через более широкий regex.
+  detector:
+    kind: prefix_initial_i_y_shift
+    message: После этой русской приставки начальное и основы, вероятно, должно перейти в ы.
+  examples:
+    valid:
+    - сыграть
+    - разыскать
+    - предыстория
+    - взимать
+    - межинститутский
+    invalid:
+    - сиграть
+    - разискать
+    - предистория
+    - безидейный

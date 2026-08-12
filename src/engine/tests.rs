@@ -17,7 +17,7 @@ mod tests {
     fn proven_quantity_issue(rule_id: &str, replacement: Option<&str>) -> Issue {
         let span = crate::issue::Span::new(0, 6);
         Issue {
-            rule_id: rule_id.to_owned(),
+            rule_id: crate::corpus::RuleId::new(rule_id).unwrap(),
             severity: Severity::Error,
             message: "quantity conflict".to_owned(),
             span,
@@ -46,16 +46,16 @@ mod tests {
     #[test]
     fn consolidation_prefers_unique_fix_for_same_proven_conflict() {
         let mut issues = vec![
-            proven_quantity_issue("diagnostic-only", None),
-            proven_quantity_issue("actionable", Some("два дома")),
+            proven_quantity_issue("ru.test.diagnostic_only", None),
+            proven_quantity_issue("ru.test.actionable", Some("два дома")),
         ];
 
         let consolidated = consolidate_equivalent_issues(&mut issues);
 
         assert_eq!(issues.len(), 1);
-        assert_eq!(issues[0].rule_id, "actionable");
+        assert_eq!(issues[0].rule_id, "ru.test.actionable");
         assert_eq!(issues[0].replacement.as_deref(), Some("два дома"));
-        assert_eq!(consolidated.get("diagnostic-only"), Some(&1));
+        assert_eq!(consolidated.get("ru.test.diagnostic_only"), Some(&1));
     }
 
     #[test]
@@ -82,18 +82,18 @@ mod tests {
             .check_with_options("Я знаю что он придёт. Открылась свободная вакансия. Новый приказу присвоили номер.", &options)
             .unwrap();
         assert!(result
-            .issues
+            .issues()
             .iter()
             .any(|issue| issue.rule_id == "ru.punctuation.comma_before_subordinator_basic"));
         assert!(result
-            .issues
+            .issues()
             .iter()
             .any(|issue| issue.rule_id == "ru.style.pleonasm_phrase_seed"));
-        assert!(result.issues.iter().any(|issue| {
+        assert!(result.issues().iter().any(|issue| {
             issue.rule_id == "ru.grammar.nominal_group_modifier_agreement_basic"
         }));
         assert!(!result
-            .issues
+            .issues()
             .iter()
             .any(|issue| issue.rule_id == "ru.grammar.adj_noun_agreement_demo"));
     }
@@ -111,7 +111,7 @@ mod tests {
         options.suppressions.inline_enabled = true;
         let result = checker().check_with_options(text, &options).unwrap();
         assert!(!result
-            .issues
+            .issues()
             .iter()
             .any(|issue| issue.rule_id == "ru.punctuation.no_space_before_mark"));
     }
@@ -127,7 +127,7 @@ mod tests {
             .check_with_options("Привет , мир !", &options)
             .unwrap();
         assert!(!result
-            .issues
+            .issues()
             .iter()
             .any(|issue| issue.rule_id == "ru.punctuation.no_space_before_mark"));
     }

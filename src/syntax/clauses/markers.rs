@@ -30,9 +30,11 @@ fn find_multiword_clause_marker(
             continue;
         }
 
+        let Some(token_range) = crate::analysis::TokenRange::from_usize(idx, end_token) else {
+            continue;
+        };
         let candidate = ClauseMarker {
-            start_token: idx,
-            end_token,
+            token_range,
             span: Span::new(tokens[idx].span.start, tokens[end_token].span.end),
             canonical: marker.clone(),
             kind: ClauseMarkerKind::MultiwordSubordinator,

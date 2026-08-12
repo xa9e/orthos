@@ -6,6 +6,8 @@ pub enum QuantityRelationKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct QuantityConflict {
     pub numeral_class: NumeralGovernmentClass,
+    pub expected_cases: BTreeSet<Case>,
+    pub expected_numbers: BTreeSet<Number>,
     pub observed_cases: BTreeSet<Case>,
     pub observed_numbers: BTreeSet<Number>,
 }
@@ -74,6 +76,7 @@ pub fn numeral_noun_agreement_check(
     let mut saw_incompatible = false;
     let mut saw_unknown = false;
     let mut conflict_class = NumeralGovernmentClass::Unknown;
+    let mut expectations = BTreeSet::new();
     let mut observed_cases = BTreeSet::new();
     let mut observed_numbers = BTreeSet::new();
 
@@ -92,6 +95,9 @@ pub fn numeral_noun_agreement_check(
                 NumeralNounCompatibility::Incompatible => {
                     saw_incompatible = true;
                     conflict_class = class;
+                    if let Some(expectation) = numeral_government_expectation(numeral) {
+                        expectations.insert((expectation.case, expectation.number));
+                    }
                     if let Some(case) = noun.features.case {
                         observed_cases.insert(case);
                     }
@@ -109,10 +115,20 @@ pub fn numeral_noun_agreement_check(
         return QuantityAgreementCheck::unknown(QuantityRelationKind::NumeralNoun, "ambiguous quantity relation");
     }
     if saw_incompatible {
+        if expectations.len() > 1 {
+            return QuantityAgreementCheck::unknown(
+                QuantityRelationKind::NumeralNoun,
+                "ambiguous quantity expectation",
+            );
+        }
+        let expected_cases = expectations.iter().map(|(case, _)| *case).collect();
+        let expected_numbers = expectations.iter().map(|(_, number)| *number).collect();
         return QuantityAgreementCheck::incompatible(
             QuantityRelationKind::NumeralNoun,
             QuantityConflict {
                 numeral_class: conflict_class,
+                expected_cases,
+                expected_numbers,
                 observed_cases,
                 observed_numbers,
             },

@@ -1,6 +1,7 @@
 use orthos::{
-    CheckOptions, Checker, Corpus, DebugOptions, DiagnosticProof, DiagnosticProofKind,
-    MorphLexicon, Profile, VerbGovernmentFalsePositiveFixtureSet, VerbGovernmentFixtureSet,
+    AdjectiveGovernmentFixtureSet, AdjectiveGovernmentRegistry, CheckOptions, Checker, Corpus,
+    DebugOptions, DiagnosticProof, DiagnosticProofKind, MorphLexicon, Profile,
+    VerbGovernmentFalsePositiveFixtureSet, VerbGovernmentFixtureSet,
 };
 use pretty_assertions::assert_eq;
 use std::path::PathBuf;
@@ -28,14 +29,14 @@ fn grammar_model_rules_return_machine_readable_proofs() {
     let issues = checker()
         .check_with_options("Согласно приказа. Два дом стояли рядом.", &strict_options())
         .unwrap()
-        .issues;
+        .into_issues();
 
     let government = issues
         .iter()
         .find(|i| i.rule_id == "ru.grammar.preposition_government_basic")
         .expect("preposition government issue");
     assert_eq!(
-        government.proof.as_ref().expect("government proof").kind,
+        government.proof.as_ref().expect("government proof").kind(),
         DiagnosticProofKind::GovernmentConflict
     );
 
@@ -44,7 +45,7 @@ fn grammar_model_rules_return_machine_readable_proofs() {
         .find(|i| i.rule_id == "ru.grammar.numeral_noun_agreement")
         .expect("quantity government issue");
     assert_eq!(
-        quantity.proof.as_ref().expect("quantity proof").kind,
+        quantity.proof.as_ref().expect("quantity proof").kind(),
         DiagnosticProofKind::QuantityConflict
     );
 }
@@ -54,7 +55,7 @@ fn preposition_government_rules_split_adjacent_and_group_frames() {
     let adjacent = checker()
         .check_with_options("Согласно приказа, встреча перенесена.", &strict_options())
         .unwrap()
-        .issues;
+        .into_issues();
     assert!(
         adjacent
             .iter()
@@ -72,7 +73,7 @@ fn preposition_government_rules_split_adjacent_and_group_frames() {
             &strict_options(),
         )
         .unwrap()
-        .issues;
+        .into_issues();
     assert!(
         grouped
             .iter()
@@ -88,7 +89,7 @@ fn quantity_rules_use_maximal_compound_numeral_frames() {
             &strict_options(),
         )
         .unwrap()
-        .issues;
+        .into_issues();
 
     let typed = issues
         .iter()
@@ -122,7 +123,7 @@ fn verb_government_rule_uses_prepositional_valency_frames() {
             &strict_options(),
         )
         .unwrap()
-        .issues;
+        .into_issues();
 
     let verb_government = issues
         .iter()
@@ -135,23 +136,23 @@ fn verb_government_rule_uses_prepositional_valency_frames() {
         Some("говорит о задаче")
     );
     let proof = verb_government[0].proof.as_ref().expect("government proof");
-    assert_eq!(proof.kind, DiagnosticProofKind::GovernmentConflict);
+    assert_eq!(proof.kind(), DiagnosticProofKind::GovernmentConflict);
     assert!(
         proof
-            .facts
+            .facts()
             .iter()
             .any(|fact| { fact.key == "model_lemma" && fact.value == "говорить" })
     );
-    assert!(proof.facts.iter().any(|fact| {
+    assert!(proof.facts().iter().any(|fact| {
         fact.key == "model_complement_kind" && fact.value == "PrepositionalObject"
     }));
     assert!(
         proof
-            .facts
+            .facts()
             .iter()
             .any(|fact| { fact.key == "model_preposition" && fact.value == "о" })
     );
-    assert!(proof.facts.iter().any(|fact| {
+    assert!(proof.facts().iter().any(|fact| {
         fact.key == "model_source_id" && fact.value == "project.verb_government_seed"
     }));
 }
@@ -167,7 +168,7 @@ fn verb_government_rule_handles_dative_direct_object_seed() {
             &strict_options(),
         )
         .unwrap()
-        .issues;
+        .into_issues();
 
     let verb_government = issues
         .iter()
@@ -187,13 +188,15 @@ const VERB_GOVERNMENT_FIXTURE_MORPH: &str =
 fn assert_proof_fact(proof: &DiagnosticProof, key: &str, expected: &str) {
     assert!(
         proof
-            .facts
+            .facts()
             .iter()
             .any(|fact| fact.key == key && fact.value == expected),
         "missing proof fact {key}={expected:?}; facts: {:?}",
-        proof.facts
+        proof.facts()
     );
 }
+
+include!("model_backed_rules/adjective_government.rs");
 
 #[test]
 fn verb_government_seed_fixtures_are_enforced_by_checker() {
@@ -204,7 +207,7 @@ fn verb_government_seed_fixtures_are_enforced_by_checker() {
         let valid_issues = checker
             .check_with_options(&fixture.valid_text, &strict_options())
             .unwrap()
-            .issues
+            .into_issues()
             .into_iter()
             .filter(|issue| issue.rule_id == "ru.grammar.verb_government_basic")
             .collect::<Vec<_>>();
@@ -218,7 +221,7 @@ fn verb_government_seed_fixtures_are_enforced_by_checker() {
         let invalid_issues = checker
             .check_with_options(&fixture.invalid_text, &strict_options())
             .unwrap()
-            .issues
+            .into_issues()
             .into_iter()
             .filter(|issue| issue.rule_id == "ru.grammar.verb_government_basic")
             .collect::<Vec<_>>();
@@ -231,7 +234,7 @@ fn verb_government_seed_fixtures_are_enforced_by_checker() {
         let issue = &invalid_issues[0];
         assert!(issue.excerpt.contains(&fixture.invalid_excerpt));
         let proof = issue.proof.as_ref().expect("verb-government proof");
-        assert_eq!(proof.kind, DiagnosticProofKind::GovernmentConflict);
+        assert_eq!(proof.kind(), DiagnosticProofKind::GovernmentConflict);
         assert_proof_fact(proof, "model_lemma", &fixture.key.lemma);
         assert_proof_fact(
             proof,
@@ -254,7 +257,7 @@ fn verb_government_false_positive_fixtures_do_not_emit_issues() {
             .check_with_options(&fixture.text, &strict_debug_options())
             .unwrap();
         let verb_government_issues = result
-            .issues
+            .issues()
             .iter()
             .filter(|issue| issue.rule_id == "ru.grammar.verb_government_basic")
             .collect::<Vec<_>>();
@@ -277,8 +280,8 @@ fn verb_government_false_positive_fixtures_do_not_emit_issues() {
         if let Some(frame) = fact_store.government_frames.iter().find(|frame| {
             frame.model_ref.as_ref().is_some_and(|model_ref| {
                 model_ref.lemma == fixture.key.lemma
-                    && model_ref.complement_kind == fixture.key.complement_kind
-                    && model_ref.preposition == fixture.key.preposition
+                    && model_ref.complement_kind == Some(fixture.key.complement_kind)
+                    && model_ref.preposition.as_deref() == fixture.key.preposition.as_deref()
             })
         }) {
             assert!(

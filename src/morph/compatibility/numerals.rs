@@ -33,6 +33,68 @@ pub fn numeral_government_class(numeral: &MorphAnalysis) -> NumeralGovernmentCla
     }
 }
 
+#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct NumeralGovernmentExpectation {
+    pub case: Case,
+    pub number: Number,
+}
+
+pub fn numeral_government_expectation(
+    numeral: &MorphAnalysis,
+) -> Option<NumeralGovernmentExpectation> {
+    if numeral.pos != PartOfSpeech::Numeral {
+        return None;
+    }
+    let class = numeral_government_class(numeral);
+    match class {
+        NumeralGovernmentClass::One | NumeralGovernmentClass::Ordinal => {
+            Some(NumeralGovernmentExpectation {
+                case: numeral.features.case?,
+                number: numeral.features.number?,
+            })
+        }
+        NumeralGovernmentClass::Paucal
+        | NumeralGovernmentClass::Many
+        | NumeralGovernmentClass::Collective => {
+            let numeral_case = numeral.features.case?;
+            let (case, number) = match (class, numeral_case) {
+                (NumeralGovernmentClass::Paucal, Case::Nominative) => {
+                    (Case::Genitive, Number::Singular)
+                }
+                (NumeralGovernmentClass::Paucal, Case::Accusative) => {
+                    match numeral.features.animacy {
+                        Some(Animacy::Animate) => (Case::Genitive, Number::Plural),
+                        Some(Animacy::Inanimate) => (Case::Genitive, Number::Singular),
+                        None => return None,
+                    }
+                }
+                (NumeralGovernmentClass::Paucal, Case::Genitive) => {
+                    (Case::Genitive, Number::Plural)
+                }
+                (
+                    NumeralGovernmentClass::Many | NumeralGovernmentClass::Collective,
+                    Case::Nominative | Case::Accusative | Case::Genitive,
+                ) => (Case::Genitive, Number::Plural),
+                (
+                    NumeralGovernmentClass::Paucal
+                    | NumeralGovernmentClass::Many
+                    | NumeralGovernmentClass::Collective,
+                    Case::Dative | Case::Instrumental | Case::Prepositional,
+                ) => (numeral_case, Number::Plural),
+                (
+                    NumeralGovernmentClass::Paucal
+                    | NumeralGovernmentClass::Many
+                    | NumeralGovernmentClass::Collective,
+                    Case::Partitive | Case::Locative | Case::Vocative,
+                ) => return None,
+                _ => unreachable!(),
+            };
+            Some(NumeralGovernmentExpectation { case, number })
+        }
+        NumeralGovernmentClass::Unknown => None,
+    }
+}
+
 pub fn numeral_government_compatibility(
     numeral: &MorphAnalysis,
     noun: &MorphAnalysis,
@@ -46,20 +108,19 @@ pub fn numeral_government_compatibility(
         NumeralGovernmentClass::Ordinal | NumeralGovernmentClass::One => {
             agreement_compatibility(numeral.agreement_signature(), noun.agreement_signature())
         }
-        NumeralGovernmentClass::Paucal => governed_case_number_compatibility(
-            numeral.features.case,
-            noun.features.case,
-            noun.features.number,
-            Case::Genitive,
-            Number::Singular,
-        ),
-        NumeralGovernmentClass::Many | NumeralGovernmentClass::Collective => governed_case_number_compatibility(
-            numeral.features.case,
-            noun.features.case,
-            noun.features.number,
-            Case::Genitive,
-            Number::Plural,
-        ),
+        NumeralGovernmentClass::Paucal
+        | NumeralGovernmentClass::Many
+        | NumeralGovernmentClass::Collective => {
+            let Some(expectation) = numeral_government_expectation(numeral) else {
+                return MorphCompatibility::Unknown;
+            };
+            expected_case_number_compatibility(
+                noun.features.case,
+                noun.features.number,
+                expectation.case,
+                expectation.number,
+            )
+        }
     }
 }
 

@@ -11,8 +11,8 @@ fn asyndetic_coordination_candidate(
     if punctuation_marks_between(tokens, left_idx, right_idx).into_iter().any(|mark| mark != PunctuationMark::Comma) {
         return false;
     }
-    let left = ambiguity.analyses_for_token(left_idx);
-    let right = ambiguity.analyses_for_token(right_idx);
+    let left = ambiguity.analyses_for_token(crate::analysis::TokenIndex::new(left_idx));
+    let right = ambiguity.analyses_for_token(crate::analysis::TokenIndex::new(right_idx));
     if left.is_empty() || right.is_empty() {
         return false;
     }
@@ -60,7 +60,7 @@ fn following_nominal_head(
             continue;
         }
         return ambiguity
-            .analyses_for_token(idx)
+            .analyses_for_token(crate::analysis::TokenIndex::new(idx))
             .iter()
             .any(|analysis| analysis.pos == crate::morph::PartOfSpeech::Noun);
     }

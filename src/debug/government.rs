@@ -22,7 +22,9 @@ pub struct GovernmentFrameDebugEntry {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GovernmentFrameModelRefDebug {
     pub lemma: String,
-    pub complement_kind: crate::morph::VerbGovernmentComplementKind,
+    pub complement_kind: Option<crate::morph::VerbGovernmentComplementKind>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub adjective_complement_kind: Option<crate::morph::AdjectiveGovernmentComplementKind>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub preposition: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -34,11 +36,12 @@ pub struct GovernmentFrameModelRefDebug {
 impl GovernmentFrameModelRefDebug {
     fn from_model_ref(model_ref: &GovernmentFrameModelRef) -> Self {
         Self {
-            lemma: model_ref.lemma.clone(),
-            complement_kind: model_ref.complement_kind,
-            preposition: model_ref.preposition.clone(),
-            source_id: model_ref.source_id.clone(),
-            note: model_ref.note.clone(),
+            lemma: model_ref.lemma().to_owned(),
+            complement_kind: model_ref.complement_kind(),
+            adjective_complement_kind: model_ref.adjective_complement_kind(),
+            preposition: model_ref.preposition().map(str::to_owned),
+            source_id: model_ref.source_id().cloned(),
+            note: model_ref.note().map(str::to_owned),
         }
     }
 }

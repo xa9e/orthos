@@ -1,14 +1,18 @@
-fn token_range_for_span(tokens: &[Token<'_>], start: usize, end: usize) -> (Option<usize>, Option<usize>) {
+fn token_range_for_span(
+    tokens: &[Token<'_>],
+    start: usize,
+    end: usize,
+) -> Option<crate::analysis::TokenRange> {
     let start_token = tokens
         .iter()
-        .position(|token| token.span.end > start && token.span.start < end);
+        .position(|token| token.span.end > start && token.span.start < end)?;
     let end_token = tokens
         .iter()
         .enumerate()
         .rev()
         .find(|(_, token)| token.span.end > start && token.span.start < end)
-        .map(|(idx, _)| idx);
-    (start_token, end_token)
+        .map(|(idx, _)| idx)?;
+    crate::analysis::TokenRange::from_usize(start_token, end_token)
 }
 
 fn delimiter_spans(text: &str, pairs: &[DelimiterPair]) -> Vec<(Span, Span, DelimiterPair)> {
@@ -18,7 +22,9 @@ fn delimiter_spans(text: &str, pairs: &[DelimiterPair]) -> Vec<(Span, Span, Deli
     for (idx, ch) in text.char_indices() {
         if pairs.iter().any(|pair| pair.close == ch) {
             if stack.last().is_some_and(|(pair, _)| pair.close == ch) {
-                let (pair, start) = stack.pop().expect("checked stack top");
+                let Some((pair, start)) = stack.pop() else {
+                    continue;
+                };
                 let open_end = start + pair.open.len_utf8();
                 let close_start = idx;
                 let close_end = idx + ch.len_utf8();

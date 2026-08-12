@@ -3,7 +3,7 @@ pub enum GovernmentFrameKind {
     Preposition,
     Numeral,
     Verb,
-    Unknown,
+    Adjective,
 }
 
 #[derive(Debug, Copy, Clone, Eq, PartialEq, Ord, PartialOrd, Hash)]
@@ -11,27 +11,7 @@ pub enum GovernmentFrameSource {
     MorphosyntaxRelation,
     VerbValencySeed,
     VerbPrepositionalValencySeed,
-}
-
-#[derive(Debug, Clone, Eq, PartialEq)]
-pub struct GovernmentFrameModelRef {
-    pub lemma: String,
-    pub complement_kind: crate::morph::VerbGovernmentComplementKind,
-    pub preposition: Option<String>,
-    pub source_id: Option<crate::morph::SourceId>,
-    pub note: Option<String>,
-}
-
-impl GovernmentFrameModelRef {
-    pub fn from_verb_government(entry: &crate::morph::VerbGovernment) -> Self {
-        Self {
-            lemma: entry.lemma.clone(),
-            complement_kind: entry.complement_kind,
-            preposition: entry.preposition.clone(),
-            source_id: entry.source_id.clone(),
-            note: entry.note.clone(),
-        }
-    }
+    AdjectiveValencySeed,
 }
 
 #[derive(Debug, Clone, Eq, PartialEq)]
@@ -77,6 +57,12 @@ pub fn government_frames_from_facts<'a>(
         islands,
         clause_boundaries,
     ));
+    frames.extend(adjective_government_frames_from_tokens(
+        tokens,
+        ambiguity,
+        islands,
+        clause_boundaries,
+    ));
     dedup_government_frames(&mut frames);
     frames
 }
@@ -98,8 +84,8 @@ fn government_frame_from_relation<'a>(
 ) -> Option<GovernmentFrame<'a>> {
     let mut frame = government_frame_from_relation_without_islands(relation)?;
     frame.blockers.extend(government_boundary_blockers_for_link(
-        relation.governor.token_index,
-        relation.dependent.token_index,
+        relation.governor.token_index.get(),
+        relation.dependent.token_index.get(),
         islands,
         clause_boundaries,
     ));
@@ -145,7 +131,7 @@ fn expected_cases_for_constraint(
         MorphosyntacticConstraint::Quantity(check) => check
             .conflict
             .as_ref()
-            .map(|conflict| expected_cases_for_numeral_class(conflict.numeral_class))
+            .map(|conflict| conflict.expected_cases.iter().copied().collect())
             .unwrap_or_default(),
         _ => Vec::new(),
     };
@@ -182,7 +168,7 @@ fn expected_numbers_for_constraint(
         MorphosyntacticConstraint::Quantity(check) => check
             .conflict
             .as_ref()
-            .map(|conflict| expected_numbers_for_numeral_class(conflict.numeral_class))
+            .map(|conflict| conflict.expected_numbers.iter().copied().collect())
             .unwrap_or_default(),
         _ => Vec::new(),
     };
@@ -205,32 +191,6 @@ fn observed_numbers_for_constraint(
     numbers.sort_unstable();
     numbers.dedup();
     numbers
-}
-
-fn expected_cases_for_numeral_class(
-    class: crate::morph::NumeralGovernmentClass,
-) -> Vec<crate::morph::Case> {
-    match class {
-        crate::morph::NumeralGovernmentClass::One => vec![crate::morph::Case::Nominative],
-        crate::morph::NumeralGovernmentClass::Paucal
-        | crate::morph::NumeralGovernmentClass::Many
-        | crate::morph::NumeralGovernmentClass::Collective => vec![crate::morph::Case::Genitive],
-        crate::morph::NumeralGovernmentClass::Ordinal
-        | crate::morph::NumeralGovernmentClass::Unknown => Vec::new(),
-    }
-}
-
-fn expected_numbers_for_numeral_class(
-    class: crate::morph::NumeralGovernmentClass,
-) -> Vec<crate::morph::Number> {
-    match class {
-        crate::morph::NumeralGovernmentClass::One => vec![crate::morph::Number::Singular],
-        crate::morph::NumeralGovernmentClass::Paucal => vec![crate::morph::Number::Singular],
-        crate::morph::NumeralGovernmentClass::Many
-        | crate::morph::NumeralGovernmentClass::Collective => vec![crate::morph::Number::Plural],
-        crate::morph::NumeralGovernmentClass::Ordinal
-        | crate::morph::NumeralGovernmentClass::Unknown => Vec::new(),
-    }
 }
 
 fn government_boundary_blockers_for_link(

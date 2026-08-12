@@ -17,7 +17,7 @@ impl AmbiguityClass {
 
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub struct TokenAmbiguity<'a> {
-    pub token_index: usize,
+    pub token_index: crate::analysis::TokenIndex,
     pub token: Token<'a>,
     pub analyses: Vec<crate::morph::MorphAnalysis>,
     pub class: AmbiguityClass,
@@ -65,13 +65,19 @@ impl<'a> AmbiguityModel<'a> {
         &self.token_ambiguities
     }
 
-    pub fn for_token_index(&self, token_index: usize) -> Option<&TokenAmbiguity<'a>> {
+    pub fn for_token_index(
+        &self,
+        token_index: crate::analysis::TokenIndex,
+    ) -> Option<&TokenAmbiguity<'a>> {
         self.token_ambiguities
             .iter()
             .find(|item| item.token_index == token_index)
     }
 
-    pub fn analyses_for_token(&self, token_index: usize) -> &[crate::morph::MorphAnalysis] {
+    pub fn analyses_for_token(
+        &self,
+        token_index: crate::analysis::TokenIndex,
+    ) -> &[crate::morph::MorphAnalysis] {
         self.for_token_index(token_index)
             .map(|item| item.analyses.as_slice())
             .unwrap_or(&[])
@@ -93,7 +99,7 @@ fn token_ambiguity<'a>(
         AmbiguityClass::Unambiguous => {}
     }
     TokenAmbiguity {
-        token_index,
+        token_index: crate::analysis::TokenIndex::new(token_index),
         token: token.clone(),
         analyses,
         class,

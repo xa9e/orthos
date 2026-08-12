@@ -7,7 +7,7 @@ fn mixed_alphabet_word_detector(rule: &Rule, ctx: &DetectorContext<'_>, message:
 }
 
 fn confusable_tokens_detector(rule: &Rule, ctx: &DetectorContext<'_>, forms: &[String], message: &str) -> Result<Vec<Issue>> {
-    token_map_detector(rule, ctx, forms, message, true)
+    token_map_detector(rule, ctx, forms, message)
 }
 
 fn phrase_map_detector(rule: &Rule, ctx: &DetectorContext<'_>, forms: &[String], message: &str) -> Result<Vec<Issue>> {
@@ -28,13 +28,18 @@ fn phrase_map_detector(rule: &Rule, ctx: &DetectorContext<'_>, forms: &[String],
     Ok(out)
 }
 
-fn token_map_detector(rule: &Rule, ctx: &DetectorContext<'_>, forms: &[String], message: &str, match_case_flag: bool) -> Result<Vec<Issue>> {
+fn token_map_detector(
+    rule: &Rule,
+    ctx: &DetectorContext<'_>,
+    forms: &[String],
+    message: &str,
+) -> Result<Vec<Issue>> {
     let replacements = parse_replacement_map(forms);
     let mut out = Vec::new();
     for token in ctx.word_tokens() {
         let normalized = normalize_word(token.text);
         if let Some(replacement) = replacements.get(&normalized) {
-            let fixed = if match_case_flag { match_case(token.text, replacement) } else { replacement.to_owned() };
+            let fixed = match_case(token.text, replacement);
             out.push(mk_issue(rule, ctx, token.span, message.to_owned(), Some(fixed)));
         }
     }

@@ -46,16 +46,14 @@ pub fn subject_predicate_compatibility(
     predicate: &MorphAnalysis,
 ) -> MorphCompatibility {
     if !matches!(subject.pos, PartOfSpeech::Noun | PartOfSpeech::Pronoun | PartOfSpeech::Numeral)
-        || !matches!(
-            predicate.pos,
-            PartOfSpeech::Verb | PartOfSpeech::Participle | PartOfSpeech::Predicative
-        )
+        || !predicate.supports_subject_predicate_agreement()
     {
         return MorphCompatibility::Unknown;
     }
 
+    let predicate_analysis = predicate;
     let subject = subject_agreement_signature(subject);
-    let predicate = predicate_agreement_signature(predicate);
+    let predicate = predicate_agreement_signature(predicate_analysis);
     let mut saw_unknown = false;
 
     match number_compatibility(subject.number, predicate.number) {
@@ -72,8 +70,7 @@ pub fn subject_predicate_compatibility(
         }
     }
 
-    let needs_gender = matches!(predicate.tense, Some(Tense::Past))
-        && matches!(predicate.number, Some(Number::Singular));
+    let needs_gender = predicate_analysis.requires_subject_gender_agreement();
     if needs_gender {
         match gender_compatibility(subject.number, predicate.number, subject.gender, predicate.gender) {
             MorphCompatibility::Incompatible => return MorphCompatibility::Incompatible,

@@ -1499,3 +1499,4 @@
 двоим	двоить	VERB	number=plur|person=1|tense=pres|verb_form=finite
 троим	трое	NUMR	case=dat|Coll
 троим	троить	VERB	number=plur|person=1|tense=pres|verb_form=finite
+рад	рад	ADJ	gender=masc|number=sing|adj_form=short|degree=pos

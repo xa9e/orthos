@@ -15,8 +15,8 @@ impl ClauseBoundaryDebugEntry {
             kind: format!("{:?}", boundary.kind),
             confidence: format!("{:?}", boundary.confidence),
             span: boundary.boundary_span,
-            start_token: boundary.marker.start_token,
-            end_token: boundary.marker.end_token,
+            start_token: boundary.marker.start_token(),
+            end_token: boundary.marker.end_token(),
         }
     }
 }

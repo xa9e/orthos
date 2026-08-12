@@ -1,6 +1,6 @@
 fn plan_cmd(rules: PathBuf, format: Format, selection: RuleSelectionArgs) -> Result<()> {
     let checker = Checker::new(Corpus::load_dir(&rules)?);
-    let options = check_options(selection, SuppressionArgs::default());
+    let options = check_options(selection, SuppressionArgs::default())?;
     let summary = checker.execution_plan_summary(&options);
 
     match format {
@@ -13,9 +13,9 @@ fn plan_cmd(rules: PathBuf, format: Format, selection: RuleSelectionArgs) -> Res
 
 fn list_rules_cmd(rules: PathBuf, all: bool, selection: RuleSelectionArgs) -> Result<()> {
     let corpus = Corpus::load_dir(&rules)?;
-    let options = check_options(selection, SuppressionArgs::default());
+    let options = check_options(selection, SuppressionArgs::default())?;
     let mut selected: Vec<&Rule> = corpus
-        .rules
+        .rules()
         .iter()
         .filter(|rule| list_rule_matches(rule, all, &options.rule_filter))
         .collect();
@@ -66,7 +66,7 @@ fn validate_cmd(rules: PathBuf) -> Result<()> {
     let corpus = Corpus::load_dir(&rules)?;
     let checker = Checker::new(corpus.clone());
     checker.detector_registry().validate()?;
-    println!("Corpus OK: {} rules, {} sources", corpus.rules.len(), corpus.sources.len());
+    println!("Corpus OK: {} rules, {} sources", corpus.rules().len(), corpus.sources().len());
     let mut detector_counts: Vec<_> = corpus.rules_by_detector().into_iter().collect();
     detector_counts.sort_by(|left, right| left.0.cmp(right.0));
     for (kind, count) in detector_counts {
@@ -84,7 +84,7 @@ fn test_examples_cmd(
 ) -> Result<()> {
     let corpus = Corpus::load_dir(&rules)?;
     let selection_checker = Checker::new(corpus.clone());
-    let mut options = check_options(selection, SuppressionArgs::default());
+    let mut options = check_options(selection, SuppressionArgs::default())?;
     if is_unconstrained_default_profile(&options) {
         options.rule_filter.profile = Profile::Strict;
     }
@@ -112,7 +112,7 @@ fn test_examples_cmd(
         let rule_options = options_for_single_example_rule(&options, &rule.id);
         for text in &rule.examples.invalid {
             let result = checker.check_with_options(text, &rule_options)?;
-            if !result.issues.iter().any(|issue| issue.rule_id == rule.id) {
+            if !result.issues().iter().any(|issue| issue.rule_id == rule.id) {
                 failures.push(format!("{}: invalid example was not detected: {}", rule.id, text));
             }
         }
@@ -120,8 +120,8 @@ fn test_examples_cmd(
             let valid_options = if cross_rule_valid { &options } else { &rule_options };
             let result = checker.check_with_options(text, valid_options)?;
             if cross_rule_valid {
-                failures.extend(cross_rule_valid_failures(&rule.id, text, &result.issues));
-            } else if result.issues.iter().any(|issue| issue.rule_id == rule.id) {
+                failures.extend(cross_rule_valid_failures(rule.id.as_str(), text, result.issues()));
+            } else if result.issues().iter().any(|issue| issue.rule_id == rule.id) {
                 failures.push(format!("{}: valid example triggered the rule: {}", rule.id, text));
             }
         }
@@ -171,9 +171,9 @@ fn example_is_sentence_like(text: &str) -> bool {
         .is_some_and(|character| matches!(character, '.' | '!' | '?' | '…'))
 }
 
-fn options_for_single_example_rule(options: &CheckOptions, rule_id: &str) -> CheckOptions {
+fn options_for_single_example_rule(options: &CheckOptions, rule_id: &orthos::RuleId) -> CheckOptions {
     let mut rule_options = options.clone();
-    rule_options.rule_filter.include_rule_ids = BTreeSet::from([rule_id.to_owned()]);
+    rule_options.rule_filter.include_rule_ids = BTreeSet::from([rule_id.clone()]);
     rule_options
 }
 
@@ -195,7 +195,7 @@ mod test_examples_command_tests {
     #[test]
     fn cross_rule_valid_failure_names_owner_and_fired_rule() {
         let issue = orthos::Issue {
-            rule_id: "fired.rule".to_owned(),
+            rule_id: orthos::RuleId::new("ru.test.fired_rule").unwrap(),
             severity: Severity::Warning,
             message: "x".to_owned(),
             span: orthos::Span::new(2, 5),
@@ -209,18 +209,18 @@ mod test_examples_command_tests {
             proof: None,
         };
 
-        let failures = cross_rule_valid_failures("owner.rule", "valid text", &[issue]);
+        let failures = cross_rule_valid_failures("ru.test.owner_rule", "valid text", &[issue]);
 
         assert_eq!(failures.len(), 1);
-        assert!(failures[0].contains("owner.rule"));
-        assert!(failures[0].contains("fired.rule"));
+        assert!(failures[0].contains("ru.test.owner_rule"));
+        assert!(failures[0].contains("ru.test.fired_rule"));
         assert!(failures[0].contains("2..5"));
     }
 
     #[test]
     fn cross_rule_valid_ignores_sentence_boundary_rules_for_fragments_only() {
         let issue = |rule_id: &str| orthos::Issue {
-            rule_id: rule_id.to_owned(),
+            rule_id: orthos::RuleId::new(rule_id).unwrap(),
             severity: Severity::Warning,
             message: "x".to_owned(),
             span: orthos::Span::new(0, 0),
@@ -255,20 +255,20 @@ mod test_examples_command_tests {
         let mut options = CheckOptions::default();
         options.rule_filter.profile = Profile::Strict;
         options.rule_filter.domains.insert(Domain::Grammar);
-        options.rule_filter.include_rule_ids.insert("old.rule".to_owned());
-        options.rule_filter.exclude_rule_ids.insert("excluded.rule".to_owned());
+        options.rule_filter.include_rule_ids.insert(orthos::RuleId::new("ru.test.old_rule").unwrap());
+        options.rule_filter.exclude_rule_ids.insert(orthos::RuleId::new("ru.test.excluded_rule").unwrap());
 
-        let rule_options = options_for_single_example_rule(&options, "target.rule");
+        let rule_options = options_for_single_example_rule(&options, &orthos::RuleId::new("ru.test.target_rule").unwrap());
 
         assert_eq!(
             rule_options.rule_filter.include_rule_ids,
-            BTreeSet::from(["target.rule".to_owned()])
+            BTreeSet::from([orthos::RuleId::new("ru.test.target_rule").unwrap()])
         );
         assert_eq!(rule_options.rule_filter.profile, Profile::Strict);
         assert_eq!(rule_options.rule_filter.domains, BTreeSet::from([Domain::Grammar]));
         assert_eq!(
             rule_options.rule_filter.exclude_rule_ids,
-            BTreeSet::from(["excluded.rule".to_owned()])
+            BTreeSet::from([orthos::RuleId::new("ru.test.excluded_rule").unwrap()])
         );
     }
 }

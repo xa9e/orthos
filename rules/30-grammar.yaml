@@ -44,8 +44,13 @@ rules:
   evidence:
   - kind: corpus_attestation
     source_ref: ruscorpora_syntax
-  implementation_notes: Implemented as a conservative adjacent-token seed. It intentionally ignores coordination, inverted word order,
-    punctuation-separated clauses, quantitative subjects, and ambiguous morphology until dependency parsing is reliable.
+  implementation_notes: >-
+    Implemented as a conservative bounded relation seed. It supports simple Subject→Predicate order and
+    Predicate→postposed-Subject order when morphology proves the semantic roles. The postposed branch accepts a
+    clean nominative noun/pronoun head directly or through one/two resolved adjective/participle modifiers; it can
+    contextually project non-imperative predicate readings when a pure nominative subject disambiguates a verb-form
+    homonym. It intentionally ignores quantitative/coordination subjects, unbounded nominal continuations,
+    punctuation-separated/distant dependencies, and unresolved role ambiguity.
 - id: ru.grammar.case_government_prepositions
   title: Падежное управление предлогов
   domain: grammar

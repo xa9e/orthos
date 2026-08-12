@@ -2,6 +2,7 @@
 pub enum AgreementGraphEdgeKind {
     ModifierHead,
     SubjectPredicate,
+    CoordinatedSubjectPredicate,
     NumeralHead,
     Apposition,
     Unknown,
@@ -35,6 +36,7 @@ impl<'a> AgreementGraph<'a> {
     pub fn from_facts(
         morphosyntax: &MorphosyntaxDocument<'a>,
         clauses: &[ClauseCandidate<'a>],
+        coordination_groups: &[CoordinationGroup<'a>],
         islands: &SyntacticIslandMap,
     ) -> Self {
         let mut edges = Vec::new();
@@ -48,6 +50,11 @@ impl<'a> AgreementGraph<'a> {
             clauses
                 .iter()
                 .filter_map(|clause| agreement_edge_from_clause(clause, islands)),
+        );
+        edges.extend(
+            coordination_groups
+                .iter()
+                .filter_map(|group| coordinated_subject_predicate_edge(group, islands)),
         );
         dedup_agreement_edges(&mut edges);
         Self { edges }
@@ -70,7 +77,10 @@ impl<'a> AgreementGraph<'a> {
         self.edges.iter().filter(|edge| edge.is_conflict())
     }
 
-    pub fn edges_for_token(&self, token_index: usize) -> impl Iterator<Item = &AgreementGraphEdge<'a>> {
+    pub fn edges_for_token(
+        &self,
+        token_index: crate::analysis::TokenIndex,
+    ) -> impl Iterator<Item = &AgreementGraphEdge<'a>> {
         self.edges.iter().filter(move |edge| {
             edge.left.token_index == token_index || edge.right.token_index == token_index
         })
@@ -90,8 +100,8 @@ fn agreement_edge_from_relation<'a>(
 ) -> Option<AgreementGraphEdge<'a>> {
     let mut edge = agreement_edge_from_relation_without_islands(relation)?;
     edge.blockers.extend(boundary_blockers_for_link(
-        relation.governor.token_index,
-        relation.dependent.token_index,
+        relation.governor.token_index.get(),
+        relation.dependent.token_index.get(),
         islands,
     ));
     finalize_edge_safety(&mut edge);
@@ -125,7 +135,7 @@ fn agreement_edge_from_clause<'a>(
     let subject = clause.subject_candidate.as_ref()?;
     let predicate = clause.predicate.as_ref()?;
     let mut blockers = clause.blockers.clone();
-    blockers.extend(boundary_blockers_for_link(subject.token_index, predicate.token_index, islands));
+    blockers.extend(boundary_blockers_for_link(subject.token_index.get(), predicate.token_index.get(), islands));
     blockers.sort_unstable();
     blockers.dedup();
 

@@ -183,7 +183,7 @@ pub struct EngineDebugSnapshot {
 
 #[derive(Debug, Clone, Eq, PartialEq, Serialize, Deserialize)]
 pub struct RuleExecutionDebug {
-    pub rule_id: String,
+    pub rule_id: crate::corpus::RuleId,
     pub detector_kind: String,
     pub raw_issue_count: usize,
     pub suppressed_issue_count: usize,
@@ -227,7 +227,7 @@ fn morphology_debug_entries(
         .enumerate()
         .filter_map(|(token_index, token)| {
             let analyses = analysis
-                .analyses_for_token_index(token_index)
+                .analyses_for_token_index(crate::analysis::TokenIndex::new(token_index))
                 .iter()
                 .take(options.limits.max_analyses_per_token)
                 .cloned()

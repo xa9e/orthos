@@ -1,6 +1,6 @@
 fn infer_coordination_kind(
     members: &[CoordinationMember<'_>],
-    head_context: Option<&Token<'_>>,
+    head_context: Option<&CoordinationHeadContext<'_>>,
 ) -> CoordinationGroupKind {
     if members.iter().all(member_can_modify_noun) && head_context.is_some() {
         return CoordinationGroupKind::ModifierSeries;
@@ -18,15 +18,33 @@ fn infer_coordination_kind(
 fn infer_coordination_agreement_number(
     kind: CoordinationGroupKind,
     members: &[CoordinationMember<'_>],
+    connectors: &[CoordinationConnector<'_>],
 ) -> Option<crate::morph::Number> {
     if members.len() < 2 {
         return None;
     }
     match kind {
-        CoordinationGroupKind::NominalSubject => Some(crate::morph::Number::Plural),
-        CoordinationGroupKind::ModifierSeries | CoordinationGroupKind::PredicateSeries => member_common_number(members),
+        CoordinationGroupKind::NominalSubject
+            if binary_additive_subject_coordination(members, connectors) =>
+        {
+            Some(crate::morph::Number::Plural)
+        }
+        CoordinationGroupKind::NominalSubject => None,
+        CoordinationGroupKind::ModifierSeries | CoordinationGroupKind::PredicateSeries => {
+            member_common_number(members)
+        }
         CoordinationGroupKind::Unknown => None,
     }
+}
+
+fn binary_additive_subject_coordination(
+    members: &[CoordinationMember<'_>],
+    connectors: &[CoordinationConnector<'_>],
+) -> bool {
+    members.len() == 2
+        && connectors.len() == 1
+        && connectors[0].kind == CoordinationConnectorKind::SingleConjunction
+        && lower_ru(connectors[0].token.text) == "и"
 }
 
 fn member_common_number(members: &[CoordinationMember<'_>]) -> Option<crate::morph::Number> {

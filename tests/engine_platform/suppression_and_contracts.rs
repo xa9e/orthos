@@ -8,7 +8,7 @@ fn inline_and_file_suppressions_are_applied_after_detection() {
             &inline_options,
         )
         .expect("check succeeds");
-    assert!(inline_result.issues.is_empty());
+    assert!(inline_result.issues().is_empty());
 
     let file_options = CheckOptions {
         suppressions: SuppressionOptions {
@@ -22,7 +22,7 @@ fn inline_and_file_suppressions_are_applied_after_detection() {
     let file_result = checker()
         .check_with_options("Привет , мир.", &file_options)
         .expect("check succeeds");
-    assert!(file_result.issues.is_empty());
+    assert!(file_result.issues().is_empty());
 }
 
 #[test]
@@ -33,16 +33,16 @@ fn equivalent_seed_diagnostics_yield_one_proven_actionable_issue() {
         .check_with_options("Согласно приказа.", &options)
         .expect("check succeeds");
 
-    assert_eq!(result.issues.len(), 1);
+    assert_eq!(result.issues().len(), 1);
     assert_eq!(
-        result.issues[0].rule_id,
+        result.issues()[0].rule_id,
         "ru.grammar.preposition_government_basic"
     );
     assert_eq!(
-        result.issues[0].replacement.as_deref(),
+        result.issues()[0].replacement.as_deref(),
         Some("Согласно приказу")
     );
-    assert!(result.issues[0].proof.is_some());
+    assert!(result.issues()[0].proof.is_some());
 
     let debug = result.debug.expect("debug report");
     for rule_id in [
@@ -67,7 +67,7 @@ fn issue_order_is_deterministic_by_span_then_rule_id() {
         .expect("check succeeds");
 
     let order: Vec<_> = result
-        .issues
+        .issues()
         .iter()
         .map(|issue| (issue.span.start, issue.span.end, issue.rule_id.as_str()))
         .collect();
@@ -87,7 +87,7 @@ fn execution_plan_summary_is_serializable_and_counts_skips() {
     options
         .rule_filter
         .include_rule_ids
-        .insert("ru.punctuation.comma_before_subordinator_basic".to_owned());
+        .insert(orthos::RuleId::new("ru.punctuation.comma_before_subordinator_basic").unwrap());
 
     let summary = lint.execution_plan_summary(&options);
     assert_eq!(summary.selected_rule_count, 0);
@@ -115,7 +115,7 @@ fn deterministic_parallel_strategy_preserves_issue_order() {
         .check_with_options(text, &parallel)
         .expect("parallel check succeeds");
 
-    assert_eq!(parallel_result.issues, serial_result.issues);
+    assert_eq!(parallel_result.issues(), serial_result.issues());
     assert_eq!(
         parallel_result.execution_plan.selected_rule_count,
         serial_result.execution_plan.selected_rule_count
@@ -134,7 +134,7 @@ fn next_line_and_global_inline_suppressions_work() {
             &options,
         )
         .expect("check succeeds");
-    assert!(next_line_result.issues.is_empty());
+    assert!(next_line_result.issues().is_empty());
 
     let file_result = checker()
         .check_with_options(
@@ -143,7 +143,7 @@ fn next_line_and_global_inline_suppressions_work() {
             &options,
         )
         .expect("check succeeds");
-    assert!(file_result.issues.is_empty());
+    assert!(file_result.issues().is_empty());
 }
 
 #[test]
@@ -151,7 +151,7 @@ fn json_issue_contract_keeps_required_fields() {
     let result = checker()
         .check_with_options("Привет , мир.", &CheckOptions::default())
         .expect("check succeeds");
-    let first = result.issues.first().expect("one diagnostic");
+    let first = result.issues().first().expect("one diagnostic");
     let value = serde_json::to_value(first).expect("issue serializes");
     let Value::Object(map) = value else {
         panic!("issue JSON must be an object");
@@ -178,7 +178,7 @@ fn strict_demo_contract_keeps_representative_rule_ids_stable() {
         .check_with_options(include_str!("../../examples/bad.txt"), &strict_options())
         .expect("check succeeds");
     let rule_ids = result
-        .issues
+        .issues()
         .iter()
         .map(|issue| issue.rule_id.as_str())
         .collect::<Vec<_>>();

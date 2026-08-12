@@ -111,23 +111,29 @@ The model is intentionally small:
 The important design shift is the API. New rules can now ask for a *group with
 modifiers and head*, not just a nearest token.
 
-## Next step
+## Typed slots
 
-Move from structural group candidates to typed slots:
+The structural group now stores semantic slots directly:
 
 ```text
 NominalGroupCandidate {
-    modifiers: Vec<ModifierSlot>,
-    head: HeadSlot,
-    agreement_requirements,
-    governor_requirements,
+    modifiers: Vec<NominalModifierSlot { token_index, token }>,
+    head: NominalHeadSlot { token_index, token },
+    token_range,
     blockers,
 }
 ```
 
-That lets the engine distinguish adjective, participle, pronoun-determiner,
-ordinal numeral and substantivized-adjective groups without each detector
-reimplementing the same morphology filters.
+This removes the old downstream convention that reconstructed modifier identity
+as `group.start_token() + offset * 2`. Consumers now receive a typed role and a
+`TokenIndex` produced once by the group builder, so whitespace/token-layout
+arithmetic cannot silently change which token a morphology query targets.
+
+The next step is to attach role-projected morphology to these slots and classify
+modifier roles (adjective, participle, ordinal/numeral, determiner-like forms)
+after ambiguity resolution. That richer resolved layer should remain separate
+from the structural candidate builder so tokenization does not pretend to know
+morphology.
 
 ## Bridge to quantity phrases
 

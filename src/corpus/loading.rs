@@ -9,7 +9,7 @@ pub struct CorpusFile {
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct SourceRef {
-    pub id: String,
+    pub id: SourceRefId,
     pub title: String,
     #[serde(default)]
     pub source_type: Option<SourceType>,
@@ -29,9 +29,6 @@ pub struct SourceRef {
 
 impl SourceRef {
     fn validate(&self) -> Result<()> {
-        if self.id.trim().is_empty() {
-            anyhow::bail!("source with empty id");
-        }
         if self.title.trim().is_empty() {
             anyhow::bail!("source `{}` has empty title", self.id);
         }
@@ -47,14 +44,46 @@ impl SourceRef {
     }
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+/// A corpus that has passed rule, source, uniqueness, and cross-reference validation.
+///
+/// The fields are intentionally private: once [`Corpus::load_dir`] succeeds,
+/// callers cannot mutate the value back into an invalid state through the
+/// public API. Weak YAML input is represented by the internal [`CorpusFile`]
+/// boundary type and is validated before this type is constructed.
+///
+/// ```compile_fail
+/// use orthos::Corpus;
+///
+/// // A validated corpus cannot be forged with a struct literal.
+/// let _ = Corpus {
+///     version: 1,
+///     sources: Vec::new(),
+///     rules: Vec::new(),
+/// };
+/// ```
+#[derive(Debug, Clone, Serialize)]
 pub struct Corpus {
-    pub version: u32,
-    pub sources: Vec<SourceRef>,
-    pub rules: Vec<Rule>,
+    version: u32,
+    sources: Vec<SourceRef>,
+    rules: Vec<Rule>,
 }
 
 impl Corpus {
+    /// Corpus schema version established by the validated loading boundary.
+    pub fn version(&self) -> u32 {
+        self.version
+    }
+
+    /// Validated source registry. No mutable accessor is exposed deliberately.
+    pub fn sources(&self) -> &[SourceRef] {
+        &self.sources
+    }
+
+    /// Validated rules. No mutable accessor is exposed deliberately.
+    pub fn rules(&self) -> &[Rule] {
+        &self.rules
+    }
+
     pub fn load_dir(path: impl AsRef<Path>) -> Result<Self> {
         let path = path.as_ref();
         let mut sources = Vec::new();
@@ -79,8 +108,9 @@ impl Corpus {
         for file in yaml_files {
             let raw = fs::read_to_string(&file)
                 .with_context(|| format!("failed to read corpus file {}", file.display()))?;
-            let parsed: CorpusFile = serde_yaml_ng::from_str(&raw)
-                .with_context(|| format!("invalid YAML schema in {}", file.display()))?;
+            let parsed: CorpusFile = serde_yaml_ng::from_str(&raw).map_err(|error| {
+                anyhow::anyhow!("invalid YAML schema in {}: {error}", file.display())
+            })?;
             sources.extend(parsed.source_refs);
             for rule in parsed.rules {
                 if !seen_rule_ids.insert(rule.id.clone()) {
@@ -121,7 +151,7 @@ impl Corpus {
                 anyhow::bail!("duplicate source id `{}`", source.id);
             }
         }
-        let rule_ids: HashSet<&str> = self.rules.iter().map(|rule| rule.id.as_str()).collect();
+        let rule_ids: HashSet<&RuleId> = self.rules.iter().map(|rule| &rule.id).collect();
         for rule in &self.rules {
             for source_id in &rule.source_refs {
                 if !seen_sources.contains(source_id.as_str()) {
@@ -129,8 +159,8 @@ impl Corpus {
                 }
             }
             for evidence in &rule.evidence {
-                if let Some(source_id) = evidence.source_ref.as_deref()
-                    && !seen_sources.contains(source_id)
+                if let Some(source_id) = evidence.source_ref.as_ref()
+                    && !seen_sources.contains(source_id.as_str())
                 {
                     anyhow::bail!(
                         "rule `{}` evidence references unknown source `{}`",
@@ -140,7 +170,7 @@ impl Corpus {
                 }
             }
             for related_id in &rule.related_rules {
-                if !rule_ids.contains(related_id.as_str()) {
+                if !rule_ids.contains(related_id) {
                     anyhow::bail!(
                         "rule `{}` references unknown related rule `{}`",
                         rule.id,
@@ -149,7 +179,7 @@ impl Corpus {
                 }
             }
             for superseded_id in &rule.supersedes {
-                if !rule_ids.contains(superseded_id.as_str()) {
+                if !rule_ids.contains(superseded_id) {
                     anyhow::bail!(
                         "rule `{}` supersedes unknown rule `{}`",
                         rule.id,

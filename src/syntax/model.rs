@@ -62,7 +62,7 @@ impl<'text> SyntaxDocument<'text> {
         let sentences = sentence_spans
             .into_iter()
             .map(|span| {
-                let (start_token, end_token) = token_range_for_span(&tokens, span.start, span.end);
+                let token_range = token_range_for_span(&tokens, span.start, span.end);
                 let boundaries = clause_boundaries_for_sentence(text, &tokens, marker_set, span);
                 let edges = boundaries.iter().map(|boundary| marker_dependency_edge(&boundary.marker)).collect();
                 let fragments = boundaries
@@ -70,8 +70,8 @@ impl<'text> SyntaxDocument<'text> {
                     .filter_map(|boundary| {
                         syntax_span_for_tokens(
                             &tokens,
-                            boundary.marker.start_token,
-                            boundary.marker.end_token,
+                            boundary.marker.start_token(),
+                            boundary.marker.end_token(),
                             SyntaxSpanKind::ClauseFragment,
                             boundary.confidence,
                         )
@@ -80,8 +80,7 @@ impl<'text> SyntaxDocument<'text> {
 
                 SentenceSyntax {
                     span,
-                    start_token,
-                    end_token,
+                    token_range,
                     clause_graph: ClauseGraph {
                         boundaries,
                         edges,
@@ -146,8 +145,7 @@ impl<'text> SyntaxDocument<'text> {
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub struct SentenceSyntax {
     pub span: SentenceSpan,
-    pub start_token: Option<usize>,
-    pub end_token: Option<usize>,
+    pub token_range: Option<crate::analysis::TokenRange>,
     pub clause_graph: ClauseGraph,
     pub confidence: SyntaxConfidence,
 }
@@ -184,12 +182,21 @@ pub enum ClauseMarkerKind {
 
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub struct ClauseMarker {
-    pub start_token: usize,
-    pub end_token: usize,
+    pub token_range: crate::analysis::TokenRange,
     pub span: Span,
     pub canonical: String,
     pub kind: ClauseMarkerKind,
     pub confidence: SyntaxConfidence,
+}
+
+impl ClauseMarker {
+    pub fn start_token(&self) -> usize {
+        self.token_range.start().get()
+    }
+
+    pub fn end_token(&self) -> usize {
+        self.token_range.end().get()
+    }
 }
 
 pub type ClauseMarkerMatch = ClauseMarker;
@@ -221,8 +228,8 @@ pub enum DependencyRelation {
 
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
 pub struct DependencyEdge {
-    pub head_token: usize,
-    pub dependent_token: usize,
+    pub head_token: crate::analysis::TokenIndex,
+    pub dependent_token: crate::analysis::TokenIndex,
     pub relation: DependencyRelation,
     pub confidence: SyntaxConfidence,
 }
@@ -239,8 +246,7 @@ pub enum SyntaxSpanKind {
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
 pub struct SyntaxSpan {
     pub span: Span,
-    pub start_token: Option<usize>,
-    pub end_token: Option<usize>,
+    pub token_range: Option<crate::analysis::TokenRange>,
     pub kind: SyntaxSpanKind,
     pub confidence: SyntaxConfidence,
 }

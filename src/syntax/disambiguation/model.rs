@@ -16,9 +16,22 @@ pub enum DisambiguationConstraint {
     PrepositionCaseGovernment,
     /// A finite verb or gerund reading cannot directly follow a preposition.
     PrepositionVerbExclusion,
+    /// A reading is kept only if its case is licensed by an adjacent verb's
+    /// modeled direct-object valency.
+    VerbCaseGovernment,
+    /// A nominal reading is kept only if its case is licensed by a matched
+    /// short-adjective valency frame.
+    AdjectiveCaseGovernment,
+    /// A noun reading is kept only if its case/number can satisfy a reliable
+    /// nominative/accusative numeral government relation.
+    NumeralCaseNumberGovernment,
+    CompoundNumeralCaseAgreement,
     /// A reading is kept only if it agrees with at least one reading of a
     /// reliable adjacent modifier/head partner.
     ModifierHeadAgreement,
+    /// A non-predicate reading is removed when local structure proves that the
+    /// token occupies a predicate slot independently of agreement compatibility.
+    SubjectPredicateRoleProjection,
     /// A reading is kept only if it participates in a compatible adjacent
     /// subject-predicate pair licensed by the local context.
     SubjectPredicateAgreement,
@@ -30,7 +43,12 @@ impl DisambiguationConstraint {
             Self::LowercaseCommonNounPreference => "lowercase_common_noun_preference",
             Self::PrepositionCaseGovernment => "preposition_case_government",
             Self::PrepositionVerbExclusion => "preposition_verb_exclusion",
+            Self::VerbCaseGovernment => "verb_case_government",
+            Self::AdjectiveCaseGovernment => "adjective_case_government",
+            Self::NumeralCaseNumberGovernment => "numeral_case_number_government",
+            Self::CompoundNumeralCaseAgreement => "compound_numeral_case_agreement",
             Self::ModifierHeadAgreement => "modifier_head_agreement",
+            Self::SubjectPredicateRoleProjection => "subject_predicate_role_projection",
             Self::SubjectPredicateAgreement => "subject_predicate_agreement",
         }
     }
@@ -40,7 +58,7 @@ impl DisambiguationConstraint {
 #[derive(Debug, Clone, Eq, PartialEq)]
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct ReadingElimination {
-    pub token_index: usize,
+    pub token_index: crate::analysis::TokenIndex,
     pub form: String,
     pub eliminated_lemma: String,
     pub eliminated_pos: crate::morph::PartOfSpeech,
@@ -48,7 +66,7 @@ pub struct ReadingElimination {
     pub eliminated_features: String,
     pub constraint: DisambiguationConstraint,
     /// Token that licensed the elimination (e.g. the governing preposition).
-    pub evidence_token_index: usize,
+    pub evidence_token_index: crate::analysis::TokenIndex,
     pub evidence_form: String,
     pub explanation: String,
 }
@@ -67,7 +85,10 @@ impl DisambiguationTrace {
         self.eliminations.is_empty()
     }
 
-    pub fn eliminations_for_token(&self, token_index: usize) -> Vec<&ReadingElimination> {
+    pub fn eliminations_for_token(
+        &self,
+        token_index: crate::analysis::TokenIndex,
+    ) -> Vec<&ReadingElimination> {
         self.eliminations
             .iter()
             .filter(|item| item.token_index == token_index)

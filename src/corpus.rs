@@ -10,6 +10,7 @@ use walkdir::WalkDir;
 // The implementation is split into domain-oriented source shards to keep files small
 // while preserving the original module API and private helper visibility.
 
+include!("corpus/model/ids.rs");
 include!("corpus/loading.rs");
 include!("corpus/rules/rule_model_validation.rs");
 include!("corpus/rules/capability_inference.rs");

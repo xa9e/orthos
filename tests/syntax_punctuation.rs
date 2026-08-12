@@ -17,7 +17,7 @@ fn comma_rule_fires(text: &str) -> bool {
     checker()
         .check_with_options(text, &strict_options())
         .expect("checker succeeds")
-        .issues
+        .issues()
         .iter()
         .any(|issue| issue.rule_id == "ru.punctuation.comma_before_subordinator_basic")
 }
@@ -48,7 +48,7 @@ fn detects_multiword_subordinator_as_single_boundary() {
         .check_with_options("Он ушёл потому что устал.", &strict_options())
         .expect("checker succeeds");
     let issue = result
-        .issues
+        .issues()
         .iter()
         .find(|issue| issue.rule_id == "ru.punctuation.comma_before_subordinator_basic")
         .expect("comma-before-subordinator issue");
@@ -102,7 +102,7 @@ fn introductory_phrase_detector_ignores_quoted_sentence_start() {
         )
         .expect("checker succeeds");
     let introductory = result
-        .issues
+        .issues()
         .iter()
         .filter(|issue| issue.rule_id == "ru.punctuation.introductory_phrase_comma_basic")
         .collect::<Vec<_>>();
@@ -116,7 +116,7 @@ fn introductory_phrase_detector_uses_punctuation_slot_proof() {
         .check_with_options("Конечно это риск.", &strict_options())
         .expect("checker succeeds");
     let issue = result
-        .issues
+        .issues()
         .iter()
         .find(|issue| issue.rule_id == "ru.punctuation.introductory_phrase_comma_basic")
         .expect("introductory comma issue");
@@ -126,7 +126,7 @@ fn introductory_phrase_detector_uses_punctuation_slot_proof() {
     assert!(proof.is_actionable());
     assert!(
         proof
-            .facts
+            .facts()
             .iter()
             .any(|fact| fact.key == "slot_explanation" && fact.value.contains("introductory"))
     );

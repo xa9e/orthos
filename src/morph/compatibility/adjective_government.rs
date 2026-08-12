@@ -1,32 +1,4 @@
 #[derive(Debug, Clone, Eq, PartialEq)]
-#[derive(serde::Serialize, serde::Deserialize)]
-pub struct AdjectiveGovernment {
-    pub lemma: String,
-    pub allowed_cases: BTreeSet<Case>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source_id: Option<SourceId>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub note: Option<String>,
-}
-
-impl AdjectiveGovernment {
-    pub fn new(lemma: impl Into<String>, cases: impl IntoIterator<Item = Case>) -> Self {
-        Self {
-            lemma: morph_lookup_key(&lemma.into()),
-            allowed_cases: cases.into_iter().collect(),
-            source_id: None,
-            note: None,
-        }
-    }
-
-    pub fn allows_case(&self, case: Case) -> bool {
-        self.allowed_cases.contains(&case)
-            || (case == Case::Partitive && self.allowed_cases.contains(&Case::Genitive))
-            || (case == Case::Locative && self.allowed_cases.contains(&Case::Prepositional))
-    }
-}
-
-#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct AdjectiveGovernmentSeedError {
     pub line: usize,
     pub message: String,
@@ -76,10 +48,11 @@ impl AdjectiveGovernmentRegistry {
                 continue;
             }
             let entry = parse_adjective_government_seed_line(line_number, raw_line)?;
-            if !seen.insert(entry.lemma.clone()) {
+            let key = entry.key();
+            if !seen.insert(key.clone()) {
                 return Err(AdjectiveGovernmentSeedError::new(
                     line_number,
-                    "duplicate adjective lemma",
+                    format!("duplicate adjective-government frame `{}`", key.display_key()),
                 ));
             }
             registry.insert(entry);
@@ -89,7 +62,7 @@ impl AdjectiveGovernmentRegistry {
 
     pub fn insert(&mut self, government: AdjectiveGovernment) {
         self.entries_by_lemma
-            .entry(government.lemma.clone())
+            .entry(government.lemma().to_owned())
             .or_default()
             .push(government);
     }
@@ -107,7 +80,7 @@ impl AdjectiveGovernmentRegistry {
             .values()
             .flat_map(|items| items.iter())
             .collect::<Vec<_>>();
-        entries.sort_by_key(|entry| entry.lemma.as_str());
+        entries.sort_by_key(|entry| entry.lemma());
         entries
     }
 
@@ -133,71 +106,11 @@ pub fn adjective_government_allows_nominal_complement(
             return false;
         }
         registry.lookup(&adjective.lemma).iter().any(|entry| {
-            nominal_analyses.iter().any(|nominal| {
-                nominal.pos == PartOfSpeech::Noun
-                    && nominal.features.case.is_some_and(|case| entry.allows_case(case))
-            })
+            entry.complement_kind() == AdjectiveGovernmentComplementKind::DirectObject
+                && nominal_analyses.iter().any(|nominal| {
+                    nominal.pos == PartOfSpeech::Noun
+                        && nominal.features.case.is_some_and(|case| entry.allows_case(case))
+                })
         })
     })
-}
-
-fn parse_adjective_government_seed_line(
-    line_number: usize,
-    line: &str,
-) -> Result<AdjectiveGovernment, AdjectiveGovernmentSeedError> {
-    let columns = line.split('\t').collect::<Vec<_>>();
-    if columns.len() != 4 {
-        return Err(AdjectiveGovernmentSeedError::new(
-            line_number,
-            format!("expected 4 tab-separated columns, got {}", columns.len()),
-        ));
-    }
-    let lemma = required_adjective_government_column(line_number, columns[0], "lemma")?;
-    let cases = parse_adjective_government_cases(line_number, columns[1])?;
-    let source_id = required_adjective_government_column(line_number, columns[2], "source_id")?;
-    let note = required_adjective_government_column(line_number, columns[3], "note")?;
-
-    let mut government = AdjectiveGovernment::new(lemma, cases);
-    government.source_id = Some(SourceId::new(source_id));
-    government.note = Some(note.to_owned());
-    Ok(government)
-}
-
-fn parse_adjective_government_cases(
-    line_number: usize,
-    raw: &str,
-) -> Result<BTreeSet<Case>, AdjectiveGovernmentSeedError> {
-    let mut cases = BTreeSet::new();
-    for value in raw.split('|').map(str::trim).filter(|value| !value.is_empty()) {
-        let Some(case) = Case::parse(value) else {
-            return Err(AdjectiveGovernmentSeedError::new(
-                line_number,
-                format!("unknown case {value:?}"),
-            ));
-        };
-        cases.insert(case);
-    }
-    if cases.is_empty() {
-        return Err(AdjectiveGovernmentSeedError::new(
-            line_number,
-            "empty cases column",
-        ));
-    }
-    Ok(cases)
-}
-
-fn required_adjective_government_column<'a>(
-    line_number: usize,
-    value: &'a str,
-    name: &str,
-) -> Result<&'a str, AdjectiveGovernmentSeedError> {
-    let value = value.trim();
-    if value.is_empty() {
-        Err(AdjectiveGovernmentSeedError::new(
-            line_number,
-            format!("empty {name} column"),
-        ))
-    } else {
-        Ok(value)
-    }
 }

@@ -135,8 +135,8 @@ fn construction_match_from_nominal_group<'a>(group: &NominalGroupCandidate<'a>) 
     ConstructionPatternMatch {
         kind: ConstructionPatternKind::ModifierHead,
         span: group.span,
-        head_token: Some(group.head.clone()),
-        dependent_token: group.modifiers.first().cloned(),
+        head_token: Some(group.head.token.clone()),
+        dependent_token: group.modifiers.first().map(|slot| slot.token.clone()),
         confidence: group.confidence,
         blockers: group.blockers.iter().copied().map(SuppressionReason::from).collect(),
     }

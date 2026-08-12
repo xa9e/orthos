@@ -21,3 +21,6 @@
 __pycache__/
 *.pyc
 .pytest_cache/
+
+/data/lexicon/opencorpora.bincache.manifest.json
+/.venv/

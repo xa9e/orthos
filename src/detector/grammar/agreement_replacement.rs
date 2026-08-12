@@ -1,0 +1,136 @@
+fn modifier_head_replacement(
+    ctx: &DetectorContext<'_>,
+    edge: &crate::syntax::AgreementGraphEdge<'_>,
+) -> Option<String> {
+    let expected = expected_modifier_form(&edge.right.analyses)?;
+    let mut candidates = BTreeSet::new();
+
+    for observed in &edge.left.analyses {
+        if !observed.pos.can_modify_noun() {
+            continue;
+        }
+        for candidate in ctx.morph.analyses_for_lemma(&observed.lemma) {
+            if !analysis_matches_modifier_target(&candidate, observed, expected) {
+                continue;
+            }
+            candidates.insert(match_case(edge.left.token.text, &candidate.form));
+        }
+    }
+
+    if candidates.len() == 1 {
+        Some(replace_token_inside_span(
+            ctx.text,
+            edge.span,
+            edge.left.token.span,
+            &candidates.into_iter().next()?,
+        ))
+    } else {
+        None
+    }
+}
+
+#[derive(Debug, Copy, Clone, Eq, PartialEq)]
+struct ExpectedModifierForm {
+    case: crate::morph::Case,
+    number: crate::morph::Number,
+    gender: Option<crate::morph::Gender>,
+}
+
+fn expected_modifier_form(heads: &[crate::morph::MorphAnalysis]) -> Option<ExpectedModifierForm> {
+    let case = unique_value(heads.iter().map(|analysis| analysis.features.case))?;
+    let number = unique_value(heads.iter().map(|analysis| analysis.features.number))?;
+    let gender = match number {
+        crate::morph::Number::Singular => {
+            Some(unique_value(heads.iter().map(|analysis| analysis.features.gender))?)
+        }
+        crate::morph::Number::Plural => None,
+    };
+    Some(ExpectedModifierForm {
+        case,
+        number,
+        gender,
+    })
+}
+
+fn analysis_matches_modifier_target(
+    candidate: &crate::morph::MorphAnalysis,
+    observed: &crate::morph::MorphAnalysis,
+    expected: ExpectedModifierForm,
+) -> bool {
+    let common = candidate.lemma == observed.lemma
+        && candidate.pos == observed.pos
+        && candidate.pos.can_modify_noun()
+        && candidate.features.case == Some(expected.case)
+        && candidate.features.number == Some(expected.number)
+        && expected
+            .gender
+            .is_none_or(|gender| candidate.features.gender == Some(gender))
+        && same_dictionary_ref_for_agreement(candidate.lemma_id.as_ref(), observed.lemma_id.as_ref())
+        && same_dictionary_ref_for_agreement(candidate.paradigm_id.as_ref(), observed.paradigm_id.as_ref())
+        && same_inflection_variant_tags(candidate, observed)
+        && lower_ru(&candidate.form) != lower_ru(&observed.form);
+    if !common {
+        return false;
+    }
+
+    match observed.pos {
+        crate::morph::PartOfSpeech::Adjective => {
+            candidate.features.adjective_form == observed.features.adjective_form
+                && candidate.features.degree == observed.features.degree
+        }
+        crate::morph::PartOfSpeech::Participle => {
+            candidate.features.adjective_form == observed.features.adjective_form
+                && same_if_known_for_agreement(candidate.features.aspect, observed.features.aspect)
+                && same_if_known_for_agreement(candidate.features.tense, observed.features.tense)
+                && same_if_known_for_agreement(candidate.features.voice, observed.features.voice)
+                && same_if_known_for_agreement(
+                    candidate.features.verb_form,
+                    observed.features.verb_form,
+                )
+        }
+        _ => false,
+    }
+}
+
+fn unique_value<T>(values: impl Iterator<Item = Option<T>>) -> Option<T>
+where
+    T: Copy + Eq,
+{
+    let mut found = None;
+    for value in values {
+        let value = value?;
+        if found.is_some_and(|existing| existing != value) {
+            return None;
+        }
+        found = Some(value);
+    }
+    found
+}
+
+fn same_if_known_for_agreement<T: Eq>(left: Option<T>, right: Option<T>) -> bool {
+    match (left, right) {
+        (Some(left), Some(right)) => left == right,
+        _ => true,
+    }
+}
+
+fn same_dictionary_ref_for_agreement<T: Eq>(left: Option<&T>, right: Option<&T>) -> bool {
+    match (left, right) {
+        (Some(left), Some(right)) => left == right,
+        _ => true,
+    }
+}
+
+fn replace_token_inside_span(
+    text: &str,
+    span: Span,
+    token_span: Span,
+    replacement: &str,
+) -> String {
+    format!(
+        "{}{}{}",
+        &text[span.start..token_span.start],
+        replacement,
+        &text[token_span.end..span.end]
+    )
+}

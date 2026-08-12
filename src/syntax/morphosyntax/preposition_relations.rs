@@ -1,0 +1,225 @@
+fn preposition_government_relations<'a>(
+    tokens: &[Token<'a>],
+    analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
+    preposition_registry: &crate::morph::PrepositionGovernmentRegistry,
+) -> Vec<MorphosyntacticRelation<'a>> {
+    let all_candidates = preposition_governed_nominal_group_candidates(
+        tokens,
+        &preposition_registry.prepositions(),
+        3,
+    );
+    let fixed_governors = all_candidates
+        .iter()
+        .filter(|candidate| candidate.group.modifiers.is_empty())
+        .filter(|candidate| {
+            preposition_registry.allows_fixed_surface(
+                candidate.governor.text,
+                candidate.group.head.token.text,
+            )
+        })
+        .map(|candidate| candidate.governor_token)
+        .collect::<BTreeSet<_>>();
+    let candidates = all_candidates
+        .into_iter()
+        .filter(|candidate| !fixed_governors.contains(&candidate.governor_token))
+        .filter(|candidate| {
+            preposition_candidate_has_safe_roles(
+                candidate,
+                analyses_for_token,
+                preposition_registry,
+            )
+        })
+        .collect::<Vec<_>>();
+
+    candidates
+        .iter()
+        .filter(|candidate| {
+            !candidates.iter().any(|other| {
+                other.governor_token == candidate.governor_token
+                    && other.group.end_token() > candidate.group.end_token()
+            })
+        })
+        .filter_map(|candidate| {
+            let left_index = candidate.governor_token.get();
+            let right_index = candidate.group.end_token();
+            let left_analyses = analyses_for_token(left_index);
+            let right_analyses = project_preposition_head_analyses(
+                &candidate.group.head.token,
+                analyses_for_token(right_index),
+            );
+            if right_analyses.is_empty() {
+                return None;
+            }
+            let constraint = MorphosyntacticConstraint::Government(
+                crate::morph::preposition_government_check(
+                    preposition_registry,
+                    candidate.governor.text,
+                    &right_analyses,
+                ),
+            );
+            Some(morphosyntactic_relation(
+                MorphosyntacticRelationKind::PrepositionCaseGovernment,
+                MorphosyntacticRole::CaseGovernor,
+                left_index,
+                candidate.governor.clone(),
+                left_analyses,
+                MorphosyntacticRole::GovernedNominal,
+                right_index,
+                candidate.group.head.token.clone(),
+                right_analyses,
+                candidate.span,
+                candidate.confidence,
+                candidate.blockers.clone(),
+                constraint,
+            ))
+        })
+        .collect()
+}
+
+fn preposition_candidate_has_safe_roles(
+    candidate: &GovernedNominalGroupCandidate<'_>,
+    analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
+    preposition_registry: &crate::morph::PrepositionGovernmentRegistry,
+) -> bool {
+    if crate::morph::is_known_russian_preposition(candidate.group.head.token.text)
+        || is_coordination_conjunction(candidate.group.head.token.text)
+    {
+        return false;
+    }
+    let head_analyses = project_preposition_head_analyses(
+        &candidate.group.head.token,
+        analyses_for_token(candidate.group.end_token()),
+    );
+    if head_analyses.is_empty() {
+        return false;
+    }
+    let government_check = crate::morph::preposition_government_check(
+        preposition_registry,
+        candidate.governor.text,
+        &head_analyses,
+    );
+    if government_check.compatibility == crate::morph::MorphCompatibility::Incompatible
+        && preposition_head_has_unresolved_name_inflection(
+            &candidate.group.head.token,
+            &head_analyses,
+        )
+    {
+        return false;
+    }
+    if !candidate.group.modifiers.is_empty()
+        && head_analyses
+            .iter()
+            .all(|analysis| analysis.pos == crate::morph::PartOfSpeech::Pronoun)
+    {
+        return false;
+    }
+
+    candidate.group.modifiers.iter().all(|modifier| {
+        if crate::morph::is_known_russian_preposition(modifier.token.text)
+            || is_coordination_conjunction(modifier.token.text)
+        {
+            return false;
+        }
+        let analyses = analyses_for_token(modifier.token_index.get());
+        let has_modifier = analyses.iter().any(|analysis| {
+            matches!(
+                analysis.pos,
+                crate::morph::PartOfSpeech::Adjective
+                    | crate::morph::PartOfSpeech::Participle
+                    | crate::morph::PartOfSpeech::Numeral
+            )
+        });
+        let has_nominal_boundary = analyses.iter().any(|analysis| {
+            matches!(
+                analysis.pos,
+                crate::morph::PartOfSpeech::Noun
+                    | crate::morph::PartOfSpeech::Pronoun
+            )
+        });
+        if !has_modifier {
+            return false;
+        }
+        let agrees_with_head = analyses.iter().any(|modifier_analysis| {
+            head_analyses.iter().any(|head_analysis| {
+                crate::morph::adj_noun_agreement_check(
+                    modifier_analysis,
+                    head_analysis,
+                )
+                .compatibility
+                    == crate::morph::MorphCompatibility::Compatible
+            })
+        });
+        let has_participle = analyses
+            .iter()
+            .any(|analysis| analysis.pos == crate::morph::PartOfSpeech::Participle);
+        let preposition_compatible_pronominals = analyses
+            .iter()
+            .filter(|analysis| {
+                analysis.pos == crate::morph::PartOfSpeech::Adjective
+                    && !analysis.features.normalized_tags.contains("anum")
+                    && (analysis.features.normalized_tags.contains("apro")
+                        || analysis.features.normalized_tags.contains("subx"))
+            })
+            .filter(|analysis| {
+                analysis.features.case.is_some_and(|case| {
+                    preposition_registry.allows_case(candidate.governor.text, case)
+                        == crate::morph::MorphCompatibility::Compatible
+                })
+            })
+            .collect::<Vec<_>>();
+        let pronominal_continues_to_head = preposition_compatible_pronominals
+            .iter()
+            .any(|modifier_analysis| {
+                head_analyses.iter().any(|head_analysis| {
+                    nominal_modifier_features_are_compatible(
+                        modifier_analysis,
+                        head_analysis,
+                    )
+                })
+            });
+        if !preposition_compatible_pronominals.is_empty()
+            && !pronominal_continues_to_head
+        {
+            return false;
+        }
+        !(has_nominal_boundary || has_participle) || agrees_with_head
+    })
+}
+
+fn project_preposition_head_analyses(
+    token: &Token<'_>,
+    analyses: Vec<crate::morph::MorphAnalysis>,
+) -> Vec<crate::morph::MorphAnalysis> {
+    prefer_common_readings_for_lowercase(
+        token,
+        analyses
+            .into_iter()
+            .filter(|analysis| {
+                analysis.features.case.is_some()
+                    && matches!(
+                        analysis.pos,
+                        crate::morph::PartOfSpeech::Noun
+                            | crate::morph::PartOfSpeech::Pronoun
+                            | crate::morph::PartOfSpeech::Numeral
+                            | crate::morph::PartOfSpeech::Adjective
+                            | crate::morph::PartOfSpeech::Participle
+                    )
+            })
+            .collect(),
+    )
+}
+
+fn preposition_head_has_unresolved_name_inflection(
+    token: &Token<'_>,
+    analyses: &[crate::morph::MorphAnalysis],
+) -> bool {
+    let starts_uppercase = token.text.chars().next().is_some_and(char::is_uppercase);
+    let proper_name_only = !analyses.is_empty()
+        && analyses.iter().all(|analysis| {
+            analysis
+                .features
+                .grammemes
+                .contains(&crate::morph::Grammeme::ProperName)
+        });
+    starts_uppercase || proper_name_only
+}

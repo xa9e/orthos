@@ -14,19 +14,52 @@ pub enum DiagnosticLedgerKind {
     Punctuation,
     DocumentStyle,
     DocumentAbbreviation,
-    Unknown,
 }
 
-#[derive(Debug, Clone, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct DiagnosticLedgerEntry {
     pub id: usize,
     pub kind: DiagnosticLedgerKind,
-    pub status: DiagnosticLedgerStatus,
     pub span: Span,
     pub proof: DiagnosticProof,
 }
 
-#[derive(Debug, Clone, Eq, PartialEq, Default, serde::Deserialize, serde::Serialize)]
+impl DiagnosticLedgerEntry {
+    pub fn status(&self) -> DiagnosticLedgerStatus {
+        if self.proof.is_actionable() {
+            DiagnosticLedgerStatus::EmittedCandidate
+        } else {
+            DiagnosticLedgerStatus::Suppressed
+        }
+    }
+}
+
+#[derive(serde::Serialize)]
+struct DiagnosticLedgerEntryWire<'a> {
+    id: usize,
+    kind: DiagnosticLedgerKind,
+    status: DiagnosticLedgerStatus,
+    span: Span,
+    proof: &'a DiagnosticProof,
+}
+
+impl serde::Serialize for DiagnosticLedgerEntry {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        DiagnosticLedgerEntryWire {
+            id: self.id,
+            kind: self.kind,
+            status: self.status(),
+            span: self.span,
+            proof: &self.proof,
+        }
+        .serialize(serializer)
+    }
+}
+
+#[derive(Debug, Clone, Eq, PartialEq, Default, serde::Serialize)]
 pub struct DiagnosticLedger {
     entries: Vec<DiagnosticLedgerEntry>,
 }
@@ -71,13 +104,13 @@ impl DiagnosticLedger {
     pub fn suppressed(&self) -> impl Iterator<Item = &DiagnosticLedgerEntry> {
         self.entries
             .iter()
-            .filter(|entry| entry.status == DiagnosticLedgerStatus::Suppressed)
+            .filter(|entry| entry.status() == DiagnosticLedgerStatus::Suppressed)
     }
 
     pub fn emitted_candidates(&self) -> impl Iterator<Item = &DiagnosticLedgerEntry> {
         self.entries
             .iter()
-            .filter(|entry| entry.status == DiagnosticLedgerStatus::EmittedCandidate)
+            .filter(|entry| entry.status() == DiagnosticLedgerStatus::EmittedCandidate)
     }
 
     pub fn entries_by_kind(
@@ -133,7 +166,7 @@ fn collect_agreement_entries(
 ) {
     for edge in agreement_graph.edges() {
         let proof = agreement_edge_proof(edge);
-        if proof.conflict.is_none() && proof.blockers.is_empty() {
+        if proof.conflict().is_none() && proof.blockers().is_empty() {
             continue;
         }
         let kind = match edge.kind {
@@ -154,8 +187,9 @@ fn collect_government_entries(
         }
         let kind = match frame.kind {
             GovernmentFrameKind::Numeral => DiagnosticLedgerKind::Quantity,
-            GovernmentFrameKind::Preposition | GovernmentFrameKind::Verb => DiagnosticLedgerKind::Government,
-            GovernmentFrameKind::Unknown => DiagnosticLedgerKind::Unknown,
+            GovernmentFrameKind::Preposition
+            | GovernmentFrameKind::Verb
+            | GovernmentFrameKind::Adjective => DiagnosticLedgerKind::Government,
         };
         push_ledger_entry(entries, kind, frame.span, government_frame_proof(frame));
     }
@@ -205,15 +239,9 @@ fn push_ledger_entry(
     span: Span,
     proof: DiagnosticProof,
 ) {
-    let status = if proof.is_actionable() {
-        DiagnosticLedgerStatus::EmittedCandidate
-    } else {
-        DiagnosticLedgerStatus::Suppressed
-    };
     entries.push(DiagnosticLedgerEntry {
         id: entries.len(),
         kind,
-        status,
         span,
         proof,
     });

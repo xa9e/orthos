@@ -74,15 +74,14 @@ impl RuleCondition {
 pub struct RuleEvidence {
     pub kind: EvidenceKind,
     #[serde(default)]
-    pub source_ref: Option<String>,
+    pub source_ref: Option<SourceRefId>,
     #[serde(default)]
     pub note: Option<String>,
 }
 
 impl RuleEvidence {
     fn validate(&self, index: usize) -> Result<()> {
-        validate_optional_non_empty("evidence.source_ref", self.source_ref.as_deref())?;
-        validate_optional_non_empty("evidence.note", self.note.as_deref())?;
+                validate_optional_non_empty("evidence.note", self.note.as_deref())?;
         if self.source_ref.is_none() && self.note.is_none() {
             anyhow::bail!("evidence[{index}] must include source_ref or note");
         }

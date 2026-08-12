@@ -142,6 +142,6 @@ impl DictionaryImporter for ProjectTsvDictionaryImporter {
     }
 
     fn import_lexicon(&self, content: &str) -> Result<MorphLexicon, DictionaryImportError> {
-        parse_project_tsv(content, self.metadata.clone(), true)
+        parse_project_tsv(content, self.metadata.clone(), MalformedLinePolicy::Reject)
     }
 }

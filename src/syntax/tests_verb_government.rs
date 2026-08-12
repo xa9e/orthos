@@ -26,14 +26,14 @@ mod verb_government_syntax_tests {
         assert_eq!(frame.observed_cases, vec![crate::morph::Case::Accusative]);
         assert!(frame.is_conflict());
         let model_ref = frame.model_ref.as_ref().expect("model reference");
-        assert_eq!(model_ref.lemma, "говорить");
+        assert_eq!(model_ref.lemma(), "говорить");
         assert_eq!(
-            model_ref.complement_kind,
-            crate::morph::VerbGovernmentComplementKind::PrepositionalObject
+            model_ref.complement_kind(),
+            Some(crate::morph::VerbGovernmentComplementKind::PrepositionalObject)
         );
-        assert_eq!(model_ref.preposition.as_deref(), Some("о"));
+        assert_eq!(model_ref.preposition(), Some("о"));
         assert_eq!(
-            model_ref.source_id.as_ref().map(|source| source.as_str()),
+            model_ref.source_id().map(|source| source.as_str()),
             Some("project.verb_government_seed")
         );
     }
@@ -61,12 +61,12 @@ mod verb_government_syntax_tests {
         assert_eq!(frame.observed_cases, vec![crate::morph::Case::Dative]);
         assert!(frame.is_conflict());
         let model_ref = frame.model_ref.as_ref().expect("model reference");
-        assert_eq!(model_ref.lemma, "проверять");
+        assert_eq!(model_ref.lemma(), "проверять");
         assert_eq!(
-            model_ref.complement_kind,
-            crate::morph::VerbGovernmentComplementKind::DirectObject
+            model_ref.complement_kind(),
+            Some(crate::morph::VerbGovernmentComplementKind::DirectObject)
         );
-        assert_eq!(model_ref.preposition, None);
+        assert_eq!(model_ref.preposition(), None);
     }
 
     #[test]

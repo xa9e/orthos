@@ -58,7 +58,7 @@ rules:
     );
 
     let corpus = Corpus::load_dir(&dir).expect("extended metadata fixture loads");
-    assert_eq!(corpus.rules.len(), 2);
+    assert_eq!(corpus.rules().len(), 2);
 }
 
 #[test]

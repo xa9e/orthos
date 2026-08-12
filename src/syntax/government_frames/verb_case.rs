@@ -1,24 +1,25 @@
 #[allow(clippy::too_many_arguments)]
 fn case_government_frame<'a>(
     tokens: &[Token<'a>],
-    ambiguity: &AmbiguityModel<'a>,
     islands: &SyntacticIslandMap,
     clause_boundaries: &ClauseBoundaryMap,
     governor_index: usize,
     governor_analyses: &[crate::morph::MorphAnalysis],
-    group: NominalGroupCandidate<'a>,
+    group: ResolvedNominalGroupCandidate<'a>,
     expected_cases: Vec<crate::morph::Case>,
+    kind: GovernmentFrameKind,
     source: GovernmentFrameSource,
     model_ref: Option<GovernmentFrameModelRef>,
 ) -> GovernmentFrame<'a> {
     let governor = tokens[governor_index].clone();
-    let dependent_analyses = ambiguity.analyses_for_token(group.end_token).to_vec();
+    let dependent_analyses = group.head().analyses().to_vec();
+    let structural = group.structural();
     let (compatibility, observed_cases, mut blockers) = case_government_result(
         &expected_cases,
         &dependent_analyses,
     );
     blockers.extend(
-        group
+        structural
             .blockers
             .iter()
             .copied()
@@ -26,28 +27,28 @@ fn case_government_frame<'a>(
     );
     blockers.extend(government_boundary_blockers_for_link(
         governor_index,
-        group.end_token,
+        structural.end_token(),
         islands,
         clause_boundaries,
     ));
     blockers.sort_unstable();
     blockers.dedup();
     GovernmentFrame {
-        kind: GovernmentFrameKind::Verb,
+        kind,
         source,
         governor: MorphosyntacticTerm {
-            token_index: governor_index,
+            token_index: crate::analysis::TokenIndex::new(governor_index),
             token: governor,
             role: MorphosyntacticRole::CaseGovernor,
             analyses: governor_analyses.to_vec(),
         },
         dependent: MorphosyntacticTerm {
-            token_index: group.end_token,
-            token: group.head.clone(),
+            token_index: group.head().structural().token_index,
+            token: group.head().structural().token.clone(),
             role: MorphosyntacticRole::GovernedNominal,
             analyses: dependent_analyses,
         },
-        span: Span::new(tokens[governor_index].span.start, group.span.end),
+        span: Span::new(tokens[governor_index].span.start, structural.span.end),
         expected_cases,
         observed_cases,
         expected_numbers: Vec::new(),

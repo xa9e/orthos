@@ -11,6 +11,77 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
+/// Index into the token sequence of one analyzed document.
+///
+/// This is intentionally distinct from byte offsets, line numbers, and lengths,
+/// which are also represented by `usize` at lower-level boundaries.
+///
+/// ```compile_fail
+/// use orthos::TokenIndex;
+///
+/// fn inspect_token(_: TokenIndex) {}
+/// let byte_offset: usize = 7;
+/// inspect_token(byte_offset);
+/// ```
+#[derive(Debug, Copy, Clone, Eq, PartialEq, Ord, PartialOrd, Hash, Deserialize, Serialize)]
+#[serde(transparent)]
+pub struct TokenIndex(usize);
+
+impl TokenIndex {
+    pub const fn new(index: usize) -> Self {
+        Self(index)
+    }
+
+    pub const fn get(self) -> usize {
+        self.0
+    }
+}
+
+/// Inclusive range in one token sequence. Construction proves `start <= end`.
+///
+/// The fields are private and the type is not deserializable, so a reversed
+/// range cannot bypass the smart constructor.
+///
+/// ```compile_fail
+/// use orthos::{TokenIndex, TokenRange};
+///
+/// let _forged = TokenRange {
+///     start: TokenIndex::new(9),
+///     end: TokenIndex::new(2),
+/// };
+/// ```
+#[derive(Debug, Copy, Clone, Eq, PartialEq, Ord, PartialOrd, Hash)]
+pub struct TokenRange {
+    start: TokenIndex,
+    end: TokenIndex,
+}
+
+impl TokenRange {
+    pub const fn new(start: TokenIndex, end: TokenIndex) -> Option<Self> {
+        if start.get() <= end.get() {
+            Some(Self { start, end })
+        } else {
+            None
+        }
+    }
+
+    pub const fn from_usize(start: usize, end: usize) -> Option<Self> {
+        Self::new(TokenIndex::new(start), TokenIndex::new(end))
+    }
+
+    pub const fn start(self) -> TokenIndex {
+        self.start
+    }
+
+    pub const fn end(self) -> TokenIndex {
+        self.end
+    }
+
+    pub const fn contains(self, token_index: TokenIndex) -> bool {
+        self.start.get() <= token_index.get() && token_index.get() <= self.end.get()
+    }
+}
+
 pub struct AnalysisContext<'a> {
     text: &'a str,
     line_index: LineIndex<'a>,
@@ -91,14 +162,14 @@ impl<'a> AnalysisContext<'a> {
             .get_or_init(|| TokenMorphAnalysisCache::from_tokens(self.tokens(), self.morph))
     }
 
-    pub fn analyses_for_token_index(&self, token_index: usize) -> &[MorphAnalysis] {
+    pub fn analyses_for_token_index(&self, token_index: TokenIndex) -> &[MorphAnalysis] {
         self.morph_analyses().analyses_for_token_index(token_index)
     }
 
     pub fn morphosyntax(&self) -> &MorphosyntaxDocument<'a> {
         self.morphosyntax_cache.get_or_init(|| {
             MorphosyntaxDocument::from_tokens_with_analyses(self.tokens(), |idx| {
-                self.analyses_for_token_index(idx).to_vec()
+                self.analyses_for_token_index(TokenIndex::new(idx)).to_vec()
             })
         })
     }
@@ -106,7 +177,7 @@ impl<'a> AnalysisContext<'a> {
     pub fn fact_store(&self) -> &LinguisticFactStore<'a> {
         self.fact_store_cache.get_or_init(|| {
             LinguisticFactStore::from_tokens_with_analyses(self.text, self.tokens(), |idx| {
-                self.analyses_for_token_index(idx).to_vec()
+                self.analyses_for_token_index(TokenIndex::new(idx)).to_vec()
             })
         })
     }
@@ -150,9 +221,9 @@ impl TokenMorphAnalysisCache {
         Self { analyses_by_token }
     }
 
-    pub fn analyses_for_token_index(&self, token_index: usize) -> &[MorphAnalysis] {
+    pub fn analyses_for_token_index(&self, token_index: TokenIndex) -> &[MorphAnalysis] {
         self.analyses_by_token
-            .get(token_index)
+            .get(token_index.get())
             .and_then(Option::as_deref)
             .unwrap_or(&[])
     }

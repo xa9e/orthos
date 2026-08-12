@@ -4,6 +4,12 @@ impl Rule {
     /// This deliberately excludes research/planned rules, style-only rules,
     /// advanced demo rules, and heuristic punctuation rules unless the caller
     /// opts into a stricter or research profile.
+    pub(crate) fn is_trusted_auto_fix_policy(&self) -> bool {
+        self.status == RuleStatus::Implemented
+            && self.confidence == Some(Confidence::High)
+            && self.false_positive_risk == Some(FalsePositiveRisk::Low)
+    }
+
     pub fn is_default_safe(&self) -> bool {
         if self.status != RuleStatus::Implemented {
             return false;

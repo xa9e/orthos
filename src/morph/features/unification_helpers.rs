@@ -160,7 +160,7 @@ fn can_be_unified_subject(analysis: &MorphAnalysis) -> bool {
 }
 
 fn can_be_unified_predicate(analysis: &MorphAnalysis) -> bool {
-    matches!(analysis.pos, PartOfSpeech::Verb | PartOfSpeech::Participle | PartOfSpeech::Predicative)
+    analysis.supports_subject_predicate_agreement()
 }
 
 fn should_unify_gender_for_nominal_agreement(
@@ -174,8 +174,7 @@ fn should_unify_gender_for_nominal_agreement(
 }
 
 fn predicate_gender_is_relevant(predicate_candidates: &[&MorphAnalysis]) -> bool {
-    predicate_candidates.iter().any(|analysis| {
-        matches!(analysis.features.tense, Some(Tense::Past))
-            && matches!(analysis.features.number, Some(Number::Singular) | None)
-    })
+    predicate_candidates
+        .iter()
+        .any(|analysis| analysis.requires_subject_gender_agreement())
 }

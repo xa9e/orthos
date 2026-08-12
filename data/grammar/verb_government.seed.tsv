@@ -29,3 +29,22 @@
 рассчитывать	prepositional_object	на	acc	project.verb_government_seed	object complement на + accusative
 верить	prepositional_object	в	acc	project.verb_government_seed	belief complement в + accusative
 участвовать	prepositional_object	в	prep	project.verb_government_seed	participation complement в + prepositional
+достигать	direct_object		gen	project.verb_government_seed	direct genitive object
+касаться	direct_object		gen	project.verb_government_seed	direct genitive object
+избегать	direct_object		gen	project.verb_government_seed	direct genitive object
+соответствовать	direct_object		dat	project.verb_government_seed	direct dative object
+препятствовать	direct_object		dat	project.verb_government_seed	direct dative object
+подчиняться	direct_object		dat	project.verb_government_seed	direct dative object
+командовать	direct_object		ins	project.verb_government_seed	direct instrumental object
+интересоваться	direct_object		ins	project.verb_government_seed	direct instrumental object
+гордиться	direct_object		ins	project.verb_government_seed	direct instrumental object
+принадлежать	direct_object		dat	project.verb_government_seed	direct dative possessor or owner complement
+способствовать	direct_object		dat	project.verb_government_seed	direct dative affected-process complement
+содействовать	direct_object		dat	project.verb_government_seed	direct dative assisted-process complement
+обладать	direct_object		ins	project.verb_government_seed	direct instrumental possession complement
+любоваться	direct_object		ins	project.verb_government_seed	direct instrumental viewed-object complement
+наслаждаться	direct_object		ins	project.verb_government_seed	direct instrumental experience complement
+дорожить	direct_object		ins	project.verb_government_seed	direct instrumental valued-object complement
+зависеть	prepositional_object	от	gen	project.verb_government_seed	source or condition complement от + genitive
+нуждаться	prepositional_object	в	prep	project.verb_government_seed	required-object complement в + prepositional
+стремиться	prepositional_object	к	dat	project.verb_government_seed	goal complement к + dative

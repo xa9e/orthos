@@ -59,11 +59,11 @@ impl SuppressionIndex {
     }
 
     fn is_suppressed(&self, issue: &Issue) -> bool {
-        self.file_rules.matches(&issue.rule_id)
+        self.file_rules.matches(issue.rule_id.as_str())
             || self
                 .line_rules
                 .get(&issue.start.line)
-                .is_some_and(|rules| rules.matches(&issue.rule_id))
+                .is_some_and(|rules| rules.matches(issue.rule_id.as_str()))
             || self
                 .ignored_ranges
                 .iter()
@@ -72,35 +72,51 @@ impl SuppressionIndex {
 }
 
 #[derive(Debug, Clone, Default)]
-struct SuppressionRuleSet {
-    all: bool,
-    rules: BTreeSet<String>,
+enum SuppressionRuleSet {
+    /// No rule is suppressed in this scope.
+    #[default]
+    None,
+    /// Every rule is suppressed; no redundant rule list can coexist with it.
+    All,
+    /// Only these concrete rule ids are suppressed.
+    Rules(BTreeSet<String>),
 }
 
 impl SuppressionRuleSet {
     fn from_rule_ids(rule_ids: impl IntoIterator<Item = String>) -> Self {
-        let mut set = Self::default();
+        let mut rules = BTreeSet::new();
         for rule_id in rule_ids {
             let normalized = rule_id.trim();
             if normalized.is_empty() {
                 continue;
             }
             if normalized == "*" || normalized.eq_ignore_ascii_case("all") {
-                set.all = true;
-            } else {
-                set.rules.insert(normalized.to_owned());
+                return Self::All;
             }
+            rules.insert(normalized.to_owned());
         }
-        set
+        if rules.is_empty() {
+            Self::None
+        } else {
+            Self::Rules(rules)
+        }
     }
 
     fn merge(&mut self, other: Self) {
-        self.all |= other.all;
-        self.rules.extend(other.rules);
+        match (&mut *self, other) {
+            (Self::All, _) | (_, Self::None) => {}
+            (slot, Self::All) => *slot = Self::All,
+            (slot @ Self::None, rules @ Self::Rules(_)) => *slot = rules,
+            (Self::Rules(existing), Self::Rules(incoming)) => existing.extend(incoming),
+        }
     }
 
     fn matches(&self, rule_id: &str) -> bool {
-        self.all || self.rules.contains(rule_id)
+        match self {
+            Self::None => false,
+            Self::All => true,
+            Self::Rules(rules) => rules.contains(rule_id),
+        }
     }
 }
 
@@ -149,7 +165,7 @@ fn parse_suppressed_rule_ids(tail: &str) -> SuppressionRuleSet {
         .trim_end_matches(|ch: char| ch == ')' || ch == '-' || ch == '>' || ch.is_whitespace());
 
     if cleaned.is_empty() {
-        return SuppressionRuleSet { all: true, rules: BTreeSet::new() };
+        return SuppressionRuleSet::All;
     }
 
     let ids = cleaned.split(|ch: char| {

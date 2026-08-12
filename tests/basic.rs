@@ -21,7 +21,7 @@ fn strict_options() -> CheckOptions {
 fn corpus_loads() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let corpus = Corpus::load_dir(root.join("rules")).expect("corpus loads");
-    assert!(corpus.rules.len() >= 45);
+    assert!(corpus.rules().len() >= 45);
     assert!(corpus.implemented_rules().count() >= 25);
 }
 
@@ -89,7 +89,7 @@ fn detects_heuristic_missing_comma_before_subordinator() {
     let issues = checker()
         .check_with_options("Я знаю что он придёт.", &strict_options())
         .unwrap()
-        .issues;
+        .into_issues();
     assert!(
         issues
             .iter()
@@ -124,7 +124,7 @@ fn strict_profile_excludes_demo_agreement_rule() {
     let issues = checker()
         .check_with_options("красивый машина", &strict_options())
         .unwrap()
-        .issues;
+        .into_issues();
     assert!(
         !issues
             .iter()
@@ -136,8 +136,8 @@ fn strict_profile_excludes_demo_agreement_rule() {
 fn detects_phrase_seed_rules() {
     let mut options = strict_options();
     options.rule_filter.include_rule_ids.extend([
-        "ru.style.pleonasm_phrase_seed".to_owned(),
-        "ru.grammar.preposition_case_phrase_seed".to_owned(),
+        orthos::RuleId::new("ru.style.pleonasm_phrase_seed").unwrap(),
+        orthos::RuleId::new("ru.grammar.preposition_case_phrase_seed").unwrap(),
     ]);
     let issues = checker()
         .check_with_options(
@@ -145,7 +145,7 @@ fn detects_phrase_seed_rules() {
             &options,
         )
         .unwrap()
-        .issues;
+        .into_issues();
     assert!(
         issues
             .iter()
@@ -181,7 +181,7 @@ fn detects_basic_preposition_government() {
             &strict_options(),
         )
         .unwrap()
-        .issues;
+        .into_issues();
     let issue = issues
         .iter()
         .find(|i| i.rule_id == "ru.grammar.preposition_government_basic")
@@ -194,7 +194,7 @@ fn detects_basic_subject_predicate_agreement() {
     let issues = checker()
         .check_with_options("Девочка пришёл. Дети пришли.", &strict_options())
         .unwrap()
-        .issues;
+        .into_issues();
     let issue = issues
         .iter()
         .find(|i| i.rule_id == "ru.grammar.subject_predicate_agreement_basic")
@@ -216,7 +216,7 @@ fn detects_basic_verb_government_without_guessing_between_valid_cases() {
             &strict_options(),
         )
         .unwrap()
-        .issues;
+        .into_issues();
     let issue = issues
         .iter()
         .find(|i| i.rule_id == "ru.grammar.verb_government_basic")

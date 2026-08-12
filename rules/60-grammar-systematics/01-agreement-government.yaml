@@ -86,7 +86,11 @@ rules:
   - ruscorpora_morph
   detector:
     kind: manual
-    note: Нужны все падежи, числа, род, краткие формы, неоднозначность омонимичных окончаний и зависимые группы.
+    note: >-
+      Соседние и bounded препозитивные группы из одного/двух доказанных полных ADJ/PRTF уже покрываются
+      ru.grammar.nominal_group_modifier_agreement_basic; для двух вложенных конфликтов auto-fix использует
+      fresh-check closure вместо объединения span-ов разных стадий. Полное правило остаётся для более длинных
+      групп, постпозиции, координации, attachment ambiguity и других небезопасных зависимых конструкций.
   examples:
     valid:
     - красивая машина
@@ -110,7 +114,11 @@ rules:
   - russian_grammar_1980
   detector:
     kind: manual
-    note: Нужна модель причастного оборота, определяемого слова и морфологических признаков причастия.
+    note: >-
+      Соседнее препозитивное полное причастие уже покрывается
+      ru.grammar.nominal_group_modifier_agreement_basic с сохранением voice/aspect/tense при auto-fix.
+      Для полного правила остаются постпозиция, причастные обороты с зависимыми словами,
+      пунктуация и доказательство attachment к определяемому слову.
   examples:
     valid:
     - книга, прочитанная вчера
@@ -207,13 +215,22 @@ rules:
   title: Управление кратких прилагательных
   domain: grammar
   level: expert
-  status: research
+  status: implemented
   severity: warning
   source_refs:
   - russian_grammar_1980
+  rationale: >-
+    Краткие предикативные прилагательные могут задавать падеж прямого именного дополнения.
+    Executable-модель покрывает прямое и явно заданное предложное управление из seed-лексикона
+    и работает внутри безопасного синтаксического острова.
+  explanation: >-
+    Для доказанного краткого прилагательного зависимая именная группа должна соответствовать
+    валентностной рамке: рад чему, доволен чем, уверен в чём, склонен к чему.
+  suggestion: Проверить падеж именной группы при кратком прилагательном.
   detector:
-    kind: manual
-    note: 'Нужен лексикон кратких предикативов и их управления: рад чему, уверен в чём, доволен чем.'
+    kind: short_adjective_government_basic
+    message: >-
+      Возможна ошибка управления краткого прилагательного: зависимое слово стоит не в ожидаемом падеже.
   examples:
     valid:
     - Он рад встрече.
@@ -225,6 +242,24 @@ rules:
   - syntax
   - lexicon
   rule_family: syntax_dependent
+  confidence: medium
+  false_positive_risk: medium
+  pattern:
+    kind: dependency
+    description: Краткое прилагательное из валентностного seed-лексикона и его прямая либо предложная именная группа.
+    captures:
+    - adjective
+    - preposition
+    - nominal_head
+  constraints:
+  - kind: government
+    features:
+    - case
+    description: Падеж вершины именной группы должен входить в разрешённый набор adjective-government seed.
+  implementation_notes: >-
+    Реализовано через GovernmentFrameKind::Adjective и общий DiagnosticProof/replacement pipeline.
+    Каждая рамка типизирована как direct_object либо prepositional_object; предложная рамка обязана
+    содержать конкретный предлог, а падеж может сужать многозначное управление самого предлога.
   tags:
   - government
   - adjective

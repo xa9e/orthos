@@ -1,4 +1,4 @@
-fn consolidate_equivalent_issues(issues: &mut Vec<Issue>) -> BTreeMap<String, usize> {
+fn consolidate_equivalent_issues(issues: &mut Vec<Issue>) -> BTreeMap<crate::corpus::RuleId, usize> {
     issues.sort_by_key(|issue| (issue.span.start, issue.span.end, issue.rule_id.clone()));
 
     let mut consolidated_by_rule = BTreeMap::new();
@@ -63,24 +63,24 @@ fn same_proven_conflict(left: &Issue, right: &Issue) -> bool {
     let (Some(left_proof), Some(right_proof)) = (&left.proof, &right.proof) else {
         return false;
     };
-    let (Some(left_conflict), Some(right_conflict)) = (&left_proof.conflict, &right_proof.conflict)
+    let (Some(left_conflict), Some(right_conflict)) = (left_proof.conflict(), right_proof.conflict())
     else {
         return false;
     };
-    left_proof.kind == right_proof.kind && left_conflict == right_conflict
+    left_proof.kind() == right_proof.kind() && left_conflict == right_conflict
 }
 
 fn issue_preference(issue: &Issue) -> (u8, u8, u8, u8) {
     (
         u8::from(issue.replacement.is_some()),
-        u8::from(issue.proof.as_ref().and_then(|proof| proof.conflict.as_ref()).is_some()),
+        u8::from(issue.proof.as_ref().and_then(|proof| proof.conflict()).is_some()),
         proof_confidence_score(issue),
         severity_score(issue.severity),
     )
 }
 
 fn proof_confidence_score(issue: &Issue) -> u8 {
-    match issue.proof.as_ref().map(|proof| proof.confidence) {
+    match issue.proof.as_ref().map(|proof| proof.confidence()) {
         Some(crate::syntax::ProofConfidence::Certain) => 4,
         Some(crate::syntax::ProofConfidence::Strong) => 3,
         Some(crate::syntax::ProofConfidence::Weak) => 2,

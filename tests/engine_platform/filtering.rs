@@ -31,25 +31,25 @@ fn include_rule_id_and_exclude_rule_are_exact_and_exclude_wins() {
     options
         .rule_filter
         .include_rule_ids
-        .insert("ru.punctuation.no_space_before_mark".to_owned());
+        .insert(orthos::RuleId::new("ru.punctuation.no_space_before_mark").unwrap());
 
     let result = checker()
         .check_with_options("Привет , мир. Это это ошибка.", &options)
         .expect("check succeeds");
-    assert_eq!(result.issues.len(), 1);
+    assert_eq!(result.issues().len(), 1);
     assert_eq!(
-        result.issues[0].rule_id,
+        result.issues()[0].rule_id,
         "ru.punctuation.no_space_before_mark"
     );
 
     options
         .rule_filter
         .exclude_rule_ids
-        .insert("ru.punctuation.no_space_before_mark".to_owned());
+        .insert(orthos::RuleId::new("ru.punctuation.no_space_before_mark").unwrap());
     let result = checker()
         .check_with_options("Привет , мир.", &options)
         .expect("check succeeds");
-    assert!(result.issues.is_empty());
+    assert!(result.issues().is_empty());
 }
 
 #[test]
@@ -98,7 +98,7 @@ fn capability_registry_skips_rules_missing_runtime_support() {
     options
         .rule_filter
         .include_rule_ids
-        .insert("ru.punctuation.comma_before_subordinator_basic".to_owned());
+        .insert(orthos::RuleId::new("ru.punctuation.comma_before_subordinator_basic").unwrap());
 
     let plan = lint.execution_plan(&options);
     assert!(plan.rules.is_empty());

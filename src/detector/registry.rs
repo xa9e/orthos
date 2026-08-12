@@ -146,6 +146,7 @@ impl Default for DetectorRegistry {
         registry.register(PrepositionGovernmentBasicRunner);
         registry.register(PrepositionNominalGroupGovernmentBasicRunner);
         registry.register(VerbGovernmentBasicRunner);
+        registry.register(ShortAdjectiveGovernmentBasicRunner);
         registry.register(NumeralNounAgreementBasicRunner);
         registry.register(ObaObeGenderAgreementBasicRunner);
         registry.register(PoltoraAgreementBasicRunner);
@@ -161,6 +162,7 @@ impl Default for DetectorRegistry {
         registry.register(NumberUnitSpacingRunner);
         registry.register(PolCompoundHyphenMissingRunner);
         registry.register(PrefixFinalZSAssimilationRunner);
+        registry.register(PrefixInitialIYShiftRunner);
         registry.register(ManualRunner);
         registry
     }

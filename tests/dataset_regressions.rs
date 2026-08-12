@@ -73,9 +73,9 @@ fn rule_ids_for(checker: &Checker, text: &str) -> BTreeSet<String> {
     checker
         .check_with_options(text, &strict_options())
         .unwrap()
-        .issues
+        .into_issues()
         .into_iter()
-        .map(|issue| issue.rule_id)
+        .map(|issue| issue.rule_id.to_string())
         .collect()
 }
 
@@ -155,7 +155,7 @@ fn governed_nominal_group_regression_still_catches_bad_head_case() {
             &strict_options(),
         )
         .unwrap()
-        .issues;
+        .into_issues();
 
     assert!(
         issues.iter().any(|issue| {

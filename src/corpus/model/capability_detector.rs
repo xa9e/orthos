@@ -123,6 +123,9 @@ pub enum Detector {
     VerbGovernmentBasic {
         message: String,
     },
+    ShortAdjectiveGovernmentBasic {
+        message: String,
+    },
     NumeralNounAgreementBasic {
         message: String,
     },
@@ -169,6 +172,9 @@ pub enum Detector {
     PrefixFinalZSAssimilation {
         message: String,
     },
+    PrefixInitialIYShift {
+        message: String,
+    },
     DocumentAbbreviationExpansion {
         message: String,
     },
@@ -211,6 +217,7 @@ impl Detector {
             Self::PrepositionGovernmentBasic { .. } => "preposition_government_basic",
             Self::PrepositionNominalGroupGovernmentBasic { .. } => "preposition_nominal_group_government_basic",
             Self::VerbGovernmentBasic { .. } => "verb_government_basic",
+            Self::ShortAdjectiveGovernmentBasic { .. } => "short_adjective_government_basic",
             Self::NumeralNounAgreementBasic { .. } => "numeral_noun_agreement_basic",
             Self::ObaObeGenderAgreementBasic { .. } => "oba_obe_gender_agreement_basic",
             Self::PoltoraAgreementBasic { .. } => "poltora_agreement_basic",
@@ -230,6 +237,7 @@ impl Detector {
             Self::NumberUnitSpacing { .. } => "number_unit_spacing",
             Self::PolCompoundHyphenMissing { .. } => "pol_compound_hyphen_missing",
             Self::PrefixFinalZSAssimilation { .. } => "prefix_final_z_s_assimilation",
+            Self::PrefixInitialIYShift { .. } => "prefix_initial_i_y_shift",
             Self::DocumentAbbreviationExpansion { .. } => "document_abbreviation_expansion",
             Self::DocumentStyleConsistency { .. } => "document_style_consistency",
             Self::Manual { .. } => "manual",

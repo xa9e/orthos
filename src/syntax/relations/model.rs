@@ -55,7 +55,7 @@ pub fn preposition_nominal_group_candidates<'a>(
         .map(|candidate| governed_group_relation_candidate(
             SyntaxRelationKind::PrepositionNominalGroup,
             candidate.governor,
-            candidate.group.head,
+            candidate.group.head.token,
             candidate.span,
             candidate.confidence,
             candidate.blockers,
@@ -77,7 +77,7 @@ pub fn numeral_nominal_group_candidates<'a>(
         .map(|candidate| governed_group_relation_candidate(
             SyntaxRelationKind::NumeralNominalGroup,
             candidate.governor,
-            candidate.group.head,
+            candidate.group.head.token,
             candidate.span,
             candidate.confidence,
             candidate.blockers,

@@ -82,12 +82,15 @@ impl RussianDerivationModel {
                 if !ending.form.is_empty() {
                     segments.push(ending.segment(surface.len() - ending.form.len()));
                 }
-                out.push(self.parse(surface, segments, true));
+                out.push(self.parse(surface, segments));
             }
         }
     }
 
-    fn parse(&self, surface: &str, segments: Vec<MorphemeSegment>, known_root: bool) -> WordFormationParse {
+    fn parse(&self, surface: &str, segments: Vec<MorphemeSegment>) -> WordFormationParse {
+        let known_root = segments
+            .iter()
+            .any(|segment| segment.kind == MorphemeKind::Root && segment.known);
         let mut score = if known_root { 50 } else { 5 };
         score += segments.iter().filter(|segment| segment.known).count() as i32 * 8;
         score += segments.iter().filter(|segment| segment.kind == MorphemeKind::Prefix).count() as i32 * 4;
@@ -103,7 +106,7 @@ impl RussianDerivationModel {
     }
 
     fn unknown_root_parse(&self, surface: &str) -> WordFormationParse {
-        self.parse(surface, vec![MorphemeSegment::unknown_root(surface, 0)], false)
+        self.parse(surface, vec![MorphemeSegment::unknown_root(surface, 0)])
     }
 
     fn candidate_endings(&self, word: &str) -> Vec<&'static MorphemeEntry> {

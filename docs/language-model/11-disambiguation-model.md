@@ -40,7 +40,11 @@ The guard requires a reviewed preposition entry, an `Apro` or `Subx` modifier re
 | --- | --- |
 | `preposition_verb_exclusion` | finite verb / gerund readings cannot directly follow a preposition («из стали» loses the «стать» reading) |
 | `preposition_case_government` | a preposition from the government registry intersects the case set of the adjacent nominal («у дома» keeps only the genitive reading) |
+| `verb_case_government` | a reliable verb valency removes incompatible oblique homonyms at the direct nominal head or through up to two proven full modifiers (`помогает цели`: genitive/dative → dative; `проверяет важные задачи` resolves the head to accusative); nominative is preserved as a possible postverbal subject |
+| `numeral_case_number_government` | reliable non-collective nominative/accusative cardinal numerals resolve compatible noun case/number homonyms (`два дома` keeps genitive singular; `пять домов` keeps genitive plural), including across up to two reliable modifiers |
 | `modifier_head_agreement` | adjacent full-form modifier + noun keep only readings participating in at least one agreeing combination («новые дома» resolves both tokens to nominative plural) |
+| `subject_predicate_role_projection` | a reliable nominative subject may eliminate explicit oblique nominal homonyms from a sentence-final short adjective/participle predicate slot without consulting agreement compatibility; this keeps real gender/number errors visible to the detector |
+| `subject_predicate_agreement` | locally licensed subject/predicate readings are pruned only through compatible pairs; a mixed ADV/short-ADJ token immediately before another reliable predicate is deliberately preserved instead of being claimed too early |
 
 ## Observability
 
@@ -53,7 +57,8 @@ The guard requires a reviewed preposition entry, an `Apro` or `Subx` modifier re
 
 - extend the preposition seed with multi-case prepositions (`в`, `на`, `с`,
   `по`, `за`) — the single largest recall lever for this layer;
-- number/numeral constraints (paucal forms after «два/три/четыре»);
+- extend verb-valency disambiguation from bounded modifier chains to richer relation-layer complements while preserving subject/recipient alternatives;
+- extend numeral constraints to oblique cardinal forms and richer compound numeral phrases;
 - pronoun and particle homonymy (`то`, `это`, `всё`) via clause context;
 - cross-token windows beyond direct adjacency once the relation layer
   (roadmap A3) exists.

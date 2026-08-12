@@ -32,7 +32,7 @@ fn debug_report_exposes_language_model_inventory_and_fact_store_frames() {
     let result = checker_with_morph(morph)
         .check_with_options("Он говорит о задачу.", &options)
         .unwrap();
-    let debug = result.debug.expect("debug report");
+    let debug = result.debug.as_ref().expect("debug report");
 
     assert_eq!(debug.schema_version, 5);
     assert!(debug.analysis.summary_after.fact_store_cached);
@@ -58,7 +58,7 @@ fn debug_report_exposes_language_model_inventory_and_fact_store_frames() {
         .language_model
         .as_ref()
         .expect("language model snapshot");
-    assert_eq!(language_model.adjective_government.entry_count, 1);
+    assert_eq!(language_model.adjective_government.entry_count, 18);
     assert!(
         language_model
             .adjective_government
@@ -83,7 +83,11 @@ fn debug_report_exposes_language_model_inventory_and_fact_store_frames() {
             .any(|entry| entry.lemma == "большинство")
     );
 
-    let fact_store = debug.analysis.fact_store.expect("fact store snapshot");
+    let fact_store = debug
+        .analysis
+        .fact_store
+        .as_ref()
+        .expect("fact store snapshot");
     let frame = fact_store
         .government_frames
         .iter()
@@ -100,7 +104,7 @@ fn debug_report_exposes_language_model_inventory_and_fact_store_frames() {
     assert_eq!(model_ref.lemma, "говорить");
     assert_eq!(
         model_ref.complement_kind,
-        orthos::VerbGovernmentComplementKind::PrepositionalObject
+        Some(orthos::VerbGovernmentComplementKind::PrepositionalObject)
     );
     assert_eq!(model_ref.preposition.as_deref(), Some("о"));
     assert_eq!(
@@ -125,7 +129,7 @@ fn language_model_debug_limits_entries_without_hiding_counts() {
 
     assert!(language_model.verb_government.entry_count > 0);
     assert!(language_model.verb_government.entries.is_empty());
-    assert_eq!(language_model.adjective_government.entry_count, 1);
+    assert_eq!(language_model.adjective_government.entry_count, 18);
     assert!(language_model.adjective_government.entries.is_empty());
     assert_eq!(language_model.distributive_periods.entry_count, 1);
     assert!(language_model.distributive_periods.entries.is_empty());
@@ -150,7 +154,7 @@ fn debug_report_records_raw_suppressed_and_emitted_rule_counts() {
     let result = checker_with_morph(morph)
         .check_with_options("Он говорит о задачу.", &options)
         .unwrap();
-    let debug = result.debug.expect("debug report");
+    let debug = result.debug.as_ref().expect("debug report");
 
     let rule = debug
         .engine
@@ -172,7 +176,7 @@ fn debug_report_records_raw_suppressed_and_emitted_rule_counts() {
     assert_eq!(preposition_rule.raw_issue_count, 0);
     assert_eq!(preposition_rule.suppressed_issue_count, 0);
     assert_eq!(preposition_rule.emitted_issue_count, 0);
-    assert!(result.issues.is_empty());
+    assert!(result.issues().is_empty());
 }
 
 #[test]
@@ -187,13 +191,17 @@ fn debug_report_exposes_clause_boundary_without_fabricated_government_frame() {
         .unwrap();
     assert!(
         result
-            .issues
+            .issues()
             .iter()
             .all(|issue| issue.rule_id != "ru.grammar.verb_government_basic")
     );
 
-    let debug = result.debug.expect("debug report");
-    let fact_store = debug.analysis.fact_store.expect("fact store snapshot");
+    let debug = result.debug.as_ref().expect("debug report");
+    let fact_store = debug
+        .analysis
+        .fact_store
+        .as_ref()
+        .expect("fact store snapshot");
     assert!(
         fact_store
             .clause_boundaries

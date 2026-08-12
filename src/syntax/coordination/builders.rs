@@ -21,8 +21,8 @@ fn collect_coordination_groups_for_island<'a>(
     islands: &SyntacticIslandMap,
     out: &mut Vec<CoordinationGroup<'a>>,
 ) {
-    let Some(mut idx) = island.start_token else { return; };
-    let Some(end) = island.end_token else { return; };
+    let mut idx = island.token_range.start().get();
+    let end = island.token_range.end().get();
 
     while idx <= end {
         let Some(first_member) = next_member_token(tokens, idx, end) else { break; };
@@ -43,20 +43,27 @@ fn collect_coordination_groups_for_island<'a>(
             } else {
                 SyntaxConfidence::Ambiguous
             };
-            let head_context = following_word_token(tokens, cursor, end);
+            let head_context = following_word_context(tokens, ambiguity, cursor, end);
             let kind = infer_coordination_kind(&members, head_context.as_ref());
-            let agreement_number = infer_coordination_agreement_number(kind, &members);
+            let agreement_number =
+                infer_coordination_agreement_number(kind, &members, &connectors);
             let shared_cases = shared_coordination_cases(&members);
             let (last_token_index, last_token_end) = members
                 .last()
                 .map(|member| (member.token_index, member.token.span.end))
                 .unwrap_or((members[0].token_index, members[0].token.span.end));
+            let Some(token_range) = crate::analysis::TokenRange::new(
+                members[0].token_index,
+                last_token_index,
+            ) else {
+                idx = cursor.saturating_add(1);
+                continue;
+            };
             out.push(CoordinationGroup {
                 id: out.len(),
                 kind,
                 span: Span::new(members[0].token.span.start, last_token_end),
-                start_token: members[0].token_index,
-                end_token: last_token_index,
+                token_range,
                 island_id: Some(island.id),
                 members,
                 connectors,
@@ -101,7 +108,7 @@ fn next_coordination_link<'a>(
         (
             CoordinationConnector {
                 kind: connector_kind,
-                token_index: connector_idx,
+                token_index: crate::analysis::TokenIndex::new(connector_idx),
                 token: connector_token.clone(),
             },
             member_idx,
@@ -137,9 +144,21 @@ fn previous_non_ws_index(tokens: &[Token<'_>], before: usize) -> Option<usize> {
         .map(|(idx, _)| idx)
 }
 
-fn following_word_token<'a>(tokens: &[Token<'a>], after: usize, end: usize) -> Option<Token<'a>> {
-    ((after + 1)..=end)
-        .find_map(|idx| tokens.get(idx).filter(|token| token.kind == TokenKind::Word).cloned())
+fn following_word_context<'a>(
+    tokens: &[Token<'a>],
+    ambiguity: &AmbiguityModel<'a>,
+    after: usize,
+    end: usize,
+) -> Option<CoordinationHeadContext<'a>> {
+    let token_index = ((after + 1)..=end)
+        .find(|idx| tokens.get(*idx).is_some_and(|token| token.kind == TokenKind::Word))?;
+    Some(CoordinationHeadContext {
+        token_index: crate::analysis::TokenIndex::new(token_index),
+        token: tokens[token_index].clone(),
+        analyses: ambiguity
+            .analyses_for_token(crate::analysis::TokenIndex::new(token_index))
+            .to_vec(),
+    })
 }
 
 fn member_for_token<'a>(
@@ -148,9 +167,9 @@ fn member_for_token<'a>(
     token_index: usize,
 ) -> CoordinationMember<'a> {
     CoordinationMember {
-        token_index,
+        token_index: crate::analysis::TokenIndex::new(token_index),
         token: tokens[token_index].clone(),
-        analyses: ambiguity.analyses_for_token(token_index).to_vec(),
+        analyses: ambiguity.analyses_for_token(crate::analysis::TokenIndex::new(token_index)).to_vec(),
     }
 }
 
@@ -161,7 +180,7 @@ fn coordination_blockers(
 ) -> Vec<SuppressionReason> {
     let mut blockers = island.blockers.clone();
     for pair in members.windows(2) {
-        if !islands.can_link_tokens(pair[0].token_index, pair[1].token_index) {
+        if !islands.can_link_tokens(pair[0].token_index.get(), pair[1].token_index.get()) {
             blockers.push(SuppressionReason::UnsafeBoundary);
         }
     }

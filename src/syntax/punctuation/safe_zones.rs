@@ -61,8 +61,7 @@ pub fn punctuation_safe_zones(text: &str) -> Vec<SyntaxSpan> {
         .into_iter()
         .map(|zone| SyntaxSpan {
             span: zone.span,
-            start_token: None,
-            end_token: None,
+            token_range: None,
             kind: SyntaxSpanKind::PunctuationSafeZone,
             confidence: zone.confidence,
         })
@@ -100,8 +99,7 @@ pub fn find_clause_marker(
 
     if marker_set.contains(&current) {
         return Some(ClauseMarker {
-            start_token: idx,
-            end_token: idx,
+            token_range: crate::analysis::TokenRange::from_usize(idx, idx)?,
             span: token.span,
             canonical: current.clone(),
             kind: marker_kind_for(&current),
@@ -119,7 +117,7 @@ pub fn clause_boundaries(text: &str, tokens: &[Token<'_>], marker_set: &HashSet<
         let Some(marker) = find_clause_marker(tokens, idx, marker_set) else {
             continue;
         };
-        if marker.start_token != idx {
+        if marker.start_token() != idx {
             continue;
         }
         boundaries.push(clause_boundary_for_marker(text, tokens, marker));
@@ -129,17 +127,17 @@ pub fn clause_boundaries(text: &str, tokens: &[Token<'_>], marker_set: &HashSet<
 }
 
 pub fn clause_boundary_for_marker(text: &str, tokens: &[Token<'_>], marker: ClauseMarker) -> ClauseBoundary {
-    let punctuation = punctuation_context_before(tokens, marker.start_token);
+    let punctuation = punctuation_context_before(tokens, marker.start_token());
     let (kind, confidence) = if is_inside_punctuation_safe_zone(text, marker.span.start) {
         (ClauseBoundaryKind::SuppressedSafeZone, SyntaxConfidence::Certain)
-    } else if is_sentence_initial(tokens, marker.start_token) {
+    } else if is_sentence_initial(tokens, marker.start_token()) {
         (ClauseBoundaryKind::SentenceStartMarker, SyntaxConfidence::Certain)
     } else if punctuation.has_comma_before
         || punctuation.preceded_by_clause_separator
         || punctuation.preceded_by_sentence_terminal
     {
         (ClauseBoundaryKind::PunctuatedBeforeMarker, SyntaxConfidence::Certain)
-    } else if previous_word_is_coordinating_or_discourse_marker(tokens, marker.start_token) {
+    } else if previous_word_is_coordinating_or_discourse_marker(tokens, marker.start_token()) {
         (ClauseBoundaryKind::Ambiguous, SyntaxConfidence::Weak)
     } else if marker.confidence.is_actionable() {
         (ClauseBoundaryKind::BeforeMarker, marker.confidence)

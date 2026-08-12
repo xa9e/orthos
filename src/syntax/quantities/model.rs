@@ -18,9 +18,31 @@ impl NumeralComponentClass {
     }
 }
 
+pub fn numeral_component_classes_can_compose(
+    left: NumeralComponentClass,
+    right: NumeralComponentClass,
+) -> bool {
+    matches!(
+        (left, right),
+        (
+            NumeralComponentClass::Hundred,
+            NumeralComponentClass::Decade
+                | NumeralComponentClass::Teen
+                | NumeralComponentClass::UnitOne
+                | NumeralComponentClass::UnitPaucal
+                | NumeralComponentClass::UnitMany
+        ) | (
+            NumeralComponentClass::Decade,
+            NumeralComponentClass::UnitOne
+                | NumeralComponentClass::UnitPaucal
+                | NumeralComponentClass::UnitMany
+        )
+    )
+}
+
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub struct NumeralComponentSlot<'a> {
-    pub token_index: usize,
+    pub token_index: crate::analysis::TokenIndex,
     pub token: Token<'a>,
     pub component_class: NumeralComponentClass,
     pub span: Span,
@@ -36,8 +58,7 @@ impl<'a> NumeralComponentSlot<'a> {
 
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub struct NumeralPhraseCandidate<'a> {
-    pub start_token: usize,
-    pub end_token: usize,
+    pub token_range: crate::analysis::TokenRange,
     pub tokens: Vec<Token<'a>>,
     pub components: Vec<NumeralComponentSlot<'a>>,
     pub span: Span,
@@ -46,6 +67,14 @@ pub struct NumeralPhraseCandidate<'a> {
 }
 
 impl<'a> NumeralPhraseCandidate<'a> {
+    pub fn start_token(&self) -> usize {
+        self.token_range.start().get()
+    }
+
+    pub fn end_token(&self) -> usize {
+        self.token_range.end().get()
+    }
+
     pub fn is_actionable(&self) -> bool {
         self.confidence.is_actionable() && self.blockers.is_empty()
     }
@@ -90,10 +119,10 @@ pub fn compound_numeral_nominal_group_candidates<'a>(
             let Some(numeral_phrase) = numeral_phrase_from_start(tokens, start, numeral_word_count) else {
                 continue;
             };
-            let Some(group_start) = following_word_after_plain_gap(tokens, numeral_phrase.end_token) else {
+            let Some(group_start) = following_word_after_plain_gap(tokens, numeral_phrase.end_token()) else {
                 continue;
             };
-            let phrase_group_blockers = gap_blockers_after(tokens, numeral_phrase.end_token);
+            let phrase_group_blockers = gap_blockers_after(tokens, numeral_phrase.end_token());
             for modifier_count in 0..=max_modifiers {
                 let Some(group) = nominal_group_from_start(tokens, group_start, modifier_count) else {
                     continue;
@@ -138,7 +167,7 @@ fn numeral_phrase_from_start<'a>(
         };
         phrase_tokens.push(token.clone());
         components.push(NumeralComponentSlot {
-            token_index: current,
+            token_index: crate::analysis::TokenIndex::new(current),
             token: token.clone(),
             component_class: numeral_component_class_for_surface(token.text),
             span: token.span,
@@ -152,9 +181,9 @@ fn numeral_phrase_from_start<'a>(
     }
 
     let end = phrase_tokens.last()?;
+    let token_range = crate::analysis::TokenRange::from_usize(start, current)?;
     Some(NumeralPhraseCandidate {
-        start_token: start,
-        end_token: current,
+        token_range,
         span: Span::new(tokens[start].span.start, end.span.end),
         tokens: phrase_tokens,
         components,

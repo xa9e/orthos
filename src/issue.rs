@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Eq, PartialEq, Deserialize, Serialize)]
+#[derive(Debug, Clone, Eq, PartialEq, Serialize)]
 pub struct Issue {
-    pub rule_id: String,
+    pub rule_id: crate::corpus::RuleId,
     pub severity: crate::corpus::Severity,
     pub message: String,
     pub span: Span,
@@ -15,7 +15,7 @@ pub struct Issue {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub explanation: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub source_refs: Vec<String>,
+    pub source_refs: Vec<crate::corpus::SourceRefId>,
     pub excerpt: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub proof: Option<crate::syntax::DiagnosticProof>,

@@ -48,8 +48,8 @@ fn collective_feminine_erykh_verb_accusative_issues(
                     && frame.expected_cases.as_slice()
                         == [crate::morph::Case::Accusative]
                     && frame.model_ref.as_ref().is_some_and(|model_ref| {
-                        model_ref.complement_kind
-                            == crate::morph::VerbGovernmentComplementKind::DirectObject
+                        model_ref.complement_kind()
+                            == Some(crate::morph::VerbGovernmentComplementKind::DirectObject)
                     })
             })
         else {

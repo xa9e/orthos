@@ -1,0 +1,116 @@
+fn adjective_government_frames_from_tokens<'a>(
+    tokens: &[Token<'a>],
+    ambiguity: &AmbiguityModel<'a>,
+    islands: &SyntacticIslandMap,
+    clause_boundaries: &ClauseBoundaryMap,
+) -> Vec<GovernmentFrame<'a>> {
+    let registry = crate::morph::AdjectiveGovernmentRegistry::russian_seed();
+    let mut frames = Vec::new();
+
+    for governor_index in 0..tokens.len() {
+        let Some(governor) = tokens.get(governor_index) else {
+            continue;
+        };
+        if governor.kind != TokenKind::Word {
+            continue;
+        }
+        let governor_analyses = ambiguity
+            .analyses_for_token(crate::analysis::TokenIndex::new(governor_index))
+            .to_vec();
+        let entries = reliable_short_adjective_government_entries(&governor_analyses, &registry);
+        if entries.is_empty() {
+            continue;
+        }
+        let Some(first_after_governor) = following_word_after_plain_gap(tokens, governor_index) else {
+            continue;
+        };
+        for entry in entries {
+            let group_start = match entry.complement_kind() {
+                crate::morph::AdjectiveGovernmentComplementKind::DirectObject => {
+                    first_after_governor
+                }
+                crate::morph::AdjectiveGovernmentComplementKind::PrepositionalObject => {
+                    let Some(expected_preposition) = entry.preposition() else {
+                        continue;
+                    };
+                    if !token_can_be_expected_preposition(
+                        tokens,
+                        ambiguity,
+                        first_after_governor,
+                        expected_preposition,
+                    ) {
+                        continue;
+                    }
+                    let Some(group_start) =
+                        following_word_after_plain_gap(tokens, first_after_governor)
+                    else {
+                        continue;
+                    };
+                    group_start
+                }
+            };
+            let expected_cases = sorted_cases(entry.allowed_cases().iter().copied());
+            for group in maximal_plausible_nominal_groups(tokens, ambiguity, group_start) {
+                let mut frame = case_government_frame(
+                    tokens,
+                    islands,
+                    clause_boundaries,
+                    governor_index,
+                    &governor_analyses,
+                    group.clone(),
+                    expected_cases.clone(),
+                    GovernmentFrameKind::Adjective,
+                    GovernmentFrameSource::AdjectiveValencySeed,
+                    Some(GovernmentFrameModelRef::from_adjective_government(entry)),
+                );
+                if entry.complement_kind()
+                    == crate::morph::AdjectiveGovernmentComplementKind::DirectObject
+                    && frame.compatibility == crate::morph::MorphCompatibility::Incompatible
+                    && postverbal_group_can_be_subject(&group, &governor_analyses)
+                {
+                    frame.blockers.push(SuppressionReason::CompetingSubjectRole);
+                    finalize_government_frame_safety(&mut frame);
+                }
+                frames.push(frame);
+            }
+        }
+    }
+    frames
+}
+
+fn reliable_short_adjective_government_entries<'a>(
+    analyses: &[crate::morph::MorphAnalysis],
+    registry: &'a crate::morph::AdjectiveGovernmentRegistry,
+) -> Vec<&'a crate::morph::AdjectiveGovernment> {
+    if analyses.is_empty()
+        || analyses.iter().any(|analysis| {
+            analysis.pos != crate::morph::PartOfSpeech::Adjective
+                || analysis.features.adjective_form != Some(crate::morph::AdjectiveForm::Short)
+        })
+    {
+        return Vec::new();
+    }
+
+    let lemma = analyses[0].lemma.as_str();
+    if analyses.iter().any(|analysis| analysis.lemma != lemma) {
+        return Vec::new();
+    }
+    registry.lookup(lemma).iter().collect()
+}
+
+fn token_can_be_expected_preposition(
+    tokens: &[Token<'_>],
+    ambiguity: &AmbiguityModel<'_>,
+    token_index: usize,
+    expected_preposition: &str,
+) -> bool {
+    let Some(token) = tokens.get(token_index) else {
+        return false;
+    };
+    token.kind == TokenKind::Word
+        && morph_lookup_key(token.text) == morph_lookup_key(expected_preposition)
+        && ambiguity
+            .analyses_for_token(crate::analysis::TokenIndex::new(token_index))
+            .iter()
+            .any(|analysis| analysis.pos == crate::morph::PartOfSpeech::Preposition)
+}

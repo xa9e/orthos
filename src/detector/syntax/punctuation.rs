@@ -16,7 +16,7 @@ fn missing_comma_before_subordinator_detector(
             continue;
         }
 
-        let token = &document.tokens()[boundary.marker.start_token];
+        let token = &document.tokens()[boundary.marker.start_token()];
         out.push(mk_issue(
             rule,
             ctx,

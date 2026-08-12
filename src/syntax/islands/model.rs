@@ -9,8 +9,7 @@ pub enum SyntacticIslandKind {
 pub struct SyntacticIsland {
     pub id: usize,
     pub span: Span,
-    pub start_token: Option<usize>,
-    pub end_token: Option<usize>,
+    pub token_range: crate::analysis::TokenRange,
     pub kind: SyntacticIslandKind,
     pub confidence: SyntaxConfidence,
     pub blockers: Vec<SuppressionReason>,
@@ -22,7 +21,8 @@ impl SyntacticIsland {
     }
 
     pub fn contains_token(&self, token_index: usize) -> bool {
-        matches!((self.start_token, self.end_token), (Some(start), Some(end)) if start <= token_index && token_index <= end)
+        self.token_range
+            .contains(crate::analysis::TokenIndex::new(token_index))
     }
 }
 
@@ -93,12 +93,13 @@ fn push_plain_island(tokens: &[Token<'_>], start: usize, end: usize, out: &mut V
     if start >= end || !span_has_word_token(tokens, start, end) {
         return;
     }
-    let (start_token, end_token) = token_range_for_span(tokens, start, end);
+    let Some(token_range) = token_range_for_span(tokens, start, end) else {
+        return;
+    };
     out.push(SyntacticIsland {
         id: out.len(),
         span: Span::new(start, end),
-        start_token,
-        end_token,
+        token_range,
         kind: SyntacticIslandKind::PlainSentence,
         confidence: SyntaxConfidence::Strong,
         blockers: Vec::new(),
@@ -114,7 +115,9 @@ fn push_safe_zone_island(
     if span.start >= span.end || !span_has_word_token(tokens, span.start, span.end) {
         return;
     }
-    let (start_token, end_token) = token_range_for_span(tokens, span.start, span.end);
+    let Some(token_range) = token_range_for_span(tokens, span.start, span.end) else {
+        return;
+    };
     let (kind, blocker) = match zone.kind {
         PunctuationSafeZoneKind::Parenthetical => {
             (SyntacticIslandKind::Parenthetical, SuppressionReason::ParenthesisBoundary)
@@ -126,8 +129,7 @@ fn push_safe_zone_island(
     out.push(SyntacticIsland {
         id: out.len(),
         span,
-        start_token,
-        end_token,
+        token_range,
         kind,
         confidence: zone.confidence,
         blockers: vec![blocker],

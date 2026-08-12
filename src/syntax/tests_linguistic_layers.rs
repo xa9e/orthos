@@ -26,7 +26,7 @@ mod linguistic_layer_tests {
         let tokens = tokenize("Дома стоят.");
         let ambiguity = AmbiguityModel::from_tokens(&tokens, &lexicon);
         let token_index = tokens.iter().position(|token| token.text == "Дома").unwrap();
-        let item = ambiguity.for_token_index(token_index).unwrap();
+        let item = ambiguity.for_token_index(crate::analysis::TokenIndex::new(token_index)).unwrap();
 
         assert_eq!(item.class, AmbiguityClass::AmbiguousSamePartOfSpeech);
         assert!(item.blockers.contains(&SuppressionReason::AmbiguousMorphology));
@@ -90,7 +90,7 @@ mod linguistic_layer_tests {
             .unwrap();
         let proof = agreement_edge_proof(edge);
 
-        assert_eq!(proof.kind, DiagnosticProofKind::AgreementConflict);
+        assert_eq!(proof.kind(), DiagnosticProofKind::AgreementConflict);
         assert!(proof.is_actionable());
     }
 
@@ -101,7 +101,7 @@ mod linguistic_layer_tests {
         assert!(!proof.is_actionable());
 
         let blocked = DiagnosticProof::new(DiagnosticProofKind::AmbiguitySuppression, SyntaxConfidence::Strong)
-            .with_blocker(SuppressionReason::AmbiguousMorphology);
+            .with_blockers([SuppressionReason::AmbiguousMorphology]);
         assert!(!blocked.is_actionable());
     }
 

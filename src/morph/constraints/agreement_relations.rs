@@ -74,6 +74,10 @@ pub fn subject_predicate_agreement_check(
     predicate: &MorphAnalysis,
 ) -> AgreementCheck {
     let mut check = AgreementCheck::compatible(AgreementRelationKind::SubjectPredicate);
+    if !can_be_subject(subject) || !predicate.supports_subject_predicate_agreement() {
+        check.compatibility = MorphCompatibility::Unknown;
+        return check;
+    }
     let subject_signature = subject_agreement_signature(subject);
     let predicate_signature = predicate_agreement_signature(predicate);
 
@@ -94,7 +98,7 @@ pub fn subject_predicate_agreement_check(
             predicate_signature.person,
         );
     }
-    if predicate_needs_gender(predicate_signature) {
+    if predicate.requires_subject_gender_agreement() {
         compare_gender(
             &mut check,
             subject_signature.number,
@@ -182,17 +186,13 @@ fn format_value<T: std::fmt::Debug>(value: Option<T>) -> String {
     value.map(|item| format!("{item:?}")).unwrap_or_else(|| "None".to_string())
 }
 
-fn predicate_needs_gender(predicate: PredicateAgreementSignature) -> bool {
-    matches!(predicate.tense, Some(Tense::Past)) && matches!(predicate.number, Some(Number::Singular))
-}
-
 fn can_be_subject(analysis: &MorphAnalysis) -> bool {
     matches!(analysis.pos, PartOfSpeech::Noun | PartOfSpeech::Pronoun | PartOfSpeech::Numeral)
         && !matches!(analysis.features.case, Some(case) if case != Case::Nominative)
 }
 
 fn can_be_predicate(analysis: &MorphAnalysis) -> bool {
-    matches!(analysis.pos, PartOfSpeech::Verb | PartOfSpeech::Participle | PartOfSpeech::Predicative)
+    analysis.supports_subject_predicate_agreement()
 }
 
 fn has_non_subject(analyses: &[MorphAnalysis]) -> bool {

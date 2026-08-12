@@ -35,7 +35,7 @@ impl ClauseBoundaryMap {
             .boundaries
             .iter()
             .filter(|boundary| boundary_is_link_blocker(boundary))
-            .filter(|boundary| start < boundary.marker.start_token && boundary.marker.start_token <= end)
+            .filter(|boundary| start < boundary.marker.start_token() && boundary.marker.start_token() <= end)
             .map(|_| SuppressionReason::ClauseBoundary)
             .collect::<Vec<_>>();
         blockers.sort_unstable();

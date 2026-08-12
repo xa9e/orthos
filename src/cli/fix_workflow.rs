@@ -1,0 +1,214 @@
+#[derive(Debug, Clone, Eq, PartialEq)]
+enum FixDestination {
+    InPlace(PathBuf),
+    File {
+        path: PathBuf,
+        preserve_from: Option<PathBuf>,
+    },
+    Stdout,
+}
+
+impl FixDestination {
+    fn resolve(
+        input: Option<&PathBuf>,
+        output: Option<&PathBuf>,
+        in_place: bool,
+    ) -> Result<Self> {
+        if in_place {
+            let Some(path) = input else {
+                anyhow::bail!("--in-place requires an input file path");
+            };
+            return Ok(Self::InPlace(path.clone()));
+        }
+        if let Some(path) = output {
+            let preserve_from = input.filter(|input| input.as_path() == path.as_path()).cloned();
+            return Ok(Self::File {
+                path: path.clone(),
+                preserve_from,
+            });
+        }
+        Ok(Self::Stdout)
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn fix_cmd(
+    input: Option<PathBuf>,
+    rules: PathBuf,
+    morph_lexicon: Option<PathBuf>,
+    no_curated_morph_supplement: bool,
+    output: Option<PathBuf>,
+    in_place: bool,
+    selection: RuleSelectionArgs,
+    suppressions: SuppressionArgs,
+    execution_strategy: ExecutionStrategy,
+) -> Result<()> {
+    let destination = FixDestination::resolve(input.as_ref(), output.as_ref(), in_place)?;
+    let text = read_input(input)?;
+    let corpus = Corpus::load_dir(&rules)?;
+    let forms = morph_forms_for_text(&text);
+    let checker = checker_from_corpus_and_morph(
+        corpus,
+        morph_lexicon,
+        !no_curated_morph_supplement,
+        Some(&forms),
+    )?;
+    let mut options = check_options(selection, suppressions)?;
+    options.execution_strategy = execution_strategy;
+    let checked = checker.check_with_options(&text, &options)?;
+    let planned = apply_verified_issue_replacements(&text, checked.checked_issues());
+    let fixed = retain_postcondition_safe_fix_closure(
+        &text,
+        &checked,
+        planned,
+        |candidate| checker.check_with_options(candidate, &options),
+    )?;
+
+    match destination {
+        FixDestination::InPlace(path) => {
+            if fixed.text() != text {
+                write_text_atomic(&path, fixed.text(), Some(&path))?;
+            }
+        }
+        FixDestination::File {
+            path,
+            preserve_from,
+        } => write_text_atomic(&path, fixed.text(), preserve_from.as_deref())?,
+        FixDestination::Stdout => {
+            print!("{}", fixed.text());
+            io::stdout().flush().context("failed to flush STDOUT")?;
+        }
+    }
+
+    print_fix_summary(&fixed);
+    Ok(())
+}
+
+fn write_text_atomic(
+    path: &std::path::Path,
+    text: &str,
+    preserve_permissions_from: Option<&std::path::Path>,
+) -> Result<()> {
+    let parent = path.parent().filter(|parent| !parent.as_os_str().is_empty()).unwrap_or_else(|| std::path::Path::new("."));
+    let file_name = path
+        .file_name()
+        .ok_or_else(|| anyhow::anyhow!("output path has no file name: {}", path.display()))?;
+    let nonce = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let temp_path = parent.join(format!(
+        ".{}.orthos.{}.{}.tmp",
+        file_name.to_string_lossy(),
+        std::process::id(),
+        nonce
+    ));
+
+    let write_result = (|| -> Result<()> {
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temp_path)
+            .with_context(|| format!("failed to create temporary output {}", temp_path.display()))?;
+        file.write_all(text.as_bytes())
+            .with_context(|| format!("failed to write temporary output {}", temp_path.display()))?;
+        if let Some(source) = preserve_permissions_from {
+            let permissions = fs::metadata(source)
+                .with_context(|| format!("failed to stat {}", source.display()))?
+                .permissions();
+            file.set_permissions(permissions).with_context(|| {
+                format!("failed to preserve permissions on {}", temp_path.display())
+            })?;
+        }
+        file.sync_all()
+            .with_context(|| format!("failed to sync temporary output {}", temp_path.display()))?;
+        drop(file);
+        fs::rename(&temp_path, path).with_context(|| {
+            format!(
+                "failed to atomically replace {} with {}",
+                path.display(),
+                temp_path.display()
+            )
+        })?;
+        Ok(())
+    })();
+    if write_result.is_err() {
+        let _ = fs::remove_file(&temp_path);
+    }
+    write_result
+}
+
+fn print_fix_summary(fixed: &orthos::PostconditionSafeFixClosure) {
+    let missing = fixed
+        .skipped()
+        .iter()
+        .filter(|item| item.reason == FixSkipReason::MissingReplacement)
+        .count();
+    let insufficient_confidence = fixed
+        .skipped()
+        .iter()
+        .filter(|item| item.reason == FixSkipReason::InsufficientConfidence)
+        .count();
+    let conflicts = fixed
+        .skipped()
+        .iter()
+        .filter(|item| item.reason == FixSkipReason::Overlap)
+        .count();
+    let postcondition_failed = fixed
+        .skipped()
+        .iter()
+        .filter(|item| item.reason == FixSkipReason::PostconditionFailed)
+        .count();
+    let rejected = fixed.skipped().len().saturating_sub(
+        missing + insufficient_confidence + conflicts + postcondition_failed,
+    );
+    eprintln!(
+        "Applied {} verified fixes; skipped {} diagnostics without replacements, {} below the auto-fix confidence policy, {} overlapping edits, {} failed postcondition checks, {} invalid/no-op/duplicate edits.",
+        fixed.applied_count(),
+        missing,
+        insufficient_confidence,
+        conflicts,
+        postcondition_failed,
+        rejected
+    );
+}
+
+#[cfg(test)]
+mod fix_destination_tests {
+    use super::*;
+
+    #[test]
+    fn destination_resolves_weak_cli_state_once() {
+        let input = PathBuf::from("input.txt");
+        let output = PathBuf::from("output.txt");
+
+        assert_eq!(
+            FixDestination::resolve(Some(&input), None, true).unwrap(),
+            FixDestination::InPlace(input.clone())
+        );
+        assert_eq!(
+            FixDestination::resolve(Some(&input), Some(&output), false).unwrap(),
+            FixDestination::File {
+                path: output,
+                preserve_from: None,
+            }
+        );
+        assert_eq!(
+            FixDestination::resolve(None, None, false).unwrap(),
+            FixDestination::Stdout
+        );
+        assert!(FixDestination::resolve(None, None, true).is_err());
+    }
+
+    #[test]
+    fn destination_preserves_metadata_when_output_replaces_input() {
+        let input = PathBuf::from("same.txt");
+        assert_eq!(
+            FixDestination::resolve(Some(&input), Some(&input), false).unwrap(),
+            FixDestination::File {
+                path: input.clone(),
+                preserve_from: Some(input),
+            }
+        );
+    }
+}

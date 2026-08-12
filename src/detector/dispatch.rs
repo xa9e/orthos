@@ -262,6 +262,14 @@ detector_runner!(
 );
 
 detector_runner!(
+    PrefixInitialIYShiftRunner,
+    "prefix_initial_i_y_shift",
+    [Capability::Tokenization, Capability::Lexicon, Capability::WordFormation],
+    "Word-formation detector for и/ы after native consonant-final prefixes.",
+    |rule, ctx| Detector::PrefixInitialIYShift { message } => prefix_initial_i_y_detector(rule, ctx, message)
+);
+
+detector_runner!(
     ManualRunner,
     "manual",
     [],

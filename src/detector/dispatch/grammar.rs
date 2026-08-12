@@ -118,3 +118,13 @@ detector_runner!(
         verb_government_basic_detector(rule, ctx, message)
     }
 );
+
+detector_runner!(
+    ShortAdjectiveGovernmentBasicRunner,
+    "short_adjective_government_basic",
+    [Capability::Tokenization, Capability::Lexicon, Capability::Morphology, Capability::Syntax],
+    "Seed valency detector for direct case government by reliable short adjectives.",
+    |rule, ctx| Detector::ShortAdjectiveGovernmentBasic { message } => {
+        short_adjective_government_basic_detector(rule, ctx, message)
+    }
+);

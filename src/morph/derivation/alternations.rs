@@ -6,6 +6,26 @@ pub struct PrefixAssimilationSuggestion {
     pub replacement: String,
 }
 
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PrefixInitialIYShiftSuggestion {
+    pub prefix: String,
+    pub base: String,
+    pub replacement: String,
+}
+
+// Native consonant-final prefixes after which root-initial и regularly shifts
+// to ы. Prefixes such as меж- and сверх- are intentionally absent because
+// they preserve и; foreign prefixes are outside this seed model as well.
+const I_TO_Y_PREFIXES: &[&str] = &[
+    "через", "чрез", "пред", "без", "бес", "воз", "вос", "низ", "нис", "раз", "рас",
+    "роз", "рос", "под", "над", "из", "ис", "вз", "вс", "об", "от", "с",
+];
+
+pub fn prefix_initial_i_y_suggestion(word: &str) -> Option<PrefixInitialIYShiftSuggestion> {
+    RussianDerivationModel::seed().prefix_initial_i_y_suggestion(word)
+}
+
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 struct AlternatingPrefix {
     voiced: &'static str,
@@ -29,6 +49,31 @@ pub fn prefix_final_z_s_suggestion(word: &str) -> Option<PrefixAssimilationSugge
 }
 
 impl RussianDerivationModel {
+    pub fn prefix_initial_i_y_suggestion(&self, word: &str) -> Option<PrefixInitialIYShiftSuggestion> {
+        let lower = lower_ru(word);
+        // Lexicalized exception to the general shift: взимать and its forms.
+        if lower.starts_with("взим") {
+            return None;
+        }
+        for prefix in I_TO_Y_PREFIXES {
+            let Some(base) = lower.strip_prefix(prefix) else {
+                continue;
+            };
+            let Some(rest) = base.strip_prefix('и') else {
+                continue;
+            };
+            if rest.is_empty() || !self.likely_known_base_start(base) {
+                continue;
+            }
+            return Some(PrefixInitialIYShiftSuggestion {
+                prefix: (*prefix).to_owned(),
+                base: base.to_owned(),
+                replacement: format!("{prefix}ы{rest}"),
+            });
+        }
+        None
+    }
+
     pub fn prefix_final_z_s_suggestion(&self, word: &str) -> Option<PrefixAssimilationSuggestion> {
         let lower = lower_ru(word);
         for prefix in ALTERNATING_PREFIXES {

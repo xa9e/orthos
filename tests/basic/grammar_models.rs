@@ -8,7 +8,7 @@ fn detects_basic_numeral_noun_agreement() {
             &strict_options(),
         )
         .unwrap()
-        .issues;
+        .into_issues();
     let issue = issues
         .iter()
         .find(|i| i.rule_id == "ru.grammar.numeral_noun_agreement")
@@ -21,7 +21,7 @@ fn detects_hyphenated_preposition_and_koe_seed_rules() {
     let issues = checker()
         .check_with_options("Из за дождя кое кто опоздал.", &strict_options())
         .unwrap()
-        .issues;
+        .into_issues();
     assert!(
         issues
             .iter()
@@ -42,7 +42,7 @@ fn detects_model_backed_clitic_and_negation_rules() {
             &strict_options(),
         )
         .unwrap()
-        .issues;
+        .into_issues();
     assert!(
         issues
             .iter()
@@ -68,7 +68,7 @@ fn detects_short_nominal_group_government_and_quantity() {
             &strict_options(),
         )
         .unwrap()
-        .issues;
+        .into_issues();
     assert!(
         issues
             .iter()
@@ -92,7 +92,7 @@ fn detects_adjacent_modifier_agreement_in_nominal_group() {
     let issues = checker()
         .check_with_options("Новый приказу присвоили номер.", &strict_options())
         .unwrap()
-        .issues;
+        .into_issues();
     let issue = issues
         .iter()
         .find(|issue| issue.rule_id == "ru.grammar.nominal_group_modifier_agreement_basic")
@@ -109,7 +109,7 @@ fn detects_compound_numeral_nominal_group_agreement() {
             &strict_options(),
         )
         .unwrap()
-        .issues;
+        .into_issues();
     let issue = issues
         .iter()
         .find(|i| i.rule_id == "ru.grammar.compound_numeral_nominal_group_agreement_basic")
@@ -128,7 +128,7 @@ fn detects_typed_compound_numeral_component_agreement() {
             &strict_options(),
         )
         .unwrap()
-        .issues;
+        .into_issues();
     let issue = issues
         .iter()
         .find(|i| i.rule_id == "ru.grammar.typed_compound_numeral_nominal_group_agreement_basic")

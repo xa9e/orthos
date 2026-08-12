@@ -165,6 +165,64 @@ fn numeral_government_helper_handles_modeled_classes_without_guessing() {
 }
 
 #[test]
+fn numeral_government_models_safe_oblique_cardinal_cases() {
+    let lexicon = lexicon(
+        "двум\tдва\tNUMR\tnum_class=paucal|case=dat\n\
+         домам\tдом\tNOUN\tgender=masc|number=plur|case=dat|animacy=inan\n\
+         дому\tдом\tNOUN\tgender=masc|number=sing|case=dat|animacy=inan\n\
+         домами\tдом\tNOUN\tgender=masc|number=plur|case=ins|animacy=inan\n\
+         пятью\tпять\tNUMR\tnum_class=many|case=ins\n\
+         двух\tдва\tNUMR\tnum_class=paucal|case=gen\n\
+         двух_acc\tдва\tNUMR\tnum_class=paucal|case=acc|animacy=anim\n\
+         домов\tдом\tNOUN\tgender=masc|number=plur|case=gen|animacy=inan\n\
+         братьев\tбрат\tNOUN\tgender=masc|number=plur|case=gen|animacy=anim\n\
+         брата\tбрат\tNOUN\tgender=masc|number=sing|case=gen|animacy=anim\n",
+    );
+
+    let two_dat = &lexicon.analyze("двум")[0];
+    assert_eq!(
+        numeral_government_compatibility(two_dat, &lexicon.analyze("домам")[0]),
+        MorphCompatibility::Compatible
+    );
+    assert_eq!(
+        numeral_government_compatibility(two_dat, &lexicon.analyze("дому")[0]),
+        MorphCompatibility::Incompatible
+    );
+    assert_eq!(
+        numeral_government_compatibility(two_dat, &lexicon.analyze("домами")[0]),
+        MorphCompatibility::Incompatible
+    );
+    assert_eq!(
+        numeral_government_compatibility(
+            &lexicon.analyze("пятью")[0],
+            &lexicon.analyze("домами")[0],
+        ),
+        MorphCompatibility::Compatible
+    );
+    assert_eq!(
+        numeral_government_compatibility(
+            &lexicon.analyze("двух")[0],
+            &lexicon.analyze("домов")[0],
+        ),
+        MorphCompatibility::Compatible
+    );
+    assert_eq!(
+        numeral_government_compatibility(
+            &lexicon.analyze("двух_acc")[0],
+            &lexicon.analyze("братьев")[0],
+        ),
+        MorphCompatibility::Compatible
+    );
+    assert_eq!(
+        numeral_government_compatibility(
+            &lexicon.analyze("двух_acc")[0],
+            &lexicon.analyze("брата")[0],
+        ),
+        MorphCompatibility::Incompatible
+    );
+}
+
+#[test]
 fn animacy_aware_accusative_helper_models_shadow_cases_conservatively() {
     let lexicon = lexicon(
         "кота\tкот\tNOUN\tgender=masc|number=sing|case=gent|animacy=anim\n\

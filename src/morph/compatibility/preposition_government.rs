@@ -212,19 +212,12 @@ fn agreement_compatibility(
     }
 }
 
-fn governed_case_number_compatibility(
-    numeral_case: Option<Case>,
+fn expected_case_number_compatibility(
     noun_case: Option<Case>,
     noun_number: Option<Number>,
     expected_case: Case,
     expected_number: Number,
 ) -> MorphCompatibility {
-    match numeral_case {
-        Some(Case::Nominative | Case::Accusative) => {}
-        Some(_) => return MorphCompatibility::Unknown,
-        None => return MorphCompatibility::Unknown,
-    }
-
     match (noun_case, noun_number) {
         (Some(case), Some(number)) if case == expected_case && number == expected_number => {
             MorphCompatibility::Compatible

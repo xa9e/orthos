@@ -44,8 +44,8 @@ pub struct RuleFilter {
     pub profile: Profile,
     pub domains: BTreeSet<Domain>,
     pub severities: BTreeSet<Severity>,
-    pub include_rule_ids: BTreeSet<String>,
-    pub exclude_rule_ids: BTreeSet<String>,
+    pub include_rule_ids: BTreeSet<crate::corpus::RuleId>,
+    pub exclude_rule_ids: BTreeSet<crate::corpus::RuleId>,
     pub statuses: BTreeSet<StatusFilter>,
 }
 

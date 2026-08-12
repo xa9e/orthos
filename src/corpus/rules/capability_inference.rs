@@ -70,58 +70,12 @@ fn capability_label(capability: Capability) -> &'static str {
     }
 }
 
-fn validate_rule_ref_list(owner_id: &str, field: &str, values: &[String]) -> Result<()> {
+fn validate_rule_ref_list(owner_id: &RuleId, field: &str, values: &[RuleId]) -> Result<()> {
     let mut seen = HashSet::new();
     for value in values {
-        validate_rule_id_reference(field, value)?;
-        if !seen.insert(value.as_str()) {
+        if !seen.insert(value) {
             anyhow::bail!("rule `{owner_id}` contains duplicate {field} `{value}`");
         }
-    }
-    Ok(())
-}
-
-fn validate_rule_id_reference(field: &str, value: &str) -> Result<()> {
-    validate_rule_id_shape(&format!("{field} rule id"), value)
-}
-
-fn validate_rule_id_shape(field: &str, value: &str) -> Result<()> {
-    if value.trim().is_empty() {
-        anyhow::bail!("{field} must not be empty");
-    }
-
-    let components: Vec<&str> = value.split('.').collect();
-    if components.len() < 3 || components.first() != Some(&"ru") {
-        anyhow::bail!("{field} `{value}` must use `ru.<namespace>.<snake_case_slug>`");
-    }
-
-    for component in components.iter().skip(1) {
-        validate_rule_id_component(field, value, component)?;
-    }
-
-    Ok(())
-}
-
-fn validate_rule_id_component(field: &str, value: &str, component: &str) -> Result<()> {
-    if component.is_empty() {
-        anyhow::bail!("{field} `{value}` must not contain empty dot-separated components");
-    }
-    let Some(first) = component.chars().next() else {
-        anyhow::bail!("{field} `{value}` must not contain empty dot-separated components");
-    };
-    if !component
-        .chars()
-        .all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '_')
-    {
-        anyhow::bail!(
-            "{field} `{value}` components must contain only ASCII lowercase letters, digits, and `_`"
-        );
-    }
-    if !first.is_ascii_lowercase() {
-        anyhow::bail!("{field} `{value}` components must start with an ASCII lowercase letter");
-    }
-    if component.ends_with('_') || component.contains("__") {
-        anyhow::bail!("{field} `{value}` components must use compact snake_case without empty parts");
     }
     Ok(())
 }
@@ -206,5 +160,72 @@ fn capabilities_for_linguistic_concept(kind: LinguisticConcept) -> &'static [Cap
         | LinguisticConcept::Lexical
         | LinguisticConcept::StyleRegister
         | LinguisticConcept::NamedEntity => &[Capability::Lexicon],
+    }
+}
+
+impl Rule {
+    fn capability_text(&self) -> String {
+        let mut parts = vec![self.id.as_str(), self.title.as_str()];
+        if let Some(value) = self.rationale.as_deref() {
+            parts.push(value);
+        }
+        if let Some(value) = self.explanation.as_deref() {
+            parts.push(value);
+        }
+        if let Some(value) = self.suggestion.as_deref() {
+            parts.push(value);
+        }
+        match &self.detector {
+            Detector::Manual { note } => parts.push(note),
+            Detector::Regex { message, .. }
+            | Detector::RepeatedWord { message }
+            | Detector::MultipleSpaces { message, .. }
+            | Detector::NoWhitespaceBeforePunctuation { message, .. }
+            | Detector::MissingWhitespaceAfterPunctuation { message }
+            | Detector::MissingSentenceTerminal { message, .. }
+            | Detector::SentenceInitialLowercase { message }
+            | Detector::ParticleHyphenMissing { message, .. }
+            | Detector::CliticHyphenMissing { message, .. }
+            | Detector::SeparateParticleHyphenated { message, .. }
+            | Detector::MissingCommaBeforeSubordinator { message, .. }
+            | Detector::IntroductoryPhraseComma { message, .. }
+            | Detector::CoordinationCommaBasic { message }
+            | Detector::PhraseologicalCoordinationComma { message }
+            | Detector::UnbalancedQuotes { message }
+            | Detector::UnpairedDelimiters { message, .. }
+            | Detector::MixedAlphabetWord { message }
+            | Detector::ConfusableTokens { message, .. }
+            | Detector::PhraseMap { message, .. }
+            | Detector::ZhiShiChaShcha { message, .. }
+            | Detector::TsyaHeuristic { message, .. }
+            | Detector::NegatedVerbSpacingBasic { message }
+            | Detector::AdjNounAgreementDemo { message }
+            | Detector::NominalGroupModifierAgreementBasic { message }
+            | Detector::SubjectPredicateAgreementBasic { message }
+            | Detector::PrepositionGovernmentBasic { message }
+            | Detector::PrepositionNominalGroupGovernmentBasic { message }
+            | Detector::NumeralNounAgreementBasic { message }
+            | Detector::ObaObeGenderAgreementBasic { message }
+            | Detector::PoltoraAgreementBasic { message }
+            | Detector::CollectiveFeminineNounBasic { message }
+            | Detector::NumeralNominalGroupAgreementBasic { message }
+            | Detector::CompoundNumeralNominalGroupAgreementBasic { message }
+            | Detector::TypedCompoundNumeralNominalGroupAgreementBasic { message }
+            | Detector::SpaceAfterOpeningPunctuation { message }
+            | Detector::SpaceBeforeClosingQuote { message }
+            | Detector::HyphenInsteadOfDash { message }
+            | Detector::DashSpacing { message }
+            | Detector::MultiplePunctuation { message }
+            | Detector::NumberUnitSpacing { message, .. }
+            | Detector::PolCompoundHyphenMissing { message }
+            | Detector::PrefixFinalZSAssimilation { message }
+            | Detector::PrefixInitialIYShift { message }
+            | Detector::DocumentAbbreviationExpansion { message }
+            | Detector::DocumentStyleConsistency { message }
+            | Detector::VerbGovernmentBasic { message }
+            | Detector::ShortAdjectiveGovernmentBasic { message } => parts.push(message),
+        }
+        parts.extend(self.tags.iter().map(String::as_str));
+        parts.join(" ").to_lowercase()
     }
 }

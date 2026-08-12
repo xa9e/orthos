@@ -123,20 +123,51 @@ pub struct SuppressedAlternative {
     pub span: Option<Span>,
 }
 
-#[derive(Debug, Clone, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+/// Internal evidence that a [`DiagnosticProof`] passed the actionable-fix contract.
+///
+/// The capability stays crate-private: external callers may inspect
+/// [`DiagnosticProof::is_actionable`], but possession of fix authority is an
+/// implementation detail of the checker/fix pipeline.
+#[derive(Debug, Copy, Clone)]
+#[must_use = "an actionable proof is a capability for a verified operation"]
+pub(crate) struct ActionableDiagnosticProof {
+    kind: DiagnosticProofKind,
+}
+
+impl ActionableDiagnosticProof {
+    pub(crate) fn kind(self) -> DiagnosticProofKind {
+        self.kind
+    }
+}
+
+/// Runtime diagnostic evidence produced by Orthos analysis.
+///
+/// External callers can inspect proof data through read-only accessors, but
+/// cannot construct or deserialize a trusted proof and therefore cannot mint
+/// auto-fix authority.
+///
+/// ```compile_fail
+/// use orthos::{DiagnosticProof, DiagnosticProofKind, SyntaxConfidence};
+///
+/// let _forged = DiagnosticProof::new(
+///     DiagnosticProofKind::GovernmentConflict,
+///     SyntaxConfidence::Strong,
+/// );
+/// ```
+#[derive(Debug, Clone, Eq, PartialEq, serde::Serialize)]
 pub struct DiagnosticProof {
-    pub kind: DiagnosticProofKind,
-    pub facts: Vec<DiagnosticFact>,
-    pub assumptions: Vec<DiagnosticAssumption>,
+    kind: DiagnosticProofKind,
+    facts: Vec<DiagnosticFact>,
+    assumptions: Vec<DiagnosticAssumption>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub conflict: Option<DiagnosticConflict>,
-    pub confidence: ProofConfidence,
-    pub blockers: Vec<SuppressionReason>,
-    pub suppressed_alternatives: Vec<SuppressedAlternative>,
+    conflict: Option<DiagnosticConflict>,
+    confidence: ProofConfidence,
+    blockers: Vec<SuppressionReason>,
+    suppressed_alternatives: Vec<SuppressedAlternative>,
 }
 
 impl DiagnosticProof {
-    pub fn new(kind: DiagnosticProofKind, confidence: SyntaxConfidence) -> Self {
+    pub(crate) fn new(kind: DiagnosticProofKind, confidence: SyntaxConfidence) -> Self {
         Self {
             kind,
             facts: Vec::new(),
@@ -148,43 +179,68 @@ impl DiagnosticProof {
         }
     }
 
-    pub fn with_fact(mut self, fact: DiagnosticFact) -> Self {
+    pub(crate) fn with_fact(mut self, fact: DiagnosticFact) -> Self {
         self.facts.push(fact);
         self
     }
 
-    pub fn with_assumption(mut self, assumption: DiagnosticAssumption) -> Self {
-        self.assumptions.push(assumption);
-        self
-    }
-
-    pub fn with_conflict(mut self, conflict: DiagnosticConflict) -> Self {
+    pub(crate) fn with_conflict(mut self, conflict: DiagnosticConflict) -> Self {
         self.conflict = Some(conflict);
         self
     }
 
-    pub fn with_blocker(mut self, blocker: SuppressionReason) -> Self {
-        self.blockers.push(blocker);
-        self.blockers.sort_unstable();
-        self.blockers.dedup();
-        self
-    }
-
-    pub fn with_blockers(mut self, blockers: impl IntoIterator<Item = SuppressionReason>) -> Self {
+    pub(crate) fn with_blockers(mut self, blockers: impl IntoIterator<Item = SuppressionReason>) -> Self {
         self.blockers.extend(blockers);
         self.blockers.sort_unstable();
         self.blockers.dedup();
         self
     }
 
-    pub fn with_suppressed_alternative(mut self, alternative: SuppressedAlternative) -> Self {
+    pub(crate) fn with_suppressed_alternative(mut self, alternative: SuppressedAlternative) -> Self {
         self.suppressed_alternatives.push(alternative);
         self
     }
 
+    pub fn kind(&self) -> DiagnosticProofKind {
+        self.kind
+    }
+
+    pub fn facts(&self) -> &[DiagnosticFact] {
+        &self.facts
+    }
+
+    pub fn assumptions(&self) -> &[DiagnosticAssumption] {
+        &self.assumptions
+    }
+
+    pub fn conflict(&self) -> Option<&DiagnosticConflict> {
+        self.conflict.as_ref()
+    }
+
+    pub fn confidence(&self) -> ProofConfidence {
+        self.confidence
+    }
+
+    pub fn blockers(&self) -> &[SuppressionReason] {
+        &self.blockers
+    }
+
+    pub fn suppressed_alternatives(&self) -> &[SuppressedAlternative] {
+        &self.suppressed_alternatives
+    }
+
+    /// Validate the runtime proof once and return a stronger capability type.
+    pub(crate) fn actionable(&self) -> Option<ActionableDiagnosticProof> {
+        if !matches!(self.confidence, ProofConfidence::Certain | ProofConfidence::Strong)
+            || !self.blockers.is_empty()
+        {
+            return None;
+        }
+        self.conflict.as_ref()?;
+        Some(ActionableDiagnosticProof { kind: self.kind })
+    }
+
     pub fn is_actionable(&self) -> bool {
-        matches!(self.confidence, ProofConfidence::Certain | ProofConfidence::Strong)
-            && self.blockers.is_empty()
-            && self.conflict.is_some()
+        self.actionable().is_some()
     }
 }

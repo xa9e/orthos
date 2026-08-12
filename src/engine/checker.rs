@@ -76,7 +76,7 @@ impl Checker {
     }
 
     pub fn check(&self, text: &str) -> Result<Vec<Issue>> {
-        Ok(self.check_with_options(text, &CheckOptions::default())?.issues)
+        Ok(self.check_with_options(text, &CheckOptions::default())?.into_issues())
     }
 
     pub fn check_with_options(&self, text: &str, options: &CheckOptions) -> Result<CheckResult> {
@@ -86,6 +86,13 @@ impl Checker {
         let ctx = DetectorContext::new(&analysis);
         let plan = self.execution_plan(options);
         let execution_plan = plan.summary();
+        let trusted_fix_rule_ids = plan
+            .rules
+            .iter()
+            .copied()
+            .filter(|rule| rule.is_trusted_auto_fix_policy())
+            .map(|rule| rule.id.clone())
+            .collect::<BTreeSet<_>>();
 
         let (mut issues, mut rule_timings, mut rule_debug) = match options.execution_strategy {
             ExecutionStrategy::Serial => {
@@ -123,6 +130,7 @@ impl Checker {
 
         Ok(CheckResult {
             issues,
+            trusted_fix_rule_ids,
             execution_plan,
             timings: options.collect_timings.then_some(EngineTimings { rules: rule_timings }),
             debug,
@@ -220,7 +228,7 @@ impl Checker {
 
         for rule in self
             .corpus
-            .rules
+            .rules()
             .iter()
             .filter(move |rule| options.rule_filter.matches(rule))
         {

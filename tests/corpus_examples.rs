@@ -17,7 +17,7 @@ fn implemented_rule_examples_are_executable_specs() {
             let issues = checker
                 .check_with_options(text, &rule_options)
                 .unwrap()
-                .issues;
+                .into_issues();
             if !issues.iter().any(|issue| issue.rule_id == rule.id) {
                 failures.push(format!(
                     "{} did not detect invalid example: {}",
@@ -29,7 +29,7 @@ fn implemented_rule_examples_are_executable_specs() {
             let issues = checker
                 .check_with_options(text, &rule_options)
                 .unwrap()
-                .issues;
+                .into_issues();
             if issues.iter().any(|issue| issue.rule_id == rule.id) {
                 failures.push(format!("{} fired on valid example: {}", rule.id, text));
             }

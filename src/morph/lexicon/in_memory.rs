@@ -117,14 +117,14 @@ impl MorphLexicon {
 
     pub fn parse_tsv(content: &str) -> Self {
         let metadata = DictionaryMetadata::curated_project("project.inline_tsv", "Inline project morphology TSV");
-        parse_project_tsv(content, metadata, false).unwrap_or_default()
+        parse_project_tsv(content, metadata, MalformedLinePolicy::Skip).unwrap_or_default()
     }
 
     pub fn parse_tsv_with_metadata(
         content: &str,
         metadata: DictionaryMetadata,
     ) -> Result<Self, DictionaryImportError> {
-        parse_project_tsv(content, metadata, true)
+        parse_project_tsv(content, metadata, MalformedLinePolicy::Reject)
     }
 
     pub fn len(&self) -> usize {

@@ -44,7 +44,7 @@ pub struct ExecutionPlanSummary {
 
 #[derive(Debug, Clone, Eq, PartialEq, Deserialize, Serialize)]
 pub struct PlannedRuleSummary {
-    pub rule_id: String,
+    pub rule_id: crate::corpus::RuleId,
     pub detector_kind: String,
     pub domain: Domain,
     pub severity: Severity,
@@ -55,7 +55,7 @@ pub struct PlannedRuleSummary {
 
 #[derive(Debug, Clone, Eq, PartialEq, Deserialize, Serialize)]
 pub struct SkippedRule {
-    pub rule_id: String,
+    pub rule_id: crate::corpus::RuleId,
     pub reason: SkippedRuleReason,
 }
 
@@ -66,14 +66,75 @@ pub enum SkippedRuleReason {
     MissingCapabilities(Vec<Capability>),
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+/// Diagnostics produced by one checker execution.
+///
+/// `issues` is private so callers cannot mutate arbitrary diagnostics into a
+/// checker-issued result and then pass them to the verified auto-fix pipeline.
+#[derive(Debug, Clone, Serialize)]
+#[must_use = "checker diagnostics should be inspected, serialized, or converted explicitly"]
 pub struct CheckResult {
-    pub issues: Vec<Issue>,
+    issues: Vec<Issue>,
+    #[serde(skip)]
+    trusted_fix_rule_ids: BTreeSet<crate::corpus::RuleId>,
     pub execution_plan: ExecutionPlanSummary,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub timings: Option<EngineTimings>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub debug: Option<DebugReport>,
+}
+
+/// Read-only capability proving that a slice of issues originated from a
+/// [`Checker`](crate::Checker) result rather than an arbitrary caller-built
+/// `Vec<Issue>`.
+///
+/// ```compile_fail
+/// use orthos::CheckedIssues;
+///
+/// let _forged = CheckedIssues { issues: &[] };
+/// ```
+#[derive(Debug, Copy, Clone)]
+#[must_use = "checked issue provenance is a capability for verified operations"]
+pub struct CheckedIssues<'a> {
+    issues: &'a [Issue],
+    trusted_fix_rule_ids: &'a BTreeSet<crate::corpus::RuleId>,
+}
+
+impl<'a> CheckedIssues<'a> {
+    pub fn as_slice(self) -> &'a [Issue] {
+        self.issues
+    }
+
+    pub(crate) fn trusted_fix_rule_ids(self) -> &'a BTreeSet<crate::corpus::RuleId> {
+        self.trusted_fix_rule_ids
+    }
+
+    #[cfg(test)]
+    pub(crate) fn from_slice_for_internal_use(
+        issues: &'a [Issue],
+        trusted_fix_rule_ids: &'a BTreeSet<crate::corpus::RuleId>,
+    ) -> Self {
+        Self {
+            issues,
+            trusted_fix_rule_ids,
+        }
+    }
+}
+
+impl CheckResult {
+    pub fn issues(&self) -> &[Issue] {
+        &self.issues
+    }
+
+    pub fn checked_issues(&self) -> CheckedIssues<'_> {
+        CheckedIssues {
+            issues: &self.issues,
+            trusted_fix_rule_ids: &self.trusted_fix_rule_ids,
+        }
+    }
+
+    pub fn into_issues(self) -> Vec<Issue> {
+        self.issues
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -83,7 +144,7 @@ pub struct EngineTimings {
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct RuleTiming {
-    pub rule_id: String,
+    pub rule_id: crate::corpus::RuleId,
     pub elapsed_micros: u64,
     pub issue_count: usize,
 }

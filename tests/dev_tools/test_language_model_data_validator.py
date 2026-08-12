@@ -30,7 +30,11 @@ class LanguageModelDataValidatorTest(unittest.TestCase):
                 encoding="utf-8",
             )
             (grammar / "adjective_government.seed.tsv").write_text(
-                "равноценный\tdat\tproject.test\tnote\n",
+                "равноценный\tdirect_object\t\tweird\tproject.test\tnote\n",
+                encoding="utf-8",
+            )
+            (grammar / "adjective_government.fixtures.tsv").write_text(
+                "другой\tdirect_object\t\tОн другой проекту.\tОн другой проектом.\tдругой проектом\n",
                 encoding="utf-8",
             )
             (grammar / "distributive_periods.seed.tsv").write_text(

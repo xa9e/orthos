@@ -1,2 +1,19 @@
-# lemma	allowed_cases	source_id	note
-равноценный	dat	project.adjective_government_seed	equivalent to whom or what
+# lemma	complement_kind	preposition	allowed_cases	source_id	note
+равноценный	direct_object		dat	project.adjective_government_seed	direct dative complement
+рад	direct_object		dat	project.adjective_government_seed	direct dative complement of short predicative adjective
+верный	direct_object		dat	project.adjective_government_seed	direct dative complement in short predicative use
+довольный	direct_object		ins	project.adjective_government_seed	direct instrumental complement in short predicative use
+богатый	direct_object		ins	project.adjective_government_seed	direct instrumental complement in short predicative use
+полный	direct_object		gen	project.adjective_government_seed	direct genitive complement in short predicative use
+достойный	direct_object		gen	project.adjective_government_seed	direct genitive complement in short predicative use
+подобный	direct_object		dat	project.adjective_government_seed	direct dative complement in short predicative use
+уверенный	prepositional_object	в	prep	project.adjective_government_seed	prepositional complement narrows в to prepositional
+склонный	prepositional_object	к	dat	project.adjective_government_seed	prepositional dative complement
+равный	direct_object		dat	project.adjective_government_seed	direct dative comparison complement in short predicative use
+свойственный	direct_object		dat	project.adjective_government_seed	direct dative bearer complement in short predicative use
+полезный	direct_object		dat	project.adjective_government_seed	direct dative beneficiary complement in short predicative use
+вредный	direct_object		dat	project.adjective_government_seed	direct dative affected complement in short predicative use
+понятный	direct_object		dat	project.adjective_government_seed	direct dative experiencer complement in short predicative use
+интересный	direct_object		dat	project.adjective_government_seed	direct dative experiencer complement in short predicative use
+доступный	direct_object		dat	project.adjective_government_seed	direct dative recipient complement in short predicative use
+известный	direct_object		dat	project.adjective_government_seed	direct dative experiencer complement in short predicative use

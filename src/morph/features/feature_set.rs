@@ -68,6 +68,46 @@ impl MorphAnalysis {
         self.features.grammemes.contains(&grammeme)
     }
 
+    /// Whether this analysis can serve as the predicate side of a
+    /// subject-predicate agreement relation.
+    pub fn supports_subject_predicate_agreement(&self) -> bool {
+        match self.pos {
+            PartOfSpeech::Verb => {
+                !matches!(self.features.verb_form, Some(VerbForm::Infinitive))
+                    && self.features.number.is_some()
+            }
+            PartOfSpeech::Predicative => true,
+            PartOfSpeech::Adjective => {
+                self.features.adjective_form == Some(AdjectiveForm::Short)
+                    && self.features.number.is_some()
+            }
+            PartOfSpeech::Participle => {
+                (self.features.adjective_form == Some(AdjectiveForm::Short)
+                    || self.features.normalized_tags.contains("prts"))
+                    && self.features.number.is_some()
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether a singular predicate form must agree with the subject in gender.
+    pub fn requires_subject_gender_agreement(&self) -> bool {
+        if self.features.number != Some(Number::Singular) {
+            return false;
+        }
+        match self.pos {
+            PartOfSpeech::Verb => self.features.tense == Some(Tense::Past),
+            PartOfSpeech::Adjective => {
+                self.features.adjective_form == Some(AdjectiveForm::Short)
+            }
+            PartOfSpeech::Participle => {
+                self.features.adjective_form == Some(AdjectiveForm::Short)
+                    || self.features.normalized_tags.contains("prts")
+            }
+            _ => false,
+        }
+    }
+
     pub fn agreement_signature(&self) -> AgreementSignature {
         AgreementSignature {
             case: self.features.case,

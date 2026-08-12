@@ -1,7 +1,10 @@
 #[cfg(test)]
 mod disambiguation_tests {
     use super::*;
-    use crate::morph::{MorphLexicon, PartOfSpeech, PrepositionGovernmentRegistry};
+    use crate::morph::{
+        AdjectiveGovernmentRegistry, MorphLexicon, PartOfSpeech, PrepositionGovernmentRegistry,
+        VerbGovernmentRegistry,
+    };
 
     fn readings_for(lexicon: &MorphLexicon, tokens: &[Token<'_>]) -> Vec<Vec<crate::morph::MorphAnalysis>> {
         tokens
@@ -24,6 +27,8 @@ mod disambiguation_tests {
             &tokens,
             &mut readings,
             &PrepositionGovernmentRegistry::russian_seed(),
+            &VerbGovernmentRegistry::russian_seed(),
+            &AdjectiveGovernmentRegistry::russian_seed(),
         );
         (readings, trace)
     }
@@ -40,7 +45,7 @@ mod disambiguation_tests {
         assert_eq!(readings[2][0].pos, PartOfSpeech::Noun);
         assert!(trace.eliminations.iter().any(|e| {
             e.constraint == DisambiguationConstraint::PrepositionVerbExclusion
-                && e.token_index == 2
+                && e.token_index == crate::analysis::TokenIndex::new(2)
                 && e.evidence_form == "Из"
                 && e.eliminated_lemma == "стать"
         }));
@@ -60,6 +65,51 @@ mod disambiguation_tests {
         assert!(trace.eliminations.iter().any(|e| {
             e.constraint == DisambiguationConstraint::PrepositionCaseGovernment
                 && e.eliminated_features.contains("case=nom")
+        }));
+    }
+
+
+    include!("disambiguation/tests_government.rs");
+    include!("disambiguation/tests_adjective_government.rs");
+    include!("disambiguation/tests_compound_numeral.rs");
+
+    #[test]
+    fn registry_licensed_homonymous_preposition_narrows_numeral_then_quantity_head() {
+        let tsv = "для\tдля\tPREP\tindecl\n\
+             для\tдлить\tGRND\tverb_form=gerund|aspect=impf\n\
+             двух\tдва\tNUMR\tcase=acc|animacy=anim|num_class=paucal\n\
+             двух\tдва\tNUMR\tcase=gen|num_class=paucal\n\
+             двух\tдва\tNUMR\tcase=prep|num_class=paucal\n\
+             домов\tдом\tNOUN\tgender=masc|number=plur|case=gen|animacy=inan\n\
+             домов\tдом\tNOUN\tgender=masc|number=plur|case=prep|animacy=inan\n";
+        let (readings, trace) = run("Для двух домов", tsv);
+
+        assert_eq!(readings[2].len(), 1);
+        assert_eq!(readings[2][0].features.case, Some(crate::morph::Case::Genitive));
+        assert_eq!(readings[4].len(), 1);
+        assert_eq!(readings[4][0].features.case, Some(crate::morph::Case::Genitive));
+        assert!(trace.eliminations.iter().any(|elimination| {
+            elimination.constraint == DisambiguationConstraint::PrepositionCaseGovernment
+                && elimination.token_index == crate::analysis::TokenIndex::new(2)
+        }));
+        assert!(trace.eliminations.iter().any(|elimination| {
+            elimination.constraint == DisambiguationConstraint::NumeralCaseNumberGovernment
+                && elimination.token_index == crate::analysis::TokenIndex::new(4)
+        }));
+    }
+
+    #[test]
+    fn uppercase_one_letter_homonym_is_not_promoted_to_preposition_without_prep_reading() {
+        let tsv = "о\tо\tINTJ\tindecl\n\
+             двух\tдва\tNUMR\tcase=gen|num_class=paucal\n\
+             двух\tдва\tNUMR\tcase=prep|num_class=paucal\n\
+             домов\tдом\tNOUN\tgender=masc|number=plur|case=gen|animacy=inan\n";
+        let (readings, trace) = run("О двух домов", tsv);
+
+        assert_eq!(readings[2].len(), 2);
+        assert!(trace.eliminations.iter().all(|elimination| {
+            elimination.constraint != DisambiguationConstraint::PrepositionCaseGovernment
+                || elimination.evidence_form != "О"
         }));
     }
 
@@ -117,7 +167,7 @@ mod disambiguation_tests {
                 && analysis.features.normalized_tags.contains("subx")
         }));
         assert!(trace.eliminations.iter().all(|elimination| {
-            !(elimination.token_index == 2
+            !(elimination.token_index == crate::analysis::TokenIndex::new(2)
                 && elimination.constraint == DisambiguationConstraint::ModifierHeadAgreement)
         }));
 
@@ -139,64 +189,7 @@ mod disambiguation_tests {
         assert_eq!(readings[2].len(), 1);
     }
 
-    #[test]
-    fn subject_predicate_context_prunes_non_predicate_reading() {
-        let tsv = "девочка\tдевочка\tNOUN\tgender=fem|number=sing|case=nom|animacy=anim\n\
-             стала\tстать\tVERB\tgender=fem|number=sing|tense=past|verb_form=finite\n\
-             стала\tсталь\tNOUN\tgender=fem|number=sing|case=gen|animacy=inan\n";
-        let (readings, trace) = run("девочка стала", tsv);
-
-        assert_eq!(readings[2].len(), 1);
-        assert_eq!(readings[2][0].pos, PartOfSpeech::Verb);
-        assert!(trace.eliminations.iter().any(|e| {
-            e.constraint == DisambiguationConstraint::SubjectPredicateAgreement
-                && e.token_index == 2
-                && e.evidence_form == "девочка"
-                && e.eliminated_lemma == "сталь"
-        }));
-    }
-
-    #[test]
-    fn subject_predicate_context_prunes_incompatible_predicate_reading() {
-        let tsv = "девочка\tдевочка\tNOUN\tgender=fem|number=sing|case=nom|animacy=anim\n\
-             пришла\tприйти\tVERB\tgender=fem|number=sing|tense=past|verb_form=finite\n\
-             пришла\tприйти\tVERB\tgender=masc|number=sing|tense=past|verb_form=finite\n";
-        let (readings, trace) = run("девочка пришла", tsv);
-
-        assert_eq!(readings[2].len(), 1);
-        assert_eq!(readings[2][0].features.gender, Some(crate::morph::Gender::Feminine));
-        assert!(trace.eliminations.iter().any(|e| {
-            e.constraint == DisambiguationConstraint::SubjectPredicateAgreement
-                && e.eliminated_features.contains("gender=masc")
-        }));
-    }
-
-    #[test]
-    fn real_subject_predicate_error_is_not_pruned_away() {
-        let tsv = "девочка\tдевочка\tNOUN\tgender=fem|number=sing|case=nom|animacy=anim\n\
-             пришёл\tприйти\tVERB\tgender=masc|number=sing|tense=past|verb_form=finite\n";
-        let (readings, trace) = run("девочка пришёл", tsv);
-
-        assert!(trace.is_empty(), "no compatible pair exists, detector must see the error");
-        assert_eq!(readings[0].len(), 1);
-        assert_eq!(readings[2].len(), 1);
-    }
-
-    #[test]
-    fn subject_predicate_context_does_not_prune_inside_numeral_group() {
-        let tsv = "два\tдва\tNUM\tnumber=plur|case=nom\n\
-             новых\tновый\tADJ\tnumber=plur|case=gen|adj_form=full\n\
-             дома\tдом\tNOUN\tgender=masc|number=sing|case=gen|animacy=inan\n\
-             дома\tдом\tNOUN\tgender=masc|number=plur|case=nom|animacy=inan\n\
-             стояли\tстоять\tVERB\tnumber=plur|tense=past|verb_form=finite\n";
-        let (readings, trace) = run("два новых дома стояли", tsv);
-
-        assert_eq!(readings[4].len(), 2, "numeral-governed head remains ambiguous");
-        assert!(!trace
-            .eliminations
-            .iter()
-            .any(|e| e.constraint == DisambiguationConstraint::SubjectPredicateAgreement));
-    }
+    include!("disambiguation/tests_subject_predicate.rs");
 
     #[test]
     fn last_reading_is_never_removed() {
@@ -219,8 +212,8 @@ mod disambiguation_tests {
         let lexicon = MorphLexicon::parse_tsv(STEEL_TSV);
         let store = LinguisticFactStore::new("Из стали куют мечи.", &lexicon);
         assert_eq!(store.summary().eliminated_readings, 1);
-        assert_eq!(store.disambiguation().eliminations_for_token(2).len(), 1);
-        let ambiguity = store.ambiguity().for_token_index(2).expect("token tracked");
+        assert_eq!(store.disambiguation().eliminations_for_token(crate::analysis::TokenIndex::new(2)).len(), 1);
+        let ambiguity = store.ambiguity().for_token_index(crate::analysis::TokenIndex::new(2)).expect("token tracked");
         assert_eq!(
             ambiguity.class,
             AmbiguityClass::Unambiguous,

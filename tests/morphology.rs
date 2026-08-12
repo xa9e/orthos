@@ -31,4 +31,6 @@ fn morph_fixture(name: &str) -> String {
 // Morphology tests are sharded by subsystem while sharing fixture helpers.
 
 include!("morphology/lexicon_and_agreement.rs");
+include!("morphology/agreement_and_features.rs");
+include!("morphology/project_import_and_derivation.rs");
 include!("morphology/importers_and_compatibility.rs");

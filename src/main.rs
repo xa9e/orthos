@@ -1,10 +1,12 @@
+#![forbid(unsafe_code)]
+
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand, ValueEnum};
 use orthos::text::{TokenKind, lower_ru, tokenize};
 use orthos::{
     CheckOptions, Checker, Corpus, DebugOptions, Domain, ExecutionPlanSummary, ExecutionStrategy,
     FixSkipReason, MorphLexicon, Profile, Rule, Severity, SkippedRuleReason, StatusFilter,
-    SuppressionOptions, apply_verified_issue_replacements, retain_postcondition_safe_fixes,
+    SuppressionOptions, apply_verified_issue_replacements, retain_postcondition_safe_fix_closure,
 };
 use std::collections::BTreeSet;
 use std::fs;
@@ -16,6 +18,8 @@ use std::path::PathBuf;
 
 include!("cli/args.rs");
 include!("cli/run.rs");
+include!("cli/fix_workflow.rs");
+include!("cli/compile_lexicon.rs");
 include!("cli/io/output.rs");
 include!("cli/options.rs");
 include!("cli/commands/rules.rs");

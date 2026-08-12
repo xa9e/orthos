@@ -1,13 +1,13 @@
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Rule {
-    pub id: String,
+    pub id: RuleId,
     pub title: String,
     pub domain: Domain,
     pub level: Level,
     pub status: RuleStatus,
     pub severity: Severity,
     #[serde(default)]
-    pub source_refs: Vec<String>,
+    pub source_refs: Vec<SourceRefId>,
     #[serde(default)]
     pub rationale: Option<String>,
     #[serde(default)]
@@ -33,9 +33,9 @@ pub struct Rule {
     #[serde(default)]
     pub evidence: Vec<RuleEvidence>,
     #[serde(default)]
-    pub supersedes: Vec<String>,
+    pub supersedes: Vec<RuleId>,
     #[serde(default)]
-    pub related_rules: Vec<String>,
+    pub related_rules: Vec<RuleId>,
     #[serde(default)]
     pub implementation_notes: Option<String>,
     #[serde(default)]
@@ -59,7 +59,8 @@ impl Rule {
     }
 
     fn validate_id(&self) -> Result<()> {
-        validate_rule_id_shape("rule id", &self.id)
+        // `RuleId` is validated during deserialization / smart construction.
+        Ok(())
     }
 
     fn validate_implemented_contract(&self) -> Result<()> {
@@ -90,9 +91,6 @@ impl Rule {
         }
         let mut seen = HashSet::new();
         for source_id in &self.source_refs {
-            if source_id.trim().is_empty() {
-                anyhow::bail!("rule contains an empty source_ref");
-            }
             if !seen.insert(source_id.as_str()) {
                 anyhow::bail!("rule contains duplicate source_ref `{source_id}`");
             }
@@ -192,7 +190,7 @@ impl Rule {
             Detector::PolCompoundHyphenMissing { .. } => {
                 vec![Capability::Tokenization, Capability::WordFormation]
             }
-            Detector::PrefixFinalZSAssimilation { .. } => {
+            Detector::PrefixFinalZSAssimilation { .. } | Detector::PrefixInitialIYShift { .. } => {
                 vec![Capability::Tokenization, Capability::Lexicon, Capability::WordFormation]
             }
             Detector::RepeatedWord { .. }
@@ -227,7 +225,8 @@ impl Rule {
             | Detector::NumeralNominalGroupAgreementBasic { .. }
             | Detector::CompoundNumeralNominalGroupAgreementBasic { .. }
             | Detector::TypedCompoundNumeralNominalGroupAgreementBasic { .. }
-            | Detector::VerbGovernmentBasic { .. } => {
+            | Detector::VerbGovernmentBasic { .. }
+            | Detector::ShortAdjectiveGovernmentBasic { .. } => {
                 vec![Capability::Tokenization, Capability::Morphology, Capability::Syntax]
             }
             Detector::DocumentAbbreviationExpansion { .. }
@@ -238,66 +237,5 @@ impl Rule {
         }
     }
 
-    fn capability_text(&self) -> String {
-        let mut parts = vec![self.id.as_str(), self.title.as_str()];
-        if let Some(value) = self.rationale.as_deref() {
-            parts.push(value);
-        }
-        if let Some(value) = self.explanation.as_deref() {
-            parts.push(value);
-        }
-        if let Some(value) = self.suggestion.as_deref() {
-            parts.push(value);
-        }
-        match &self.detector {
-            Detector::Manual { note } => parts.push(note),
-            Detector::Regex { message, .. }
-            | Detector::RepeatedWord { message }
-            | Detector::MultipleSpaces { message, .. }
-            | Detector::NoWhitespaceBeforePunctuation { message, .. }
-            | Detector::MissingWhitespaceAfterPunctuation { message }
-            | Detector::MissingSentenceTerminal { message, .. }
-            | Detector::SentenceInitialLowercase { message }
-            | Detector::ParticleHyphenMissing { message, .. }
-            | Detector::CliticHyphenMissing { message, .. }
-            | Detector::SeparateParticleHyphenated { message, .. }
-            | Detector::MissingCommaBeforeSubordinator { message, .. }
-            | Detector::IntroductoryPhraseComma { message, .. }
-            | Detector::CoordinationCommaBasic { message }
-            | Detector::PhraseologicalCoordinationComma { message }
-            | Detector::UnbalancedQuotes { message }
-            | Detector::UnpairedDelimiters { message, .. }
-            | Detector::MixedAlphabetWord { message }
-            | Detector::ConfusableTokens { message, .. }
-            | Detector::PhraseMap { message, .. }
-            | Detector::ZhiShiChaShcha { message, .. }
-            | Detector::TsyaHeuristic { message, .. }
-            | Detector::NegatedVerbSpacingBasic { message }
-            | Detector::AdjNounAgreementDemo { message }
-            | Detector::NominalGroupModifierAgreementBasic { message }
-            | Detector::SubjectPredicateAgreementBasic { message }
-            | Detector::PrepositionGovernmentBasic { message }
-            | Detector::PrepositionNominalGroupGovernmentBasic { message }
-            | Detector::NumeralNounAgreementBasic { message }
-            | Detector::ObaObeGenderAgreementBasic { message }
-            | Detector::PoltoraAgreementBasic { message }
-            | Detector::CollectiveFeminineNounBasic { message }
-            | Detector::NumeralNominalGroupAgreementBasic { message }
-            | Detector::CompoundNumeralNominalGroupAgreementBasic { message }
-            | Detector::TypedCompoundNumeralNominalGroupAgreementBasic { message }
-            | Detector::SpaceAfterOpeningPunctuation { message }
-            | Detector::SpaceBeforeClosingQuote { message }
-            | Detector::HyphenInsteadOfDash { message }
-            | Detector::DashSpacing { message }
-            | Detector::MultiplePunctuation { message }
-            | Detector::NumberUnitSpacing { message, .. }
-            | Detector::PolCompoundHyphenMissing { message }
-            | Detector::PrefixFinalZSAssimilation { message }
-            | Detector::DocumentAbbreviationExpansion { message }
-            | Detector::DocumentStyleConsistency { message }
-            | Detector::VerbGovernmentBasic { message } => parts.push(message),
-        }
-        parts.extend(self.tags.iter().map(String::as_str));
-        parts.join(" ").to_lowercase()
-    }
+
 }
