@@ -142,3 +142,36 @@
                 && fixture.expected_blocker.as_deref() == Some("ClauseBoundary")
         }));
     }
+
+    #[test]
+    fn technical_static_and_with_complements_are_in_seed() {
+        let registry = VerbGovernmentRegistry::russian_seed();
+        for (lemma, preposition, case) in [
+            ("работать", "с", Case::Instrumental),
+            ("лежать", "в", Case::Prepositional),
+            ("находиться", "в", Case::Prepositional),
+        ] {
+            assert!(registry.prepositional_entries_for_lemma(lemma).iter().any(|entry| {
+                entry.preposition.as_deref() == Some(preposition)
+                    && entry.allowed_cases == [case].into_iter().collect()
+            }), "missing {lemma} {preposition} {case:?}");
+        }
+    }
+
+    #[test]
+    fn technical_static_location_frames_disambiguate_v_i_na() {
+        let registry = VerbGovernmentRegistry::russian_seed();
+        for (lemma, preposition) in [
+            ("работать", "в"),
+            ("работать", "на"),
+            ("лежать", "на"),
+            ("находиться", "на"),
+            ("запускаться", "в"),
+            ("запускаться", "на"),
+        ] {
+            assert!(registry.prepositional_entries_for_lemma(lemma).iter().any(|entry| {
+                entry.preposition.as_deref() == Some(preposition)
+                    && entry.allowed_cases == [Case::Prepositional].into_iter().collect()
+            }), "missing static location frame {lemma} {preposition}");
+        }
+    }

@@ -24,6 +24,7 @@ fn subject_predicate_replacement(
         }
     }
 
+    let candidates = prefer_e_yo_variant(edge.right.token.text, candidates);
     if candidates.len() != 1 {
         return None;
     }
@@ -33,6 +34,28 @@ fn subject_predicate_replacement(
         edge.right.token.span,
         &candidates.into_iter().next()?,
     ))
+}
+
+fn prefer_e_yo_variant(observed: &str, candidates: BTreeSet<String>) -> BTreeSet<String> {
+    if candidates.len() <= 1 {
+        return candidates;
+    }
+    let normalized = candidates
+        .iter()
+        .map(|candidate| lower_ru(candidate).replace('ё', "е"))
+        .collect::<BTreeSet<_>>();
+    if normalized.len() != 1 {
+        return candidates;
+    }
+    let observed_uses_yo = observed.chars().any(|ch| matches!(ch, 'ё' | 'Ё'));
+    let preferred = candidates
+        .iter()
+        .filter(|candidate| {
+            candidate.chars().any(|ch| matches!(ch, 'ё' | 'Ё')) == observed_uses_yo
+        })
+        .cloned()
+        .collect::<BTreeSet<_>>();
+    if preferred.len() == 1 { preferred } else { candidates }
 }
 
 fn coordinated_subject_predicate_replacement(

@@ -54,6 +54,9 @@ rules:
     valid:
     - Привет, мир.
     - Версия 1.2 работает.
+    - Node.js работает.
+    - README.md лежит рядом.
+    - Адрес https://example.com/api/v1/users доступен.
     invalid:
     - Привет,мир.
   confidence: high
@@ -217,11 +220,19 @@ rules:
     - л
     - мл
     - с
+    - мс
+    - мкс
+    - нс
     - мин
     - ч
     - кб
     - мб
     - гб
+    - байт
+    - бит
+    - кбит
+    - мбит
+    - гбит
     - вт
     - квт
     - в
@@ -232,7 +243,11 @@ rules:
   examples:
     valid:
     - 10 кг
+    - Latency равна 500 мс.
+    - Timeout равен 30s в конфиге.
     invalid:
     - 10кг
+    - Latency выросла до 500мс.
+    - Скорость равна 100Мбит.
   confidence: high
   false_positive_risk: medium

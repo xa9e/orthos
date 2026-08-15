@@ -1,0 +1,29 @@
+version: 1
+source_refs: []
+rules:
+- id: ru.punctuation.comma_before_explanatory_connector_basic
+  title: Запятая перед то есть между доказанными предикативными частями
+  domain: punctuation
+  level: intermediate
+  status: implemented
+  severity: warning
+  source_refs: [gramota_punctuation, gramota_lopatin_full]
+  requires: [tokenization, sentence_boundaries, morphology, syntax]
+  confidence: high
+  false_positive_risk: low
+  detector:
+    kind: explanatory_connector_comma_basic
+    phrases: [то есть]
+    message: Перед пояснительным то есть между предикативными частями нужна запятая.
+  rationale: Правило срабатывает только внутри одного предложения, когда морфология доказывает сказуемые по обе стороны фразы то есть. Начало предложения и буквальное упоминание выражения не исправляются.
+  explanation: Если то есть связывает две доказанные предикативные части, перед ним ставится запятая.
+  suggestion: Поставьте запятую перед то есть.
+  examples:
+    valid:
+    - API не отвечает, то есть сервис работает через fallback.
+    - То есть сервис работает через fallback.
+    - В документации упоминается выражение то есть.
+    invalid:
+    - API не отвечает то есть сервис работает через fallback.
+  rule_family: syntax_dependent
+  tags: [connector, explanatory, comma, practical]

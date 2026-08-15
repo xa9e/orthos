@@ -74,6 +74,10 @@ impl MorphLexicon {
         .expect("built-in curated morphology supplement must be valid")
     }
 
+    pub fn technical_project_supplement() -> Self {
+        built_in_technical_project_supplement()
+    }
+
     pub fn merge(&mut self, other: Self) {
         for (key, analyses) in other.entries {
             let bucket = self.entries.entry(key).or_default();
@@ -107,6 +111,7 @@ impl MorphLexicon {
 
     pub fn with_curated_project_supplement(mut self) -> Self {
         self.merge(Self::curated_project_supplement());
+        self.merge(Self::technical_project_supplement());
         self
     }
 
@@ -176,6 +181,10 @@ impl MorphLexicon {
 }
 
 
+include!("in_memory/technical.rs");
+include!("in_memory/technical_compounds.rs");
+include!("in_memory/case_syncretism.rs");
+
 fn analysis_has_secondary_case(analysis: &MorphAnalysis) -> bool {
     matches!(
         analysis.features.case,
@@ -194,7 +203,11 @@ fn analyses_share_canonical_paradigm(left: &MorphAnalysis, right: &MorphAnalysis
 impl MorphAnalyzer for MorphLexicon {
     fn analyze(&self, token: &str) -> Vec<MorphAnalysis> {
         let Some(bucket) = self.entries.get(&morph_lookup_key(token)) else {
-            return Vec::new();
+            return technical_compound_parts(token)
+                .map(|(prefix, head)| {
+                    project_technical_compound_analyses(prefix, self.analyze(head))
+                })
+                .unwrap_or_default();
         };
         // Entries are bucketed under the ё-folded key, so a bucket can mix
         // analyses for spellings that differ only in ё (колеса/колёса).
@@ -210,7 +223,8 @@ impl MorphAnalyzer for MorphLexicon {
                 .filter(|analysis| lower_ru(&analysis.form) == lowered)
                 .collect::<Vec<_>>();
             if !exact.is_empty() {
-                return bucket
+                return expand_russian_adjective_case_syncretism(
+                    bucket
                     .iter()
                     .filter(|analysis| {
                         lower_ru(&analysis.form) == lowered
@@ -223,13 +237,20 @@ impl MorphAnalyzer for MorphLexicon {
                                 }))
                     })
                     .cloned()
-                    .collect();
+                    .collect(),
+                );
             }
         }
-        bucket.clone()
+        expand_russian_adjective_case_syncretism(bucket.clone())
     }
 
     fn analyses_for_lemma(&self, lemma: &str) -> Vec<MorphAnalysis> {
+        if let Some((prefix, head_lemma)) = technical_compound_parts(lemma) {
+            return project_technical_compound_analyses(
+                prefix,
+                self.analyses_for_lemma(head_lemma),
+            );
+        }
         let index = self
             .lemma_index
             .get_or_init(|| LemmaAnalysisIndex::build(&self.entries));
@@ -254,7 +275,7 @@ impl MorphAnalyzer for MorphLexicon {
                 && left.pos == right.pos
                 && left.features.raw_tags == right.features.raw_tags
         });
-        out
+        expand_russian_adjective_case_syncretism(out)
     }
 
     fn metadata(&self) -> Vec<DictionaryMetadata> {

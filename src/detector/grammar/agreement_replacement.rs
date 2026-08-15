@@ -2,7 +2,13 @@ fn modifier_head_replacement(
     ctx: &DetectorContext<'_>,
     edge: &crate::syntax::AgreementGraphEdge<'_>,
 ) -> Option<String> {
-    let expected = expected_modifier_form(&edge.right.analyses)?;
+    if nearby_predicate_supports_observed_modifier(ctx, edge) {
+        return None;
+    }
+    let expected = expected_modifier_form_for_observed_modifier(
+        &edge.right.analyses,
+        &edge.left.analyses,
+    )?;
     let mut candidates = BTreeSet::new();
 
     for observed in &edge.left.analyses {
@@ -29,11 +35,94 @@ fn modifier_head_replacement(
     }
 }
 
+
+fn nearby_predicate_supports_observed_modifier(
+    ctx: &DetectorContext<'_>,
+    edge: &crate::syntax::AgreementGraphEdge<'_>,
+) -> bool {
+    let Some(predicate_token) = ctx
+        .word_tokens()
+        .iter()
+        .find(|token| token.span.start >= edge.right.token.span.end)
+    else {
+        return false;
+    };
+    let gap = &ctx.text[edge.right.token.span.end..predicate_token.span.start];
+    if gap.is_empty()
+        || gap.contains(['\n', '\r'])
+        || !gap.chars().all(char::is_whitespace)
+    {
+        return false;
+    }
+    let predicate_analyses = ctx.morph.analyze(predicate_token.text);
+    predicate_analyses.iter().any(|predicate| {
+        if !predicate.supports_subject_predicate_agreement() {
+            return false;
+        }
+        let agrees_with_observed_modifier = edge.left.analyses.iter().any(|modifier| {
+            modifier.pos.can_modify_noun()
+                && same_known_number_and_gender(modifier, predicate)
+        });
+        let agrees_with_head = edge.right.analyses.iter().any(|head| {
+            crate::morph::subject_predicate_agreement_check(head, predicate).compatibility
+                == crate::morph::MorphCompatibility::Compatible
+        });
+        agrees_with_observed_modifier && !agrees_with_head
+    })
+}
+
+fn same_known_number_and_gender(
+    left: &crate::morph::MorphAnalysis,
+    right: &crate::morph::MorphAnalysis,
+) -> bool {
+    let Some(left_number) = left.features.number else {
+        return false;
+    };
+    if right.features.number != Some(left_number) {
+        return false;
+    }
+    match left_number {
+        crate::morph::Number::Plural => true,
+        crate::morph::Number::Singular => {
+            left.features.gender.is_some() && left.features.gender == right.features.gender
+        }
+    }
+}
+
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
 struct ExpectedModifierForm {
     case: crate::morph::Case,
     number: crate::morph::Number,
     gender: Option<crate::morph::Gender>,
+}
+
+fn expected_modifier_form_for_observed_modifier(
+    heads: &[crate::morph::MorphAnalysis],
+    modifiers: &[crate::morph::MorphAnalysis],
+) -> Option<ExpectedModifierForm> {
+    let narrowed = heads
+        .iter()
+        .filter(|head| {
+            modifiers.iter().any(|modifier| {
+                modifier.pos.can_modify_noun()
+                    && compatible_known_feature(head.features.case, modifier.features.case)
+                    && compatible_known_feature(head.features.number, modifier.features.number)
+            })
+        })
+        .cloned()
+        .collect::<Vec<_>>();
+    if narrowed.is_empty() {
+        expected_modifier_form(heads)
+    } else {
+        expected_modifier_form(&narrowed)
+    }
+}
+
+fn compatible_known_feature<T: Copy + Eq>(left: Option<T>, right: Option<T>) -> bool {
+    match (left, right) {
+        (Some(left), Some(right)) => left == right,
+        _ => true,
+    }
 }
 
 fn expected_modifier_form(heads: &[crate::morph::MorphAnalysis]) -> Option<ExpectedModifierForm> {

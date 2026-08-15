@@ -17,3 +17,44 @@ detector_runner!(
         negated_verb_spacing_basic_detector(rule, ctx, message)
     }
 );
+
+
+detector_runner!(
+    TechnicalCompoundHyphenMissingRunner,
+    "technical_compound_hyphen_missing",
+    [Capability::Tokenization, Capability::WordFormation],
+    "Whitelist-backed detector for missing hyphens in technical Russian compounds.",
+    |rule, ctx| Detector::TechnicalCompoundHyphenMissing { prefixes, heads, message } => {
+        technical_compound_hyphen_missing_detector(rule, ctx, prefixes, heads, message)
+    }
+);
+
+detector_runner!(
+    TakiParticleHyphenBasicRunner,
+    "taki_particle_hyphen_basic",
+    [Capability::Tokenization, Capability::Morphology],
+    "POS-aware detector for missing hyphen before postpositive таки.",
+    |rule, ctx| Detector::TakiParticleHyphenBasic { message } => {
+        taki_particle_hyphen_basic_detector(rule, ctx, message)
+    }
+);
+
+detector_runner!(
+    ImperativeKaHyphenBasicRunner,
+    "imperative_ka_hyphen_basic",
+    [Capability::Tokenization, Capability::Morphology],
+    "Morphology-backed detector for missing hyphen before postpositive -ка.",
+    |rule, ctx| Detector::ImperativeKaHyphenBasic { message } => {
+        imperative_ka_hyphen_basic_detector(rule, ctx, message)
+    }
+);
+
+detector_runner!(
+    CyrillicLexiconTypoBasicRunner,
+    "cyrillic_lexicon_typo_basic",
+    [Capability::Tokenization, Capability::Morphology],
+    "Unique one-edit Cyrillic spelling candidate backed by the active morphology lexicon.",
+    |rule, ctx| Detector::CyrillicLexiconTypoBasic { message } => {
+        cyrillic_lexicon_typo_basic_detector(rule, ctx, message)
+    }
+);

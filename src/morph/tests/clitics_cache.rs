@@ -234,6 +234,30 @@
             "все\tвесь\tADJ\tnumber=plur|case=nom|adj_form=full\n",
         );
         let analyses = lexicon.analyze("всё");
-        assert_eq!(analyses.len(), 1, "ё token still reaches е-spelled dictionary entry");
-        assert_eq!(analyses[0].lemma, "весь");
+        assert!(!analyses.is_empty(), "ё token still reaches е-spelled dictionary entry");
+        assert!(analyses.iter().all(|analysis| analysis.lemma == "весь"));
+        let cases = analyses
+            .iter()
+            .filter_map(|analysis| analysis.features.case)
+            .collect::<BTreeSet<_>>();
+        assert_eq!(
+            cases,
+            [Case::Nominative, Case::Accusative].into_iter().collect(),
+            "case syncretism may expand the same folded dictionary reading"
+        );
+    }
+
+    #[test]
+    fn taki_hyphen_model_uses_pos_and_keeps_nominal_taki_separate() {
+        let lexicon = MorphLexicon::demo();
+        assert_eq!(
+            RussianCliticModel::suggest_taki_hyphen("пришёл", "таки", &lexicon).as_deref(),
+            Some("пришёл-таки")
+        );
+        assert_eq!(
+            RussianCliticModel::suggest_taki_hyphen("всё", "таки", &lexicon).as_deref(),
+            Some("всё-таки")
+        );
+        assert_eq!(RussianCliticModel::suggest_taki_hyphen("он", "таки", &lexicon), None);
+        assert_eq!(RussianCliticModel::suggest_taki_hyphen("сервер", "таки", &lexicon), None);
     }

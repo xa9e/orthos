@@ -20,10 +20,12 @@ rules:
   examples:
     valid:
     - мама
+    - API-шлюз
+    - JSON-файл
     invalid:
     - мaма
   confidence: high
-  false_positive_risk: medium
+  false_positive_risk: low
 - id: ru.orthography.zhi_shi_cha_shcha_basic
   title: ЖИ/ШИ, ЧА/ЩА, ЧУ/ЩУ
   domain: orthography
@@ -82,8 +84,8 @@ rules:
     - Я не знаю.
     invalid:
     - Я незнаю.
-  confidence: medium
-  false_positive_risk: medium
+  confidence: high
+  false_positive_risk: low
 - id: ru.style.colloquial_spellings_basic
   title: Частотные разговорные написания в нейтральном тексте
   domain: style

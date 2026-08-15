@@ -153,6 +153,70 @@ class ImporterBenchmarkSmokeTests(unittest.TestCase):
         self.assertEqual(payload["runtime"]["checker_invocations"], 3)
         self.assertEqual(call_lines, ["call"] * 3)
 
+    def test_benchmark_reports_exact_rule_expectations_from_metadata(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            jsonl = tmp / "exact.jsonl"
+            records = [
+                {
+                    "id": "exact/hit", "dataset": "exact", "source_file": "fixture",
+                    "input": "hit", "correction": "fixed hit", "targets": ["fixed hit"],
+                    "edits": [], "labels": ["technical"],
+                    "metadata": {"expected_rule_ids": ["rule.expected"]},
+                },
+                {
+                    "id": "exact/miss", "dataset": "exact", "source_file": "fixture",
+                    "input": "miss", "correction": "fixed miss", "targets": ["fixed miss"],
+                    "edits": [], "labels": ["technical"],
+                    "metadata": {"expected_rule_ids": ["rule.expected"]},
+                },
+                {
+                    "id": "exact/clean", "dataset": "exact", "source_file": "fixture",
+                    "input": "noise", "correction": "noise", "targets": ["noise"],
+                    "edits": [], "labels": ["technical"],
+                    "metadata": {"expected_rule_ids": []},
+                },
+            ]
+            jsonl.write_text(
+                "".join(json.dumps(record, ensure_ascii=False) + "\n" for record in records),
+                encoding="utf-8",
+            )
+            fake_checker = tmp / "fake_checker.py"
+            fake_checker.write_text(
+                textwrap.dedent(
+                    """
+                    #!/usr/bin/env python3
+                    import json, pathlib, sys
+                    text = pathlib.Path(sys.argv[2]).read_text(encoding='utf-8')
+                    issues = []
+                    if text == 'hit':
+                        issues.append({'rule_id': 'rule.expected'})
+                    if text == 'noise':
+                        issues.append({'rule_id': 'rule.unexpected'})
+                    print(json.dumps(issues))
+                    """
+                ).strip() + "\n",
+                encoding="utf-8",
+            )
+            fake_checker.chmod(0o755)
+            report = tmp / "report.json"
+            run_cmd(
+                PYTHON, "scripts/eval/benchmark_jsonl.py", "--input", str(jsonl),
+                "--checker-bin", str(fake_checker), "--mode", "per-record",
+                "--output", str(report),
+            )
+            exact = json.loads(report.read_text(encoding="utf-8"))["source_exact_rule_expectations"]
+        self.assertEqual(exact["evaluated_records"], 3)
+        self.assertEqual(exact["expected_rule_occurrences"], 2)
+        self.assertEqual(exact["hit_rule_occurrences"], 1)
+        self.assertEqual(exact["missing_rule_occurrences"], 1)
+        self.assertEqual(exact["unexpected_rule_occurrences"], 1)
+        self.assertEqual(exact["rule_recall"], 0.5)
+        self.assertEqual(exact["rule_precision"], 0.5)
+        self.assertEqual(exact["clean_control_false_positive_rate"], 1.0)
+        self.assertEqual(exact["fully_matched_records"], 1)
+        self.assertEqual(len(exact["mismatches"]), 2)
+
     def test_dataset_regression_fixture_uses_benchmark_schema(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             tmp = Path(tmpdir)

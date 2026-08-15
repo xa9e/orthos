@@ -4,6 +4,9 @@ pub fn sentence_spans(text: &str) -> Vec<SentenceSpan> {
     };
 
     let safe_zones = sentence_segmentation_safe_zones(text);
+    let technical_tokens = crate::text::tokenize(text);
+    let technical_zones = crate::technical::technical_spans(text, &technical_tokens);
+    let markdown_document = looks_like_markdown_document(text);
     let mut spans = Vec::new();
     let mut cursor = start;
 
@@ -20,7 +23,15 @@ pub fn sentence_spans(text: &str) -> Vec<SentenceSpan> {
         }
 
         let terminal_end = sentence_terminal_cluster_end(text, idx);
-        if !is_sentence_split_candidate(text, start, idx, terminal_end, &safe_zones) {
+        if !is_sentence_split_candidate(
+            text,
+            start,
+            idx,
+            terminal_end,
+            &safe_zones,
+            &technical_zones,
+            markdown_document,
+        ) {
             cursor = terminal_end;
             continue;
         }

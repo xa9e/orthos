@@ -2,29 +2,46 @@ version: 1
 source_refs: []
 rules:
 - id: ru.punctuation.initial_subordinate_clause_comma
-  title: Запятая после придаточного предложения в препозиции
+  title: Запятая после доказанного начального условного придаточного
   domain: punctuation
   level: advanced
-  status: planned
+  status: implemented
   severity: warning
   source_refs:
   - gramota_lopatin_full
   - gramota_punctuation
-  rationale: Нужны границы придаточного предложения, чтобы не принимать первое ближайшее слово за конец оборота. Правило должно
-    опираться на sentence/token window primitives и будущий синтаксический hook.
+  rationale: Без явного то безопасный слой ограничен начальным если/когда, доказанным сказуемым условия и однозначным повелительным сказуемым главной части. При явном то допускается и обычная главная часть, но сказуемые должны быть доказаны по обе стороны границы. Полная модель препозитивных придаточных остаётся шире этого detector.
   requires:
   - tokenization
   - sentence_boundaries
+  - morphology
   - syntax
+  confidence: high
+  false_positive_risk: low
   detector:
-    kind: manual
-    note: 'Пример цели: ''Если он придёт мы начнём'' -> запятая после ''придёт''. Требуется безопасное определение правой
-      границы придаточного.'
+    kind: initial_subordinate_instruction_comma_basic
+    markers:
+    - если
+    - когда
+    message: После начального условного придаточного нужна запятая.
+  explanation: Orthos ставит запятую, когда может доказать сказуемое условия и границу главной части; явное то служит дополнительным сильным маркером границы.
+  suggestion: Поставьте запятую перед главной частью или перед то.
   examples:
     valid:
-    - Если он придёт, мы начнём.
+    - Если API не отвечает, перезапустите сервис.
+    - Когда сервис работает, обновите статус.
+    - Если нужно перезапустить сервис, сначала прочитайте runbook.
+    - Если API недоступен, то сервис работает через fallback.
     invalid:
-    - Если он придёт мы начнём.
+    - Если API не отвечает перезапустите сервис.
+    - Когда сервис работает обновите статус.
+    - Если API недоступен то сервис работает через fallback.
+  rule_family: syntax_dependent
+  tags:
+  - subordinate-clause
+  - instruction
+  - comma
+  - practical
 - id: ru.punctuation.comma_before_adversative_conjunction
   title: Запятая перед противительными союзами а/но между частями предложения
   domain: punctuation

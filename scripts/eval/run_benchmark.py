@@ -44,6 +44,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--mode", choices=("per-record", "batch", "isolated-batch"), help="Override registry benchmark mode")
     parser.add_argument("--limit", type=int)
     parser.add_argument("--skip-import", action="store_true", help="Reuse existing normalized JSONL")
+    parser.add_argument(
+        "--enforce-exact-expectations",
+        action="store_true",
+        help="Forward exact regression gating to benchmark_jsonl.py.",
+    )
     parser.add_argument("--dry-run", action="store_true", help="Print commands without executing")
     return parser.parse_args()
 
@@ -115,6 +120,8 @@ def benchmark_command(args: argparse.Namespace, dataset: Mapping[str, Any], norm
         command += ["--morph-lexicon", str(args.morph_lexicon)]
     if args.limit is not None:
         command += ["--limit", str(args.limit)]
+    if args.enforce_exact_expectations:
+        command.append("--enforce-exact-expectations")
     return command
 
 

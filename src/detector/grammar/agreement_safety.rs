@@ -1,0 +1,272 @@
+fn coordinated_subject_predicate_edge_is_reportable(
+    ctx: &DetectorContext<'_>,
+    edge: &crate::syntax::AgreementGraphEdge<'_>,
+) -> bool {
+    !syncretic_inanimate_object_order_is_plausible(ctx, edge)
+        && !syncretic_preverbal_object_has_postposed_subject(ctx, edge)
+}
+
+fn subject_predicate_edge_is_reportable(
+    ctx: &DetectorContext<'_>,
+    edge: &crate::syntax::AgreementGraphEdge<'_>,
+) -> bool {
+    !subject_token_is_structural_conjunction(edge)
+        && !predicate_has_impersonal_predicative_reading(ctx, edge)
+        && !subject_is_member_of_actionable_coordination(ctx, edge)
+        && !plural_predicate_has_preposed_coordination_tail(ctx, edge)
+        && !postposed_subject_begins_nominal_list(ctx, edge)
+        && !postposed_candidate_has_preverbal_nominative_subject(ctx, edge)
+        && !semantic_gender_predicate_is_allowed(edge)
+        && !syncretic_inanimate_object_order_is_plausible(ctx, edge)
+        && !syncretic_preverbal_object_has_postposed_subject(ctx, edge)
+        && !subject_is_quantity_group_head(ctx, edge)
+}
+
+fn subject_token_is_structural_conjunction(edge: &crate::syntax::AgreementGraphEdge<'_>) -> bool {
+    matches!(
+        lower_ru(edge.left.token.text).as_str(),
+        "и" | "или" | "либо" | "да" | "ни" | "а" | "но"
+    )
+}
+
+fn predicate_has_impersonal_predicative_reading(
+    ctx: &DetectorContext<'_>,
+    edge: &crate::syntax::AgreementGraphEdge<'_>,
+) -> bool {
+    ctx.morph
+        .analyze(edge.right.token.text)
+        .iter()
+        .any(|analysis| analysis.pos == PartOfSpeech::Predicative)
+}
+
+fn plural_predicate_has_preposed_coordination_tail(
+    ctx: &DetectorContext<'_>,
+    edge: &crate::syntax::AgreementGraphEdge<'_>,
+) -> bool {
+    let predicate = crate::morph::prefer_project_analyses(ctx.morph.analyze(edge.right.token.text));
+    if !predicate
+        .iter()
+        .any(|analysis| analysis.features.number == Some(crate::morph::Number::Plural))
+    {
+        return false;
+    }
+    let Some(subject_index) = ctx
+        .tokens()
+        .iter()
+        .position(|token| token.span == edge.left.token.span)
+    else {
+        return false;
+    };
+    let mut word_indices = Vec::new();
+    for (index, token) in ctx.tokens()[..subject_index].iter().enumerate().rev() {
+        if token.kind != TokenKind::Word {
+            if token.text.chars().any(|ch| matches!(ch, '.' | '!' | '?' | ';' | ':' | '—')) {
+                break;
+            }
+            continue;
+        }
+        word_indices.push(index);
+        if word_indices.len() >= 6 {
+            break;
+        }
+    }
+    for (offset, index) in word_indices.iter().enumerate() {
+        if !matches!(lower_ru(ctx.tokens()[*index].text).as_str(), "и" | "или" | "либо") {
+            continue;
+        }
+        let Some(previous_index) = word_indices.get(offset + 1) else {
+            continue;
+        };
+        let previous = crate::morph::prefer_project_analyses(
+            ctx.morph.analyze(ctx.tokens()[*previous_index].text),
+        );
+        if previous.iter().any(|analysis| {
+            matches!(analysis.pos, PartOfSpeech::Noun | PartOfSpeech::Pronoun)
+                || analysis.pos.can_modify_noun()
+        }) {
+            return true;
+        }
+    }
+    false
+}
+
+fn postposed_subject_begins_nominal_list(
+    ctx: &DetectorContext<'_>,
+    edge: &crate::syntax::AgreementGraphEdge<'_>,
+) -> bool {
+    if edge.left.token.span.start < edge.right.token.span.start {
+        return false;
+    }
+    let predicate = crate::morph::prefer_project_analyses(ctx.morph.analyze(edge.right.token.text));
+    if !predicate
+        .iter()
+        .any(|analysis| analysis.features.number == Some(crate::morph::Number::Plural))
+    {
+        return false;
+    }
+    let tail = &ctx.text[edge.left.token.span.end..];
+    let Some(comma) = tail.find(',') else {
+        return false;
+    };
+    if tail[..comma].chars().any(|ch| matches!(ch, '.' | '!' | '?' | ';' | ':')) {
+        return false;
+    }
+    ctx.word_tokens()
+        .iter()
+        .filter(|token| token.span.start >= edge.left.token.span.end + comma)
+        .take(3)
+        .any(|token| {
+            crate::morph::prefer_project_analyses(ctx.morph.analyze(token.text))
+                .iter()
+                .any(|analysis| {
+                    matches!(analysis.pos, PartOfSpeech::Noun | PartOfSpeech::Pronoun)
+                        && analysis.features.case == Some(crate::morph::Case::Nominative)
+                })
+        })
+}
+
+fn subject_is_member_of_actionable_coordination(
+    ctx: &DetectorContext<'_>,
+    edge: &crate::syntax::AgreementGraphEdge<'_>,
+) -> bool {
+    ctx.fact_store().coordination_groups().iter().any(|group| {
+        group.kind == crate::syntax::CoordinationGroupKind::NominalSubject
+            && group.is_actionable()
+            && group.agreement_number == Some(crate::morph::Number::Plural)
+            && group
+                .members
+                .iter()
+                .any(|member| member.token.span == edge.left.token.span)
+    })
+}
+
+fn postposed_candidate_has_preverbal_nominative_subject(
+    ctx: &DetectorContext<'_>,
+    edge: &crate::syntax::AgreementGraphEdge<'_>,
+) -> bool {
+    if edge.left.token.span.start < edge.right.token.span.start {
+        return false;
+    }
+    let Some(predicate_index) = ctx
+        .tokens()
+        .iter()
+        .position(|token| token.span == edge.right.token.span)
+    else {
+        return false;
+    };
+    let mut inspected_words = 0usize;
+    for token in ctx.tokens()[..predicate_index].iter().rev() {
+        if token.kind != TokenKind::Word {
+            if token.text.chars().any(|ch| matches!(ch, '.' | '!' | '?' | ';' | ':')) {
+                break;
+            }
+            continue;
+        }
+        inspected_words += 1;
+        if inspected_words > 3 {
+            break;
+        }
+        let readings = crate::morph::prefer_project_analyses(ctx.morph.analyze(token.text));
+        if readings.iter().any(|analysis| {
+            matches!(analysis.pos, PartOfSpeech::Noun | PartOfSpeech::Pronoun)
+                && analysis.features.case == Some(crate::morph::Case::Nominative)
+        }) {
+            return true;
+        }
+    }
+    false
+}
+
+fn subject_is_quantity_group_head(
+    ctx: &DetectorContext<'_>,
+    edge: &crate::syntax::AgreementGraphEdge<'_>,
+) -> bool {
+    ctx.fact_store().government_frames().iter().any(|frame| {
+        frame.kind == GovernmentFrameKind::Numeral
+            && frame.dependent.token.span == edge.left.token.span
+    })
+}
+
+fn syncretic_preverbal_object_has_postposed_subject(
+    ctx: &DetectorContext<'_>,
+    edge: &crate::syntax::AgreementGraphEdge<'_>,
+) -> bool {
+    let subject = ctx.morph.analyze(edge.left.token.text);
+    let nominal = subject
+        .iter()
+        .filter(|analysis| analysis.pos == PartOfSpeech::Noun)
+        .collect::<Vec<_>>();
+    let has_nominative = nominal
+        .iter()
+        .any(|analysis| analysis.features.case == Some(crate::morph::Case::Nominative));
+    let has_accusative = nominal
+        .iter()
+        .any(|analysis| analysis.features.case == Some(crate::morph::Case::Accusative));
+    if !(has_nominative && has_accusative) {
+        return false;
+    }
+    let Some(sentence) = sentence_spans(ctx.text)
+        .into_iter()
+        .find(|sentence| {
+            sentence.start <= edge.left.token.span.start
+                && edge.right.token.span.end <= sentence.end
+        })
+    else {
+        return false;
+    };
+    ctx.word_tokens()
+        .iter()
+        .filter(|token| {
+            token.span.start >= edge.right.token.span.end && token.span.end <= sentence.end
+        })
+        .take(4)
+        .any(|token| {
+            let between = &ctx.text[edge.right.token.span.end..token.span.start];
+            if between
+                .chars()
+                .any(|ch| matches!(ch, ',' | ';' | ':' | '—'))
+            {
+                return false;
+            }
+            if ctx.analysis.span_overlaps_technical(token.span) {
+                return true;
+            }
+            let analyses = ctx.morph.analyze(token.text);
+            let nominal = analyses
+                .iter()
+                .filter(|analysis| {
+                    matches!(analysis.pos, PartOfSpeech::Noun | PartOfSpeech::Pronoun)
+                })
+                .collect::<Vec<_>>();
+            !nominal.is_empty()
+                && nominal.iter().all(|analysis| {
+                    analysis.features.case == Some(crate::morph::Case::Nominative)
+                })
+        })
+}
+
+fn syncretic_inanimate_object_order_is_plausible(
+    ctx: &DetectorContext<'_>,
+    edge: &crate::syntax::AgreementGraphEdge<'_>,
+) -> bool {
+    let subject = ctx.morph.analyze(edge.left.token.text);
+    let predicate = ctx.morph.analyze(edge.right.token.text);
+    let nominal = subject
+        .iter()
+        .filter(|analysis| analysis.pos == PartOfSpeech::Noun)
+        .collect::<Vec<_>>();
+    let has_nominative = nominal
+        .iter()
+        .any(|analysis| analysis.features.case == Some(crate::morph::Case::Nominative));
+    let has_inanimate_accusative = nominal.iter().any(|analysis| {
+        analysis.features.case == Some(crate::morph::Case::Accusative)
+            && analysis.features.animacy == Some(crate::morph::Animacy::Inanimate)
+    });
+    let predicate_has_first_or_second_person = predicate.iter().any(|analysis| {
+        matches!(
+            analysis.features.person,
+            Some(crate::morph::Person::First | crate::morph::Person::Second)
+        )
+    });
+    has_nominative && has_inanimate_accusative && predicate_has_first_or_second_person
+}

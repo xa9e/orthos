@@ -13,6 +13,12 @@ use crate::syntax::{
     government_frame_proof, is_inside_punctuation_safe_zone, numeral_component_class_for_surface,
     punctuation_slot_proof, sentence_spans,
 };
+use crate::technical::{
+    is_intentional_mixed_script_compound, is_markdown_non_sentence_block, is_pure_latin_word,
+};
+use crate::technical::{
+    is_markdown_fragment_line_at, is_markdown_heading_line_at, is_markdown_structural_indentation,
+};
 use crate::text::{
     LineIndex, Token, TokenKind, char_after, char_before, excerpt, has_cyrillic, has_latin,
     is_punctuation_requiring_space_after, lower_ru, next_non_ws_char, normalize_word,
@@ -33,12 +39,25 @@ static DEFAULT_DETECTOR_REGISTRY: Lazy<DetectorRegistry> = Lazy::new(DetectorReg
 
 include!("detector/registry.rs");
 include!("detector/dispatch.rs");
+include!("detector/dispatch/punctuation.rs");
 include!("detector/dispatch/grammar.rs");
 include!("detector/dispatch/orthography.rs");
 include!("detector/surface/spacing_and_sentence.rs");
+include!("detector/surface/repeated_word.rs");
 include!("detector/syntax/punctuation.rs");
+include!("detector/syntax/subordinator.rs");
+include!("detector/punctuation/adversative.rs");
+include!("detector/punctuation/compound_sentence.rs");
+include!("detector/punctuation/gerund_instruction.rs");
+include!("detector/punctuation/initial_subordinate.rs");
+include!("detector/punctuation/resultative.rs");
+include!("detector/punctuation/paired_conjunction.rs");
+include!("detector/punctuation/explanatory.rs");
 include!("detector/syntax/document.rs");
+include!("detector/grammar/agreement_semantic_safety.rs");
+include!("detector/grammar/agreement_safety.rs");
 include!("detector/grammar/agreement.rs");
+include!("detector/grammar/agreement_quantity.rs");
 include!("detector/grammar/replacement_identity.rs");
 include!("detector/grammar/agreement_replacement.rs");
 include!("detector/grammar/agreement_predicate_replacement.rs");
@@ -56,6 +75,8 @@ include!("detector/grammar/collective_numerals_dative_preposition.rs");
 include!("detector/grammar/collective_numerals_erykh.rs");
 include!("detector/grammar/collective_numerals_erykh_verb.rs");
 include!("detector/orthography/token_maps.rs");
+include!("detector/orthography/spelling.rs");
+include!("detector/orthography/technical_compounds.rs");
 include!("detector/orthography/clitics.rs");
 include!("detector/typography/typography_and_agreement.rs");
 include!("detector/word_formation/pol_compounds.rs");

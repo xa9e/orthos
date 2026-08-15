@@ -40,31 +40,32 @@ rules:
   severity: warning
   source_refs:
   - gramota_lopatin_full
-  rationale: Seed ограничен частотными побудительными формами; полная модель должна учитывать императив и разговорные частицы.
+  rationale: Модель сохраняет небольшой lexical seed для ну/давай и расширяет его морфологически доказанными императивами.
   explanation: Частица -ка, примыкающая к предшествующему слову, пишется через дефис.
   suggestion: Поставить дефис перед частицей -ка.
   detector:
-    kind: clitic_hyphen_missing
-    group: imperative_ka_seed
-    message: Частица -ка после побудительного слова обычно пишется через дефис.
+    kind: imperative_ka_hyphen_basic
+    message: Частица -ка после побудительного слова пишется через дефис.
   examples:
     valid:
     - Ну-ка проверь ещё раз.
     - Скажи-ка, что произошло.
+    - Проверьте-ка конфиг.
     invalid:
     - Ну ка проверь ещё раз.
     - Скажи ка, что произошло.
+    - Проверьте ка конфиг.
   requires:
   - tokenization
-  - word_formation
+  - morphology
   tags:
   - particle
   - hyphen
   - imperative
   - clitic
   - seed
-  confidence: medium
-  false_positive_risk: medium
+  confidence: high
+  false_positive_risk: low
 - id: ru.orthography.general_postpositive_particles_hyphen
   title: Постпозитивные частицы -де, -ка, -те, -то, -с с предшествующим словом
   domain: orthography

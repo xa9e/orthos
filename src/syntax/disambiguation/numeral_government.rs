@@ -20,6 +20,18 @@ fn apply_numeral_case_number_government(
         let Some(noun_idx) = quantity_head_after_numeral(tokens, readings, numeral_idx) else {
             continue;
         };
+        if readings[noun_idx].iter().all(|noun| {
+            noun.pos == crate::morph::PartOfSpeech::Noun
+                && noun
+                    .features
+                    .grammemes
+                    .contains(&crate::morph::Grammeme::Indeclinable)
+        }) {
+            // An indeclinable surface does not encode the governed case/number.
+            // Keep its readings explicit so semantic quantity number remains
+            // available to subject-predicate reasoning.
+            continue;
+        }
         let numeral_readings = readings[numeral_idx].clone();
         let has_compatible_noun = readings[noun_idx].iter().any(|noun| {
             noun.pos == crate::morph::PartOfSpeech::Noun

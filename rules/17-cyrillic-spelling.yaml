@@ -1,0 +1,28 @@
+version: 1
+source_refs: []
+rules:
+- id: ru.orthography.cyrillic_lexicon_typo_basic
+  title: Доказуемая или явно известная опечатка в кириллическом слове
+  domain: orthography
+  level: basic
+  status: implemented
+  severity: warning
+  source_refs: [ruscorpora_morph]
+  requires: [tokenization, morphology]
+  confidence: high
+  false_positive_risk: low
+  detector:
+    kind: cyrillic_lexicon_typo_basic
+    message: Слово содержит доказуемый дубль буквы или входит в явный список известных опечаток.
+  rationale: Практический слой проверяет только чисто кириллические неизвестные слова вне technical/code spans. Автоматически доказывается соседний дубль буквы; missing-letter/transposition/substitution допускаются только через явный curated alias. Глобальный one-edit поиск не используется для пользовательской диагностики, потому что неполный morphology lexicon иначе создаёт ложные исправления нормальных слов.
+  explanation: Исправление предлагается только для доказуемого дубля или явно известной опечатки; каноническая форма дополнительно должна существовать в активной morphology.
+  suggestion: Проверьте предложенный словарный вариант.
+  examples:
+    valid:
+    - Сервер недоступен.
+    - API-шлюз недоступен.
+    - Пакет `серверр` указан как тестовая строка.
+    invalid:
+    - Серверр недоступен.
+  rule_family: orthography
+  tags: [spelling, lexicon, cyrillic, practical]

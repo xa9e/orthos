@@ -87,7 +87,7 @@ python scripts/eval/benchmark_jsonl.py \
   --output reports/eval/rlc-annotated-isolated.json
 ```
 
-`isolated-batch` использует протокол `check-lines`: правила и морфология загружаются один раз на блок, но каждая запись проверяется как отдельный документ с локальными координатами. Это рекомендуемый режим precision-аудита больших корпусов. Увеличивайте `--batch-size`, чтобы реже загружать словарь; уменьшайте его, если набор запрошенных форм занимает слишком много памяти.
+`isolated-batch` сохраняет точную границу каждого документа. Однострочные записи группируются через быстрый протокол `check-lines`, поэтому правила и морфология загружаются один раз на блок. Записи с `\n`/`\r` автоматически проверяются обычным `check` как цельный документ: Markdown front matter, code fences, HTML и межстрочный синтаксис не схлопываются. Это рекомендуемый precision-режим; `--batch-size` управляет только группами однострочных записей.
 
 Исследовательский режим объединённого документа остаётся доступен:
 
@@ -213,6 +213,42 @@ cargo test --test dataset_regressions
 - `input_must_not_trigger` — правила, обязанные молчать даже на ошибочном источнике.
 
 Морфология хранится рядом в `testdata/fixtures/eval/dataset_regressions_morph.tsv`. Новая запись и её морфология добавляются одним изменением, поэтому регрессия воспроизводится без внешнего словаря.
+
+## Технический quality gate
+
+Для IT-heavy текста есть строгий режим с точными ожиданиями. В нормализованной записи `metadata.expected_rule_ids` может содержать ожидаемый набор rule ID; пустой список означает clean control. Флаг `--enforce-exact-expectations` завершает benchmark с ошибкой, если набор диагностик не совпал полностью или исправленный target всё ещё вызывает диагностики.
+
+Полный локальный technical pipeline:
+
+```bash
+python scripts/eval/run_technical_benchmark.py \
+  --input /datasets/technical-prose \
+  --checker-bin target/debug/orthos
+```
+
+Команда проверяет чистый лицензированно-манифестированный корпус, создаёт single-error варианты и отдельно требует нулевой FP-rate на clean controls и exact match на внедрённых ошибках.
+
+## Fixability gate
+
+`metadata.expected_auto_fix` задаёт отдельный контракт для dirty-records. `true` означает, что настоящий CLI `orthos fix` обязан довести source ровно до `correction`; `false` оставляет диагностику advisory. Проверка запускается так:
+
+```bash
+python scripts/eval/benchmark_fixability.py \
+  --input testdata/fixtures/eval/technical_practical.jsonl \
+  --checker-bin target/debug/orthos
+```
+
+Отчёт отдельно показывает exact fix rate по всем dirty-записям и обязательный rate по auto-fix subset.
+
+## Self-doc quality gate
+
+Русская документация репозитория также является regression corpus для реального Markdown. Команда ниже требует ноль диагностик в `strict` для `README.ru.md` и всех `docs/**/*.ru.md`:
+
+```bash
+python scripts/eval/run_self_doc_benchmark.py --checker-bin target/debug/orthos
+```
+
+Это отдельно защищает от возврата шума на fenced/indented code, списках, checklist, Markdown links, IT-аббревиатурах и технических mixed-script формах.
 
 ## Smoke-тесты
 

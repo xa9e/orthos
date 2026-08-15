@@ -271,6 +271,12 @@ python scripts/import/ruspellgold.py \
 
 Ранее наблюдавшийся результат: **1 213** записей.
 
+### `technical-prose-local`
+
+Локальный пользовательский корпус технической прозы. В отличие от сторонних GEC-наборов, он предназначен прежде всего для измерения false positives и контролируемого injected-error recall.
+
+В корне каталога или ZIP должен лежать `orthos-technical-corpus.json` со `schema_version: 1`, именем dataset и списком `sources`. Для каждого source обязательны `path`, `license`, `source_url` и `clean_reference: true`. Без явного подтверждения clean reference импорт прекращается с ошибкой. Сырые тексты не вендорятся автоматически.
+
 ## Универсальный импортёр пар
 
 Для небольших TSV/CSV без полезных метаданных:

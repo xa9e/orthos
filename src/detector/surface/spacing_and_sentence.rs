@@ -46,6 +46,11 @@ fn regex_detector(
 fn multiple_spaces_detector(rule: &Rule, ctx: &DetectorContext<'_>, message: &str, replacement: &str) -> Result<Vec<Issue>> {
     Ok(MULTI_SPACE_RE
         .find_iter(ctx.text)
+        .filter(|m| {
+            let span = Span::new(m.start(), m.end());
+            !ctx.analysis.span_overlaps_technical(span)
+                && !is_markdown_structural_indentation(ctx.text, span)
+        })
         .map(|m| mk_issue(rule, ctx, Span::new(m.start(), m.end()), message.to_owned(), Some(replacement.to_owned())))
         .collect())
 }
@@ -67,10 +72,14 @@ fn no_whitespace_before_punctuation_detector(
             && mark.text.chars().all(|c| punct.contains(&c))
             && !ws.text.contains('\n')
         {
+            let candidate = Span::new(ws.span.start, mark.span.end);
+            if ctx.analysis.span_overlaps_technical(candidate) {
+                continue;
+            }
             out.push(mk_issue(
                 rule,
                 ctx,
-                Span::new(ws.span.start, mark.span.end),
+                candidate,
                 message.to_owned(),
                 Some(mark.text.to_owned()),
             ));
@@ -94,6 +103,9 @@ fn missing_whitespace_after_punctuation_detector(rule: &Rule, ctx: &DetectorCont
         if ch == '.' && (decimal_context(ctx.text, idx, next_idx) || abbreviation_context(ctx.text, idx, next_idx)) {
             continue;
         }
+        if ctx.analysis.offset_in_technical(idx) || ctx.analysis.offset_in_technical(next_idx) {
+            continue;
+        }
         if next_ch.is_alphanumeric() || has_cyrillic(&next_ch.to_string()) {
             out.push(mk_issue(
                 rule,
@@ -107,52 +119,12 @@ fn missing_whitespace_after_punctuation_detector(rule: &Rule, ctx: &DetectorCont
     Ok(out)
 }
 
-fn repeated_word_detector(rule: &Rule, ctx: &DetectorContext<'_>, message: &str) -> Result<Vec<Issue>> {
-    let tokens = ctx.tokens();
-    let mut out = Vec::new();
-    let mut prev_word: Option<&Token<'_>> = None;
-
-    for token in tokens {
-        if token.kind != TokenKind::Word {
-            if !matches!(token.kind, TokenKind::Whitespace)
-                || token.text.contains(['\n', '\r'])
-            {
-                prev_word = None;
-            }
-            continue;
-        }
-
-        if let Some(prev) = prev_word
-            && repeated_word_surface_is_actionable(prev.text)
-            && repeated_word_surface_is_actionable(token.text)
-            && lower_ru(prev.text) == lower_ru(token.text)
-        {
-            out.push(mk_issue(
-                rule,
-                ctx,
-                Span::new(prev.span.start, token.span.end),
-                message.to_owned(),
-                Some(token.text.to_owned()),
-            ));
-        }
-        prev_word = Some(token);
-    }
-
-    Ok(out)
-}
-
-fn repeated_word_surface_is_actionable(surface: &str) -> bool {
-    surface
-        .chars()
-        .filter(|character| ('а'..='я').contains(&character.to_lowercase().next().unwrap_or(*character)) || matches!(character, 'ё' | 'Ё'))
-        .take(2)
-        .count()
-        >= 2
-}
-
 fn missing_sentence_terminal_detector(rule: &Rule, ctx: &DetectorContext<'_>, message: &str, replacement: &str) -> Result<Vec<Issue>> {
     let trimmed = ctx.text.trim_end();
-    if trimmed.is_empty() || text_has_sentence_terminal(trimmed) {
+    if trimmed.is_empty()
+        || text_has_sentence_terminal(trimmed)
+        || is_markdown_non_sentence_block(trimmed)
+    {
         return Ok(Vec::new());
     }
     let span = Span::new(trimmed.len(), trimmed.len());
@@ -178,6 +150,12 @@ fn sentence_initial_lowercase_detector(rule: &Rule, ctx: &DetectorContext<'_>, m
             continue;
         };
 
+        if is_pure_latin_word(token.text)
+            || ctx.analysis.span_overlaps_technical(token.span)
+            || is_markdown_fragment_line_at(ctx.text, token.span.start)
+        {
+            continue;
+        }
         let Some(first_char) = token.text.chars().next() else {
             continue;
         };

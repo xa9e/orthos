@@ -198,3 +198,21 @@
             .iter()
             .any(|analysis| analysis.features.case == Some(crate::morph::Case::Nominative)));
     }
+
+#[test]
+fn numeral_government_does_not_prune_indeclinable_case_or_number_readings() {
+    let tsv = "два\tдва\tNUMR\tcase=nom|gender=neut|num_class=paucal\n\
+               ревью\tревью\tNOUN\tgender=neut|number=sing|case=gen|animacy=inan|indecl\n\
+               ревью\tревью\tNOUN\tgender=neut|number=sing|case=nom|animacy=inan|indecl\n\
+               ревью\tревью\tNOUN\tgender=neut|number=plur|case=nom|animacy=inan|indecl\n";
+    let (readings, trace) = run("два ревью", tsv);
+    assert_eq!(readings[2].len(), 3, "indeclinable readings must stay explicit");
+    assert!(readings[2].iter().any(|analysis| {
+        analysis.features.case == Some(crate::morph::Case::Nominative)
+            && analysis.features.number == Some(crate::morph::Number::Plural)
+    }));
+    assert!(trace.eliminations.iter().all(|elimination| {
+        elimination.constraint != DisambiguationConstraint::NumeralCaseNumberGovernment
+            || elimination.token_index != crate::analysis::TokenIndex::new(2)
+    }));
+}

@@ -77,6 +77,9 @@ fn government_frame_detector(
         .iter()
         .filter(|frame| frame.kind == kind)
     {
+        if ctx.analysis.span_overlaps_grammar_opaque(frame.span) {
+            continue;
+        }
         if !frame.is_conflict() {
             continue;
         }
@@ -84,6 +87,17 @@ fn government_frame_detector(
             continue;
         }
         if !has_nominal_analysis(&frame.dependent.analyses) {
+            continue;
+        }
+        if kind == GovernmentFrameKind::Preposition
+            && is_latin_stem_with_cyrillic_case_suffix(frame.dependent.token.text)
+        {
+            continue;
+        }
+        if kind == GovernmentFrameKind::Preposition
+            && (is_letter_range_preposition_frame(ctx, frame)
+                || is_shadowed_by_specific_verb_prepositional_frame(ctx, frame))
+        {
             continue;
         }
         if !reported.insert((frame.span.start, frame.span.end, frame.kind)) {
@@ -96,4 +110,64 @@ fn government_frame_detector(
     }
 
     Ok(out)
+}
+
+fn is_latin_stem_with_cyrillic_case_suffix(value: &str) -> bool {
+    let Some((stem, suffix)) = value.rsplit_once(['-', '‑', '–']) else {
+        return false;
+    };
+    if stem.is_empty()
+        || !stem.chars().any(|ch| ch.is_ascii_alphabetic())
+        || stem.chars().any(|ch| matches!(ch, '\u{0400}'..='\u{052F}'))
+    {
+        return false;
+    }
+    matches!(
+        lower_ru(suffix).as_str(),
+        "а" | "у" | "е" | "ы" | "ом" | "ем" | "ой" | "ей" | "ов" | "ам" | "ах" | "ами" | "ям" | "ях" | "ями"
+    )
+}
+
+fn is_shadowed_by_specific_verb_prepositional_frame(
+    ctx: &DetectorContext<'_>,
+    generic: &GovernmentFrame<'_>,
+) -> bool {
+    ctx.fact_store().government_frames().iter().any(|specific| {
+        specific.kind == GovernmentFrameKind::Verb
+            && specific.source == crate::syntax::GovernmentFrameSource::VerbPrepositionalValencySeed
+            && specific.dependent.token.span == generic.dependent.token.span
+            && specific.is_conflict()
+    })
+}
+
+fn is_letter_range_preposition_frame(
+    ctx: &DetectorContext<'_>,
+    frame: &GovernmentFrame<'_>,
+) -> bool {
+    if lower_ru(frame.governor.token.text) != "до"
+        || !is_single_cyrillic_letter(frame.dependent.token.text)
+    {
+        return false;
+    }
+    let words = ctx.word_tokens();
+    let Some(governor_index) = words
+        .iter()
+        .position(|token| token.span == frame.governor.token.span)
+    else {
+        return false;
+    };
+    if governor_index < 2 {
+        return false;
+    }
+    let range_start = &words[governor_index - 1];
+    let from = &words[governor_index - 2];
+    lower_ru(from.text) == "от" && is_single_cyrillic_letter(range_start.text)
+}
+
+fn is_single_cyrillic_letter(value: &str) -> bool {
+    let mut chars = value.chars();
+    let Some(ch) = chars.next() else {
+        return false;
+    };
+    chars.next().is_none() && has_cyrillic(&ch.to_string()) && !has_latin(&ch.to_string())
 }

@@ -86,7 +86,7 @@ python scripts/eval/benchmark_jsonl.py \
   --output reports/eval/rlc-annotated-isolated.json
 ```
 
-`isolated-batch` uses the `check-lines` protocol: rules and morphology are loaded once per chunk, but each record is checked as its own document with local coordinates. It is the preferred large-corpus precision mode. Increase `--batch-size` to reduce dictionary reloads; reduce it when the requested-form working set is too large.
+`isolated-batch` preserves each document boundary exactly. Single-line records use the fast `check-lines` protocol so rules and morphology are loaded once per chunk. Records containing `\n`/`\r` automatically use ordinary `check` as one intact document, so Markdown front matter, code fences, HTML, and cross-line syntax are never flattened. This is the preferred precision mode; `--batch-size` applies only to single-line groups.
 
 Exploratory joined-document mode remains available:
 
@@ -218,6 +218,38 @@ Token morphology for these records is curated next to them in
 adding its morphology in the same change, so a regression stays reproducible
 without external dictionaries.
 
+## Technical quality gate
+
+IT-heavy text can use exact per-record expectations. `metadata.expected_rule_ids` contains the complete expected rule-id set; an empty list is a clean control. `--enforce-exact-expectations` fails when source diagnostics differ from that set or when a corrected target still produces diagnostics.
+
+Run the complete local technical pipeline with:
+
+```bash
+python scripts/eval/run_technical_benchmark.py \
+  --input /datasets/technical-prose \
+  --checker-bin target/debug/orthos
+```
+
+The command first gates false positives on provenance-manifested clean prose, then creates deterministic single-error variants and gates exact detection on them.
+
+## Fixability gate
+`metadata.expected_auto_fix` gives dirty records a separate repair contract. `true` requires the real `orthos fix` CLI to reach `correction` exactly; `false` leaves the diagnostic advisory. Run:
+```bash
+python scripts/eval/benchmark_fixability.py \
+  --input testdata/fixtures/eval/technical_practical.jsonl \
+  --checker-bin target/debug/orthos
+```
+The report exposes both overall exact-fix coverage and the required auto-fix subset rate.
+## Self-documentation quality gate
+
+The repository's Russian documentation is also a real-Markdown regression corpus. This command requires zero `strict` diagnostics across `README.ru.md` and every `docs/**/*.ru.md` file:
+
+```bash
+python scripts/eval/run_self_doc_benchmark.py --checker-bin target/debug/orthos
+```
+
+It protects against regressions in fenced/indented code, lists, checklists, Markdown links, IT abbreviations, and mixed-script technical forms.
+
 ## Smoke tests
 
 Importer and benchmark smoke tests use only tiny local fixtures:
@@ -261,7 +293,6 @@ parallel --halt now,fail=1 ::: \
 ```
 
 ## Current caveats
-
 - Full corpora are generated locally; they are not committed.
 - LORuGEC redistribution terms are unclear in the prior inspected archive. Treat generated JSONL as local-only until license is explicit.
 - RuSpellGold includes source-text copyright caveats despite Apache-2.0 dataset metadata.

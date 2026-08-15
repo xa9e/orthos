@@ -108,3 +108,160 @@
                 && analysis.stress.stressed_form.as_deref() == Some("пришла́")
         }));
     }
+
+    #[test]
+    fn kafka_and_job_slash_retry_terms_have_typed_morphology() {
+        let lexicon = MorphLexicon::demo();
+        for surface in [
+            "консьюмер", "консьюмеров", "продюсер", "продюсерами",
+            "ретрай", "ретраев", "джоба", "джобами",
+            "увеличен", "увеличены", "выполнен", "выполнены", "завершён", "завершены",
+        ] {
+            assert!(!lexicon.analyze(surface).is_empty(), "missing {surface}");
+        }
+    }
+
+    #[test]
+    fn technical_government_vocabulary_has_full_case_and_verb_paradigms() {
+        let lexicon = MorphLexicon::demo();
+        for surface in [
+            "клиент", "клиентом", "документацию", "документации",
+            "контракт", "контракту", "следует", "следовали",
+            "соответствует", "соответствовали",
+        ] {
+            assert!(!lexicon.analyze(surface).is_empty(), "missing {surface}");
+        }
+    }
+
+    #[test]
+    fn technical_ops_paradigms_preserve_surface_homonymy() {
+        let lexicon = MorphLexicon::demo();
+        let docs = lexicon.analyze("документации");
+        for case in [Case::Genitive, Case::Dative, Case::Prepositional] {
+            assert!(docs.iter().any(|analysis| {
+                analysis.lemma == "документация" && analysis.features.case == Some(case)
+            }), "missing документации/{case:?}: {docs:?}");
+        }
+        let jobs = lexicon.analyze("джобы");
+        assert!(jobs.iter().any(|analysis| analysis.features.number == Some(Number::Singular) && analysis.features.case == Some(Case::Genitive)));
+        assert!(jobs.iter().any(|analysis| analysis.features.number == Some(Number::Plural) && analysis.features.case == Some(Case::Nominative)));
+        for surface in ["консьюмер", "продюсер", "ретрай", "клиент", "контракт"] {
+            let analyses = lexicon.analyze(surface);
+            assert!(analyses.iter().any(|analysis| analysis.features.case == Some(Case::Nominative)), "{surface}: {analyses:?}");
+            assert!(analyses.iter().any(|analysis| analysis.features.case == Some(Case::Accusative)), "{surface}: {analyses:?}");
+        }
+    }
+
+    #[test]
+    fn project_preference_selects_curated_readings_without_deleting_external_ambiguity() {
+        let mut lexicon = MorphLexicon::parse_tsv_with_metadata(
+            "форма\tвнешний\tNOUN\tcase=nom\texternal:1\texternal:p\texternal\n",
+            DictionaryMetadata::curated_project("external", "External fixture"),
+        )
+        .unwrap();
+        let project = MorphLexicon::parse_tsv_with_metadata(
+            "форма\tпроектный\tVERB\tmood=imp|person=2|verb_form=finite\tproject:test\tproject:test\tproject.test\n",
+            DictionaryMetadata::curated_project("project.test", "Project fixture"),
+        )
+        .unwrap();
+        lexicon.merge(project);
+        let all = lexicon.analyze("форма");
+        assert_eq!(all.len(), 2);
+        let preferred = prefer_project_analyses(all.clone());
+        assert_eq!(preferred.len(), 1);
+        assert_eq!(preferred[0].source_id.as_ref().unwrap().as_str(), "project.test");
+        assert!(all.iter().any(|analysis| analysis.source_id.as_ref().unwrap().as_str() == "external"));
+    }
+
+    #[test]
+    fn developer_language_supplement_covers_frequent_project_vocabulary() {
+        let lexicon = MorphLexicon::demo();
+        for surface in [
+            "фикстура", "фикстурами", "валидация", "валидацией",
+            "дизамбигуация", "блокеров", "валидатор", "типографикой",
+            "токенизацию", "оркестрацией", "дедупликации", "сериализация",
+            "алиасы", "контрпримеров", "теггеров", "клитик",
+            "валидирует", "токенизируют", "коммитит", "коммитили",
+        ] {
+            assert!(!lexicon.analyze(surface).is_empty(), "missing {surface}");
+        }
+    }
+
+    #[test]
+    fn runtime_tooling_supplement_covers_common_engineering_nouns() {
+        let lexicon = MorphLexicon::demo();
+        for surface in [
+            "бэкенд", "бэкендов", "фронтенд", "фронтенда",
+            "рантайм", "рантаймах", "раннер", "раннеры", "линтер",
+            "линтерами", "билдер", "бенчмарков", "сайдкар", "сайдкарами",
+            "оффсет", "оффсетов", "хэндлер", "хэндлерами",
+        ] {
+            assert!(!lexicon.analyze(surface).is_empty(), "missing {surface}");
+        }
+    }
+
+    #[test]
+    fn technical_short_adjectives_cover_validation_and_consistency_prose() {
+        let lexicon = MorphLexicon::demo();
+        for surface in [
+            "валиден", "валидна", "валидны", "невалиден", "невалидна",
+            "идемпотентен", "идемпотентна", "идемпотентны",
+            "консистентен", "консистентна", "консистентны",
+        ] {
+            assert!(!lexicon.analyze(surface).is_empty(), "missing {surface}");
+        }
+    }
+
+    #[test]
+    fn observability_supplement_covers_common_sre_nouns() {
+        let lexicon = MorphLexicon::demo();
+        for surface in [
+            "алерт", "алертов", "дашборд", "дашбордах", "лейбл", "лейблами",
+            "трейс", "трейсов", "спан", "спанами", "экспортер", "экспортеров",
+            "активен", "активны", "добавлен", "добавлены",
+        ] {
+            assert!(!lexicon.analyze(surface).is_empty(), "missing {surface}");
+        }
+    }
+
+    #[test]
+    fn runtime_supplement_covers_deploy_and_incident_vocabulary() {
+        let lexicon = MorphLexicon::demo();
+        for surface in [
+            "эндпоинт", "эндпоинтов", "роллаут", "роллаутами", "ролбэк",
+            "ролбэков", "фолбэк", "фолбэками", "апстрим", "апстримах",
+            "даунстрим", "даунстримов",
+        ] {
+            assert!(!lexicon.analyze(surface).is_empty(), "missing {surface}");
+        }
+    }
+
+    #[test]
+    fn sre_metric_tokens_have_nominative_gender_for_agreement() {
+        let lexicon = MorphLexicon::demo();
+        for token in ["SLO", "SLI", "RTO", "RPO", "RPS", "QPS", "p50", "p95", "p99"] {
+            assert!(lexicon.analyze(token).iter().any(|analysis| {
+                analysis.pos == PartOfSpeech::Noun
+                    && analysis.features.gender == Some(Gender::Masculine)
+                    && analysis.features.case == Some(Case::Nominative)
+            }), "missing SRE metric morphology for {token}");
+        }
+    }
+
+    #[test]
+    fn common_gerund_with_doubled_letter_is_not_reduced_to_pronoun() {
+        let lexicon = MorphLexicon::demo();
+        assert!(lexicon.analyze("меняя").iter().any(|analysis| {
+            analysis.lemma == "менять" && analysis.pos == PartOfSpeech::Gerund
+        }));
+    }
+
+    #[test]
+    fn common_double_n_adverbs_are_known_words_not_typo_collapses() {
+        let lexicon = MorphLexicon::demo();
+        for surface in ["детерминированно", "доказанно"] {
+            assert!(lexicon.analyze(surface).iter().any(|analysis| {
+                analysis.pos == PartOfSpeech::Adverb
+            }), "missing adverb {surface}");
+        }
+    }

@@ -10,6 +10,7 @@ fn main() -> Result<()> {
             selection,
             suppressions,
             timings,
+            fail_on,
             execution_strategy,
         } => check_cmd(
             input,
@@ -20,6 +21,28 @@ fn main() -> Result<()> {
             selection,
             suppressions,
             timings,
+            fail_on,
+            execution_strategy.into(),
+        ),
+        Command::CheckTree {
+            tree,
+            rules,
+            morph_lexicon,
+            no_curated_morph_supplement,
+            format,
+            selection,
+            suppressions,
+            fail_on,
+            execution_strategy,
+        } => check_tree_cmd(
+            tree,
+            rules,
+            morph_lexicon,
+            no_curated_morph_supplement,
+            format,
+            selection,
+            suppressions,
+            fail_on,
             execution_strategy.into(),
         ),
         Command::CheckLines {
@@ -35,6 +58,29 @@ fn main() -> Result<()> {
             rules,
             morph_lexicon,
             no_curated_morph_supplement,
+            selection,
+            suppressions,
+            execution_strategy.into(),
+        ),
+        Command::FixTree {
+            tree,
+            rules,
+            morph_lexicon,
+            no_curated_morph_supplement,
+            in_place,
+            fail_on_changes,
+            format,
+            selection,
+            suppressions,
+            execution_strategy,
+        } => fix_tree_cmd(
+            tree,
+            rules,
+            morph_lexicon,
+            no_curated_morph_supplement,
+            in_place,
+            fail_on_changes,
+            format,
             selection,
             suppressions,
             execution_strategy.into(),
@@ -93,6 +139,17 @@ fn main() -> Result<()> {
             cross_rule_valid,
             selection,
         ),
+        Command::MorphStatus {
+            morph_lexicon,
+            no_curated_morph_supplement,
+            format,
+            require_production,
+        } => morph_status_cmd(
+            morph_lexicon,
+            !no_curated_morph_supplement,
+            format,
+            require_production,
+        ),
         Command::CompileLexicon {
             input,
             output,
@@ -119,6 +176,7 @@ fn check_cmd(
     selection: RuleSelectionArgs,
     suppressions: SuppressionArgs,
     timings: bool,
+    fail_on: Option<SeverityArg>,
     execution_strategy: ExecutionStrategy,
 ) -> Result<()> {
     let text = read_input(input)?;
@@ -133,6 +191,11 @@ fn check_cmd(
     options.execution_strategy = execution_strategy;
     let result = checker.check_with_options(&text, &options)?;
 
+    let fail_threshold = fail_on.map(Severity::from);
+    let threshold_reached = fail_threshold.is_some_and(|threshold| {
+        result.issues().iter().any(|issue| issue.severity >= threshold)
+    });
+
     match format {
         Format::Json => println!("{}", serde_json::to_string_pretty(result.issues())?),
         Format::Human => print_human_issues(result.issues()),
@@ -146,6 +209,12 @@ fn check_cmd(
                 timing.rule_id, timing.elapsed_micros, timing.issue_count
             );
         }
+    }
+
+    if threshold_reached {
+        io::stdout().flush().context("failed to flush STDOUT")?;
+        io::stderr().flush().context("failed to flush STDERR")?;
+        std::process::exit(2);
     }
 
     Ok(())

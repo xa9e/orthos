@@ -57,6 +57,50 @@ impl RussianCliticModel {
             position: CliticPosition::Suffix,
         })
     }
+
+    pub fn suggest_imperative_ka_hyphen(
+        base: &str,
+        particle: &str,
+        morph: &dyn MorphAnalyzer,
+    ) -> Option<String> {
+        if lower_ru(particle) != "ка" {
+            return None;
+        }
+        let base_norm = lower_ru(base);
+        let lexical_seed = is_ka_base(&base_norm);
+        let analyses = prefer_project_analyses(morph.analyze(base));
+        let morphology_proves_imperative = !analyses.is_empty()
+            && analyses.iter().all(|analysis| {
+                analysis.pos == PartOfSpeech::Verb
+                    && analysis.features.verb_form == Some(VerbForm::Finite)
+                    && analysis.features.mood == Some(Mood::Imperative)
+            });
+        (lexical_seed || morphology_proves_imperative).then(|| format!("{}-{}", base, particle))
+    }
+
+    pub fn suggest_taki_hyphen(
+        base: &str,
+        particle: &str,
+        morph: &dyn MorphAnalyzer,
+    ) -> Option<String> {
+        if lower_ru(particle) != "таки" {
+            return None;
+        }
+        let base_norm = lower_ru(base);
+        let lexical_seed = matches!(base_norm.as_str(), "всё" | "все" | "так" | "опять" | "прямо");
+        let analyses = morph.analyze(base);
+        let morphology_proves_hyphen = !analyses.is_empty()
+            && analyses.iter().all(|analysis| {
+                matches!(
+                    analysis.pos,
+                    PartOfSpeech::Verb
+                        | PartOfSpeech::Gerund
+                        | PartOfSpeech::Adverb
+                        | PartOfSpeech::Particle
+                )
+            });
+        (lexical_seed || morphology_proves_hyphen).then(|| format!("{}-{}", base, particle))
+    }
 }
 
 fn is_indefinite_base(value: &str) -> bool {

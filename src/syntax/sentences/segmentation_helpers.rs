@@ -80,10 +80,28 @@ fn is_sentence_split_candidate(
     terminal_start: usize,
     terminal_end: usize,
     safe_zones: &[PunctuationSafeZone],
+    technical_zones: &[crate::technical::TechnicalSpan],
+    markdown_document: bool,
 ) -> bool {
     let Some((_, ch)) = char_at(text, terminal_start) else {
         return false;
     };
+
+    if technical_zones.iter().any(|zone| {
+        zone.span.start <= terminal_start && terminal_start < zone.span.end
+    }) {
+        return false;
+    }
+
+    if markdown_document
+        && ch == '\n'
+        && markdown_single_newline_is_soft_wrap(text, terminal_start, terminal_end)
+    {
+        return false;
+    }
+    if markdown_document && markdown_code_span_contains(text, terminal_start) {
+        return false;
+    }
 
     if ch == '.' && terminal_end == terminal_start + ch.len_utf8() && is_probable_abbreviation_period(text, sentence_start, terminal_start) {
         return false;
@@ -175,4 +193,61 @@ fn is_known_abbreviation_word(word: &str) -> bool {
             | "нач"
             | "ред"
     )
+}
+
+fn looks_like_markdown_document(text: &str) -> bool {
+    text.lines().any(|line| {
+        let trimmed = line.trim_start();
+        let hashes = trimmed.chars().take_while(|ch| *ch == '#').count();
+        ((1..=6).contains(&hashes)
+            && trimmed[hashes..]
+                .chars()
+                .next()
+                .is_none_or(char::is_whitespace))
+            || trimmed.starts_with("```")
+            || trimmed.starts_with("~~~")
+            || matches!(
+                trimmed.get(..6),
+                Some("- [ ] ") | Some("- [x] ") | Some("- [X] ")
+            )
+    })
+}
+
+fn markdown_single_newline_is_soft_wrap(text: &str, start: usize, end: usize) -> bool {
+    if text[start..end].chars().filter(|ch| *ch == '\n').count() != 1 {
+        return false;
+    }
+    let previous_line_start = text[..start].rfind('\n').map_or(0, |idx| idx + 1);
+    let previous_line = text[previous_line_start..start]
+        .trim_end_matches(['\r', ' ', '\t']);
+    if previous_line.is_empty() {
+        return false;
+    }
+    let Some((_, next)) = next_non_ws_char_from(text, end) else {
+        return false;
+    };
+    next.is_lowercase()
+}
+
+fn markdown_code_span_contains(text: &str, byte_index: usize) -> bool {
+    let bytes = text.as_bytes();
+    let mut cursor = 0usize;
+    let mut open_run: Option<usize> = None;
+    while cursor < bytes.len() && cursor <= byte_index {
+        if bytes[cursor] != b'`' {
+            cursor += 1;
+            continue;
+        }
+        let start = cursor;
+        while cursor < bytes.len() && bytes[cursor] == b'`' {
+            cursor += 1;
+        }
+        let run = cursor - start;
+        match open_run {
+            None => open_run = Some(run),
+            Some(expected) if expected == run => open_run = None,
+            Some(_) => {}
+        }
+    }
+    open_run.is_some()
 }

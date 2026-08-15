@@ -95,8 +95,14 @@ pub struct DocumentContext<'a> {
 impl<'a> DocumentContext<'a> {
     pub fn new(text: &'a str, tokens: &[Token<'a>]) -> Self {
         let sentence_spans = sentence_spans(text);
-        let headings = heading_candidates(text);
-        let list_items = list_item_candidates(text);
+        let technical_spans = crate::technical::technical_spans(text, tokens);
+        let fenced_code_spans = technical_spans
+            .iter()
+            .filter(|item| item.kind == crate::technical::TechnicalSpanKind::FencedCode)
+            .map(|item| item.span)
+            .collect::<Vec<_>>();
+        let headings = heading_candidates(text, &fenced_code_spans);
+        let list_items = list_item_candidates(text, &fenced_code_spans);
         let terms = document_terms(tokens, &sentence_spans);
         let repeated_terms = terms
             .iter()

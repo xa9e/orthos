@@ -213,6 +213,19 @@ fn preposition_head_has_unresolved_name_inflection(
     token: &Token<'_>,
     analyses: &[crate::morph::MorphAnalysis],
 ) -> bool {
+    if crate::technical::is_intentional_mixed_script_compound(token.text)
+        && analyses.iter().any(|analysis| {
+            analysis.features.case.is_some()
+                && matches!(
+                    analysis.pos,
+                    crate::morph::PartOfSpeech::Noun
+                        | crate::morph::PartOfSpeech::Pronoun
+                        | crate::morph::PartOfSpeech::Numeral
+                )
+        })
+    {
+        return false;
+    }
     let starts_uppercase = token.text.chars().next().is_some_and(char::is_uppercase);
     let proper_name_only = !analyses.is_empty()
         && analyses.iter().all(|analysis| {

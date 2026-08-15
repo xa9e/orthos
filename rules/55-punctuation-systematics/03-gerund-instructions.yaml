@@ -1,0 +1,31 @@
+version: 1
+source_refs: []
+rules:
+- id: ru.punctuation.initial_gerund_comma_basic
+  title: Запятая после начального деепричастного оборота
+  domain: punctuation
+  level: intermediate
+  status: implemented
+  severity: warning
+  source_refs: [gramota_punctuation, ruscorpora_morph]
+  requires: [tokenization, sentence_boundaries, morphology, syntax]
+  confidence: high
+  false_positive_risk: low
+  detector:
+    kind: initial_gerund_comma_basic
+    message: Начальный деепричастный оборот перед инструкцией нужно отделить запятой.
+  rationale: Узкий практический слой требует доказанное деепричастие в начале предложения и либо однозначное повелительное сказуемое, либо строго именительное подлежащее с доказанно согласованным сказуемым. Неоднозначные границы остаются roadmap-задачей.
+  explanation: Начальный деепричастный оборот обособляется перед сказуемым инструкции или перед доказанным подлежащим главной части.
+  suggestion: Поставьте запятую перед сказуемым инструкции.
+  examples:
+    valid:
+    - Проверив конфиг, перезапустите сервис.
+    - Получив ответ, сохраните JSON.
+    - Проверьте конфиг и перезапустите сервис.
+    - Проверив конфиг, инженер перезапустил сервис.
+    invalid:
+    - Проверив конфиг перезапустите сервис.
+    - Получив ответ сохраните JSON.
+    - Проверив конфиг инженер перезапустил сервис.
+  rule_family: syntax_dependent
+  tags: [gerund, instruction, comma, practical]

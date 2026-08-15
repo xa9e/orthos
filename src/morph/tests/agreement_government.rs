@@ -204,3 +204,69 @@
         )
         .is_err());
     }
+
+    #[test]
+    fn full_adjectives_expose_real_accusative_syncretism() {
+        let lexicon = MorphLexicon::demo();
+        for surface in ["новый", "этот", "новое", "новые", "нового", "новых"] {
+            let analyses = lexicon.analyze(surface);
+            assert!(
+                analyses.iter().any(|analysis| analysis.features.case == Some(Case::Accusative)),
+                "missing accusative reading for {surface}: {analyses:?}"
+            );
+        }
+        assert!(lexicon.analyze("новая").iter().all(|analysis| {
+            analysis.features.case != Some(Case::Accusative)
+        }));
+    }
+
+    #[test]
+    fn demonstrative_etot_uses_real_inflection_forms() {
+        let lexicon = MorphLexicon::demo();
+        for (surface, case) in [
+            ("этому", Case::Dative),
+            ("этим", Case::Instrumental),
+            ("этом", Case::Prepositional),
+            ("этими", Case::Instrumental),
+        ] {
+            assert!(lexicon.analyze(surface).iter().any(|analysis| {
+                analysis.lemma == "этот" && analysis.features.case == Some(case)
+            }));
+        }
+        for malformed in ["этотому", "этотым", "этотом"] {
+            assert!(lexicon.analyze(malformed).is_empty(), "accepted malformed {malformed}");
+        }
+    }
+
+    #[test]
+    fn closed_class_case_syncretism_covers_common_government_phrases() {
+        let lexicon = MorphLexicon::demo();
+        for (surface, case) in [
+            ("один", Case::Accusative),
+            ("два", Case::Accusative),
+            ("обеих", Case::Prepositional),
+            ("себя", Case::Accusative),
+            ("другой", Case::Genitive),
+        ] {
+            assert!(lexicon.analyze(surface).iter().any(|analysis| {
+                analysis.features.case == Some(case)
+            }), "missing {case:?} reading for {surface}");
+        }
+    }
+
+
+    #[test]
+    fn full_adjective_oblique_syncretism_covers_real_russian_forms() {
+        let lexicon = MorphLexicon::demo();
+        for (surface, case, gender) in [
+            ("маленьких", Case::Prepositional, None),
+            ("каждого", Case::Genitive, Some(Gender::Neuter)),
+            ("всего", Case::Genitive, Some(Gender::Neuter)),
+            ("другой", Case::Prepositional, Some(Gender::Feminine)),
+        ] {
+            assert!(lexicon.analyze(surface).iter().any(|analysis| {
+                analysis.features.case == Some(case)
+                    && gender.is_none_or(|gender| analysis.features.gender == Some(gender))
+            }), "missing syncretic reading for {surface}");
+        }
+    }

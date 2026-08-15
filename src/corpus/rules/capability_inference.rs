@@ -191,13 +191,25 @@ impl Rule {
             | Detector::IntroductoryPhraseComma { message, .. }
             | Detector::CoordinationCommaBasic { message }
             | Detector::PhraseologicalCoordinationComma { message }
+            | Detector::AdversativeConjunctionCommaBasic { message, .. }
+            | Detector::CompoundSentenceCommaBasic { message, .. }
+            | Detector::InitialGerundCommaBasic { message }
+            | Detector::InitialSubordinateInstructionCommaBasic { message, .. }
+            | Detector::ResultativeConnectorCommaBasic { message, .. }
+            | Detector::ExplanatoryConnectorCommaBasic { message, .. }
+            | Detector::KakTakICommaBasic { message }
             | Detector::UnbalancedQuotes { message }
             | Detector::UnpairedDelimiters { message, .. }
             | Detector::MixedAlphabetWord { message }
+            | Detector::TechnicalCompoundHyphenMissing { message, .. }
             | Detector::ConfusableTokens { message, .. }
             | Detector::PhraseMap { message, .. }
+            | Detector::CaseSensitivePhraseMap { message, .. }
+            | Detector::CyrillicLexiconTypoBasic { message }
             | Detector::ZhiShiChaShcha { message, .. }
             | Detector::TsyaHeuristic { message, .. }
+            | Detector::TakiParticleHyphenBasic { message }
+            | Detector::ImperativeKaHyphenBasic { message }
             | Detector::NegatedVerbSpacingBasic { message }
             | Detector::AdjNounAgreementDemo { message }
             | Detector::NominalGroupModifierAgreementBasic { message }

@@ -9,6 +9,14 @@ enum FixDestination {
 }
 
 impl FixDestination {
+    fn validate_write_target(&self) -> Result<()> {
+        let path = match self {
+            Self::InPlace(path) | Self::File { path, .. } => path,
+            Self::Stdout => return Ok(()),
+        };
+        validate_atomic_write_target(path)
+    }
+
     fn resolve(
         input: Option<&PathBuf>,
         output: Option<&PathBuf>,
@@ -31,6 +39,19 @@ impl FixDestination {
     }
 }
 
+fn validate_atomic_write_target(path: &std::path::Path) -> Result<()> {
+    match fs::symlink_metadata(path) {
+        Ok(metadata) if metadata.file_type().is_symlink() => anyhow::bail!(
+            "refusing to atomically replace symbolic link {}; choose the real file path explicitly",
+            path.display()
+        ),
+        Ok(_) => Ok(()),
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(err) => Err(err)
+            .with_context(|| format!("failed to inspect output path {}", path.display())),
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn fix_cmd(
     input: Option<PathBuf>,
@@ -44,6 +65,7 @@ fn fix_cmd(
     execution_strategy: ExecutionStrategy,
 ) -> Result<()> {
     let destination = FixDestination::resolve(input.as_ref(), output.as_ref(), in_place)?;
+    destination.validate_write_target()?;
     let text = read_input(input)?;
     let corpus = Corpus::load_dir(&rules)?;
     let forms = morph_forms_for_text(&text);
@@ -130,12 +152,24 @@ fn write_text_atomic(
                 temp_path.display()
             )
         })?;
+        sync_parent_directory(parent)?;
         Ok(())
     })();
     if write_result.is_err() {
         let _ = fs::remove_file(&temp_path);
     }
     write_result
+}
+
+fn sync_parent_directory(parent: &std::path::Path) -> Result<()> {
+    #[cfg(unix)]
+    {
+        fs::File::open(parent)
+            .with_context(|| format!("failed to open output directory {} for sync", parent.display()))?
+            .sync_all()
+            .with_context(|| format!("failed to sync output directory {}", parent.display()))?;
+    }
+    Ok(())
 }
 
 fn print_fix_summary(fixed: &orthos::PostconditionSafeFixClosure) {

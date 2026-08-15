@@ -24,47 +24,17 @@ fn subject_predicate_agreement_basic_detector(
         rule,
         ctx,
         message,
+        AgreementGraphEdgeKind::QuantifiedSubjectPredicate,
+        quantified_subject_predicate_edge_is_reportable,
+    )?);
+    issues.extend(agreement_graph_detector(
+        rule,
+        ctx,
+        message,
         AgreementGraphEdgeKind::CoordinatedSubjectPredicate,
-        |_ctx, _edge| true,
+        coordinated_subject_predicate_edge_is_reportable,
     )?);
     Ok(issues)
-}
-
-fn subject_predicate_edge_is_reportable(
-    _ctx: &DetectorContext<'_>,
-    edge: &crate::syntax::AgreementGraphEdge<'_>,
-) -> bool {
-    !semantic_gender_predicate_is_allowed(edge)
-}
-
-fn semantic_gender_predicate_is_allowed(edge: &crate::syntax::AgreementGraphEdge<'_>) -> bool {
-    if edge.right.analyses.is_empty() {
-        return false;
-    }
-    let predicate_genders = edge
-        .right
-        .analyses
-        .iter()
-        .filter(|analysis| {
-            matches!(
-                analysis.pos,
-                crate::morph::PartOfSpeech::Verb | crate::morph::PartOfSpeech::Participle
-            ) && analysis.features.tense == Some(crate::morph::Tense::Past)
-                && analysis.features.number == Some(crate::morph::Number::Singular)
-        })
-        .filter_map(|analysis| analysis.features.gender)
-        .collect::<BTreeSet<_>>();
-    let mut predicate_genders = predicate_genders.into_iter();
-    let Some(predicate_gender) = predicate_genders.next() else {
-        return false;
-    };
-    if predicate_genders.next().is_some() {
-        return false;
-    }
-
-    edge.left.analyses.iter().any(|analysis| {
-        crate::morph::subject_allows_semantic_gender_agreement(analysis, predicate_gender)
-    })
 }
 
 fn nominal_group_modifier_agreement_basic_detector(
@@ -92,6 +62,9 @@ fn agreement_graph_detector(
     let mut reported = BTreeSet::new();
 
     for edge in ctx.fact_store().agreement_graph().conflicts_by_kind(kind) {
+        if ctx.analysis.span_overlaps_grammar_opaque(edge.span) {
+            continue;
+        }
         if !should_report(ctx, edge) {
             continue;
         }
@@ -101,7 +74,10 @@ fn agreement_graph_detector(
         let mut issue = mk_issue(rule, ctx, edge.span, message.to_owned(), None);
         issue.proof = Some(agreement_edge_proof(edge));
         issue.replacement = match edge.kind {
-            AgreementGraphEdgeKind::SubjectPredicate => subject_predicate_replacement(ctx, edge),
+            AgreementGraphEdgeKind::SubjectPredicate
+            | AgreementGraphEdgeKind::QuantifiedSubjectPredicate => {
+                subject_predicate_replacement(ctx, edge)
+            }
             AgreementGraphEdgeKind::CoordinatedSubjectPredicate => {
                 coordinated_subject_predicate_replacement(ctx, edge)
             }
@@ -135,12 +111,92 @@ fn nominal_group_modifier_edge(
     ctx: &DetectorContext<'_>,
     edge: &crate::syntax::AgreementGraphEdge<'_>,
 ) -> bool {
+    let before_modifier = &ctx.text[..edge.left.token.span.start];
+    if before_modifier
+        .trim_end_matches([' ', '\t'])
+        .chars()
+        .next_back()
+        .is_some_and(|ch| matches!(ch, ',' | ';' | ':' | '—' | '–'))
+    {
+        return false;
+    }
+    let left_lexical_analyses = ctx.morph.analyze(edge.left.token.text);
+    let left_has_full_participle = left_lexical_analyses.iter().any(|analysis| {
+        (analysis.pos == PartOfSpeech::Participle
+            || analysis.features.normalized_tags.contains("prtf"))
+            && analysis.features.adjective_form != Some(crate::morph::AdjectiveForm::Short)
+    });
+    if left_has_full_participle {
+        // Adjacent full participles are safe for the basic rule only when
+        // case+number already establish the noun as their attributive head.
+        // Otherwise the noun can be the participle's own complement
+        // (`используемый тестами`, `пережившие консолидацию`).
+        let right_lexical_analyses = ctx.morph.analyze(edge.right.token.text);
+        let attachment_is_proven = left_lexical_analyses.iter().any(|modifier| {
+            (modifier.pos == PartOfSpeech::Participle
+                || modifier.features.normalized_tags.contains("prtf"))
+                && right_lexical_analyses.iter().any(|head| {
+                    head.pos == PartOfSpeech::Noun
+                        && modifier.features.case.is_some()
+                        && modifier.features.case == head.features.case
+                        && modifier.features.number.is_some()
+                        && modifier.features.number == head.features.number
+                })
+        });
+        if !attachment_is_proven {
+            return false;
+        }
+    }
+    if matches!(
+        lower_ru(edge.right.token.text).as_str(),
+        "и" | "или" | "либо" | "да"
+    ) || crate::morph::is_known_russian_preposition(edge.right.token.text)
+    {
+        return false;
+    }
+    if left_lexical_analyses
+        .iter()
+        .any(|analysis| analysis.pos == PartOfSpeech::Pronoun)
+        && left_lexical_analyses
+            .iter()
+            .any(|analysis| analysis.pos.can_modify_noun())
+    {
+        return false;
+    }
+    if edge.right.token.text.chars().any(|ch| ch.is_ascii_alphabetic())
+        && !latin_hybrid_has_russian_lexical_head(edge.right.token.text)
+    {
+        return false;
+    }
     let words = word_tokens_in_span(ctx.tokens(), edge.span);
+    if words.len() == 3 {
+        let middle = ctx.morph.analyze(words[1].text);
+        if middle.iter().any(|analysis| analysis.pos == PartOfSpeech::Noun) {
+            return false;
+        }
+    }
     let span_matches_semantic_terms = matches!(words.len(), 2 | 3)
         && words.first().is_some_and(|token| token.span == edge.left.token.span)
         && words.last().is_some_and(|token| token.span == edge.right.token.span);
+    let middle_word_is_modifier = words.len() != 3
+        || ctx
+            .morph
+            .analyze(words[1].text)
+            .iter()
+            .any(|analysis| analysis.pos.can_modify_noun());
     span_matches_semantic_terms
+        && middle_word_is_modifier
         && !word_before_span_is_numeral(ctx.tokens(), edge.span, ctx.morph)
+}
+
+fn latin_hybrid_has_russian_lexical_head(value: &str) -> bool {
+    let Some((prefix, head)) = value.rsplit_once(['-', '‑', '–']) else {
+        return false;
+    };
+    prefix.chars().any(|ch| ch.is_ascii_alphabetic())
+        && !prefix.chars().any(|ch| matches!(ch, '\u{0400}'..='\u{052F}'))
+        && head.chars().all(|ch| matches!(ch, '\u{0400}'..='\u{052F}'))
+        && head.chars().count() >= 3
 }
 
 fn word_before_span_is_numeral(

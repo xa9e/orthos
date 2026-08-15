@@ -7,11 +7,14 @@ fn build_subject_predicate_relation<'a>(
     predicate_token: Token<'a>,
     predicate_readings: Vec<crate::morph::MorphAnalysis>,
 ) -> Option<MorphosyntacticRelation<'a>> {
+    let predicate_readings = crate::morph::prefer_project_analyses(predicate_readings);
     if !readings_prove_predicate_role(&predicate_readings) {
         return None;
     }
     let subject_analyses = project_subject_analyses(&subject_token, subject_readings);
     let predicate_analyses = project_predicate_analyses(predicate_readings);
+    let subject_analyses =
+        project_indeclinable_subject_analyses(subject_analyses, &predicate_analyses);
     if subject_analyses.is_empty() || predicate_analyses.is_empty() {
         return None;
     }

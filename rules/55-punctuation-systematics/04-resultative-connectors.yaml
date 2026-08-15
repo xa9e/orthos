@@ -1,0 +1,29 @@
+version: 1
+source_refs: []
+rules:
+- id: ru.punctuation.comma_before_resultative_connector_basic
+  title: Запятая перед поэтому между доказанными предикативными частями
+  domain: punctuation
+  level: intermediate
+  status: implemented
+  severity: warning
+  source_refs: [gramota_punctuation, gramota_lopatin_full]
+  requires: [tokenization, sentence_boundaries, morphology, syntax]
+  confidence: high
+  false_positive_risk: low
+  detector:
+    kind: resultative_connector_comma_basic
+    connectors: [поэтому]
+    message: Перед поэтому между предикативными частями нужна запятая.
+  rationale: Правило срабатывает только когда в одной sentence-модели морфология доказывает сказуемые по обе стороны поэтому. Начало предложения, упоминание слова и непредикативные продолжения не исправляются.
+  explanation: Если поэтому связывает две доказанные предикативные части, перед ним ставится запятая.
+  suggestion: Поставьте запятую перед поэтому.
+  examples:
+    valid:
+    - API не отвечает, поэтому сервис работает через fallback.
+    - Поэтому сервис работает через fallback.
+    - В тексте обсуждается слово поэтому.
+    invalid:
+    - API не отвечает поэтому сервис работает через fallback.
+  rule_family: syntax_dependent
+  tags: [connector, comma, practical]

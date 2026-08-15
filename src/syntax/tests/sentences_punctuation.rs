@@ -136,3 +136,54 @@
         assert_eq!(marker.confidence, SyntaxConfidence::Weak);
         assert!(!should_report_missing_comma_before_clause_marker(text, &tokens, &marker));
     }
+
+
+    #[test]
+    fn markdown_soft_wrap_does_not_start_new_sentence() {
+        let text = "# Модель\n\nМоделировать управление надёжных прилагательных\nчерез общий pipeline. Следующее предложение.";
+        let rendered = sentence_spans(text)
+            .into_iter()
+            .map(|span| text[span.start..span.end].to_string())
+            .collect::<Vec<_>>();
+        assert!(rendered.iter().any(|sentence| {
+            sentence.contains("прилагательных\nчерез общий pipeline.")
+        }));
+        assert!(!rendered.iter().any(|sentence| sentence.starts_with("через общий")));
+    }
+
+    #[test]
+    fn markdown_inline_code_terminal_does_not_split_sentence() {
+        let text = "# Debug\n\nНе используйте случайные `println!` как контракт. Потом продолжайте.";
+        let rendered = sentence_spans(text)
+            .into_iter()
+            .map(|span| text[span.start..span.end].to_string())
+            .collect::<Vec<_>>();
+        assert!(rendered.iter().any(|sentence| {
+            sentence.contains("`println!` как контракт.")
+        }));
+        assert!(!rendered.iter().any(|sentence| sentence.starts_with("как контракт")));
+    }
+
+    #[test]
+    fn plain_text_newline_before_lowercase_remains_sentence_boundary() {
+        let text = "Первая строка\nвторая строка";
+        let rendered = sentence_spans(text)
+            .into_iter()
+            .map(|span| text[span.start..span.end].to_string())
+            .collect::<Vec<_>>();
+        assert_eq!(rendered, vec!["Первая строка\n".to_string(), "вторая строка".to_string()]);
+    }
+
+
+    #[test]
+    fn technical_semver_metadata_does_not_split_sentence() {
+        let text = "Версия v1.2.3-rc.1+build.42 соответствует tag release/v1.2.3. Потом продолжаем.";
+        let rendered = sentence_spans(text)
+            .into_iter()
+            .map(|span| text[span.start..span.end].to_string())
+            .collect::<Vec<_>>();
+        assert!(rendered.iter().any(|sentence| {
+            sentence.contains("build.42 соответствует tag release/v1.2.3.")
+        }), "{rendered:?}");
+        assert!(!rendered.iter().any(|sentence| sentence.starts_with("42 соответствует")));
+    }

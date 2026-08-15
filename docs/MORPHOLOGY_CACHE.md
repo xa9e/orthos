@@ -6,6 +6,30 @@ used by tests and examples. Production morphology uses the OpenCorpora-derived
 `morph-cache-v2` release in the native `RLM2/RLI3/RLL1` format. The old
 `morph-cache-v1` (`RLM1/RLI2`) release is deprecated.
 
+## One-command install
+
+From a source checkout, install the published and checksum-verified cache with:
+
+```bash
+scripts/setup/install_morph_cache.sh
+orthos morph-status --require-production
+```
+
+The installer downloads into `.cache/morph-cache-v2`, verifies the release `SHA256SUMS`, decompresses to temporary files, and only then replaces `data/lexicon/opencorpora.bincache{,.idx,.lidx}`. `curl`, `sha256sum`, and `zstd` are required.
+
+## Check the active morphology mode
+
+`orthos morph-status` reports the effective backend, cache path and size, sidecar index availability, and whether the curated project supplement is enabled. Use `orthos morph-status --require-production` in automation that must never fall back to demo morphology.
+
+The demo lexicon is deliberately a bootstrap/test model, not a production Russian dictionary. On the repository's 44 Russian Markdown documents, the lightweight morphology coverage audit currently measures 17.92% of Cyrillic tokens with the demo model versus 98.78% with `morph-cache-v2` plus project supplements. Reproduce the measurement with:
+
+```bash
+cargo run --example morph_coverage -- --russian-only README.ru.md docs
+cargo run --example morph_coverage --   --russian-only   --cache data/lexicon/opencorpora.bincache   README.ru.md docs
+```
+
+Evaluation scripts make the morphology source explicit so installing the cache locally cannot silently change the semantics of deterministic fast gates.
+
 ```bash
 mkdir -p data/lexicon
 curl -L -o /tmp/opencorpora.rlm2.bincache.zst \

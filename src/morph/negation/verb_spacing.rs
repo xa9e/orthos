@@ -14,26 +14,28 @@ pub fn split_negated_verb_candidate(
         return None;
     }
 
-    if analyzer
-        .analyze(&normalized)
-        .iter()
-        .any(|analysis| is_verbal_pos(analysis.pos))
-    {
+    // A token already known to morphology must not be split merely because
+    // removing не exposes a verbal homograph. This protects lexicalized
+    // adjectives/participles such as `неприменёнными` and `нерешённой`.
+    if !analyzer.analyze(&normalized).is_empty() {
         return None;
     }
 
     analyzer
         .analyze(base)
         .iter()
-        .any(|analysis| is_verbal_pos(analysis.pos))
+        .any(|analysis| is_separable_ne_base_pos(analysis.pos))
         .then(|| NegationSpacingSuggestion {
             replacement: format!("не {}", match_case_after_ne(token, base)),
             lexical_base: base.to_owned(),
         })
 }
 
-fn is_verbal_pos(pos: PartOfSpeech) -> bool {
-    matches!(pos, PartOfSpeech::Verb | PartOfSpeech::Gerund | PartOfSpeech::Participle)
+fn is_separable_ne_base_pos(pos: PartOfSpeech) -> bool {
+    // Full participles need syntactic context (dependent words, contrast,
+    // degree) to decide не/не-, so this token-local seed intentionally leaves
+    // them to a richer rule.
+    matches!(pos, PartOfSpeech::Verb | PartOfSpeech::Gerund)
 }
 
 fn is_lexicalized_ne_verb(value: &str) -> bool {

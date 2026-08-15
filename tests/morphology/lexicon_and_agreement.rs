@@ -3,11 +3,12 @@ fn typed_lexicon_preserves_demo_tsv_path() {
     let lexicon = MorphLexicon::demo();
     let analyses = lexicon.analyze("КРАСИВЫЙ");
 
-    assert_eq!(analyses.len(), 1);
-    assert_eq!(analyses[0].pos, PartOfSpeech::Adjective);
-    assert_eq!(analyses[0].features.case, Some(Case::Nominative));
-    assert_eq!(analyses[0].features.number, Some(Number::Singular));
-    assert_eq!(analyses[0].features.gender, Some(Gender::Masculine));
+    assert_eq!(analyses.len(), 2);
+    assert!(analyses.iter().all(|analysis| analysis.pos == PartOfSpeech::Adjective));
+    assert!(analyses.iter().all(|analysis| analysis.features.number == Some(Number::Singular)));
+    assert!(analyses.iter().all(|analysis| analysis.features.gender == Some(Gender::Masculine)));
+    assert!(analyses.iter().any(|analysis| analysis.features.case == Some(Case::Nominative)));
+    assert!(analyses.iter().any(|analysis| analysis.features.case == Some(Case::Accusative)));
 }
 
 #[test]

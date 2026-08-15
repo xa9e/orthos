@@ -62,3 +62,64 @@ fn predicate_can_agree_with_postverbal_subject(
     crate::morph::subject_predicate_compatibility(subject, predicate)
         == crate::morph::MorphCompatibility::Compatible
 }
+
+
+fn preverbal_subject_is_already_plausible(
+    tokens: &[Token<'_>],
+    ambiguity: &AmbiguityModel<'_>,
+    governor_index: usize,
+    governor_analyses: &[crate::morph::MorphAnalysis],
+) -> bool {
+    if !readings_prove_predicate_role(governor_analyses) || governor_index == 0 {
+        return false;
+    }
+    let predicate_analyses = governor_analyses
+        .iter()
+        .filter(|analysis| is_predicate_analysis(analysis))
+        .collect::<Vec<_>>();
+    let mut inspected_words = 0usize;
+    for index in (0..governor_index).rev() {
+        let token = &tokens[index];
+        if matches!(token.kind, TokenKind::Punctuation)
+            && token.text.chars().any(|ch| matches!(ch, '.' | '!' | '?' | ';' | ':' | ','))
+        {
+            break;
+        }
+        if token.kind != TokenKind::Word {
+            continue;
+        }
+        if matches!(lower_ru(token.text).as_str(), "и" | "или" | "либо" | "да") {
+            continue;
+        }
+        inspected_words += 1;
+        if inspected_words > 6 {
+            break;
+        }
+        if token_is_locally_coordinated(tokens, index) {
+            continue;
+        }
+        let analyses = ambiguity.analyses_for_token(crate::analysis::TokenIndex::new(index));
+        if analyses.iter().filter(|analysis| {
+            is_subject_analysis(analysis)
+                && analysis.features.case == Some(crate::morph::Case::Nominative)
+        }).any(|subject| {
+            predicate_analyses.iter().any(|predicate| {
+                predicate_can_agree_with_postverbal_subject(subject, predicate)
+            })
+        }) {
+            return true;
+        }
+    }
+    false
+}
+
+
+fn token_is_locally_coordinated(tokens: &[Token<'_>], index: usize) -> bool {
+    let is_coord = |value: &str| {
+        matches!(lower_ru(value).as_str(), "и" | "или" | "либо" | "да")
+    };
+    previous_word_token(tokens, index)
+        .is_some_and(|neighbor| is_coord(tokens[neighbor].text))
+        || next_word_token(tokens, index)
+            .is_some_and(|neighbor| is_coord(tokens[neighbor].text))
+}

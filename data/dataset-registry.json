@@ -75,6 +75,30 @@
         "Identical source/correction pairs are skipped unless --keep-identical is passed.",
         "Domain shards duplicate the complete split and should not be combined with it."
       ]
+    },
+    {
+      "name": "technical-prose-local",
+      "expected_local_archive_name": "orthos-technical-corpus.zip",
+      "source_name": "User-supplied technical prose corpus",
+      "source_url": "local-manifest://orthos-technical-corpus.json",
+      "license_usage_status": "Every imported source must carry explicit per-file license and source_url metadata in the local manifest; no external text is vendored automatically.",
+      "importer_command": [
+        "python",
+        "scripts/import/technical_prose.py",
+        "--input",
+        "{input}",
+        "--output",
+        "{output}"
+      ],
+      "normalized_output_path": "data/eval/technical/technical-prose-local.jsonl",
+      "recommended_benchmark_mode": "isolated-batch",
+      "observed_external_record_count": null,
+      "fixture_record_count": 4,
+      "known_limitations": [
+        "The importer treats sources as clean only when the manifest explicitly sets clean_reference=true.",
+        "Paragraph/chunk boundaries are heuristic and are intended for false-positive evaluation, not edit-span scoring.",
+        "By default chunks without Cyrillic are skipped; pass --include-latin-only to measure pure-English/code behavior."
+      ]
     }
   ]
 }

@@ -42,7 +42,7 @@
 
 ## Реализованное правило
 
-`ru.grammar.subject_predicate_agreement_basic` использует модель через консервативные кандидаты `syntax/relations`.
+`ru.grammar.subject_predicate_agreement_basic` использует модель через консервативных кандидатов `syntax/relations`.
 
 На безопасном подмножестве ловит:
 

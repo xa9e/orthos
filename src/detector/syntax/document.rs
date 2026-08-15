@@ -5,6 +5,10 @@ fn document_abbreviation_expansion_detector(
 ) -> Result<Vec<Issue>> {
     Ok(document_abbreviation_candidates(ctx.fact_store().document_context())
         .into_iter()
+        .filter(|candidate| {
+            !ctx.analysis
+                .span_overlaps_technical(candidate.abbreviation.first_span)
+        })
         .map(|candidate| {
             let span = candidate.abbreviation.first_span;
             let mut issue = mk_issue(rule, ctx, span, message.to_owned(), None);

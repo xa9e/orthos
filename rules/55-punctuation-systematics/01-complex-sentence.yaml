@@ -1,29 +1,41 @@
 version: 1
 rules:
 - id: ru.punctuation.comma_between_compound_sentence_parts
-  title: Запятая между частями сложносочинённого предложения
+  title: Запятая между доказанными частями сложносочинённого предложения с союзом и
   domain: punctuation
   level: intermediate
-  status: planned
+  status: implemented
   severity: warning
   source_refs:
   - gramota_punctuation
   - gramota_lopatin_full
   detector:
-    kind: manual
-    note: Нужны границы предикативных центров, сочинительный союз и исключения с общим второстепенным членом или общей придаточной частью.
+    kind: compound_sentence_comma_basic
+    conjunctions:
+    - и
+    message: Между самостоятельными предикативными частями перед союзом нужна запятая.
   examples:
     valid:
-    - Солнце взошло, и город проснулся.
+    - Сервис отвечает, и воркер читает очередь.
+    - Сервис отвечает и читает очередь.
+    - Утром сервис отвечает и воркер читает очередь.
     invalid:
-    - Солнце взошло и город проснулся.
+    - Сервис отвечает и воркер читает очередь.
   requires:
   - tokenization
+  - sentence_boundaries
+  - morphology
   - syntax
+  confidence: high
+  false_positive_risk: low
+  rationale: Реализован намеренно узкий подслой. Обе части должны начинаться с морфологически доказанного подлежащего и содержать согласуемое сказуемое; левое подлежащее должно быть первым словом предложения. Это подавляет общий субъект и большинство конструкций с общим начальным обстоятельством.
+  explanation: Если союз и соединяет две явно самостоятельные предикативные части без уже стоящего знака, Orthos предлагает запятую.
+  suggestion: Поставьте запятую перед союзом и.
   rule_family: syntax_dependent
   tags:
   - compound-sentence
   - comma
+  - conservative
 - id: ru.punctuation.no_comma_with_common_element_compound
   title: Нет запятой между частями ССП при общем элементе
   domain: punctuation
@@ -121,28 +133,48 @@ rules:
   - conjunction-junction
   - comma
 - id: ru.punctuation.comma_before_adversative_conjunction_basic
-  title: Запятая перед а, но, зато, однако в противопоставлении
+  title: Запятая перед противительными союзами но, зато и доказанным клаузальным а
   domain: punctuation
   level: school
-  status: planned
+  status: implemented
   severity: warning
   source_refs:
   - gramota_punctuation
+  requires:
+  - tokenization
+  - sentence_boundaries
+  - morphology
+  - syntax
+  confidence: high
+  false_positive_risk: low
   detector:
-    kind: manual
-    note: Нужны отношения сочинения и отсечение омонимичных употреблений однако как вводного слова.
+    kind: adversative_conjunction_comma_basic
+    conjunctions:
+    - но
+    - зато
+    - а
+    message: Перед противительным союзом нужна запятая.
+  rationale: Для но и зато действует безопасный поверхностный слой. Многозначное а диагностируется только когда по обе стороны морфология доказывает предикативные центры; однако остаётся за пределами правила.
+  explanation: Перед но и зато Orthos предлагает запятую в безопасном одно-строчном контексте. Для а требуется дополнительное доказательство предикатов по обе стороны. Упоминания союзов в кавычках, technical safe-zone и границы строк подавляются.
+  suggestion: Поставьте запятую перед союзом.
   examples:
     valid:
     - Я хотел уйти, но остался.
+    - Сервис маленький, но быстрый.
+    - Но сервис уже запущен.
+    - В тексте обсуждается союз «но».
+    - От а до я перечислены все буквы.
+    - Это не сервер, а клиент.
     invalid:
     - Я хотел уйти но остался.
-  requires:
-  - tokenization
-  - syntax
-  rule_family: syntax_dependent
+    - API отвечает но база недоступна.
+    - Сервис простой зато надёжный.
+    - Сервис ходит в API а воркеры читают очередь.
+  rule_family: punctuation
   tags:
   - coordination
   - comma
+  - practical
 - id: ru.punctuation.dash_between_subject_predicate_nominal
   title: Тире между подлежащим и именной частью сказуемого
   domain: punctuation

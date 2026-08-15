@@ -200,6 +200,14 @@ normal development.
 
 For production-sized Russian morphology, Orthos can use the published OpenCorpora binary cache and its compact indexes. See [the morphology cache guide](docs/MORPHOLOGY_CACHE.md) for download, verification, compilation, and deployment details.
 
+Verify production morphology with `orthos morph-status --require-production`.
+
+## Technical / IT-heavy Text
+
+Orthos now has a technical-context layer rather than a growing list of punctuation exceptions. It keeps `Node.js`, `README.md`, URLs, email, identifiers, inline code, common IT acronyms, and embedded phrases such as `don't repeat yourself` out of Russian-only surface checks while still checking the Russian prose around them.
+
+It also models frequent Russian IT nouns (`хеш`/`хэш`, `коммит`, `токен`, `эндпоинт`, and others) through normal morphology, and the technical-compound rule can safely fix `3D модель` → `3D-модель` or `API шлюз` → `API-шлюз`. See `docs/TECHNICAL_TEXT.md`.
+
 ## Test
 
 ```bash
@@ -217,7 +225,9 @@ git diff --check
 
 - whitespace, punctuation spacing, sentence-final punctuation, lowercase starts;
 - repeated words and repeated punctuation;
-- mixed Cyrillic/Latin words;
+- mixed Cyrillic/Latin words with technical compound boundaries and dictionary-proven homoglyph fixes;
+- technical safe zones for code, URLs, identifiers, dotted names, and embedded English;
+- whitelist-backed technical compound hyphenation (`3D-модель`, `API-шлюз`);
 - common spelling and confusable-token seeds;
 - clitic and compound-preposition hyphenation;
 - `не + verb/gerund/participle` spacing;
@@ -248,6 +258,7 @@ Useful docs:
 - `docs/DATASETS.md`
 - `docs/CLI_USAGE.md`
 - `docs/ARCHITECTURE.md`
+- `docs/TECHNICAL_TEXT.md`
 - `docs/language-model/`
 - `docs/debug-layer.md`
 

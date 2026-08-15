@@ -7,7 +7,7 @@ fn coordinated_subject_predicate_edge<'a>(
         || group.members.len() != 2
         || group.connectors.len() != 1
         || lower_ru(group.connectors[0].token.text) != "и"
-        || group.shared_cases.as_slice() != [crate::morph::Case::Nominative]
+        || !coordinated_subject_cases_are_safe(group)
         || coordinated_subject_requires_person_resolution(group)
         || !group.is_actionable()
     {
@@ -47,6 +47,41 @@ fn coordinated_subject_predicate_edge<'a>(
     };
     finalize_edge_safety(&mut edge);
     Some(edge)
+}
+
+fn coordinated_subject_cases_are_safe(group: &CoordinationGroup<'_>) -> bool {
+    if group.shared_cases.as_slice() == [crate::morph::Case::Nominative] {
+        return true;
+    }
+    if !group.shared_cases.contains(&crate::morph::Case::Nominative)
+        || !group.shared_cases.contains(&crate::morph::Case::Accusative)
+        || group.shared_cases.iter().any(|case| {
+            !matches!(case, crate::morph::Case::Nominative | crate::morph::Case::Accusative)
+        })
+    {
+        return false;
+    }
+    group.members.iter().all(|member| {
+        let nominal = member
+            .analyses
+            .iter()
+            .filter(|analysis| analysis.pos == crate::morph::PartOfSpeech::Noun)
+            .collect::<Vec<_>>();
+        !nominal.is_empty()
+            && nominal.iter().any(|analysis| {
+                analysis.features.case == Some(crate::morph::Case::Nominative)
+            })
+            && nominal.iter().any(|analysis| {
+                analysis.features.case == Some(crate::morph::Case::Accusative)
+                    && analysis.features.animacy == Some(crate::morph::Animacy::Inanimate)
+            })
+            && nominal.iter().all(|analysis| {
+                matches!(
+                    analysis.features.case,
+                    Some(crate::morph::Case::Nominative | crate::morph::Case::Accusative)
+                )
+            })
+    })
 }
 
 fn coordinated_subject_requires_person_resolution(group: &CoordinationGroup<'_>) -> bool {

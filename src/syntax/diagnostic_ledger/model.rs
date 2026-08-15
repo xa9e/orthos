@@ -127,7 +127,11 @@ pub fn document_abbreviation_candidates<'a>(
     context
         .abbreviations
         .iter()
-        .filter(|abbr| abbr.frequency > 1 && abbr.expansion.is_none())
+        .filter(|abbr| {
+            abbr.frequency > 1
+                && abbr.expansion.is_none()
+                && !crate::technical::is_common_technical_abbreviation(&abbr.short)
+        })
         .map(|abbreviation| DocumentAbbreviationCandidate {
             abbreviation,
             reason: SuppressionReason::ConflictNotProven,

@@ -1,0 +1,129 @@
+version: 1
+source_refs: []
+rules:
+- id: ru.orthography.written_equivalents_complex_words
+  title: Дефис в письменных эквивалентах сложных слов с буквами, цифрами и символами
+  domain: orthography
+  level: school
+  status: implemented
+  severity: warning
+  source_refs:
+  - lorugec_dataset
+  - gramota_lopatin_full
+  - orthographia_ru
+  rationale: Детектор намеренно ограничен whitelist-префиксами и русскими головами, чтобы не превращать любое соседство аббревиатуры и существительного в исправление.
+  explanation: В сложных технических обозначениях буквенная, цифровая или символьная первая часть часто присоединяется к русской части дефисом.
+  suggestion: Соединить техническую первую часть и русскую часть дефисом.
+  requires:
+  - tokenization
+  - word_formation
+  tags:
+  - lorugec
+  - spelling
+  - word-formation
+  - technical-text
+  detector:
+    kind: technical_compound_hyphen_missing
+    prefixes:
+    - 2D
+    - 3D
+    - 4D
+    - 4K
+    - 8K
+    - 5G
+    - IT
+    - AI
+    - ML
+    - API
+    - HTTP
+    - HTTPS
+    - JSON
+    - SQL
+    - REST
+    - RPC
+    - SDK
+    - CLI
+    - GPU
+    - CPU
+    - TLS
+    - DNS
+    - VPN
+    - SSH
+    - TCP
+    - UDP
+    - UI
+    - UX
+    - CI/CD
+    - S3
+    - gRPC
+    - eBPF
+    - K8s
+    - SLA
+    - SLO
+    - SLI
+    - CDN
+    - UUID
+    - ORM
+    - HPA
+    - VPA
+    - CRD
+    heads:
+    - модель
+    - модели
+    - графика
+    - печать
+    - принтер
+    - монитор
+    - видео
+    - сеть
+    - сети
+    - специалист
+    - специалисты
+    - отдел
+    - команда
+    - система
+    - интерфейс
+    - шлюз
+    - клиент
+    - сервер
+    - пайплайн
+    - процесс
+    - разработчик
+    - разработчики
+    - стек
+    - проект
+    - модуль
+    - драйвер
+    - провайдер
+    - агент
+    - приложение
+    - библиотека
+    - инструмент
+    - протокол
+    - ответ
+    - запрос
+    - бакет
+    - образ
+    - нода
+    - реплика
+    - метрика
+    - трейс
+    - брокер
+    - топик
+    - партиция
+    - конфиг
+    - манифест
+    - секрет
+    - неймспейс
+    - очередь
+    message: В техническом сложном слове, вероятно, нужен дефис.
+  examples:
+    valid:
+    - 3D-модель готова.
+    - API-шлюз отвечает быстро.
+    - API сервиса описан в документации.
+    invalid:
+    - 3D модель готова.
+    - API шлюз отвечает быстро.
+  confidence: high
+  false_positive_risk: low

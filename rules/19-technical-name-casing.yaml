@@ -1,0 +1,63 @@
+version: 1
+source_refs: []
+rules:
+- id: ru.orthography.technical_name_canonical_casing
+  title: Канонический регистр распространённых названий IT-технологий
+  domain: orthography
+  level: basic
+  status: implemented
+  severity: warning
+  source_refs: [editorial_style_general]
+  requires: [tokenization]
+  confidence: high
+  false_positive_risk: low
+  detector:
+    kind: case_sensitive_phrase_map
+    forms:
+    - Github=>GitHub
+    - Gitlab=>GitLab
+    - Javascript=>JavaScript
+    - Typescript=>TypeScript
+    - Postgresql=>PostgreSQL
+    - Openapi=>OpenAPI
+    - Graphql=>GraphQL
+    - GRPC=>gRPC
+    - Grpc=>gRPC
+    - EBPF=>eBPF
+    - Ebpf=>eBPF
+    - K8S=>K8s
+    - Nodejs=>Node.js
+    - Nextjs=>Next.js
+    - Vuejs=>Vue.js
+    - Mysql=>MySQL
+    - Mongodb=>MongoDB
+    - Rabbitmq=>RabbitMQ
+    - Clickhouse=>ClickHouse
+    - Pytorch=>PyTorch
+    - Tensorflow=>TensorFlow
+    - Opentelemetry=>OpenTelemetry
+    - Openssl=>OpenSSL
+    - Openssh=>OpenSSH
+    - Webrtc=>WebRTC
+    - Websocket=>WebSocket
+    message: В обычной прозе используйте канонический регистр названия технологии.
+  rationale: Правило исправляет только небольшой список типичных вариантов с неверным внутренним регистром. Lowercase CLI и package names не затрагиваются; code, URL и path safe-zone подавляются общим technical layer.
+  explanation: Некоторые названия технологий имеют устойчивый внутренний регистр, например GitHub и PostgreSQL.
+  suggestion: Используйте каноническое написание названия.
+  examples:
+    valid:
+    - GitHub Actions запускает CI.
+    - PostgreSQL хранит данные.
+    - Пакет `postgresql` указан в конфиге.
+    invalid:
+    - Github Actions запускает CI.
+    - Postgresql хранит данные.
+    - GRPC сервис доступен.
+    - EBPF программа загружена.
+    - K8S кластер доступен.
+    - Clickhouse хранит данные.
+    - Rabbitmq принимает сообщения.
+    - Mysql указан в документации.
+    - Nodejs используется в сервисе.
+  rule_family: orthography
+  tags: [technical, casing, practical]

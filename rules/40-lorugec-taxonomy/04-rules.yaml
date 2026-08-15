@@ -112,56 +112,40 @@ rules:
     invalid:
     - Он говорил в полголоса.
 - id: ru.orthography.taki_particle
-  title: 'Частица -таки: дефисное и раздельное написание'
+  title: 'Частица -таки: дефис после глаголов, наречий и частиц'
   domain: orthography
   level: school
-  status: planned
+  status: implemented
   severity: warning
   source_refs:
   - lorugec_dataset
   - gramota_lopatin_full
-  explanation: После одних частей речи таки пишется через дефис, после других — раздельно.
+  explanation: После глагола, наречия и частицы постпозитивное таки пишется через дефис; после существительных и местоимений возможно раздельное написание.
+  suggestion: Если таки относится к предшествующему глаголу, наречию или частице, присоедините его дефисом.
   requires:
   - tokenization
   - morphology
-  - lexicon
+  confidence: high
+  false_positive_risk: low
   tags:
   - lorugec
   - spelling
+  - morphology
+  - clitic
   detector:
-    kind: manual
-    note: Нужны POS предыдущего слова и список частиц/наречий; правило локальное, но не чисто regex.
+    kind: taki_particle_hyphen_basic
+    message: Постпозитивное «таки» после этой формы нужно присоединить дефисом.
+  rationale: Детектор требует однозначно подходящую часть речи по морфологии; для частотных всё/так/опять/прямо используется небольшой нормативный seed. Существительные, местоимения и неизвестные слова не исправляются.
   examples:
     valid:
     - Он всё-таки пришёл.
+    - Он пришёл-таки вовремя.
+    - Он таки пришёл.
+    - Сервер таки запустился.
     invalid:
     - Он всё таки пришёл.
-- id: ru.orthography.written_equivalents_complex_words
-  title: Дефис в письменных эквивалентах сложных слов с буквами, цифрами и символами
-  domain: orthography
-  level: school
-  status: planned
-  severity: info
-  source_refs:
-  - lorugec_dataset
-  - gramota_lopatin_full
-  - orthographia_ru
-  explanation: Проверять дефис в сложных обозначениях с цифровой, буквенной или символической первой частью.
-  requires:
-  - tokenization
-  - word_formation
-  tags:
-  - lorugec
-  - spelling
-  - word-formation
-  detector:
-    kind: manual
-    note: Нужна токенизация смешанных обозначений и whitelisted technical terms; важно не портить формулы и артикулы.
-  examples:
-    valid:
-    - 3D-модель готова.
-    invalid:
-    - 3D модель готова.
+    - Он пришёл таки вовремя.
+    - Это опять таки подтверждает вывод.
 - id: ru.punctuation.idiomatic_pair_no_comma
   title: Не ставить запятую внутри фразеологических пар типа и так и эдак
   domain: punctuation

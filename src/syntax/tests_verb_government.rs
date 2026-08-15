@@ -212,4 +212,71 @@ mod verb_government_syntax_tests {
             }));
     }
 
+
+    #[test]
+    fn explicit_preverbal_subject_allows_postverbal_government_conflict() {
+        let morph = MorphLexicon::demo();
+        let facts = LinguisticFactStore::new("Сервис управляет воркер.", &morph);
+        let frame = facts
+            .government_frames()
+            .iter()
+            .find(|frame| {
+                frame.kind == GovernmentFrameKind::Verb
+                    && frame.governor.token.text == "управляет"
+                    && frame.dependent.token.text == "воркер"
+            })
+            .expect("verb government frame");
+        assert_eq!(
+            frame.compatibility,
+            crate::morph::MorphCompatibility::Incompatible
+        );
+        assert!(frame.confidence.is_actionable(), "{frame:?}");
+        assert!(!frame
+            .blockers
+            .contains(&SuppressionReason::CompetingSubjectRole));
+    }
+
+    #[test]
+    fn coordinated_preverbal_objects_do_not_disable_postverbal_subject_guard() {
+        let morph = MorphLexicon::demo();
+        let facts = LinguisticFactStore::new("Сервис и сервер проверил инженер.", &morph);
+        let frame = facts
+            .government_frames()
+            .iter()
+            .find(|frame| {
+                frame.kind == GovernmentFrameKind::Verb
+                    && frame.governor.token.text == "проверил"
+                    && frame.dependent.token.text == "инженер"
+            })
+            .expect("verb government frame");
+        assert!(
+            frame
+                .blockers
+                .contains(&SuppressionReason::CompetingSubjectRole),
+            "{frame:?}"
+        );
+        assert!(!frame.confidence.is_actionable(), "{frame:?}");
+    }
+
+    #[test]
+    fn postverbal_subject_guard_remains_for_inverted_clause() {
+        let morph = MorphLexicon::demo();
+        let facts = LinguisticFactStore::new("Проектом управляет воркер.", &morph);
+        let frame = facts
+            .government_frames()
+            .iter()
+            .find(|frame| {
+                frame.kind == GovernmentFrameKind::Verb
+                    && frame.governor.token.text == "управляет"
+                    && frame.dependent.token.text == "воркер"
+            })
+            .expect("verb government frame");
+        assert!(
+            frame
+                .blockers
+                .contains(&SuppressionReason::CompetingSubjectRole),
+            "{frame:?}"
+        );
+        assert!(!frame.confidence.is_actionable(), "{frame:?}");
+    }
 }

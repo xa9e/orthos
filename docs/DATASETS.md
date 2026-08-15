@@ -280,8 +280,9 @@ python scripts/import/ruspellgold.py \
 
 Observed default output on the previously attached archive: **1,213** normalized records.
 
+### `technical-prose-local`
+A local user-supplied technical prose corpus for false-positive measurement and controlled injected-error recall. Its directory or ZIP must contain `orthos-technical-corpus.json` with `schema_version: 1`, a dataset name, and `sources`; every source requires `path`, `license`, `source_url`, and explicit `clean_reference: true`. Raw texts are never vendored automatically.
 ## Generic pair importer
-
 For ad-hoc TSV/CSV sentence pairs without useful metadata:
 
 ```bash
@@ -294,7 +295,6 @@ python scripts/import/gec_pairs_to_jsonl.py input.tsv data/eval/gec/custom.jsonl
 ```
 
 Prefer dataset-specific importers when source labels, spans, domains, or rule metadata exist.
-
 ## Candidate future datasets
 
 Keep RULEC-GEC, EACL 2024 multi-reference Russian GEC, AI Forever spellcheck/punctuation, and MultiGEC 2025 as evaluation candidates, not as blindly copied rule text.

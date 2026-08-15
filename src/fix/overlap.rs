@@ -26,11 +26,15 @@ fn remove_duplicate_candidates<'text>(
 /// - a whole-group government correction may dominate nested agreement fixes
 ///   that it already repairs;
 /// - the bounded nominal-group modifier rule may select its one outer
-///   actionable agreement edit before nested edits of the exact same rule.
-///   The outer edit changes one modifier only; a fresh checker/fix-closure
-///   stage is responsible for any remaining nested conflict.
+///   actionable agreement edit before nested edits of the exact same rule;
+/// - a unique outer fix may run before nested fixes when its replacement is
+///   byte-for-byte identical to the source through every nested span. This
+///   proves the outer edit cannot consume or rewrite the nested source text;
+///   the fix closure then re-checks and applies any still-valid nested edit in
+///   a fresh coordinate space.
 ///
-/// All other overlap components remain rejected in full.
+/// Partial overlaps, competing outer edits, and replacements that rewrite a
+/// nested span remain rejected in full.
 fn resolve_overlap_components<'text>(
     candidates: Vec<CandidateFix<'text>>,
     skipped: &mut Vec<SkippedFix>,
@@ -54,6 +58,7 @@ fn resolve_overlap_components<'text>(
         } else if let Some(dominant_index) = dominant_government_fix(component)
             .or_else(|| dominant_prepositional_verb_government_fix(component))
             .or_else(|| dominant_nested_modifier_agreement_fix(component))
+            .or_else(|| dominant_prefix_preserving_outer_fix(component))
         {
             accepted.push(component[dominant_index].clone());
             for (index, candidate) in component.iter().enumerate() {
@@ -142,6 +147,47 @@ fn dominant_prepositional_verb_government_fix(
             && outer.replacement.ends_with(&candidate.replacement)
     });
     agrees_with_outer.then_some(outer_index)
+}
+
+
+fn dominant_prefix_preserving_outer_fix(component: &[CandidateFix<'_>]) -> Option<usize> {
+    let outer_indices = component
+        .iter()
+        .enumerate()
+        .filter_map(|(index, outer)| {
+            component
+                .iter()
+                .enumerate()
+                .all(|(other_index, other)| {
+                    other_index == index
+                        || span_strictly_contains(outer.range.span(), other.range.span())
+                })
+                .then_some(index)
+        })
+        .collect::<Vec<_>>();
+    if outer_indices.len() != 1 {
+        return None;
+    }
+
+    let outer_index = outer_indices[0];
+    let outer = &component[outer_index];
+    let source = outer.range.slice();
+    let preserves_all_nested_prefixes = component
+        .iter()
+        .enumerate()
+        .filter(|(index, _)| *index != outer_index)
+        .all(|(_, inner)| {
+            let relative_end = inner.range.end().checked_sub(outer.range.start());
+            relative_end.is_some_and(|end| {
+                source.get(..end).is_some_and(|source_prefix| {
+                    outer
+                        .replacement
+                        .get(..end)
+                        .is_some_and(|replacement_prefix| replacement_prefix == source_prefix)
+                })
+            })
+        });
+    preserves_all_nested_prefixes.then_some(outer_index)
 }
 
 fn dominant_nested_modifier_agreement_fix(component: &[CandidateFix<'_>]) -> Option<usize> {

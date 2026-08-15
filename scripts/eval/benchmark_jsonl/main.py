@@ -23,6 +23,15 @@ def print_human(report: dict[str, Any]) -> None:
     print(f"  source detection F0.5 proxy: {report['source_detection_f0_5_proxy']}")
     print(f"  label-domain hit rate: {report['label_domain_hit_rate']}")
     print(f"  mappable labeled examples: {report['target_rule_mappable_examples']}")
+    exact = report.get("source_exact_rule_expectations")
+    if exact:
+        print("  exact source rule expectations:")
+        print(f"    rule precision: {exact['rule_precision']}")
+        print(f"    rule recall: {exact['rule_recall']}")
+        print(f"    rule F0.5: {exact['rule_f0_5']}")
+        print(f"    fully matched records: {exact['fully_matched_records']}/{exact['evaluated_records']}")
+        print(f"    clean-control false-positive rate: {exact['clean_control_false_positive_rate']}")
+        print(f"    mismatches: {len(exact['mismatches'])}")
     audit = report.get("source_diagnostic_audit")
     if audit:
         print("  source diagnostic audit:")
@@ -46,6 +55,24 @@ def print_human(report: dict[str, Any]) -> None:
         for example in report["unexpected_target_diagnostic_examples"][:5]:
             print(f"    {example['id']}: {', '.join(example['rule_ids'])}")
 
+
+
+def exact_regression_failures(report: MappingLike) -> list[str]:
+    exact = report.get("source_exact_rule_expectations")
+    if not isinstance(exact, Mapping):
+        return ["no metadata.expected_rule_ids expectations were found"]
+    failures: list[str] = []
+    if exact.get("evaluated_records") != report.get("examples"):
+        failures.append(
+            f"only {exact.get('evaluated_records')} of {report.get('examples')} records have exact expectations"
+        )
+    if exact.get("fully_matched_records") != exact.get("evaluated_records"):
+        failures.append(
+            f"{exact.get('evaluated_records', 0) - exact.get('fully_matched_records', 0)} source records mismatch exact rule expectations"
+        )
+    if report.get("target_diagnostics") != 0:
+        failures.append(f"corrected targets produced {report.get('target_diagnostics')} diagnostics")
+    return failures
 
 def main() -> int:
     args = parse_args()
@@ -72,6 +99,13 @@ def main() -> int:
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    if args.enforce_exact_expectations:
+        failures = exact_regression_failures(report)
+        if failures:
+            print("Exact regression gate failed:", file=sys.stderr)
+            for failure in failures:
+                print(f"  - {failure}", file=sys.stderr)
+            return 2
     return 0
 
 

@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "dataset": "technical-prose-fixture",
+  "sources": [
+    {
+      "path": "docs/guide.md",
+      "license": "CC0-1.0",
+      "source_url": "https://example.invalid/orthos-fixture/guide",
+      "clean_reference": true
+    }
+  ]
+}

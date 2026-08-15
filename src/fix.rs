@@ -185,6 +185,7 @@ mod tests {
     include!("fix/tests_support.rs");
     include!("fix/tests_planning.rs");
     include!("fix/tests_overlap.rs");
+    include!("fix/tests_overlap_staging.rs");
     include!("fix/tests_government_overlap.rs");
     include!("fix/tests_postconditions.rs");
 }

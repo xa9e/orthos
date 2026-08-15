@@ -4,8 +4,13 @@
 //! lightweight `DetectorContext` view and should reuse these cached layers
 //! instead of retokenizing the same document independently.
 
+use crate::issue::Span;
 use crate::morph::{MorphAnalysis, MorphAnalyzer};
 use crate::syntax::{LinguisticFactStore, MorphosyntaxDocument};
+use crate::technical::{
+    TechnicalSpan, offset_in_technical, span_overlaps_grammar_opaque, span_overlaps_technical,
+    span_within_grammar_opaque, technical_spans,
+};
 use crate::text::{LineIndex, Token, TokenKind, tokenize};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -90,6 +95,7 @@ pub struct AnalysisContext<'a> {
     morph_analysis_cache: OnceLock<TokenMorphAnalysisCache>,
     morphosyntax_cache: OnceLock<MorphosyntaxDocument<'a>>,
     fact_store_cache: OnceLock<LinguisticFactStore<'a>>,
+    technical_span_cache: OnceLock<Vec<TechnicalSpan>>,
     morph: &'a dyn MorphAnalyzer,
 }
 
@@ -123,6 +129,7 @@ impl<'a> AnalysisContext<'a> {
             morph_analysis_cache: OnceLock::new(),
             morphosyntax_cache: OnceLock::new(),
             fact_store_cache: OnceLock::new(),
+            technical_span_cache: OnceLock::new(),
             morph,
         }
     }
@@ -155,6 +162,28 @@ impl<'a> AnalysisContext<'a> {
                     .collect()
             })
             .as_slice()
+    }
+
+    pub fn technical_spans(&self) -> &[TechnicalSpan] {
+        self.technical_span_cache
+            .get_or_init(|| technical_spans(self.text, self.tokens()))
+            .as_slice()
+    }
+
+    pub fn span_overlaps_technical(&self, span: Span) -> bool {
+        span_overlaps_technical(self.technical_spans(), span)
+    }
+
+    pub fn span_overlaps_grammar_opaque(&self, span: Span) -> bool {
+        span_overlaps_grammar_opaque(self.technical_spans(), span)
+    }
+
+    pub fn span_within_grammar_opaque(&self, span: Span) -> bool {
+        span_within_grammar_opaque(self.technical_spans(), span)
+    }
+
+    pub fn offset_in_technical(&self, offset: usize) -> bool {
+        offset_in_technical(self.technical_spans(), offset)
     }
 
     pub fn morph_analyses(&self) -> &TokenMorphAnalysisCache {

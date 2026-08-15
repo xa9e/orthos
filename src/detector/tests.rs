@@ -73,6 +73,7 @@ mod tests {
     include!("tests/collectives_b.rs");
     include!("tests/quantity.rs");
     include!("tests/agreement.rs");
+    include!("tests/agreement_replacement.rs");
     include!("tests/coordinated_subject.rs");
     include!("tests/participle_agreement.rs");
     include!("tests/document.rs");

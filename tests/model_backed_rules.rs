@@ -109,7 +109,8 @@ fn quantity_rules_use_maximal_compound_numeral_frames() {
 fn checker_with_morph(tsv: &str) -> Checker {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let corpus = Corpus::load_dir(root.join("rules")).expect("corpus loads");
-    Checker::with_morph_lexicon(corpus, MorphLexicon::parse_tsv(tsv))
+    let morph = MorphLexicon::parse_tsv(tsv).with_curated_project_supplement();
+    Checker::with_morph_lexicon(corpus, morph)
 }
 
 #[test]

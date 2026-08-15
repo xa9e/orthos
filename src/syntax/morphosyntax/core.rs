@@ -2,6 +2,7 @@
 pub enum MorphosyntacticRelationKind {
     AttributiveAgreement,
     SubjectPredicateAgreement,
+    QuantifiedSubjectPredicateAgreement,
     PrepositionCaseGovernment,
     NumeralCaseNumberGovernment,
 }
@@ -136,6 +137,10 @@ impl<'a> MorphosyntaxDocument<'a> {
         let mut relations = Vec::new();
         relations.extend(attributive_relations(tokens, &analyses_for_token));
         relations.extend(subject_predicate_relations(tokens, &analyses_for_token));
+        relations.extend(quantified_indeclinable_subject_predicate_relations(
+            tokens,
+            &analyses_for_token,
+        ));
         relations.extend(preposition_government_relations(
             tokens,
             &analyses_for_token,

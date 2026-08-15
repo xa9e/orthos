@@ -2,6 +2,7 @@
 pub enum AgreementGraphEdgeKind {
     ModifierHead,
     SubjectPredicate,
+    QuantifiedSubjectPredicate,
     CoordinatedSubjectPredicate,
     NumeralHead,
     Apposition,
@@ -114,6 +115,9 @@ fn agreement_edge_from_relation_without_islands<'a>(
     let kind = match relation.kind {
         MorphosyntacticRelationKind::AttributiveAgreement => AgreementGraphEdgeKind::ModifierHead,
         MorphosyntacticRelationKind::SubjectPredicateAgreement => AgreementGraphEdgeKind::SubjectPredicate,
+        MorphosyntacticRelationKind::QuantifiedSubjectPredicateAgreement => {
+            AgreementGraphEdgeKind::QuantifiedSubjectPredicate
+        }
         MorphosyntacticRelationKind::NumeralCaseNumberGovernment => AgreementGraphEdgeKind::NumeralHead,
         MorphosyntacticRelationKind::PrepositionCaseGovernment => return None,
     };

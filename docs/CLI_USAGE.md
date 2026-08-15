@@ -13,22 +13,24 @@ cargo run -- validate --rules rules
 cargo run -- test-examples --rules rules
 ```
 
-Read from STDIN by omitting the input path:
+Read from STDIN by omitting the input path, for example `cat examples/bad.txt | cargo run -- check --rules rules --format json`.
 
+For CI/pre-commit, add `--fail-on warning` (warnings or errors) or `--fail-on error` (errors only). Orthos still writes complete human/JSON diagnostics first, then returns status `2` when the threshold is reached; without `--fail-on`, diagnostics keep the historical zero exit status and execution failures remain separate.
+
+## Recursive multi-file checks
+`check-tree` loads the rule corpus and morphology once, then checks selected files in deterministic path order. Directory traversal defaults to `md,txt`; multi-part suffixes such as `ru.md` are supported, while explicitly named files are always checked.
 ```bash
-cat examples/bad.txt | cargo run -- check --rules rules --format json
+cargo run -- check-tree docs README.ru.md --extension ru.md --profile strict --fail-on warning
+cargo run -- check-tree docs --extension md,txt --profile strict --format jsonl > issues.jsonl
+cargo run -- fix-tree docs --extension ru.md --profile strict --fail-on-changes
+cargo run -- fix-tree docs --extension ru.md --profile strict --in-place
 ```
-
+Recursion does not follow directory symlinks and skips `.git`, `target`, `node_modules`, `.venv`, and `vendor`; `--exclude-dir` adds more names. `check-tree` JSONL emits `{path, issues}`. `fix-tree` previews verified closures by default (`changed`, `written`, `applied_fixes`, `stages`, `skipped`); `--in-place` writes only changed files. Every replacement is atomic and permission-preserving and all documents are planned before the first write, but the whole file set is not claimed as one filesystem transaction if a later write itself fails.
 ## Independent line protocol
-
 `check-lines` loads rules and morphology once, then checks every physical input line as an independent document. It writes one compact JSON issue array per input line:
 
 ```bash
-cargo run -- check-lines records.txt \
-  --rules rules \
-  --profile strict \
-  --morph-lexicon data/lexicon/opencorpora.bincache \
-  > issues.jsonl
+cargo run -- check-lines records.txt --rules rules --profile strict > issues.jsonl
 ```
 
 A blank input line produces `[]`. Every issue uses coordinates local to its own document, so its first line is always `1`. The number of JSONL output rows must equal the number of newline-delimited input records. Embedded newlines inside one record are not supported by this protocol; use ordinary `check` for a real multi-line document.
@@ -40,8 +42,6 @@ The command accepts the same profile, rule, suppression, execution-strategy, mor
 Use `plan` to inspect selected and skipped rules without running detectors:
 
 ```bash
-cargo run -- plan --rules rules
-cargo run -- plan --rules rules --profile strict
 cargo run -- plan --rules rules --profile strict --format json
 cargo run -- plan --rules rules --status research --format json
 ```
@@ -167,8 +167,9 @@ cargo run -- check examples/bad.txt --rules rules \
 
 For small files, parallel mode can be slower. It exists as a deterministic platform seam, not as magic speed powder.
 
+## Morphology status
+`orthos morph-status` reports whether production cache or demo fallback is active. Use `orthos morph-status --require-production` in CI/LSP; see `docs/MORPHOLOGY_CACHE.md` for cache details and coverage measurements.
 ## Morphology cache compilation
-
 For small TSV files or binary-cache migration:
 
 ```bash
@@ -226,8 +227,11 @@ postconditions. If the chain cannot reach such a terminal state, `fix` falls
 back to the previous conservative single-stage result. Diagnostics without an
 exact `replacement`, or below the auto-fix confidence policy, remain unapplied.
 A summary of applied and skipped edits is written to stderr, leaving stdout
-usable as corrected text. `--in-place` requires a file path; it cannot be used
-with stdin.
+usable as corrected text. `--in-place` requires a regular file path and cannot
+be used with stdin. Symbolic links are deliberately rejected because an atomic
+path replacement would replace the symlink itself; pass the real file path
+explicitly. If there are no proven changes, the file is not replaced at all,
+so its inode/mtime remain unchanged.
 
 This contract favors precision over edit count: a diagnostic may still be
 useful without being safe enough for automatic application.

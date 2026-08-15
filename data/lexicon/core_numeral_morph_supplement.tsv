@@ -1,0 +1,15 @@
+# form	lemma	pos	features	lemma_id	paradigm_id	source_id
+два	два	NUMR	num_class=paucal|gender=masc|case=nom	project:numeral:two	project:numeral:two	project.core_numeral_morph_supplement
+два	два	NUMR	num_class=paucal|gender=masc|case=acc|animacy=inan	project:numeral:two	project:numeral:two	project.core_numeral_morph_supplement
+две	два	NUMR	num_class=paucal|gender=fem|case=nom	project:numeral:two	project:numeral:two	project.core_numeral_morph_supplement
+две	два	NUMR	num_class=paucal|gender=fem|case=acc|animacy=inan	project:numeral:two	project:numeral:two	project.core_numeral_morph_supplement
+три	три	NUMR	num_class=paucal|case=nom	project:numeral:three	project:numeral:three	project.core_numeral_morph_supplement
+три	три	NUMR	num_class=paucal|case=acc|animacy=inan	project:numeral:three	project:numeral:three	project.core_numeral_morph_supplement
+четыре	четыре	NUMR	num_class=paucal|case=nom	project:numeral:four	project:numeral:four	project.core_numeral_morph_supplement
+четыре	четыре	NUMR	num_class=paucal|case=acc|animacy=inan	project:numeral:four	project:numeral:four	project.core_numeral_morph_supplement
+пять	пять	NUMR	num_class=many|case=nom	project:numeral:five	project:numeral:five	project.core_numeral_morph_supplement
+шесть	шесть	NUMR	num_class=many|case=nom	project:numeral:six	project:numeral:six	project.core_numeral_morph_supplement
+семь	семь	NUMR	num_class=many|case=nom	project:numeral:seven	project:numeral:seven	project.core_numeral_morph_supplement
+восемь	восемь	NUMR	num_class=many|case=nom	project:numeral:eight	project:numeral:eight	project.core_numeral_morph_supplement
+девять	девять	NUMR	num_class=many|case=nom	project:numeral:nine	project:numeral:nine	project.core_numeral_morph_supplement
+десять	десять	NUMR	num_class=many|case=nom	project:numeral:ten	project:numeral:ten	project.core_numeral_morph_supplement

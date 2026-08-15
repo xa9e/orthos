@@ -11,7 +11,7 @@ fn attributive_context_is_safe(
         return false;
     }
     if previous.kind != TokenKind::Word {
-        return true;
+        return !matches!(previous.text, "," | ";" | ":" | "—" | "–");
     }
     if is_coordination_conjunction(previous.text)
         || analyses_for_token(previous_index)
@@ -31,22 +31,26 @@ fn attributive_relation_has_competing_right_head(
     tokens: &[Token<'_>],
     adjacent_head_index: usize,
     modifier_analyses: &[crate::morph::MorphAnalysis],
-    adjacent_head_analyses: &[crate::morph::MorphAnalysis],
+    _adjacent_head_analyses: &[crate::morph::MorphAnalysis],
     analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
 ) -> bool {
-    if !adjacent_head_analyses
-        .iter()
-        .any(|analysis| analysis.features.case == Some(crate::morph::Case::Genitive))
-    {
-        return false;
-    }
-    let Some(later_head_index) = following_word_after_plain_gap(tokens, adjacent_head_index) else {
+    let Some(later_index) = following_word_after_plain_gap(tokens, adjacent_head_index) else {
         return false;
     };
-    attributive_modifier_agrees_with_nominal(
-        modifier_analyses,
-        &analyses_for_token(later_head_index),
-    )
+    let later = analyses_for_token(later_index);
+    if attributive_modifier_agrees_with_nominal(modifier_analyses, &later) {
+        return true;
+    }
+    if later.iter().any(analysis_can_be_attributive_modifier) {
+        let Some(final_head_index) = following_word_after_plain_gap(tokens, later_index) else {
+            return false;
+        };
+        return attributive_modifier_agrees_with_nominal(
+            modifier_analyses,
+            &analyses_for_token(final_head_index),
+        );
+    }
+    false
 }
 
 fn attributive_relation_has_unresolved_proper_name_inflection(

@@ -93,7 +93,14 @@ fn direct_verb_government_frames<'a>(
                         .blockers
                         .push(SuppressionReason::CompetingRecipientRole);
                     finalize_government_frame_safety(&mut frame);
-                } else if postverbal_group_can_be_subject(group, governor_analyses) {
+                } else if postverbal_group_can_be_subject(group, governor_analyses)
+                    && !preverbal_subject_is_already_plausible(
+                        tokens,
+                        ambiguity,
+                        governor_index,
+                        governor_analyses,
+                    )
+                {
                     frame.blockers.push(SuppressionReason::CompetingSubjectRole);
                     finalize_government_frame_safety(&mut frame);
                 }

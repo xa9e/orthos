@@ -55,3 +55,68 @@ fn negated_verb_spacing_basic_detector(
 
     Ok(out)
 }
+
+fn taki_particle_hyphen_basic_detector(
+    rule: &Rule,
+    ctx: &DetectorContext<'_>,
+    message: &str,
+) -> Result<Vec<Issue>> {
+    let mut out = Vec::new();
+    for window in ctx.tokens().windows(3) {
+        let [base, ws, particle] = window else {
+            continue;
+        };
+        if base.kind != TokenKind::Word
+            || ws.kind != TokenKind::Whitespace
+            || ws.text.contains(['\n', '\r'])
+            || particle.kind != TokenKind::Word
+            || ctx.analysis.span_overlaps_technical(Span::new(base.span.start, particle.span.end))
+        {
+            continue;
+        }
+        let Some(replacement) = RussianCliticModel::suggest_taki_hyphen(base.text, particle.text, ctx.morph) else {
+            continue;
+        };
+        out.push(mk_issue(
+            rule,
+            ctx,
+            Span::new(base.span.start, particle.span.end),
+            message.to_owned(),
+            Some(replacement),
+        ));
+    }
+    Ok(out)
+}
+
+fn imperative_ka_hyphen_basic_detector(
+    rule: &Rule,
+    ctx: &DetectorContext<'_>,
+    message: &str,
+) -> Result<Vec<Issue>> {
+    let mut out = Vec::new();
+    for window in ctx.tokens().windows(3) {
+        let [base, ws, particle] = window else { continue; };
+        if base.kind != TokenKind::Word
+            || ws.kind != TokenKind::Whitespace
+            || ws.text.contains(['\n', '\r'])
+            || particle.kind != TokenKind::Word
+        {
+            continue;
+        }
+        let Some(replacement) = RussianCliticModel::suggest_imperative_ka_hyphen(
+            base.text,
+            particle.text,
+            ctx.morph,
+        ) else {
+            continue;
+        };
+        out.push(mk_issue(
+            rule,
+            ctx,
+            Span::new(base.span.start, particle.span.end),
+            message.to_owned(),
+            Some(replacement),
+        ));
+    }
+    Ok(out)
+}

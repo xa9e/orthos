@@ -48,3 +48,12 @@
 зависеть	prepositional_object	от	gen	project.verb_government_seed	source or condition complement от + genitive
 нуждаться	prepositional_object	в	prep	project.verb_government_seed	required-object complement в + prepositional
 стремиться	prepositional_object	к	dat	project.verb_government_seed	goal complement к + dative
+работать	prepositional_object	с	ins	project.verb_government_seed	collaboration or operation complement с + instrumental
+лежать	prepositional_object	в	prep	project.verb_government_seed	static location complement в + prepositional
+находиться	prepositional_object	в	prep	project.verb_government_seed	static location complement в + prepositional
+работать	prepositional_object	в	prep	project.verb_government_seed	static work location в + prepositional
+работать	prepositional_object	на	prep	project.verb_government_seed	static work location на + prepositional
+лежать	prepositional_object	на	prep	project.verb_government_seed	static location на + prepositional
+находиться	prepositional_object	на	prep	project.verb_government_seed	static location на + prepositional
+запускаться	prepositional_object	в	prep	project.verb_government_seed	runtime location в + prepositional
+запускаться	prepositional_object	на	prep	project.verb_government_seed	runtime location на + prepositional

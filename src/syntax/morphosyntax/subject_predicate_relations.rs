@@ -9,6 +9,10 @@ fn subject_predicate_relations<'a>(
             forward_subject_predicate_relation(tokens, candidate, analyses_for_token)
         })
         .collect::<Vec<_>>();
+    relations.extend(appositive_technical_name_subject_predicate_relations(
+        tokens,
+        analyses_for_token,
+    ));
     relations.extend(candidates.iter().filter_map(|candidate| {
         postposed_subject_predicate_relation(tokens, candidate, analyses_for_token)
     }));
@@ -26,8 +30,9 @@ fn forward_subject_predicate_relation<'a>(
 ) -> Option<MorphosyntacticRelation<'a>> {
     let subject_index = token_index_by_span(tokens, candidate.left.span)?;
     let predicate_index = token_index_by_span(tokens, candidate.right.span)?;
-    let subject_readings = analyses_for_token(subject_index);
-    if !readings_prove_nominative_subject(&subject_readings)
+    let subject_readings = crate::morph::prefer_project_analyses(analyses_for_token(subject_index));
+    let predicate_readings = crate::morph::prefer_project_analyses(analyses_for_token(predicate_index));
+    if !readings_prove_nominative_subject(&subject_readings, &predicate_readings)
         || !adjacent_subject_context_is_safe(
             tokens,
             subject_index,
@@ -38,7 +43,6 @@ fn forward_subject_predicate_relation<'a>(
     {
         return None;
     }
-    let predicate_readings = analyses_for_token(predicate_index);
     build_subject_predicate_relation(
         candidate,
         subject_index,
@@ -167,40 +171,6 @@ fn subject_is_reciprocal_group_head(
     })
 }
 
-fn subject_is_appositive_name_tail(
-    tokens: &[Token<'_>],
-    subject_index: usize,
-    subject_readings: &[crate::morph::MorphAnalysis],
-    analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
-) -> bool {
-    let subject_looks_named = token_is_uppercase_abbreviation(&tokens[subject_index])
-        || subject_readings.iter().any(|analysis| {
-            analysis
-                .features
-                .grammemes
-                .contains(&crate::morph::Grammeme::ProperName)
-        });
-    if !subject_looks_named {
-        return false;
-    }
-    let Some(previous_index) = previous_word_token(tokens, subject_index) else {
-        return false;
-    };
-    if !only_whitespace_between(tokens, previous_index, subject_index) {
-        return false;
-    }
-    let previous_readings = analyses_for_token(previous_index);
-    !previous_readings.is_empty()
-        && previous_readings.iter().all(|analysis| {
-            analysis.pos == crate::morph::PartOfSpeech::Noun
-                && analysis.features.case == Some(crate::morph::Case::Nominative)
-                && !analysis
-                    .features
-                    .grammemes
-                    .contains(&crate::morph::Grammeme::ProperName)
-        })
-}
-
 fn subject_has_unknown_capitalized_name_part(
     tokens: &[Token<'_>],
     subject_index: usize,
@@ -224,55 +194,4 @@ fn subject_has_unknown_capitalized_name_part(
                     && token.text.chars().next().is_some_and(char::is_uppercase)
                     && analyses_for_token(token_index).is_empty()
             })
-}
-
-fn token_is_uppercase_abbreviation(token: &Token<'_>) -> bool {
-    let letters = token
-        .text
-        .chars()
-        .filter(|character| character.is_alphabetic())
-        .collect::<Vec<_>>();
-    letters.len() >= 2 && letters.iter().all(|character| character.is_uppercase())
-}
-
-fn readings_prove_nominative_subject(analyses: &[crate::morph::MorphAnalysis]) -> bool {
-    let subject_readings = analyses
-        .iter()
-        .filter(|analysis| {
-            matches!(
-                analysis.pos,
-                crate::morph::PartOfSpeech::Noun
-                    | crate::morph::PartOfSpeech::Pronoun
-                    | crate::morph::PartOfSpeech::Numeral
-            )
-        })
-        .collect::<Vec<_>>();
-    !subject_readings.is_empty()
-        && subject_readings.iter().all(|analysis| {
-            analysis.features.case == Some(crate::morph::Case::Nominative)
-        })
-}
-
-fn project_subject_analyses(
-    token: &Token<'_>,
-    analyses: Vec<crate::morph::MorphAnalysis>,
-) -> Vec<crate::morph::MorphAnalysis> {
-    prefer_common_readings_for_lowercase(
-        token,
-        analyses.into_iter().filter(is_subject_analysis).collect(),
-    )
-}
-
-fn readings_prove_predicate_role(analyses: &[crate::morph::MorphAnalysis]) -> bool {
-    !analyses.is_empty()
-        && analyses.iter().all(|analysis| {
-            is_predicate_analysis(analysis)
-                && analysis.features.mood != Some(crate::morph::Mood::Imperative)
-        })
-}
-
-fn project_predicate_analyses(
-    analyses: Vec<crate::morph::MorphAnalysis>,
-) -> Vec<crate::morph::MorphAnalysis> {
-    analyses.into_iter().filter(is_predicate_analysis).collect()
 }

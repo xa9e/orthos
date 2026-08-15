@@ -1,0 +1,28 @@
+version: 1
+source_refs: []
+rules:
+- id: ru.punctuation.kak_tak_i_comma_basic
+  title: Запятая между частями двойного союза как … так и
+  domain: punctuation
+  level: intermediate
+  status: implemented
+  severity: warning
+  source_refs: [gramota_punctuation, gramota_lopatin_full]
+  requires: [tokenization, sentence_boundaries, syntax]
+  confidence: high
+  false_positive_risk: low
+  detector:
+    kind: kak_tak_i_comma_basic
+    message: Между частями двойного союза как … так и нужна запятая.
+  rationale: Узкое правило срабатывает только при доказанной паре как … так и с непустым компонентом между как и так и непустым компонентом после и. Общие сравнительные конструкции с как не анализируются этим detector.
+  explanation: В двойном союзе как …, так и … перед второй частью ставится запятая.
+  suggestion: Поставьте запятую перед так и.
+  examples:
+    valid:
+    - API поддерживает как HTTP, так и gRPC.
+    - Сервис работает так и раньше.
+    - Так и работает сервис.
+    invalid:
+    - API поддерживает как HTTP так и gRPC.
+  rule_family: syntax_dependent
+  tags: [paired-conjunction, comma, technical, practical]

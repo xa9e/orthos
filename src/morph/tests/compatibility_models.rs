@@ -9,6 +9,15 @@
         assert_eq!(suggestion.replacement, "не знаю");
         assert!(split_negated_verb_candidate("ненавидит", &lexicon).is_none());
         assert!(split_negated_verb_candidate("неведомо", &lexicon).is_none());
+
+        let richer = MorphLexicon::parse_tsv(
+            "применёнными	применить	PRTF	number=plur|case=ins|adj_form=full\n\
+             неприменёнными	неприменённый	ADJ	number=plur|case=ins|adj_form=full\n\
+             решённой	решить	PRTF	gender=fem|number=sing|case=gen|adj_form=full\n\
+             нерешённой	нерешённый	ADJ	gender=fem|number=sing|case=gen|adj_form=full\n",
+        );
+        assert!(split_negated_verb_candidate("неприменёнными", &richer).is_none());
+        assert!(split_negated_verb_candidate("нерешённой", &richer).is_none());
     }
 
 

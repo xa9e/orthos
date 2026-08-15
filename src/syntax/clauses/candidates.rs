@@ -100,12 +100,16 @@ fn find_predicate<'a>(
         .into_iter()
         .filter(|idx| tokens.get(*idx).is_some_and(|token| token.kind == TokenKind::Word))
         .find_map(|idx| {
-            let analyses = ambiguity.analyses_for_token(crate::analysis::TokenIndex::new(idx));
-            analyses_prove_predicate(analyses).then(|| ClauseTerm {
+            let analyses = crate::morph::prefer_project_analyses(
+                ambiguity
+                    .analyses_for_token(crate::analysis::TokenIndex::new(idx))
+                    .to_vec(),
+            );
+            analyses_prove_predicate(&analyses).then(|| ClauseTerm {
                 token_index: crate::analysis::TokenIndex::new(idx),
                 token: tokens[idx].clone(),
                 role: ClauseTermRole::Predicate,
-                analyses: analyses.to_vec(),
+                analyses,
             })
         })
 }
@@ -125,8 +129,12 @@ fn find_subject_before_predicate<'a>(
             if token.kind != TokenKind::Word {
                 return None;
             }
-            let analyses = ambiguity.analyses_for_token(crate::analysis::TokenIndex::new(idx));
-            (analyses_prove_subject(analyses)
+            let analyses = crate::morph::prefer_project_analyses(
+                ambiguity
+                    .analyses_for_token(crate::analysis::TokenIndex::new(idx))
+                    .to_vec(),
+            );
+            (analyses_prove_subject(&analyses)
                 && clause_subject_context_is_safe(
                     tokens,
                     ambiguity,
@@ -137,7 +145,7 @@ fn find_subject_before_predicate<'a>(
                 token_index: crate::analysis::TokenIndex::new(idx),
                 token: token.clone(),
                 role: ClauseTermRole::SubjectCandidate,
-                analyses: analyses.to_vec(),
+                analyses,
             })
         })
 }

@@ -1,9 +1,88 @@
-fn mixed_alphabet_word_detector(rule: &Rule, ctx: &DetectorContext<'_>, message: &str) -> Result<Vec<Issue>> {
-    Ok(ctx.word_tokens()
-        .iter()
-        .filter(|token| has_cyrillic(token.text) && has_latin(token.text))
-        .map(|token| mk_issue(rule, ctx, token.span, message.to_owned(), None))
-        .collect())
+fn mixed_alphabet_word_detector(
+    rule: &Rule,
+    ctx: &DetectorContext<'_>,
+    message: &str,
+) -> Result<Vec<Issue>> {
+    let mut out = Vec::new();
+    for token in ctx.word_tokens() {
+        if crate::technical::is_concatenated_technical_abbreviation_word(token.text)
+            || !has_cyrillic(token.text)
+            || !has_latin(token.text)
+            || is_intentional_mixed_script_compound(token.text)
+        {
+            continue;
+        }
+        if let Some(replacement) =
+            crate::technical::canonical_technical_confusable_replacement(token.text)
+        {
+            let mut issue = mk_issue(
+                rule,
+                ctx,
+                token.span,
+                message.to_owned(),
+                Some(replacement.clone()),
+            );
+            issue.proof = Some(
+                crate::syntax::DiagnosticProof::new(
+                    crate::syntax::DiagnosticProofKind::LexicalConflict,
+                    crate::syntax::SyntaxConfidence::Strong,
+                )
+                .with_fact(crate::syntax::DiagnosticFact::new(
+                    "mixed_technical_token",
+                    token.text,
+                    Some(token.span),
+                ))
+                .with_fact(crate::syntax::DiagnosticFact::new(
+                    "canonical_technical_token",
+                    replacement,
+                    None,
+                ))
+                .with_conflict(crate::syntax::DiagnosticConflict {
+                    kind: "mixed_script_technical_token".to_owned(),
+                    expected: vec!["canonical Latin technical token".to_owned()],
+                    observed: vec![token.text.to_owned()],
+                    span: token.span,
+                }),
+            );
+            out.push(issue);
+            continue;
+        }
+        if ctx.analysis.span_overlaps_technical(token.span) {
+            continue;
+        }
+        let replacement = mixed_alphabet_cyrillic_replacement(ctx, token.text);
+        out.push(mk_issue(
+            rule,
+            ctx,
+            token.span,
+            message.to_owned(),
+            replacement,
+        ));
+    }
+    Ok(out)
+}
+
+fn mixed_alphabet_cyrillic_replacement(ctx: &DetectorContext<'_>, surface: &str) -> Option<String> {
+    let mut fixed = String::with_capacity(surface.len());
+    for ch in surface.chars() {
+        let replacement = match ch {
+            'a' => 'а', 'A' => 'А',
+            'c' => 'с', 'C' => 'С',
+            'e' => 'е', 'E' => 'Е',
+            'o' => 'о', 'O' => 'О',
+            'p' => 'р', 'P' => 'Р',
+            'x' => 'х', 'X' => 'Х',
+            'y' => 'у', 'Y' => 'У',
+            'k' => 'к', 'K' => 'К',
+            'm' => 'м', 'M' => 'М',
+            't' => 'т', 'T' => 'Т',
+            'B' => 'В', 'H' => 'Н',
+            other if other.is_ascii_alphabetic() => return None,
+            other => other,
+        };
+        fixed.push(replacement);
+    }
+    (!ctx.morph.analyze(&fixed).is_empty()).then_some(fixed)
 }
 
 fn confusable_tokens_detector(rule: &Rule, ctx: &DetectorContext<'_>, forms: &[String], message: &str) -> Result<Vec<Issue>> {
@@ -96,5 +175,46 @@ fn tsya_heuristic_detector(
         }
     }
 
+    Ok(out)
+}
+
+fn case_sensitive_phrase_map_detector(
+    rule: &Rule,
+    ctx: &DetectorContext<'_>,
+    forms: &[String],
+    message: &str,
+) -> Result<Vec<Issue>> {
+    let mut out = Vec::new();
+    for value in forms {
+        let Some((bad, good)) = value.split_once("=>") else { continue; };
+        let bad = bad.trim();
+        let good = good.trim();
+        if bad.is_empty() || good.is_empty() || bad == good { continue; }
+        let mut search_from = 0usize;
+        while let Some(local) = ctx.text[search_from..].find(bad) {
+            let start = search_from + local;
+            let end = start + bad.len();
+            if phrase_boundary(ctx.text, start, end) {
+                let span = Span::new(start, end);
+                let mut issue = mk_issue(rule, ctx, span, message.to_owned(), Some(good.to_owned()));
+                issue.proof = Some(
+                    crate::syntax::DiagnosticProof::new(
+                        crate::syntax::DiagnosticProofKind::TypographyConflict,
+                        crate::syntax::SyntaxConfidence::Strong,
+                    )
+                    .with_fact(crate::syntax::DiagnosticFact::new("observed_name", bad, Some(span)))
+                    .with_fact(crate::syntax::DiagnosticFact::new("canonical_name", good, None))
+                    .with_conflict(crate::syntax::DiagnosticConflict {
+                        kind: "noncanonical_technical_name_casing".to_owned(),
+                        expected: vec![good.to_owned()],
+                        observed: vec![bad.to_owned()],
+                        span,
+                    }),
+                );
+                out.push(issue);
+            }
+            search_from = end;
+        }
+    }
     Ok(out)
 }

@@ -64,6 +64,11 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         help="Optional TSV mapping record_id + rule_id to audited diagnostic verdicts.",
     )
+    parser.add_argument(
+        "--enforce-exact-expectations",
+        action="store_true",
+        help="Fail unless every record has exact expected_rule_ids, all source expectations match, and corrected targets are quiet.",
+    )
     parser.add_argument("--output", type=Path, help="Optional JSON report path")
     return parser.parse_args()
 

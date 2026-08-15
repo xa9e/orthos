@@ -177,24 +177,61 @@ impl Rule {
                 vec![Capability::Tokenization, Capability::Morphology, Capability::Syntax]
             }
             Detector::TsyaHeuristic { .. }
+            | Detector::TakiParticleHyphenBasic { .. }
+            | Detector::ImperativeKaHyphenBasic { .. }
             | Detector::NegatedVerbSpacingBasic { .. } => {
                 vec![Capability::Tokenization, Capability::Morphology]
             }
             Detector::PhraseMap { .. } | Detector::ConfusableTokens { .. } => {
                 vec![Capability::Tokenization, Capability::Lexicon]
             }
+            Detector::CaseSensitivePhraseMap { .. } => vec![Capability::Tokenization],
+            Detector::CyrillicLexiconTypoBasic { .. } => {
+                vec![Capability::Tokenization, Capability::Morphology]
+            }
             Detector::ParticleHyphenMissing { .. } => vec![Capability::Tokenization, Capability::Lexicon],
             Detector::CliticHyphenMissing { .. } => {
                 vec![Capability::Tokenization, Capability::WordFormation]
             }
-            Detector::PolCompoundHyphenMissing { .. } => {
+            Detector::PolCompoundHyphenMissing { .. }
+            | Detector::TechnicalCompoundHyphenMissing { .. } => {
                 vec![Capability::Tokenization, Capability::WordFormation]
             }
             Detector::PrefixFinalZSAssimilation { .. } | Detector::PrefixInitialIYShift { .. } => {
                 vec![Capability::Tokenization, Capability::Lexicon, Capability::WordFormation]
             }
-            Detector::RepeatedWord { .. }
-            | Detector::NoWhitespaceBeforePunctuation { .. }
+            Detector::AdversativeConjunctionCommaBasic { .. } => {
+                vec![
+                    Capability::Tokenization,
+                    Capability::SentenceBoundaries,
+                    Capability::Morphology,
+                ]
+            }
+            Detector::CompoundSentenceCommaBasic { .. } => {
+                vec![
+                    Capability::Tokenization,
+                    Capability::SentenceBoundaries,
+                    Capability::Morphology,
+                    Capability::Syntax,
+                ]
+            }
+            Detector::InitialGerundCommaBasic { .. } => {
+                vec![Capability::Tokenization, Capability::SentenceBoundaries, Capability::Morphology, Capability::Syntax]
+            }
+            Detector::InitialSubordinateInstructionCommaBasic { .. } => {
+                vec![Capability::Tokenization, Capability::SentenceBoundaries, Capability::Morphology, Capability::Syntax]
+            }
+            Detector::ResultativeConnectorCommaBasic { .. } => {
+                vec![Capability::Tokenization, Capability::SentenceBoundaries, Capability::Morphology, Capability::Syntax]
+            }
+            Detector::ExplanatoryConnectorCommaBasic { .. } => {
+                vec![Capability::Tokenization, Capability::SentenceBoundaries, Capability::Morphology, Capability::Syntax]
+            }
+            Detector::KakTakICommaBasic { .. } => {
+                vec![Capability::Tokenization, Capability::SentenceBoundaries, Capability::Syntax]
+            }
+            Detector::RepeatedWord { .. } => vec![Capability::Tokenization, Capability::Morphology],
+            Detector::NoWhitespaceBeforePunctuation { .. }
             | Detector::MissingWhitespaceAfterPunctuation { .. }
             | Detector::UnbalancedQuotes { .. }
             | Detector::UnpairedDelimiters { .. }

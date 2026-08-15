@@ -25,7 +25,7 @@ fn government_frame_replacement(
     if inflect_nominal_group
         && let Some(expected_modifier) =
             expected_government_modifier_form(
-                &frame.dependent.analyses,
+                &crate::morph::prefer_project_analyses(ctx.morph.analyze(frame.dependent.token.text)),
                 &expected_cases,
                 &expected_numbers,
             )
@@ -158,8 +158,13 @@ fn governed_token_replacement(
     expected_numbers: &[crate::morph::Number],
 ) -> Option<String> {
     let mut candidates = BTreeSet::new();
-    for observed in &frame.dependent.analyses {
-        for candidate in ctx.morph.analyses_for_lemma(&observed.lemma) {
+    let observed_readings = crate::morph::prefer_project_analyses(
+        ctx.morph.analyze(frame.dependent.token.text),
+    );
+    for observed in &observed_readings {
+        for candidate in crate::morph::prefer_project_analyses(
+            ctx.morph.analyses_for_lemma(&observed.lemma),
+        ) {
             if !analysis_matches_government_target(
                 &candidate,
                 observed,

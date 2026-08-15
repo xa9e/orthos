@@ -1,0 +1,8 @@
+В API используем KISS и DRY: don't repeat yourself, keep it simple stupid.
+Сервис на Node.js читает README.md и package-lock.json, затем пишет результат в PostgreSQL.
+Запрос уходит через HTTPS API на https://example.com/api/v1/users; ответ сериализуется в JSON.
+Для связи можно использовать dev@example.com. Поля user_id и requestId остаются без переименования.
+CI/CD запускает GitHub Actions, а контейнер публикуется как docker.io/library/nginx:latest.
+В документации есть `if(x==1){ return foo.bar(); }` и команда `docker compose up -d`.
+Хеш SHA-256 и хэш артефакта должны совпадать. KISS, DRY, SOLID и YAGNI здесь общеизвестны.
+API-шлюз отдаёт C++ SDK; 3D-модель и 4K-монитор упомянуты как примеры технических сложных слов.

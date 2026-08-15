@@ -14,6 +14,7 @@ pub mod fix;
 pub mod issue;
 pub mod morph;
 pub mod syntax;
+pub mod technical;
 pub mod text;
 
 pub use analysis::{

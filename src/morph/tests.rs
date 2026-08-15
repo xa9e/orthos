@@ -11,6 +11,7 @@ mod tests {
     }
 
     include!("tests/lexicon_core.rs");
+    include!("tests/technical_lexicon.rs");
     include!("tests/agreement_government.rs");
     include!("tests/clitics_cache.rs");
     include!("tests/compatibility_models.rs");

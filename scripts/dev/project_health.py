@@ -20,7 +20,7 @@ CHECKED_SUFFIXES = {
     ".txt",
     ".tsv",
 }
-IGNORED_PARTS = {".git", "target", "__pycache__", ".pytest_cache", ".venv", "venv"}
+IGNORED_PARTS = {".git", "target", "reports", "__pycache__", ".pytest_cache", ".venv", "venv"}
 OVERSIZED_FILE_ALLOWLIST = {
     Path("data/lexicon/demo_morph.tsv"),
 }

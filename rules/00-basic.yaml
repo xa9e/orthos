@@ -124,6 +124,7 @@ rules:
     - Это это очень важный текст.
   requires:
   - tokenization
+  - morphology
   confidence: medium
   false_positive_risk: medium
 - id: ru.punctuation.sentence_terminal
@@ -162,13 +163,16 @@ rules:
   examples:
     valid:
     - Дом построен. Сад посажен.
+    - '# заголовок раздела'
+    - '1. первый шаг'
+    - '> примечание'
     invalid:
     - дом построен. сад посажен.
   requires:
   - sentence_boundaries
   - tokenization
-  confidence: medium
-  false_positive_risk: medium
+  confidence: high
+  false_positive_risk: low
 - id: ru.punctuation.unbalanced_guillemets
   title: Парность русских кавычек «ёлочки»
   domain: punctuation

@@ -69,6 +69,7 @@ def configuration_block(args: argparse.Namespace) -> dict[str, Any]:
         "batch_size": args.batch_size,
         "examples_per_rule": args.examples_per_rule,
         "audit_expectations": str(args.audit_expectations) if args.audit_expectations else "",
+        "enforce_exact_expectations": bool(args.enforce_exact_expectations),
         "reused_identical_targets": bool(getattr(args, "reused_identical_targets", False)),
         "limit": args.limit,
         "rules_path": str(args.rules),
@@ -180,6 +181,7 @@ def build_report(
             source_results,
             getattr(args, "audit_expectations_map", {}),
         ),
+        "source_exact_rule_expectations": exact_rule_expectation_report(records, source_results),
         "runtime": runtime.as_report(total_seconds),
         "metric_notes": {
             "precision_proxy": "Detected dirty source records divided by detected dirty source records plus diagnostics on corrected targets.",
@@ -188,6 +190,7 @@ def build_report(
             "label_domain_hit_rate": "Coarse label-domain overlap between dataset labels and fired rule-id domains.",
             "unexpected_target_diagnostic_examples": "Corrected targets that still triggered diagnostics; inspect these first for false positives or imperfect references.",
             "source_diagnostic_audit": "Optional manual verdicts keyed by record_id and rule_id; unaudited diagnostics remain visible and missing expectations detect behavior drift.",
+            "source_exact_rule_expectations": "Optional metadata.expected_rule_ids gives exact per-record expected rule IDs for curated regression corpora; empty lists are clean controls.",
         },
     }
     return report

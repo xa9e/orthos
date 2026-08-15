@@ -18,3 +18,4 @@ include!("corpus/rules/display_parse.rs");
 include!("corpus/model/supporting_models.rs");
 include!("corpus/model/enums.rs");
 include!("corpus/model/capability_detector.rs");
+include!("corpus/model/detector_kind.rs");

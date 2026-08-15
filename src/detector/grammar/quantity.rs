@@ -72,6 +72,9 @@ fn quantity_government_frame_detector(
         .iter()
         .filter(|frame| frame.kind == GovernmentFrameKind::Numeral)
     {
+        if ctx.analysis.span_overlaps_grammar_opaque(frame.span) {
+            continue;
+        }
         if !frame.is_conflict() {
             continue;
         }

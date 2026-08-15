@@ -21,6 +21,34 @@ pub struct MorphAnalysis {
 /// Backward-compatible public name from the original demo façade.
 pub type Analysis = MorphAnalysis;
 
+pub fn analysis_is_project_curated(analysis: &MorphAnalysis) -> bool {
+    analysis
+        .source_id
+        .as_ref()
+        .is_some_and(|source| source.as_str().starts_with("project."))
+}
+
+pub fn prefer_project_analyses(analyses: Vec<MorphAnalysis>) -> Vec<MorphAnalysis> {
+    if analyses.iter().any(analysis_is_project_curated) {
+        analyses
+            .into_iter()
+            .filter(analysis_is_project_curated)
+            .collect()
+    } else {
+        analyses
+    }
+}
+
+pub fn preferred_project_analysis_refs(
+    analyses: &[MorphAnalysis],
+) -> Vec<&MorphAnalysis> {
+    if analyses.iter().any(analysis_is_project_curated) {
+        analyses.iter().filter(|analysis| analysis_is_project_curated(analysis)).collect()
+    } else {
+        analyses.iter().collect()
+    }
+}
+
 impl MorphAnalysis {
     pub fn new(form: impl Into<String>, lemma: impl Into<String>, pos: PartOfSpeech, features: MorphFeatures) -> Self {
         Self {

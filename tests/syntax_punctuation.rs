@@ -1,10 +1,10 @@
-use orthos::{CheckOptions, Checker, Corpus, Profile};
+use orthos::{CheckOptions, Checker, Corpus, MorphLexicon, Profile};
 use std::path::PathBuf;
 
 fn checker() -> Checker {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let corpus = Corpus::load_dir(root.join("rules")).expect("corpus loads");
-    Checker::new(corpus)
+    Checker::with_morph_lexicon(corpus, MorphLexicon::demo())
 }
 
 fn strict_options() -> CheckOptions {
@@ -52,13 +52,19 @@ fn detects_multiword_subordinator_as_single_boundary() {
         .iter()
         .find(|issue| issue.rule_id == "ru.punctuation.comma_before_subordinator_basic")
         .expect("comma-before-subordinator issue");
-    assert_eq!(issue.replacement.as_deref(), Some(", потому"));
+    assert_eq!(issue.replacement.as_deref(), Some(", "));
+    assert!(
+        issue
+            .proof
+            .as_ref()
+            .is_some_and(|proof| proof.is_actionable())
+    );
 }
 
 #[test]
 fn quote_boundaries_suppress_marker_scan_until_after_quote() {
     assert!(!comma_rule_fires("Он сказал: «что делать?» — и замолчал."));
-    assert!(comma_rule_fires("Он замолчал потому что устал."));
+    assert!(comma_rule_fires("Он ушёл потому что устал."));
 }
 
 #[test]

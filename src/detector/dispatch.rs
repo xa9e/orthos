@@ -18,7 +18,7 @@ macro_rules! detector_runner {
             }
 
             fn run(&self, $rule: &Rule, $ctx: &DetectorContext<'_>) -> Result<Vec<Issue>> {
-                match &$rule.detector {
+                let issues: Vec<Issue> = match &$rule.detector {
                     $pattern => $body,
                     other => anyhow::bail!(
                         "detector runner `{}` cannot execute detector kind `{}` for rule `{}`",
@@ -26,7 +26,11 @@ macro_rules! detector_runner {
                         other.kind(),
                         $rule.id
                     ),
-                }
+                }?;
+                Ok(issues
+                    .into_iter()
+                    .filter(|issue| !$ctx.analysis.span_within_grammar_opaque(issue.span))
+                    .collect())
             }
         }
     };
@@ -42,7 +46,7 @@ detector_runner!(
 detector_runner!(
     RepeatedWordRunner,
     "repeated_word",
-    [Capability::Tokenization],
+    [Capability::Tokenization, Capability::Morphology],
     "Token-window detector for adjacent repeated words.",
     |rule, ctx| Detector::RepeatedWord { message } => repeated_word_detector(rule, ctx, message)
 );
@@ -274,5 +278,15 @@ detector_runner!(
     "manual",
     [],
     "Documentation-only detector placeholder for planned and research rules.",
-    |rule, _ctx| Detector::Manual { .. } => Ok(Vec::new())
+    |rule, _ctx| Detector::Manual { .. } => Ok::<Vec<Issue>, anyhow::Error>(Vec::new())
+);
+
+detector_runner!(
+    CaseSensitivePhraseMapRunner,
+    "case_sensitive_phrase_map",
+    [Capability::Tokenization],
+    "Exact-case replacement map for canonical technical names.",
+    |rule, ctx| Detector::CaseSensitivePhraseMap { forms, message } => {
+        case_sensitive_phrase_map_detector(rule, ctx, forms, message)
+    }
 );

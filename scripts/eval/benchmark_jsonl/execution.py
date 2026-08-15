@@ -42,13 +42,17 @@ def token_count(text: str) -> int:
     return len(re.findall(r"\S+", text))
 
 
+def document_text(value: Any) -> str:
+    """Return document surface text without collapsing whitespace or line structure."""
+    return "" if value is None else str(value)
+
+
 def primary_target(record: MappingLike) -> str:
-    correction = clean_text(record.get("correction"))
-    if correction:
-        return correction
+    if "correction" in record:
+        return document_text(record.get("correction"))
     targets = record.get("targets") or []
     if isinstance(targets, list) and targets:
-        return clean_text(targets[0])
+        return document_text(targets[0])
     return ""
 
 
@@ -60,9 +64,9 @@ def expected_dirty(record: MappingLike, target: str) -> bool:
     only available weak signal.
     """
 
-    input_text = clean_text(record.get("input"))
-    if target:
-        return clean_text(target) != input_text
+    input_text = document_text(record.get("input"))
+    if "correction" in record or target:
+        return target != input_text
     return bool(record.get("edits") or record.get("labels"))
 
 
@@ -119,8 +123,12 @@ def summarize_issues(issues: Iterable[MappingLike]) -> CheckResult:
 def run_checker_on_lines(texts: Sequence[str], args: argparse.Namespace, runtime: RuntimeStats) -> list[list[dict[str, Any]]]:
     if not texts:
         return []
+    if any("\n" in text or "\r" in text for text in texts):
+        raise ValueError("run_checker_on_lines accepts single-line documents only")
     with tempfile.NamedTemporaryFile("w", suffix=".txt", encoding="utf-8", delete=False) as tmp:
-        tmp.write("\n".join(one_line(text) for text in texts))
+        # Tabs and leading/trailing spaces are part of the diagnostic surface;
+        # only the newline itself is reserved as the document separator.
+        tmp.write("\n".join(texts))
         tmp.write("\n")
         tmp_path = Path(tmp.name)
     try:

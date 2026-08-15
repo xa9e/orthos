@@ -1,85 +1,6 @@
 use crate::issue::{Position, Span};
 
-#[derive(Debug, Clone, Eq, PartialEq)]
-pub struct Token<'a> {
-    pub kind: TokenKind,
-    pub text: &'a str,
-    pub span: Span,
-}
-
-#[derive(Debug, Copy, Clone, Eq, PartialEq)]
-pub enum TokenKind {
-    Word,
-    Number,
-    Whitespace,
-    Punctuation,
-    Other,
-}
-
-pub fn tokenize(text: &str) -> Vec<Token<'_>> {
-    let mut tokens = Vec::new();
-    let mut iter = text.char_indices().peekable();
-
-    while let Some((start, ch)) = iter.next() {
-        let kind = classify(ch);
-        let mut end = start + ch.len_utf8();
-
-        while let Some(&(idx, next)) = iter.peek() {
-            if !same_group(kind, next) {
-                break;
-            }
-            iter.next();
-            end = idx + next.len_utf8();
-        }
-
-        tokens.push(Token {
-            kind,
-            text: &text[start..end],
-            span: Span::new(start, end),
-        });
-    }
-
-    tokens
-}
-
-pub fn word_tokens(text: &str) -> Vec<Token<'_>> {
-    tokenize(text)
-        .into_iter()
-        .filter(|token| token.kind == TokenKind::Word)
-        .collect()
-}
-
-fn classify(ch: char) -> TokenKind {
-    if ch.is_whitespace() {
-        TokenKind::Whitespace
-    } else if ch.is_ascii_digit() || matches!(ch, '０'..='９') {
-        TokenKind::Number
-    } else if ch.is_alphabetic() || is_word_joiner(ch) {
-        TokenKind::Word
-    } else if is_ru_punctuation(ch) || ch.is_ascii_punctuation() {
-        TokenKind::Punctuation
-    } else {
-        TokenKind::Other
-    }
-}
-
-fn same_group(kind: TokenKind, ch: char) -> bool {
-    match kind {
-        TokenKind::Word => ch.is_alphabetic() || is_word_joiner(ch),
-        TokenKind::Number => ch.is_ascii_digit() || matches!(ch, '０'..='９'),
-        TokenKind::Whitespace => ch.is_whitespace(),
-        TokenKind::Punctuation => is_ru_punctuation(ch) || ch.is_ascii_punctuation(),
-        TokenKind::Other => classify(ch) == TokenKind::Other,
-    }
-}
-
-fn is_word_joiner(ch: char) -> bool {
-    matches!(ch, '-' | '‑' | '–' | '\'')
-}
-
-fn is_ru_punctuation(ch: char) -> bool {
-    matches!(ch, '«' | '»' | '—' | '–' | '…' | '“' | '”' | '„')
-}
+include!("text/tokenize.rs");
 
 #[derive(Debug, Clone)]
 pub struct LineIndex<'a> {
@@ -284,5 +205,29 @@ mod tests {
     fn detects_mixed_alphabet_words() {
         assert!(has_cyrillic("мaма"));
         assert!(has_latin("мaма"));
+    }
+
+    #[test]
+    fn tokenizer_keeps_alphanumeric_technical_compounds_whole() {
+        let text = "S3-бакет K8s-нода 3D-модель L3-коммутатор 2026-год 1-й";
+        let tokens = tokenize(text);
+        let rendered = tokens
+            .iter()
+            .filter(|token| token.kind != TokenKind::Whitespace)
+            .map(|token| (token.kind, token.text))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            rendered,
+            vec![
+                (TokenKind::Word, "S3-бакет"),
+                (TokenKind::Word, "K8s-нода"),
+                (TokenKind::Word, "3D-модель"),
+                (TokenKind::Word, "L3-коммутатор"),
+                (TokenKind::Number, "2026"),
+                (TokenKind::Word, "-год"),
+                (TokenKind::Number, "1"),
+                (TokenKind::Word, "-й"),
+            ]
+        );
     }
 }

@@ -1,0 +1,37 @@
+version: 1
+source_refs: []
+rules:
+- id: ru.punctuation.stable_initial_introductory_phrase_comma
+  title: Запятая после устойчивой вводной фразы в начале предложения
+  domain: punctuation
+  level: intermediate
+  status: implemented
+  severity: warning
+  source_refs: [gramota_punctuation, gramota_lopatin_full]
+  requires: [tokenization, sentence_boundaries]
+  confidence: high
+  false_positive_risk: low
+  detector:
+    kind: introductory_phrase_comma
+    phrases:
+    - в частности
+    - иными словами
+    - более того
+    - как правило
+    message: После устойчивой вводной фразы в начале предложения нужна запятая.
+  rationale: Узкий практический список содержит четыре фразы для начала предложения. Контекстно неоднозначные кроме того, таким образом, однако и то есть сюда намеренно не включены.
+  explanation: В начале предложения эти вводные фразы отделяются запятой от следующего текста.
+  suggestion: Поставьте запятую после вводной фразы.
+  examples:
+    valid:
+    - В частности, API поддерживает HTTP/2.
+    - Иными словами, сервис работает через прокси.
+    - Более того, fallback уже включён.
+    - Как правило, деплой занимает меньше минуты.
+    invalid:
+    - В частности API поддерживает HTTP/2.
+    - Иными словами сервис работает через прокси.
+    - Более того fallback уже включён.
+    - Как правило деплой занимает меньше минуты.
+  rule_family: punctuation
+  tags: [introductory, comma, practical]

@@ -104,7 +104,10 @@ fn construction_match_from_relation<'a>(
 ) -> Option<ConstructionPatternMatch<'a>> {
     let kind = match relation.kind {
         MorphosyntacticRelationKind::AttributiveAgreement => ConstructionPatternKind::ModifierHead,
-        MorphosyntacticRelationKind::SubjectPredicateAgreement => ConstructionPatternKind::SubjectPredicate,
+        MorphosyntacticRelationKind::SubjectPredicateAgreement
+        | MorphosyntacticRelationKind::QuantifiedSubjectPredicateAgreement => {
+            ConstructionPatternKind::SubjectPredicate
+        }
         MorphosyntacticRelationKind::PrepositionCaseGovernment => {
             ConstructionPatternKind::PrepositionNominalGroup
         }

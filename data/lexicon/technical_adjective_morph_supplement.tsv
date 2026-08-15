@@ -1,0 +1,21 @@
+# form	lemma	pos	features	lemma_id	paradigm_id	source_id
+валиден	валидный	ADJ	gender=masc|number=sing|adj_form=short|degree=pos	project:techadj:valid	project:techadj:valid	project.technical_adjective_morph_supplement
+валидна	валидный	ADJ	gender=fem|number=sing|adj_form=short|degree=pos	project:techadj:valid	project:techadj:valid	project.technical_adjective_morph_supplement
+валидно	валидный	ADJ	gender=neut|number=sing|adj_form=short|degree=pos	project:techadj:valid	project:techadj:valid	project.technical_adjective_morph_supplement
+валидны	валидный	ADJ	number=plur|adj_form=short|degree=pos	project:techadj:valid	project:techadj:valid	project.technical_adjective_morph_supplement
+невалиден	невалидный	ADJ	gender=masc|number=sing|adj_form=short|degree=pos	project:techadj:invalid	project:techadj:invalid	project.technical_adjective_morph_supplement
+невалидна	невалидный	ADJ	gender=fem|number=sing|adj_form=short|degree=pos	project:techadj:invalid	project:techadj:invalid	project.technical_adjective_morph_supplement
+невалидно	невалидный	ADJ	gender=neut|number=sing|adj_form=short|degree=pos	project:techadj:invalid	project:techadj:invalid	project.technical_adjective_morph_supplement
+невалидны	невалидный	ADJ	number=plur|adj_form=short|degree=pos	project:techadj:invalid	project:techadj:invalid	project.technical_adjective_morph_supplement
+идемпотентен	идемпотентный	ADJ	gender=masc|number=sing|adj_form=short|degree=pos	project:techadj:idempotent	project:techadj:idempotent	project.technical_adjective_morph_supplement
+идемпотентна	идемпотентный	ADJ	gender=fem|number=sing|adj_form=short|degree=pos	project:techadj:idempotent	project:techadj:idempotent	project.technical_adjective_morph_supplement
+идемпотентно	идемпотентный	ADJ	gender=neut|number=sing|adj_form=short|degree=pos	project:techadj:idempotent	project:techadj:idempotent	project.technical_adjective_morph_supplement
+идемпотентны	идемпотентный	ADJ	number=plur|adj_form=short|degree=pos	project:techadj:idempotent	project:techadj:idempotent	project.technical_adjective_morph_supplement
+консистентен	консистентный	ADJ	gender=masc|number=sing|adj_form=short|degree=pos	project:techadj:consistent	project:techadj:consistent	project.technical_adjective_morph_supplement
+консистентна	консистентный	ADJ	gender=fem|number=sing|adj_form=short|degree=pos	project:techadj:consistent	project:techadj:consistent	project.technical_adjective_morph_supplement
+консистентно	консистентный	ADJ	gender=neut|number=sing|adj_form=short|degree=pos	project:techadj:consistent	project:techadj:consistent	project.technical_adjective_morph_supplement
+консистентны	консистентный	ADJ	number=plur|adj_form=short|degree=pos	project:techadj:consistent	project:techadj:consistent	project.technical_adjective_morph_supplement
+активен	активный	ADJ	gender=masc|number=sing|adj_form=short|degree=pos	project:techadj:active	project:techadj:active	project.technical_adjective_morph_supplement
+активна	активный	ADJ	gender=fem|number=sing|adj_form=short|degree=pos	project:techadj:active	project:techadj:active	project.technical_adjective_morph_supplement
+активно	активный	ADJ	gender=neut|number=sing|adj_form=short|degree=pos	project:techadj:active	project:techadj:active	project.technical_adjective_morph_supplement
+активны	активный	ADJ	number=plur|adj_form=short|degree=pos	project:techadj:active	project:techadj:active	project.technical_adjective_morph_supplement

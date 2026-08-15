@@ -7,10 +7,14 @@ fn space_after_opening_punctuation_detector(rule: &Rule, ctx: &DetectorContext<'
         let after_idx = idx + ch.len_utf8();
         let Some((space_idx, next_ch)) = char_after(ctx.text, after_idx) else { continue; };
         if next_ch == ' ' || next_ch == '\t' {
+            let candidate = Span::new(space_idx, space_idx + next_ch.len_utf8());
+            if ctx.analysis.span_overlaps_technical(candidate) {
+                continue;
+            }
             out.push(mk_issue(
                 rule,
                 ctx,
-                Span::new(space_idx, space_idx + next_ch.len_utf8()),
+                candidate,
                 message.to_owned(),
                 Some(String::new()),
             ));
@@ -27,7 +31,10 @@ fn space_before_closing_quote_detector(rule: &Rule, ctx: &DetectorContext<'_>, m
         }
         let Some((space_idx, prev_ch)) = char_before(ctx.text, idx) else { continue; };
         if prev_ch == ' ' || prev_ch == '\t' {
-            out.push(mk_issue(rule, ctx, Span::new(space_idx, idx), message.to_owned(), Some(String::new())));
+            let candidate = Span::new(space_idx, idx);
+            if !ctx.analysis.span_overlaps_technical(candidate) {
+                out.push(mk_issue(rule, ctx, candidate, message.to_owned(), Some(String::new())));
+            }
         }
     }
     Ok(out)
@@ -39,7 +46,12 @@ fn hyphen_instead_of_dash_detector(rule: &Rule, ctx: &DetectorContext<'_>, messa
     let mut search_from = 0usize;
     while let Some(local) = ctx.text[search_from..].find(needle) {
         let start = search_from + local;
-        out.push(mk_issue(rule, ctx, Span::new(start, start + needle.len()), message.to_owned(), Some(" — ".to_string())));
+        let candidate = Span::new(start, start + needle.len());
+        if !ctx.analysis.span_overlaps_technical(candidate)
+            && !is_markdown_fragment_line_at(ctx.text, candidate.start)
+        {
+            out.push(mk_issue(rule, ctx, candidate, message.to_owned(), Some(" — ".to_string())));
+        }
         search_from = start + needle.len();
     }
     Ok(out)
@@ -55,7 +67,10 @@ fn dash_spacing_detector(rule: &Rule, ctx: &DetectorContext<'_>, message: &str) 
         let right_idx = idx + ch.len_utf8();
         let right_ok = char_after(ctx.text, right_idx).is_some_and(|(_, c)| c.is_whitespace());
         if !left_ok || !right_ok {
-            out.push(mk_issue(rule, ctx, Span::new(idx, right_idx), message.to_owned(), Some(" — ".to_string())));
+            let candidate = Span::new(idx, right_idx);
+            if !ctx.analysis.span_overlaps_technical(candidate) {
+                out.push(mk_issue(rule, ctx, candidate, message.to_owned(), Some(" — ".to_string())));
+            }
         }
     }
     Ok(out)
@@ -77,7 +92,10 @@ fn multiple_punctuation_detector(rule: &Rule, ctx: &DetectorContext<'_>, message
         }
         if j - i > 1 {
             let end = if j < chars.len() { chars[j].0 } else { ctx.text.len() };
-            out.push(mk_issue(rule, ctx, Span::new(start, end), message.to_owned(), Some(ch.to_string())));
+            let candidate = Span::new(start, end);
+            if !ctx.analysis.span_overlaps_technical(candidate) {
+                out.push(mk_issue(rule, ctx, candidate, message.to_owned(), Some(ch.to_string())));
+            }
         }
         i = j;
     }
@@ -93,13 +111,41 @@ fn number_unit_spacing_detector(rule: &Rule, ctx: &DetectorContext<'_>, units: &
         if pair[0].kind == TokenKind::Number && pair[1].kind == TokenKind::Word {
             let unit = normalize_word(pair[1].text);
             if units.contains(&unit) && pair[0].span.end == pair[1].span.start {
-                out.push(mk_issue(
+                let candidate = Span::new(pair[0].span.start, pair[1].span.end);
+                if ctx.analysis.span_overlaps_technical(candidate) {
+                    continue;
+                }
+                let issue_span = Span::new(pair[1].span.start, pair[1].span.end);
+                let mut issue = mk_issue(
                     rule,
                     ctx,
-                    Span::new(pair[1].span.start, pair[1].span.end),
+                    issue_span,
                     message.to_owned(),
                     Some(format!(" {}", pair[1].text)),
-                ));
+                );
+                issue.proof = Some(
+                    crate::syntax::DiagnosticProof::new(
+                        crate::syntax::DiagnosticProofKind::TypographyConflict,
+                        crate::syntax::SyntaxConfidence::Strong,
+                    )
+                    .with_fact(crate::syntax::DiagnosticFact::new(
+                        "number",
+                        pair[0].text,
+                        Some(pair[0].span),
+                    ))
+                    .with_fact(crate::syntax::DiagnosticFact::new(
+                        "measurement_unit",
+                        pair[1].text,
+                        Some(pair[1].span),
+                    ))
+                    .with_conflict(crate::syntax::DiagnosticConflict {
+                        kind: "missing_number_unit_space".to_owned(),
+                        expected: vec!["whitespace between number and unit".to_owned()],
+                        observed: vec!["adjacent tokens".to_owned()],
+                        span: Span::new(pair[0].span.end, pair[1].span.start),
+                    }),
+                );
+                out.push(issue);
             }
         }
     }
