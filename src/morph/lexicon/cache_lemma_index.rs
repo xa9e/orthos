@@ -51,7 +51,7 @@ fn read_cache_lemma_index_matches(
     }
     let expected_stamp = cache_file_stamp(cache_path)?;
     let mut file = std::io::BufReader::with_capacity(
-        CACHE_IO_BUFFER_BYTES,
+        CACHE_RANDOM_IO_BUFFER_BYTES,
         fs::File::open(&index_path).map_err(|e| {
             anyhow::anyhow!("open cache lemma index {}: {}", index_path.display(), e)
         })?,
@@ -76,14 +76,7 @@ fn read_cache_lemma_index_matches(
         return Ok(None);
     }
 
-    let mut buckets = Vec::with_capacity(bucket_count);
-    for _ in 0..bucket_count {
-        buckets.push(CacheIndexBucket {
-            offset: read_u64(&mut file, &index_path)?,
-            count: read_u32(&mut file, &index_path)?,
-        });
-    }
-    let mut wanted_by_bucket = HashMap::<usize, Vec<(String, u64)>>::new();
+    let mut wanted_by_bucket = std::collections::BTreeMap::<usize, Vec<(String, u64)>>::new();
     for lemma in wanted_lemmas {
         let key = morph_lookup_key(lemma);
         let hash = stable_cache_key_hash(&key);
@@ -95,9 +88,12 @@ fn read_cache_lemma_index_matches(
 
     let mut offsets = BTreeSet::new();
     for (bucket_id, wanted) in wanted_by_bucket {
-        let Some(bucket) = buckets.get(bucket_id).copied() else {
-            continue;
-        };
+        let bucket = read_cache_index_bucket(
+            &mut file,
+            &index_path,
+            CACHE_LEMMA_INDEX_HEADER_BYTES,
+            bucket_id,
+        )?;
         if bucket.count == 0 {
             continue;
         }

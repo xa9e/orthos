@@ -33,7 +33,18 @@ def isolated_batch_results(
         return []
     if args.batch_size < 1:
         raise ValueError("--batch-size must be at least 1")
+    if args.isolated_protocol == "jsonl":
+        results: list[CheckResult] = []
+        for start in range(0, len(texts), args.batch_size):
+            rows = run_checker_on_jsonl(texts[start : start + args.batch_size], args, runtime)
+            results.extend(summarize_issues(issues) for issues in rows)
+        return results
+    return isolated_batch_legacy_lines(texts, args, runtime)
 
+
+def isolated_batch_legacy_lines(
+    texts: Sequence[str], args: argparse.Namespace, runtime: RuntimeStats
+) -> list[CheckResult]:
     results: list[CheckResult] = []
     pending_single_line: list[str] = []
 
@@ -46,16 +57,12 @@ def isolated_batch_results(
 
     for text in texts:
         if "\n" in text or "\r" in text:
-            # `check-lines` uses physical newlines as document boundaries, so a
-            # multiline record must go through ordinary `check` to preserve its
-            # Markdown/document structure exactly.
             flush_single_line_batch()
             results.append(summarize_issues(run_checker_on_text(text, args, runtime)))
             continue
         pending_single_line.append(text)
         if len(pending_single_line) >= args.batch_size:
             flush_single_line_batch()
-
     flush_single_line_batch()
     return results
 

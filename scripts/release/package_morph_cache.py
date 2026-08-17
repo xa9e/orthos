@@ -8,6 +8,7 @@ import datetime as dt
 import hashlib
 import json
 import shutil
+import struct
 import subprocess
 from pathlib import Path
 
@@ -48,6 +49,51 @@ def verify_magic(path: Path, expected: bytes) -> str:
     return actual.decode("ascii")
 
 
+def cache_stamp(path: Path) -> tuple[int, int, int]:
+    stat = path.stat()
+    return (
+        stat.st_size,
+        stat.st_mtime_ns // 1_000_000_000,
+        stat.st_mtime_ns % 1_000_000_000,
+    )
+
+
+def read_index_stamp(path: Path, expected_magic: bytes) -> tuple[int, int, int, int]:
+    if not path.is_file():
+        raise SystemExit(f"missing cache component: {path}")
+    with path.open("rb") as handle:
+        header = handle.read(28)
+    if len(header) != 28:
+        raise SystemExit(f"truncated index header: {path}")
+    magic, cache_bytes, modified_secs, modified_nanos, bucket_count = struct.unpack(
+        "<4sQQII", header
+    )
+    if magic != expected_magic:
+        raise SystemExit(
+            f"unexpected magic in {path}: expected {expected_magic!r}, found {magic!r}"
+        )
+    return cache_bytes, modified_secs, modified_nanos, bucket_count
+
+
+def verify_index_identity(cache: Path) -> tuple[int, int, int]:
+    expected = cache_stamp(cache)
+    for suffix, magic in ((".idx", b"RLI3"), (".lidx", b"RLL1")):
+        path = Path(f"{cache}{suffix}")
+        cache_bytes, modified_secs, modified_nanos, bucket_count = read_index_stamp(
+            path, magic
+        )
+        actual = (cache_bytes, modified_secs, modified_nanos)
+        if actual != expected:
+            raise SystemExit(
+                f"index {path} describes cache stamp {actual}, expected {expected}"
+            )
+        if bucket_count != 65_536:
+            raise SystemExit(
+                f"index {path} has {bucket_count} buckets, expected 65536"
+            )
+    return expected
+
+
 def compress(source: Path, destination: Path, level: int) -> None:
     subprocess.run(
         [
@@ -69,6 +115,7 @@ def main() -> int:
     if shutil.which("zstd") is None:
         raise SystemExit("zstd executable is required")
     args.output_dir.mkdir(parents=True, exist_ok=True)
+    source_stamp = verify_index_identity(args.cache)
 
     assets: list[dict[str, object]] = []
     checksum_lines: list[str] = []
@@ -98,6 +145,11 @@ def main() -> int:
         "release_tag": args.release_tag,
         "generated_at": generated_at,
         "cache_format": "RLM2/RLI3/RLL1",
+        "cache_source_stamp": {
+            "bytes": source_stamp[0],
+            "modified_secs": source_stamp[1],
+            "modified_nanos": source_stamp[2],
+        },
         "license": "OpenCorpora CC BY-SA 3.0",
         "assets": assets,
     }
@@ -128,8 +180,9 @@ Install all three assets as:
 - `opencorpora.rli3.idx.zst` → `data/lexicon/opencorpora.bincache.idx`
 - `opencorpora.rll1.lidx.zst` → `data/lexicon/opencorpora.bincache.lidx`
 
-Verify downloads with `SHA256SUMS`. Dictionary data is derived from OpenCorpora
-and distributed under CC BY-SA 3.0. Release tag: `{args.release_tag}`.
+Verify downloads with `SHA256SUMS`. RLI3/RLL1 bind to the RLM2 source stamp;
+the installer restores that stamp after decompression before activating the set.
+Dictionary data is derived from OpenCorpora and distributed under CC BY-SA 3.0. Release tag: `{args.release_tag}`.
 """
     (args.output_dir / "RELEASE_NOTES.md").write_text(notes, encoding="utf-8")
     print(json.dumps(manifest, ensure_ascii=False, indent=2))

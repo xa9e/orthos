@@ -234,3 +234,45 @@ fn fix_tree_reuses_checker_and_runs_closure_rounds_per_file() {
     );
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn fix_tree_document_parallelism_preserves_preview_order_and_content() {
+    let root = fixture_dir("parallel-preview");
+    for (name, text) in [
+        ("03.md", "слово , слово\n"),
+        ("01.md", "текст , текст\n"),
+        ("02.md", "пример , пример\n"),
+        ("04.md", "данные , данные\n"),
+    ] {
+        fs::write(root.join(name), text).unwrap();
+    }
+    let morph =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data/lexicon/demo_morph.tsv");
+    let run = |jobs: &str| {
+        Command::new(env!("CARGO_BIN_EXE_orthos"))
+            .args(["fix-tree"])
+            .arg(&root)
+            .args(["--jobs", jobs, "--format", "jsonl", "--morph-lexicon"])
+            .arg(&morph)
+            .output()
+            .unwrap()
+    };
+    let serial = run("1");
+    let parallel = run("4");
+    assert!(
+        serial.status.success(),
+        "{}",
+        String::from_utf8_lossy(&serial.stderr)
+    );
+    assert!(
+        parallel.status.success(),
+        "{}",
+        String::from_utf8_lossy(&parallel.stderr)
+    );
+    assert_eq!(parallel.stdout, serial.stdout);
+
+    for name in ["01.md", "02.md", "03.md", "04.md"] {
+        assert!(fs::read_to_string(root.join(name)).unwrap().contains(" , "));
+    }
+    fs::remove_dir_all(root).unwrap();
+}

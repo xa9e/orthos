@@ -44,6 +44,14 @@ enum Format {
 
 #[derive(Debug, Copy, Clone, ValueEnum)]
 #[value(rename_all = "kebab-case")]
+enum CheckTreeFormat {
+    Human,
+    Jsonl,
+    Sarif,
+}
+
+#[derive(Debug, Copy, Clone, ValueEnum)]
+#[value(rename_all = "kebab-case")]
 enum TreeFormat {
     Human,
     Jsonl,

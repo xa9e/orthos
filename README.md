@@ -1,292 +1,255 @@
-# orthos
+# Orthos
 
 **English** | [Русский](README.ru.md)
 
-Rule-first Russian proofreading engine in Rust.
+Orthos is a fast, rule-first Russian proofreader written in Rust. It checks
+spelling, punctuation, morphology, agreement, government, typography, and
+technical prose while keeping every diagnostic inspectable and deterministic.
 
-This is not a regex toy. The project is already building a transparent
-language-model layer for Russian: tokenization, morphology, agreement,
-government, quantity frames, punctuation safe zones, suppressions, debug
-snapshots, dataset importers, and regression fixtures.
+It is usable as a CLI today: check one file, lint a documentation tree, feed
+text through STDIN, emit JSON for tooling, or apply only fixes that Orthos can
+prove safe.
 
-## What It Already Catches
+## Quick start
 
-Run the strict profile to see the current research-grade surface:
+Requirements: Rust 1.91+, Cargo, Git, and `bash` for the checkout quickstart
+script. Orthos downloads, verifies, and decompresses production morphology in
+Rust, so `orthos morph-install` does not require `curl`, `zstd`, or external
+checksum tools. `jq` is optional for JSON examples.
 
 ```bash
-cargo run -- check examples/bad.txt --rules rules --profile strict
+git clone https://github.com/xa9e/orthos.git
+cd orthos
+./scripts/setup/quickstart.sh
 ```
 
-Representative checks that already work:
+`quickstart.sh` builds the release binary, installs and verifies the
+OpenCorpora-derived production morphology cache when it is missing, and runs a
+strict smoke check on `examples/bad.txt`. If you only want to try the CLI
+without the morphology download:
+
+```bash
+./scripts/setup/quickstart.sh --demo
+```
+
+Demo mode keeps the surface checks available, but morphology-backed grammar
+coverage is intentionally smaller; the `orthos init` CI policy requires production.
+
+To keep `orthos` available as a normal user command after setup, opt in to a
+symlink under `~/.local/bin` (the script warns if that directory is not in
+`PATH`):
+
+```bash
+./scripts/setup/quickstart.sh --link
+```
+
+The standard rule corpus is embedded in the binary, so a detached install works
+too. For a user-local binary plus automatically discovered production morphology:
+
+```bash
+cargo install --path . --locked
+orthos morph-install
+orthos morph-status --require-production --require-indexes --require-release morph-cache-v2
+```
+
+`ORTHOS_MORPH_CACHE=/custom/cache.bincache`, `ORTHOS_HOME=/path/to/orthos`,
+explicit `--morph-lexicon`, and explicit `--rules` remain available overrides.
+
+## Use Orthos on real work
+
+From the checkout, add the freshly built binary to the current shell:
+
+```bash
+export PATH="$(pwd)/target/release:$PATH"
+```
+
+The examples below can then use `orthos` like a normal command. A symlink to
+`target/release/orthos` also keeps resource discovery working.
+
+| Task | Command |
+| --- | --- |
+| Verify setup/resources | `orthos doctor` |
+| Inspect machine-readable config schema | `orthos config-schema` |
+| Check one file | `orthos check report.txt` |
+| CI gate on tracked docs | `orthos check-tree --tracked` |
+| Check staged docs | `orthos check-tree --staged --allow-empty` |
+| JSON for tooling | `orthos check report.txt --format json` |
+| Long-lived JSONL tooling | `orthos check-jsonl --profile strict` |
+| Explain a finding | `orthos explain ru.punctuation.no_space_before_mark` |
+| Preview safe fixes | `orthos fix report.txt` |
+| Apply safe fixes | `orthos fix report.txt --in-place` |
+
+Run `orthos init` to create [`.orthos.yaml`](docs/PROJECT_CONFIG.md) at the Git root; the generated `tree.paths: [.]` makes the project gate simply `orthos check-tree`.
+
+### Check one document
+
+```bash
+orthos check README.md
+orthos check report.txt --profile strict
+```
+
+`default` is the conservative profile. `strict` enables the full implemented
+surface, including more heuristic, style, and advanced model-backed checks.
+Use `default` for a low-noise gate and `strict` when reviewing text
+interactively.
+
+### Check a documentation repository
+
+`check-tree` recursively checks `.md` and `.txt` by default, skips common
+vendor/build directories and symlinks, and checks documents concurrently (auto CPU, capped at 8) without changing output order.
+
+```bash
+orthos check-tree docs README.md
+orthos check-tree docs --profile strict
+orthos check-tree docs --extension md,txt,rst --fail-on warning
+orthos check-tree --staged --allow-empty --fail-on warning
+orthos check-tree --changed-from origin/main --allow-empty --fail-on warning
+```
+
+For CI, `--fail-on info|warning|error` returns exit status `2` when the selected
+threshold is reached:
+
+```bash
+orthos check-tree docs README.md --fail-on warning
+```
+
+### Check text from a pipeline
+
+When no input path is given, `check` reads STDIN:
+
+```bash
+printf 'Согласно важному приказа, встреча перенесена.\n' | \
+  orthos check --profile strict
+```
+
+For services or batch jobs that already have one document per line,
+`check-lines` emits one JSON issue array per input line:
+
+```bash
+orthos check-lines documents.txt --profile strict > diagnostics.jsonl
+```
+
+### Get machine-readable diagnostics
+
+```bash
+orthos check report.txt --profile strict --format json | jq
+orthos check-tree docs --profile strict --format jsonl > orthos.jsonl
+orthos check-tree docs --profile strict --format sarif > orthos.sarif
+```
+
+JSON/JSONL includes stable rule ids, source spans, severity, message, and
+replacement candidates. SARIF 2.1.0 adds rule metadata, file regions, and replacement candidates
+for code-scanning/annotation systems.
+
+### Apply safe fixes
+
+`fix` does **not** blindly rewrite every diagnostic. It applies only exact,
+non-overlapping replacements that pass the auto-fix policy and a post-fix
+safety re-check.
+
+```bash
+# Corrected text to STDOUT; the source file is untouched.
+orthos fix report.txt --profile strict
+
+# Write a new file.
+orthos fix report.txt --profile strict --output report.fixed.txt
+
+# Atomically replace the input file.
+orthos fix report.txt --profile strict --in-place
+```
+
+For a tree, preview first, then opt in to writes:
+
+```bash
+orthos fix-tree docs --profile strict
+orthos fix-tree docs --profile strict --in-place
+```
+
+## Production morphology
+
+The full OpenCorpora-derived dictionary is published separately (about 90 MiB
+compressed and about 1 GiB installed):
+
+```bash
+orthos morph-install                         # detached/per-user install
+orthos morph-install --dest data/lexicon     # explicit checkout/custom directory
+orthos morph-status --require-production --require-indexes --require-release morph-cache-v2
+```
+
+The native installer handles HTTPS, SHA-256 and zstd internally, verifies native
+formats and index/cache identity, reuses verified downloads, and activates only
+a complete validated set. The source-checkout shell installer remains available
+for release/debug workflows. Custom mirrors/destinations and reproducible
+rebuilds from raw OpenCorpora XML are documented in
+[docs/MORPHOLOGY_CACHE.md](docs/MORPHOLOGY_CACHE.md).
+
+## What Orthos catches today
+
+Orthos combines surface rules with reusable morphology, nominal-group, valency,
+quantity, syntax-boundary, and technical-text models.
 
 ```text
 Согласно важному приказа, встреча перенесена.
-→ preposition + nominal-group government conflict
-
+→ preposition + nominal-group government
 Два новых дом стояли рядом.
-→ numeral + short nominal-group agreement conflict
-
-Сто двадцать два новых дом стояли рядом.
-→ typed compound-numeral component selects the governing numeral part
-
-Красивый машина стояла рядом.
-→ role-proven adjacent modifier/head agreement conflict with a verified fix
-
-Девочка пришёл.
-→ subject/predicate agreement conflict
-
+→ numeral + nominal-group agreement
+Красивый машина стояла рядом.   /   Девочка пришёл.
+→ modifier/head and subject/predicate agreement
 Он говорит о задачу.
-→ verb valency frame: prepositional object must use the modeled case
-
-Он помогает проектом.
-→ verb valency frame: direct-object seed expects another case
-
-Он хочет разсказать и потом расбить лёд.
-→ word-formation-backed prefix-final з/с assimilation
-
+→ verb valency / prepositional-object case
 Из за дождя кое кто опоздал. Я то понял. Ну ка проверь.
-→ model-backed hyphenation for compound prepositions, кое-, -то, -ка
-
+→ compound-preposition and clitic hyphenation
 Он ушёл потому что устал. Конечно это риск.
-→ punctuation with clause-marker and introductory-phrase safe-zone logic
-
+→ clause-marker and introductory-phrase punctuation
 Мaма сказала: я незнаю, но надо учится.
-→ mixed alphabet, common не-confusable, and -тся/-ться heuristic
-
-Пол лимона осталось.
-→ conservative пол- hyphenation before л/vowel/proper-name contexts
+→ mixed alphabet, common не-confusable, and -тся/-ться
+3D модель и API шлюз описаны в README.md.
+→ technical compounds while README.md stays in a technical safe zone
 ```
 
-The engine also keeps negative fixtures for false-positive risk. For example,
-corrected targets from LORuGEC, RLC, and RuSpellGold are stored as regression
-fixtures so model-backed grammar rules do not keep firing on normal sentences
-like `В один из летних вечеров...`, `От него целый год...`, or
-`к потере слуха и зрения`.
+Implemented families also cover typography, spelling, numeral constructions,
+punctuation safe zones, URL/code/identifier handling, replacement candidates,
+and structured debug proofs. Real-corpus regression slices from LORuGEC, RLC,
+and RuSpellGold guard against obvious false positives. See the
+[rule corpus](rules/) and [technical-text docs](docs/TECHNICAL_TEXT.md).
 
-## Philosophy
+## Profiles and inspection
 
-The long-term product direction is a serious Russian grammar/proofreading
-checker with minimal ML and maximal explicit linguistic structure. Regex is
-allowed only for surface phenomena. Grammar rules should be backed by reusable
-models:
-
-- typed morphology and feature unification;
-- preposition and verb government frames;
-- nominal-group and quantity models;
-- clause boundaries and syntactic safe zones;
-- debug snapshots with machine-readable proofs;
-- dataset-based regression tests.
-
-## Install on Arch Linux
+`default` is conservative; `strict` enables the full implemented surface.
+`typography-only` and `grammar-research` support narrower workflows. Filters and
+suppressions can target domains, severities, or stable rule ids.
 
 ```bash
-sudo pacman -S --needed rust cargo jq parallel python-pytest
+orthos check input.txt --profile strict
+orthos check input.txt --domain punctuation --severity error
+orthos check input.txt --rule-id ru.punctuation.no_space_before_mark
+orthos debug input.txt --profile strict | jq
+orthos plan --profile strict
+orthos list-rules --all
+orthos completions bash > ~/.local/share/bash-completion/completions/orthos
 ```
 
-## Run
+Completion generators are also available for `zsh`, `fish`, `powershell`, and
+`elvish`.
+
+See [CLI usage](docs/CLI_USAGE.md) for the complete selection, suppression, and
+JSON contracts.
+
+## Development and further reading
 
 ```bash
-cargo run -- check examples/bad.txt --rules rules
-cargo run -- check examples/bad.txt --rules rules --profile strict
-cargo run -- check examples/bad.txt --rules rules --format json | jq
+cargo fmt --check && cargo check && cargo test
+.venv/bin/python scripts/dev/project_health.py
+.venv/bin/python -m pytest -q
 ```
 
-Use a custom morphology TSV:
-
-```bash
-cargo run -- check input.txt --rules rules --morph-lexicon data/lexicon/demo_morph.tsv
-```
-
-Apply only verified, non-overlapping replacements:
-
-```bash
-# Corrected text goes to STDOUT; input.txt is not changed.
-cargo run -- fix input.txt --rules rules --profile strict
-
-# Write to another file or atomically replace the input file.
-cargo run -- fix input.txt --rules rules --profile strict --output corrected.txt
-cargo run -- fix input.txt --rules rules --profile strict --in-place
-```
-
-`fix` is deliberately conservative: it applies only diagnostics with an exact
-`replacement` that also pass the auto-fix policy. A fix needs either an
-actionable strong/certain machine proof with no blockers, or a rule explicitly
-marked high-confidence and low false-positive risk. The command validates UTF-8
-byte boundaries, rejects every edit in an overlapping component, and performs
-one checker pass. It does not invent a fix when the model cannot prove one.
-
-Inspect the debug layer:
-
-```bash
-cargo run -- debug input.txt --rules rules --profile strict | jq
-```
-
-Validate the rule corpus:
-
-```bash
-cargo run -- validate --rules rules
-```
-
-Run embedded rule examples as executable specs:
-
-```bash
-cargo run -- test-examples --rules rules
-```
-
-Batch check with GNU Parallel:
-
-```bash
-find texts -type f -name '*.txt' -print0 | \
-  parallel -0 'cargo run --quiet -- check {} --rules rules --format json > {.}.lint.json'
-```
-
-## Profiles and Filtering
-
-Default checks run conservative implemented rules only. `strict` enables all
-implemented rules, including style, heuristic, and advanced demo/model-backed
-checks.
-
-```bash
-cargo run -- check examples/bad.txt --rules rules --profile default
-cargo run -- check examples/bad.txt --rules rules --profile strict
-cargo run -- check examples/bad.txt --rules rules --profile typography-only
-cargo run -- list-rules --rules rules --all --status research
-```
-
-Targeted filters:
-
-```bash
-cargo run -- check examples/bad.txt --rules rules --domain punctuation --severity error
-cargo run -- check examples/bad.txt --rules rules --rule-id ru.punctuation.no_space_before_mark
-cargo run -- check examples/bad.txt --rules rules --exclude-rule ru.typography.hyphen_instead_of_dash
-```
-
-Suppressions are off by default. Enable inline directives explicitly:
-
-```bash
-cargo run -- check input.txt --rules rules --allow-inline-suppressions
-cargo run -- check input.txt --rules rules --suppress-rule ru.punctuation.no_space_before_mark
-```
-
-See `docs/CLI_USAGE.md` for the JSON contract, suppression syntax, timing mode,
-and batch examples.
-
-## Evaluation Datasets
-
-Local-only importers currently support:
-
-- RLC annotated / RLC-GEC;
-- LORuGEC;
-- RuSpellGold.
-
-The repository does not vendor full raw corpora by default. Use local archives
-from your machine:
-
-```bash
-python scripts/eval/run_benchmark.py \
-  --dataset lorugec \
-  --archive "$HOME/Downloads/LORuGEC-main.zip" \
-  --checker-bin target/debug/orthos \
-  --rules rules \
-  --profile strict \
-  --limit 100
-```
-
-The checked-in fixture `testdata/fixtures/eval/gec_dataset_regressions.jsonl`
-keeps a tiny, stable slice of real dataset-derived false-positive cases for
-normal development.
-
-## Full Morphology Cache
-
-For production-sized Russian morphology, Orthos can use the published OpenCorpora binary cache and its compact indexes. See [the morphology cache guide](docs/MORPHOLOGY_CACHE.md) for download, verification, compilation, and deployment details.
-
-Verify production morphology with `orthos morph-status --require-production`.
-
-## Technical / IT-heavy Text
-
-Orthos now has a technical-context layer rather than a growing list of punctuation exceptions. It keeps `Node.js`, `README.md`, URLs, email, identifiers, inline code, common IT acronyms, and embedded phrases such as `don't repeat yourself` out of Russian-only surface checks while still checking the Russian prose around them.
-
-It also models frequent Russian IT nouns (`хеш`/`хэш`, `коммит`, `токен`, `эндпоинт`, and others) through normal morphology, and the technical-compound rule can safely fix `3D модель` → `3D-модель` or `API шлюз` → `API-шлюз`. See `docs/TECHNICAL_TEXT.md`.
-
-## Test
-
-```bash
-cargo fmt --check
-cargo check
-cargo test
-cargo run -- validate --rules rules
-cargo run -- test-examples --rules rules
-python3 scripts/dev/project_health.py
-python3 -m pytest -q tests/test_importers.py tests/dev_tools/test_project_health.py
-git diff --check
-```
-
-## Current Detector Families
-
-- whitespace, punctuation spacing, sentence-final punctuation, lowercase starts;
-- repeated words and repeated punctuation;
-- mixed Cyrillic/Latin words with technical compound boundaries and dictionary-proven homoglyph fixes;
-- technical safe zones for code, URLs, identifiers, dotted names, and embedded English;
-- whitelist-backed technical compound hyphenation (`3D-модель`, `API-шлюз`);
-- common spelling and confusable-token seeds;
-- clitic and compound-preposition hyphenation;
-- `не + verb/gerund/participle` spacing;
-- `-тся/-ться` context heuristic;
-- `пол-` hyphenation in conservative contexts;
-- prefix-final `з/с` assimilation and native-prefix `и/ы` shift through a seed word-formation model;
-- missing comma before frequent subordinators with safe-zone suppression;
-- introductory phrase comma at sentence start;
-- coordination comma slots for homogeneous modifier series;
-- adjective/noun and nominal-group modifier agreement;
-- subject/predicate agreement;
-- preposition case government;
-- preposition + nominal-group government;
-- numeral/noun and numeral + nominal-group quantity agreement;
-- compound and typed-component compound numeral agreement;
-- verb government from data-backed valency seeds;
-- phrase-map style, pleonasm, and government seeds;
-- debug proof generation for model-backed diagnostics.
-
-## Development Notes
-
-Read `IDEA.md` first. The project direction is rule-first and debug-first:
-every serious grammar rule should become a small inspectable language model, not
-a one-off detector.
-
-Useful docs:
-
-- `docs/DATASETS.md`
-- `docs/CLI_USAGE.md`
-- `docs/ARCHITECTURE.md`
-- `docs/TECHNICAL_TEXT.md`
-- `docs/language-model/`
-- `docs/debug-layer.md`
+Further reading: [project config](docs/PROJECT_CONFIG.md),
+[CI/pre-commit](docs/CI_INTEGRATION.md), [morphology](docs/MORPHOLOGY_CACHE.md),
+[datasets/evaluation](docs/DATASETS.md), [architecture](docs/ARCHITECTURE.md),
+[technical text](docs/TECHNICAL_TEXT.md), [rule authoring](docs/rule-authoring-guide.md),
+and [debugging](docs/debug-layer.md). `IDEA.md` describes the longer-term direction.
 
 ## License
 
-The project is licensed under the GNU Affero General Public License,
-version 3 or any later version (AGPL-3.0-or-later). See `LICENSE` for the full
-text. External datasets keep their own licenses and are never vendored into
-this repository; see `docs/DATASETS.md`.
-
-## Git Bundle Workflow
-
-Create a portable repository bundle:
-
-```bash
-git bundle create orthos.bundle --all
-git bundle verify orthos.bundle
-```
-
-Restore it:
-
-```bash
-git clone orthos.bundle orthos
-cd orthos
-```
-
-For a source-only archive without Git history:
-
-```bash
-git archive --format=tar HEAD | xz -T0 > orthos-source.tar.xz
-```
+Orthos code is [AGPL-3.0-or-later](LICENSE). External datasets retain their own licenses;
+OpenCorpora-derived morphology is CC BY-SA 3.0.

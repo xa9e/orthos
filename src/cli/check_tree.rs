@@ -1,52 +1,113 @@
+fn print_check_tree_summary(files: usize, errors: usize, warnings: usize, infos: usize) {
+    let issues = errors + warnings + infos;
+    eprintln!(
+        "Checked {files} {}; {issues} {} ({errors} errors, {warnings} warnings, {infos} info).",
+        if files == 1 { "file" } else { "files" },
+        if issues == 1 { "issue" } else { "issues" },
+    );
+}
+
 #[allow(clippy::too_many_arguments)]
 fn check_tree_cmd(
     tree: TreeInputArgs,
-    rules: PathBuf,
+    rules: RuleCorpusSource,
     morph_lexicon: Option<PathBuf>,
     no_curated_morph_supplement: bool,
-    format: TreeFormat,
+    format: CheckTreeFormat,
     selection: RuleSelectionArgs,
     suppressions: SuppressionArgs,
     fail_on: Option<SeverityArg>,
+    jobs: Option<usize>,
     execution_strategy: ExecutionStrategy,
+    morphology_policy: ProjectMorphologyPolicy,
 ) -> Result<()> {
     let files = resolve_tree_files(&tree)?;
-    let mut documents = Vec::with_capacity(files.len());
+    let morphology_status = build_morph_status_report(
+        morph_lexicon.clone(),
+        !no_curated_morph_supplement,
+    );
+    if files.is_empty() {
+        let corpus = load_rules_corpus(&rules)?;
+        let mut options = check_options(selection, suppressions)?;
+        options.execution_strategy = execution_strategy;
+        validate_check_options(&corpus, &options)?;
+        if matches!(format, CheckTreeFormat::Sarif) {
+            let mut output = cli_stdout_buffered();
+            serde_json::to_writer_pretty(
+                &mut output,
+                &sarif_report(
+                    &corpus,
+                    &[],
+                    &[],
+                    &options.rule_filter,
+                    &morphology_status,
+                )?,
+            )?;
+            output.write_all(b"\n")?;
+            flush_cli_output(&mut output);
+        }
+        if !tree.quiet {
+            print_check_tree_summary(0, 0, 0, 0);
+        }
+        return Ok(());
+    }
+    enforce_morphology_policy_for_source(
+        morph_lexicon.clone(),
+        !no_curated_morph_supplement,
+        &morphology_policy,
+    )?;
+    let documents = read_tree_documents_for_selection(&tree, &files)?;
     let mut requested_forms = BTreeSet::new();
-    for path in files {
-        let text = fs::read_to_string(&path)
-            .with_context(|| format!("failed to read UTF-8 file {}", path.display()))?;
-        requested_forms.extend(morph_forms_for_text(&text));
-        documents.push((path, text));
+    for (_path, text) in &documents {
+        requested_forms.extend(morph_forms_for_text(text));
     }
 
-    let corpus = Corpus::load_dir(&rules)?;
+    let corpus = load_rules_corpus(&rules)?;
+    let mut options = check_options(selection, suppressions)?;
+    options.execution_strategy = execution_strategy;
+    validate_check_options(&corpus, &options)?;
     let checker = checker_from_corpus_and_morph(
         corpus,
         morph_lexicon,
         !no_curated_morph_supplement,
         Some(&requested_forms),
     )?;
-    let mut options = check_options(selection, suppressions)?;
-    options.execution_strategy = execution_strategy;
     let fail_threshold = fail_on.map(Severity::from);
-    let mut threshold_reached = false;
 
-    let stdout = io::stdout();
-    let mut output = io::BufWriter::new(stdout.lock());
-    for (path, text) in documents {
-        let result = checker
-            .check_with_options(&text, &options)
-            .with_context(|| format!("failed to check {}", path.display()))?;
-        threshold_reached |= fail_threshold.is_some_and(|threshold| {
-            result.issues().iter().any(|issue| issue.severity >= threshold)
-        });
-        match format {
-            TreeFormat::Human => {
+    let jobs = jobs.unwrap_or_else(default_tree_jobs);
+    let results = run_tree_document_jobs(&documents, jobs, &|path, text| {
+        checker
+            .check_with_options(text, &options)
+            .with_context(|| format!("failed to check {}", path.display()))
+    })?;
+    let threshold_reached = fail_threshold.is_some_and(|threshold| {
+        results.iter().any(|result| {
+            result
+                .issues()
+                .iter()
+                .any(|issue| issue.severity >= threshold)
+        })
+    });
+    let mut errors = 0usize;
+    let mut warnings = 0usize;
+    let mut infos = 0usize;
+    for issue in results.iter().flat_map(|result| result.issues()) {
+        match issue.severity {
+            Severity::Error => errors += 1,
+            Severity::Warning => warnings += 1,
+            Severity::Info => infos += 1,
+        }
+    }
+
+    let uri_root = sarif_source_root();
+    let mut output = cli_stdout_buffered();
+    match format {
+        CheckTreeFormat::Human => {
+            for ((path, _text), result) in documents.iter().zip(&results) {
                 if !result.issues().is_empty() {
-                    writeln!(output, "{}", path.display())?;
+                    outln_to!(output, "{}", path.display());
                     for issue in result.issues() {
-                        writeln!(
+                        outln_to!(
                             output,
                             "  {}:{} {}: {}{}",
                             issue.start.line,
@@ -58,21 +119,40 @@ fn check_tree_cmd(
                                 .as_deref()
                                 .map(|value| format!(" -> {value}"))
                                 .unwrap_or_default()
-                        )?;
+                        );
                     }
                 }
             }
-            TreeFormat::Jsonl => {
+        }
+        CheckTreeFormat::Jsonl => {
+            for ((path, _text), result) in documents.iter().zip(&results) {
                 let row = serde_json::json!({
                     "path": path.to_string_lossy(),
+                    "path_uri": sarif_artifact_uri(path, uri_root.as_deref()),
                     "issues": result.issues(),
                 });
                 serde_json::to_writer(&mut output, &row)?;
                 output.write_all(b"\n")?;
             }
         }
+        CheckTreeFormat::Sarif => {
+            serde_json::to_writer_pretty(
+                &mut output,
+                &sarif_report(
+                    checker.corpus(),
+                    &documents,
+                    &results,
+                    &options.rule_filter,
+                    &morphology_status,
+                )?,
+            )?;
+            output.write_all(b"\n")?;
+        }
     }
-    output.flush().context("failed to flush STDOUT")?;
+    flush_cli_output(&mut output);
+    if !tree.quiet {
+        print_check_tree_summary(documents.len(), errors, warnings, infos);
+    }
     if threshold_reached {
         io::stderr().flush().context("failed to flush STDERR")?;
         std::process::exit(2);

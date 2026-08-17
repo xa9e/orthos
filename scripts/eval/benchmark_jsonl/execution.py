@@ -159,3 +159,57 @@ def run_checker_on_lines(texts: Sequence[str], args: argparse.Namespace, runtime
         return rows
     finally:
         tmp_path.unlink(missing_ok=True)
+
+def run_checker_on_jsonl(
+    texts: Sequence[str], args: argparse.Namespace, runtime: RuntimeStats
+) -> list[list[dict[str, Any]]]:
+    if not texts:
+        return []
+    requests = "".join(
+        json.dumps({"version": 1, "id": index, "text": text}, ensure_ascii=False) + "\n"
+        for index, text in enumerate(texts)
+    )
+    command = checker_command_for_jsonl(args)
+    started = time.perf_counter()
+    completed = subprocess.run(
+        command,
+        input=requests,
+        capture_output=True,
+        text=True,
+        cwd=ROOT,
+    )
+    runtime.observe_checker_call(time.perf_counter() - started)
+    if completed.returncode != 0:
+        raise RuntimeError(
+            "check-jsonl failed: "
+            + shell_join(command)
+            + "\nstdout:\n"
+            + completed.stdout
+            + "\nstderr:\n"
+            + completed.stderr
+        )
+    output_lines = completed.stdout.splitlines()
+    if len(output_lines) != len(texts):
+        raise RuntimeError(
+            f"check-jsonl returned {len(output_lines)} rows for {len(texts)} input records"
+        )
+    rows: list[list[dict[str, Any]]] = []
+    for index, raw in enumerate(output_lines):
+        try:
+            payload = json.loads(raw)
+        except json.JSONDecodeError as error:
+            raise RuntimeError(f"check-jsonl row {index + 1} is not valid JSON") from error
+        if not isinstance(payload, dict):
+            raise RuntimeError(f"check-jsonl row {index + 1} is not a JSON object")
+        if payload.get("version") != 1 or payload.get("id") != index:
+            raise RuntimeError(
+                f"check-jsonl row {index + 1} has mismatched version/id: "
+                f"version={payload.get('version')!r} id={payload.get('id')!r}"
+            )
+        if "error" in payload:
+            raise RuntimeError(f"check-jsonl row {index + 1} returned error: {payload['error']}")
+        issues = payload.get("issues")
+        if not isinstance(issues, list):
+            raise RuntimeError(f"check-jsonl row {index + 1} has no JSON issue array")
+        rows.append([issue for issue in issues if isinstance(issue, dict)])
+    return rows

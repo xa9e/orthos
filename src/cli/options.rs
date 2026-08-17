@@ -1,7 +1,7 @@
 fn check_options(selection: RuleSelectionArgs, suppressions: SuppressionArgs) -> Result<CheckOptions> {
     Ok(CheckOptions {
         rule_filter: orthos::RuleFilter {
-            profile: selection.profile.into(),
+            profile: selection.profile.unwrap_or(ProfileArg::Default).into(),
             domains: to_set(selection.domains),
             severities: to_set(selection.severities),
             include_rule_ids: normalized_rule_id_set(selection.include_rule_ids)?,
@@ -90,4 +90,47 @@ fn parse_status_filter(value: &str) -> std::result::Result<StatusFilter, String>
             "unknown status filter `{other}`; expected default-safe, implemented, planned, or research"
         )),
     }
+}
+
+
+fn parse_positive_usize(value: &str) -> std::result::Result<usize, String> {
+    let parsed = value
+        .parse::<usize>()
+        .map_err(|_| format!("invalid positive integer `{value}`"))?;
+    if parsed == 0 {
+        return Err("value must be at least 1".to_owned());
+    }
+    Ok(parsed)
+}
+
+fn validate_check_options(corpus: &Corpus, options: &CheckOptions) -> Result<()> {
+    let known_ids = corpus
+        .rules()
+        .iter()
+        .map(|rule| &rule.id)
+        .collect::<std::collections::HashSet<_>>();
+    for rule_id in options
+        .rule_filter
+        .include_rule_ids
+        .iter()
+        .chain(options.rule_filter.exclude_rule_ids.iter())
+    {
+        if !known_ids.contains(rule_id) {
+            anyhow::bail!("unknown rule id `{rule_id}` for the selected rule corpus");
+        }
+    }
+
+    let known_strings = corpus
+        .rules()
+        .iter()
+        .map(|rule| rule.id.as_str())
+        .collect::<std::collections::HashSet<_>>();
+    for rule_id in &options.suppressions.file_rule_ids {
+        if rule_id != "all" && !known_strings.contains(rule_id.as_str()) {
+            anyhow::bail!(
+                "unknown suppressed rule id `{rule_id}` for the selected rule corpus"
+            );
+        }
+    }
+    Ok(())
 }

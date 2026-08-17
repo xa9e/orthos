@@ -44,7 +44,7 @@ fn read_compact_cache_indexed(
     };
 
     let mut file = std::io::BufReader::with_capacity(
-        CACHE_IO_BUFFER_BYTES,
+        CACHE_RANDOM_IO_BUFFER_BYTES,
         fs::File::open(path).map_err(|e| anyhow::anyhow!("open cache {}: {}", path.display(), e))?,
     );
     let mut magic = [0u8; 4];
@@ -125,7 +125,7 @@ fn read_cache_index_matches(
 ) -> anyhow::Result<Option<CacheIndexMatches>> {
     let expected_stamp = cache_file_stamp(cache_path)?;
     let mut file = std::io::BufReader::with_capacity(
-        CACHE_IO_BUFFER_BYTES,
+        CACHE_RANDOM_IO_BUFFER_BYTES,
         fs::File::open(index_path)
             .map_err(|e| anyhow::anyhow!("open cache index {}: {}", index_path.display(), e))?,
     );
@@ -151,15 +151,7 @@ fn read_cache_index_matches(
         return Ok(None);
     }
 
-    let mut buckets = Vec::with_capacity(bucket_count);
-    for _ in 0..bucket_count {
-        buckets.push(CacheIndexBucket {
-            offset: read_u64(&mut file, index_path)?,
-            count: read_u32(&mut file, index_path)?,
-        });
-    }
-
-    let mut wanted_by_bucket = HashMap::<usize, Vec<(&str, u64)>>::new();
+    let mut wanted_by_bucket = std::collections::BTreeMap::<usize, Vec<(&str, u64)>>::new();
     for form in wanted_forms {
         let hash = stable_cache_key_hash(form);
         wanted_by_bucket
@@ -170,9 +162,12 @@ fn read_cache_index_matches(
 
     let mut entry_offsets = Vec::with_capacity(wanted_forms.len());
     for (bucket_id, wanted) in wanted_by_bucket {
-        let Some(bucket) = buckets.get(bucket_id).copied() else {
-            continue;
-        };
+        let bucket = read_cache_index_bucket(
+            &mut file,
+            index_path,
+            CACHE_INDEX_HEADER_BYTES,
+            bucket_id,
+        )?;
         if bucket.count == 0 {
             continue;
         }
@@ -194,6 +189,23 @@ fn read_cache_index_matches(
         entry_offsets,
         metadata_offset,
     }))
+}
+
+fn read_cache_index_bucket(
+    file: &mut (impl Read + Seek),
+    index_path: &Path,
+    header_bytes: u64,
+    bucket_id: usize,
+) -> anyhow::Result<CacheIndexBucket> {
+    let bucket_offset = header_bytes
+        .checked_add((bucket_id as u64).saturating_mul(CACHE_INDEX_BUCKET_BYTES))
+        .ok_or_else(|| anyhow::anyhow!("cache index bucket offset overflow"))?;
+    file.seek(SeekFrom::Start(bucket_offset))
+        .map_err(|error| cache_err(index_path, error))?;
+    Ok(CacheIndexBucket {
+        offset: read_u64(file, index_path)?,
+        count: read_u32(file, index_path)?,
+    })
 }
 
 fn bucket_for_hash(hash: u64, bucket_count: usize) -> usize {

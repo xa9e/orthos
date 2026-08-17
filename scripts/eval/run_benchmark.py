@@ -42,8 +42,19 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--morph-lexicon", type=Path)
     parser.add_argument("--profile", default="default", choices=("default", "strict", "typography-only", "grammar-research"))
     parser.add_argument("--mode", choices=("per-record", "batch", "isolated-batch"), help="Override registry benchmark mode")
+    parser.add_argument(
+        "--isolated-protocol",
+        choices=("jsonl", "legacy-lines"),
+        default="jsonl",
+        help="Transport used by isolated-batch (default: jsonl).",
+    )
     parser.add_argument("--limit", type=int)
     parser.add_argument("--skip-import", action="store_true", help="Reuse existing normalized JSONL")
+    parser.add_argument(
+        "--gate-config",
+        type=Path,
+        help="Optional versioned benchmark release-gate JSON forwarded to benchmark_jsonl.py.",
+    )
     parser.add_argument(
         "--enforce-exact-expectations",
         action="store_true",
@@ -109,6 +120,8 @@ def benchmark_command(args: argparse.Namespace, dataset: Mapping[str, Any], norm
         str(args.rules),
         "--mode",
         mode,
+        "--isolated-protocol",
+        args.isolated_protocol,
         "--profile",
         args.profile,
         "--output",
@@ -120,6 +133,8 @@ def benchmark_command(args: argparse.Namespace, dataset: Mapping[str, Any], norm
         command += ["--morph-lexicon", str(args.morph_lexicon)]
     if args.limit is not None:
         command += ["--limit", str(args.limit)]
+    if args.gate_config:
+        command += ["--gate-config", str(args.gate_config)]
     if args.enforce_exact_expectations:
         command.append("--enforce-exact-expectations")
     return command

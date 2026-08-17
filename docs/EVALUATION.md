@@ -1,11 +1,9 @@
 # Evaluation pipeline
 
 **English** | [Русский](EVALUATION.ru.md)
-
 This project evaluates deterministic diagnostics first. It does **not** optimize generative correction metrics yet.
 
 ## Pipeline
-
 ```text
 third-party archive or extracted directory
   -> scripts/import/{rlc_annotated,lorugec,ruspellgold}.py
@@ -86,7 +84,7 @@ python scripts/eval/benchmark_jsonl.py \
   --output reports/eval/rlc-annotated-isolated.json
 ```
 
-`isolated-batch` preserves each document boundary exactly. Single-line records use the fast `check-lines` protocol so rules and morphology are loaded once per chunk. Records containing `\n`/`\r` automatically use ordinary `check` as one intact document, so Markdown front matter, code fences, HTML, and cross-line syntax are never flattened. This is the preferred precision mode; `--batch-size` applies only to single-line groups.
+`isolated-batch` preserves each document boundary exactly and now uses protocol-v1 `check-jsonl` by default: single-line and multi-line records share one checker process per chunk without flattening Markdown, HTML, code fences, or cross-line syntax. Use `--isolated-protocol legacy-lines` only for older compatible checker adapters; that fallback keeps the former `check-lines`/per-record behavior. This is the preferred precision mode, and `--batch-size` bounds requests per streaming process.
 
 Exploratory joined-document mode remains available:
 
@@ -157,6 +155,8 @@ python scripts/eval/benchmark_jsonl.py \
   --checker-arg=--status=implemented \
   --checker-arg=--domain=orthography
 ```
+
+For fail-closed CI thresholds and the machine-readable `gate` result, see [Benchmark release gates](EVALUATION_GATES.md).
 
 ## Audited diagnostic expectations
 

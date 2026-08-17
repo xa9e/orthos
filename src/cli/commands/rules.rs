@@ -1,19 +1,22 @@
-fn plan_cmd(rules: PathBuf, format: Format, selection: RuleSelectionArgs) -> Result<()> {
-    let checker = Checker::new(Corpus::load_dir(&rules)?);
+fn plan_cmd(rules: RuleCorpusSource, format: Format, selection: RuleSelectionArgs) -> Result<()> {
+    let corpus = load_rules_corpus(&rules)?;
     let options = check_options(selection, SuppressionArgs::default())?;
+    validate_check_options(&corpus, &options)?;
+    let checker = Checker::new(corpus);
     let summary = checker.execution_plan_summary(&options);
 
     match format {
-        Format::Json => println!("{}", serde_json::to_string_pretty(&summary)?),
+        Format::Json => outln!("{}", serde_json::to_string_pretty(&summary)?),
         Format::Human => print_plan_summary(&summary),
     }
 
     Ok(())
 }
 
-fn list_rules_cmd(rules: PathBuf, all: bool, selection: RuleSelectionArgs) -> Result<()> {
-    let corpus = Corpus::load_dir(&rules)?;
+fn list_rules_cmd(rules: RuleCorpusSource, all: bool, selection: RuleSelectionArgs) -> Result<()> {
+    let corpus = load_rules_corpus(&rules)?;
     let options = check_options(selection, SuppressionArgs::default())?;
+    validate_check_options(&corpus, &options)?;
     let mut selected: Vec<&Rule> = corpus
         .rules()
         .iter()
@@ -22,7 +25,7 @@ fn list_rules_cmd(rules: PathBuf, all: bool, selection: RuleSelectionArgs) -> Re
     selected.sort_by(|left, right| left.id.cmp(&right.id));
 
     for rule in selected {
-        println!(
+        outln!(
             "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
             rule.id,
             rule.domain,
@@ -62,29 +65,30 @@ fn list_rule_matches(rule: &Rule, all: bool, filter: &orthos::RuleFilter) -> boo
     true
 }
 
-fn validate_cmd(rules: PathBuf) -> Result<()> {
-    let corpus = Corpus::load_dir(&rules)?;
+fn validate_cmd(rules: RuleCorpusSource) -> Result<()> {
+    let corpus = load_rules_corpus(&rules)?;
     let checker = Checker::new(corpus.clone());
     checker.detector_registry().validate()?;
-    println!("Corpus OK: {} rules, {} sources", corpus.rules().len(), corpus.sources().len());
+    outln!("Corpus OK: {} rules, {} sources", corpus.rules().len(), corpus.sources().len());
     let mut detector_counts: Vec<_> = corpus.rules_by_detector().into_iter().collect();
     detector_counts.sort_by(|left, right| left.0.cmp(right.0));
     for (kind, count) in detector_counts {
-        println!("  {kind}: {count}");
+        outln!("  {kind}: {count}");
     }
     Ok(())
 }
 
 fn test_examples_cmd(
-    rules: PathBuf,
+    rules: RuleCorpusSource,
     morph_lexicon: Option<PathBuf>,
     include_curated_supplement: bool,
     cross_rule_valid: bool,
     selection: RuleSelectionArgs,
 ) -> Result<()> {
-    let corpus = Corpus::load_dir(&rules)?;
+    let corpus = load_rules_corpus(&rules)?;
     let selection_checker = Checker::new(corpus.clone());
     let mut options = check_options(selection, SuppressionArgs::default())?;
+    validate_check_options(&corpus, &options)?;
     if is_unconstrained_default_profile(&options) {
         options.rule_filter.profile = Profile::Strict;
     }
@@ -128,7 +132,7 @@ fn test_examples_cmd(
     }
 
     if failures.is_empty() {
-        println!("All selected rule examples passed.");
+        outln!("All selected rule examples passed.");
         return Ok(());
     }
 

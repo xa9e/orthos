@@ -7,6 +7,33 @@
         );
     }
 
+
+    #[test]
+    fn markdown_wrapped_inline_link_with_lowercase_label_continues_sentence() {
+        let text = "Подробности есть в каталоге и\n[документации](docs/guide.md).";
+        let rendered = sentence_spans(text)
+            .into_iter()
+            .map(|span| text[span.start..span.end].to_string())
+            .collect::<Vec<_>>();
+        assert_eq!(rendered, vec![text.to_string()]);
+    }
+
+    #[test]
+    fn markdown_inline_link_with_uppercase_label_can_start_new_sentence() {
+        let text = "Первая строка\n[Документация](docs/guide.md).";
+        let rendered = sentence_spans(text)
+            .into_iter()
+            .map(|span| text[span.start..span.end].to_string())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            rendered,
+            vec![
+                "Первая строка\n".to_string(),
+                "[Документация](docs/guide.md).".to_string(),
+            ]
+        );
+    }
+
     #[test]
     fn sentence_spans_handle_abbreviations_and_ellipses() {
         let text = "В г. Алматы тихо... Потом начался дождь. См. также приложение.";

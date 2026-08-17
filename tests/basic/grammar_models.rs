@@ -138,3 +138,34 @@ fn detects_typed_compound_numeral_component_agreement() {
         Some("Сто двадцать два новых дома")
     );
 }
+
+#[test]
+fn demonstrative_pronominal_boundary_does_not_extend_preposition_government() {
+    let checker = checker();
+    let options = strict_options();
+
+    let discourse = checker
+        .check_with_options(
+            "Технический текст, при этом каждое срабатывание остаётся детерминированным.",
+            &options,
+        )
+        .unwrap()
+        .into_issues();
+    assert!(
+        discourse
+            .iter()
+            .all(|issue| issue.rule_id != "ru.grammar.preposition_nominal_group_government_basic"),
+        "the standalone 'при этом' phrase must not govern the following nominal group: {discourse:?}"
+    );
+
+    let invalid = checker
+        .check_with_options("При этот дом был сад.", &options)
+        .unwrap()
+        .into_issues();
+    assert!(
+        invalid
+            .iter()
+            .any(|issue| issue.rule_id == "ru.grammar.preposition_nominal_group_government_basic"),
+        "tagging demonstratives as pronominal must not hide real preposition government errors"
+    );
+}

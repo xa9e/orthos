@@ -29,3 +29,38 @@ include!("corpus_metadata/identity_and_sources.rs");
 include!("corpus_metadata/extended_metadata.rs");
 include!("corpus_metadata/examples_and_confidence.rs");
 include!("corpus_metadata/rule_ids_patterns_sources.rs");
+
+#[test]
+fn embedded_rule_corpus_matches_checkout_rule_corpus() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let disk = Corpus::load_dir(root.join("rules")).expect("load checkout rules");
+    let embedded = Corpus::load_embedded().expect("load embedded rules");
+
+    assert_eq!(embedded.version(), disk.version());
+    assert_eq!(embedded.sources().len(), disk.sources().len());
+    assert_eq!(embedded.rules().len(), disk.rules().len());
+
+    let disk_rule_ids = disk
+        .rules()
+        .iter()
+        .map(|rule| rule.id.as_str())
+        .collect::<Vec<_>>();
+    let embedded_rule_ids = embedded
+        .rules()
+        .iter()
+        .map(|rule| rule.id.as_str())
+        .collect::<Vec<_>>();
+    assert_eq!(embedded_rule_ids, disk_rule_ids);
+
+    let disk_source_ids = disk
+        .sources()
+        .iter()
+        .map(|source| source.id.as_str())
+        .collect::<Vec<_>>();
+    let embedded_source_ids = embedded
+        .sources()
+        .iter()
+        .map(|source| source.id.as_str())
+        .collect::<Vec<_>>();
+    assert_eq!(embedded_source_ids, disk_source_ids);
+}

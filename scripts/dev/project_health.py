@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -25,6 +26,32 @@ OVERSIZED_FILE_ALLOWLIST = {
     Path("data/lexicon/demo_morph.tsv"),
 }
 BAD_LOCK_CHECKSUM = "Could not get crate checksum"
+ONBOARDING_MARKERS = {
+    "README.md": (
+        "./scripts/setup/quickstart.sh",
+        "orthos check ",
+        "orthos check-tree ",
+        "orthos morph-install",
+        "orthos init",
+        "orthos doctor",
+    ),
+    "README.ru.md": (
+        "./scripts/setup/quickstart.sh",
+        "orthos check ",
+        "orthos check-tree ",
+        "orthos morph-install",
+        "orthos init",
+        "orthos doctor",
+    ),
+}
+REQUIRED_ONBOARDING_PATHS = (
+    Path("docs/PROJECT_CONFIG.md"),
+    Path("docs/PROJECT_CONFIG.ru.md"),
+    Path("docs/CI_INTEGRATION.md"),
+    Path("docs/CI_INTEGRATION.ru.md"),
+    Path("scripts/setup/quickstart.sh"),
+    Path("scripts/setup/install_morph_cache.sh"),
+)
 RUST_INCLUDE_STR_RE = re.compile(r'include_str!\(\s*"([^"]+)"\s*\)')
 RUST_ITEM_STARTS = (
     "fn ",
@@ -135,6 +162,62 @@ def dangling_rust_attribute_errors(root: Path) -> list[str]:
     return errors
 
 
+def onboarding_errors(root: Path) -> list[str]:
+    errors: list[str] = []
+    for relative in REQUIRED_ONBOARDING_PATHS:
+        path = root / relative
+        if not path.is_file():
+            errors.append(f"{relative}: required onboarding file is missing")
+    for relative in (Path("scripts/setup/quickstart.sh"), Path("scripts/setup/install_morph_cache.sh")):
+        path = root / relative
+        if os.name != "nt" and path.is_file() and not path.stat().st_mode & 0o111:
+            errors.append(f"{relative}: setup script is not executable")
+    for relative, markers in ONBOARDING_MARKERS.items():
+        path = root / relative
+        if not path.is_file():
+            errors.append(f"{relative}: required onboarding document is missing")
+            continue
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        for marker in markers:
+            if marker not in text:
+                errors.append(f"{relative}: onboarding marker is missing: {marker}")
+    return errors
+
+
+
+def pytest_discovery_errors(root: Path) -> list[str]:
+    path = root / "pytest.ini"
+    if not path.is_file():
+        return ["pytest.ini: missing; pytest may recurse into cargo package copies below target/"]
+    text = path.read_text(encoding="utf-8", errors="ignore")
+    errors: list[str] = []
+    if "testpaths = tests" not in text:
+        errors.append("pytest.ini: expected `testpaths = tests`")
+    norecurse = next(
+        (line for line in text.splitlines() if line.strip().startswith("norecursedirs =")),
+        "",
+    )
+    values = norecurse.split("=", 1)[1].split() if "=" in norecurse else []
+    if "target" not in values:
+        errors.append("pytest.ini: target must be excluded from recursive test discovery")
+    return errors
+
+
+def license_metadata_errors(root: Path) -> list[str]:
+    cargo = root / "Cargo.toml"
+    license_path = root / "LICENSE"
+    if not cargo.is_file():
+        return []
+    cargo_text = cargo.read_text(encoding="utf-8", errors="ignore")
+    if 'license = "AGPL-3.0-or-later"' not in cargo_text:
+        return []
+    if not license_path.is_file():
+        return ["LICENSE: missing for Cargo.toml AGPL-3.0-or-later metadata"]
+    license_text = license_path.read_text(encoding="utf-8", errors="ignore")
+    if "GNU AFFERO GENERAL PUBLIC LICENSE" not in license_text.upper():
+        return ["LICENSE: does not look like the declared GNU Affero GPL license text"]
+    return []
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path.cwd())
@@ -155,6 +238,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     errors.extend(cargo_lock_errors(root, args.require_cargo_lock))
     errors.extend(rust_include_str_errors(root))
     errors.extend(dangling_rust_attribute_errors(root))
+    errors.extend(onboarding_errors(root))
+    errors.extend(pytest_discovery_errors(root))
+    errors.extend(license_metadata_errors(root))
 
     if errors:
         for error in errors:

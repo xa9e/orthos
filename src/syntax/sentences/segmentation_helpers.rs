@@ -206,6 +206,7 @@ fn looks_like_markdown_document(text: &str) -> bool {
                 .is_none_or(char::is_whitespace))
             || trimmed.starts_with("```")
             || trimmed.starts_with("~~~")
+            || (trimmed.contains('[') && trimmed.contains("]("))
             || matches!(
                 trimmed.get(..6),
                 Some("- [ ] ") | Some("- [x] ") | Some("- [X] ")
@@ -227,6 +228,20 @@ fn markdown_single_newline_is_soft_wrap(text: &str, start: usize, end: usize) ->
         return false;
     };
     next.is_lowercase()
+        || markdown_inline_link_label_initial(text, end).is_some_and(char::is_lowercase)
+}
+
+fn markdown_inline_link_label_initial(text: &str, offset: usize) -> Option<char> {
+    if offset > text.len() || !text.is_char_boundary(offset) {
+        return None;
+    }
+    let line_end = text[offset..]
+        .find('\n')
+        .map_or(text.len(), |local| offset + local);
+    let line = text[offset..line_end].trim_start_matches([' ', '\t', '\r']);
+    let label = line.strip_prefix('[')?;
+    let close = label.find("](")?;
+    label[..close].chars().find(|ch| ch.is_alphabetic())
 }
 
 fn markdown_code_span_contains(text: &str, byte_index: usize) -> bool {

@@ -55,7 +55,7 @@ fn validate_atomic_write_target(path: &std::path::Path) -> Result<()> {
 #[allow(clippy::too_many_arguments)]
 fn fix_cmd(
     input: Option<PathBuf>,
-    rules: PathBuf,
+    rules: RuleCorpusSource,
     morph_lexicon: Option<PathBuf>,
     no_curated_morph_supplement: bool,
     output: Option<PathBuf>,
@@ -67,7 +67,10 @@ fn fix_cmd(
     let destination = FixDestination::resolve(input.as_ref(), output.as_ref(), in_place)?;
     destination.validate_write_target()?;
     let text = read_input(input)?;
-    let corpus = Corpus::load_dir(&rules)?;
+    let corpus = load_rules_corpus(&rules)?;
+    let mut options = check_options(selection, suppressions)?;
+    options.execution_strategy = execution_strategy;
+    validate_check_options(&corpus, &options)?;
     let forms = morph_forms_for_text(&text);
     let checker = checker_from_corpus_and_morph(
         corpus,
@@ -75,8 +78,6 @@ fn fix_cmd(
         !no_curated_morph_supplement,
         Some(&forms),
     )?;
-    let mut options = check_options(selection, suppressions)?;
-    options.execution_strategy = execution_strategy;
     let checked = checker.check_with_options(&text, &options)?;
     let planned = apply_verified_issue_replacements(&text, checked.checked_issues());
     let fixed = retain_postcondition_safe_fix_closure(
@@ -97,8 +98,8 @@ fn fix_cmd(
             preserve_from,
         } => write_text_atomic(&path, fixed.text(), preserve_from.as_deref())?,
         FixDestination::Stdout => {
-            print!("{}", fixed.text());
-            io::stdout().flush().context("failed to flush STDOUT")?;
+            out!("{}", fixed.text());
+            flush_cli_stdout();
         }
     }
 

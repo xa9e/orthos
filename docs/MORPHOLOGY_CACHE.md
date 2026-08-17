@@ -8,20 +8,64 @@ used by tests and examples. Production morphology uses the OpenCorpora-derived
 
 ## One-command install
 
-From a source checkout, install the published and checksum-verified cache with:
+The preferred installer is the native Rust command:
 
 ```bash
-scripts/setup/install_morph_cache.sh
-orthos morph-status --require-production
+orthos morph-install
+orthos morph-status --require-production --require-indexes --require-release morph-cache-v2
 ```
 
-The installer downloads into `.cache/morph-cache-v2`, verifies the release `SHA256SUMS`, decompresses to temporary files, and only then replaces `data/lexicon/opencorpora.bincache{,.idx,.lidx}`. `curl`, `sha256sum`, and `zstd` are required.
+It downloads over HTTPS, verifies SHA-256, decompresses Zstandard assets, validates
+RLM2/RLI3/RLL1 identity, and activates the complete set without shelling out to
+`curl`, `zstd`, or a system checksum utility. By default it installs into the
+per-user data directory; `--dest DIR` installs into an explicit checkout/service
+location.
+
+The source checkout also keeps `scripts/setup/install_morph_cache.sh` as a
+shell-only fallback/manual deployment path. That script has its own external
+tool preflight (`--check-tools`).
+
+For a built or `cargo install` binary, install the published cache with the
+native Rust installer:
+
+```bash
+orthos morph-install
+orthos morph-status --require-production --require-indexes --require-release morph-cache-v2
+```
+
+The default destination is `$XDG_DATA_HOME/orthos/lexicon` (normally
+`~/.local/share/orthos/lexicon`), and detached binaries discover it
+automatically. HTTPS download, SHA-256 verification, zstd decompression, native
+format validation, cache/index identity checks, and exact source timestamp
+restoration are implemented inside Orthos; `morph-install` does not require
+`curl`, `zstd`, `sha256sum`, or another external installer tool.
+
+From a checkout, quickstart uses the same native path with an explicit
+destination. You can invoke it directly too:
+
+```bash
+./target/release/orthos morph-install --dest data/lexicon
+```
+
+The release contains the `RLM2` morphology cache, `RLI3` form index, and `RLL1`
+lemma/paradigm index. Orthos downloads `SHA256SUMS`, reuses compressed assets
+only when their SHA-256 still matches, validates the entire decompressed set,
+and activates the matching indexes before committing the new primary cache. A
+`.version` marker makes re-running the default release a cheap no-op.
+
+Use `--version`, `--base-url`, `--dest`, `--download-cache`, `--offline`, or `--force` when needed. `--offline` never contacts the release server and fails closed unless `SHA256SUMS` plus all three verified compressed assets are already in the selected download cache.
+`ORTHOS_MORPH_DOWNLOAD_CACHE` changes the compressed-download cache and
+`ORTHOS_MORPH_CACHE_BASE_URL` provides a mirror without changing command lines.
+The checkout-only `scripts/setup/install_morph_cache.sh` remains available for
+release/debug workflows and supports additional shell-oriented options such as
+`--cache-dir` and `--user`; that script requires its external download,
+checksum, and zstd tools.
 
 ## Check the active morphology mode
 
-`orthos morph-status` reports the effective backend, cache path and size, sidecar index availability, and whether the curated project supplement is enabled. Use `orthos morph-status --require-production` in automation that must never fall back to demo morphology.
+`orthos morph-status` reports the effective backend, cache path and size, whether each sidecar index is current for that exact cache file, and whether the curated project supplement is enabled. For binary caches it also rejects invalid primary format magic as not production-ready. Use `--require-production` to forbid demo fallback and `--require-indexes` when automation also requires fast selective loading.
 
-The demo lexicon is deliberately a bootstrap/test model, not a production Russian dictionary. On the repository's 44 Russian Markdown documents, the lightweight morphology coverage audit currently measures 17.92% of Cyrillic tokens with the demo model versus 98.78% with `morph-cache-v2` plus project supplements. Reproduce the measurement with:
+The demo lexicon is deliberately a bootstrap/test model, not a production Russian dictionary. On the repository's 44 Russian Markdown documents, the lightweight morphology coverage audit currently measures 18.24% of Cyrillic tokens with the demo model versus 98.85% with `morph-cache-v2` plus project supplements. Reproduce the measurement with:
 
 ```bash
 cargo run --example morph_coverage -- --russian-only README.ru.md docs
@@ -30,19 +74,8 @@ cargo run --example morph_coverage --   --russian-only   --cache data/lexicon/op
 
 Evaluation scripts make the morphology source explicit so installing the cache locally cannot silently change the semantics of deterministic fast gates.
 
-```bash
-mkdir -p data/lexicon
-curl -L -o /tmp/opencorpora.rlm2.bincache.zst \
-  https://github.com/xa9e/orthos/releases/download/morph-cache-v2/opencorpora.rlm2.bincache.zst
-curl -L -o /tmp/opencorpora.rli3.idx.zst \
-  https://github.com/xa9e/orthos/releases/download/morph-cache-v2/opencorpora.rli3.idx.zst
-curl -L -o /tmp/opencorpora.rll1.lidx.zst \
-  https://github.com/xa9e/orthos/releases/download/morph-cache-v2/opencorpora.rll1.lidx.zst
+For manual or mirrored deployments, use the installer options above rather than bypassing checksum verification.
 
-zstd -d /tmp/opencorpora.rlm2.bincache.zst -o data/lexicon/opencorpora.bincache
-zstd -d /tmp/opencorpora.rli3.idx.zst -o data/lexicon/opencorpora.bincache.idx
-zstd -d /tmp/opencorpora.rll1.lidx.zst -o data/lexicon/opencorpora.bincache.lidx
-```
 
 Download `SHA256SUMS` and the release manifest from the same release to verify
 asset integrity and format magic. After installation, `orthos` automatically
@@ -68,8 +101,10 @@ python scripts/release/build_opencorpora_cache.py \
 ```
 
 The builder streams XML twice, externally sorts the neutral TSV, and invokes
-`compile-lexicon --sorted-tsv`; it does not retain all five million records in
-RAM. Build provenance is written next to the cache as `.build.json`.
+`compile-lexicon --sorted-tsv --with-indexes`; it does not retain all five
+million records in RAM. It then requires production morphology plus current
+RLI3/RLL1 indexes before writing `.build.json` provenance with checksums for all
+three runtime components.
 
 Existing local `RLM1` caches can be upgraded deterministically for compatibility
 or testing without the raw TSV source, but those caches lack linked-lexeme
@@ -78,10 +113,12 @@ normalization and are not the source of the v2 release:
 ```bash
 cargo run --release -- compile-lexicon \
   --input old-opencorpora.bincache \
-  --output data/lexicon/opencorpora.bincache
+  --output data/lexicon/opencorpora.bincache \
+  --with-indexes
 ```
 
-Run one check against the new cache to build missing `RLI3`/`RLL1` sidecars, or
-use all three prebuilt v2 assets. The cache is derived from the OpenCorpora
+A locally compiled cache can still rebuild missing `RLI3`/`RLL1` sidecars on
+first use, but production build/release workflows create and verify all three
+components eagerly. The cache is derived from the OpenCorpora
 morphological dictionary. OpenCorpora data is distributed under CC BY-SA 3.0;
 the project code is licensed under AGPL-3.0-or-later.

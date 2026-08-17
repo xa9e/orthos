@@ -1,23 +1,20 @@
 # Использование CLI и интеграция
 
 **Русский** | [English](CLI_USAGE.md)
-
 Поведение командной строки `orthos` достаточно детерминировано для редакторов, CI и пакетной обработки. Идентификаторы правил стабильны; диагностики в JSON сортируются по байтовому диапазону, затем по идентификатору правила.
 
 ## Основные команды
-
 ```bash
-cargo run -- check examples/bad.txt --rules rules
-cargo run -- check examples/bad.txt --rules rules --format json
-cargo run -- validate --rules rules
-cargo run -- test-examples --rules rules
+orthos doctor
+orthos check report.txt
+orthos check report.txt --format json
+orthos validate
+orthos test-examples
 ```
 
-Чтобы читать из STDIN, не указывайте путь к входному файлу:
+Чтобы читать из STDIN, не указывайте путь: `cat report.txt | orthos check --format json`. В source checkout эквивалентная development-форма — `cargo run -- <command>`.
 
-```bash
-cat examples/bad.txt | cargo run -- check --rules rules --format json
-```
+Стандартные правила встроены в бинарник; checkout-сборка при этом предпочитает свой `rules/`, чтобы локальные изменения оставались видимыми. Поэтому отдельно скопированный или `cargo install`-бинарник работает без resource-каталога и не подхватывает чужой `rules/` из cwd. Production-морфология ищется через `ORTHOS_MORPH_CACHE`, затем `ORTHOS_HOME`, checkout-cache и `$XDG_DATA_HOME/orthos/lexicon` (либо `~/.local/share/orthos/lexicon`). `orthos morph-install` устанавливает кэш именно туда. Явные `--morph-lexicon` и явный `--rules` имеют приоритет. Постоянные project/CI настройки профиля, severity threshold, расширений и исключений описаны в [`.orthos.yaml`](PROJECT_CONFIG.ru.md). `orthos doctor` одним human/JSON отчётом показывает найденный config, rule backend/counts, morphology source, production readiness и состояние native-индексов.
 
 ## Рекурсивная проверка нескольких файлов
 
@@ -28,9 +25,12 @@ cargo run -- check-tree docs README.ru.md --extension ru.md --profile strict --f
 cargo run -- check-tree docs --extension md,txt --profile strict --format jsonl > issues.jsonl
 cargo run -- fix-tree docs --extension ru.md --profile strict --fail-on-changes
 cargo run -- fix-tree docs --extension ru.md --profile strict --in-place
+cargo run -- check-tree --staged --allow-empty --fail-on warning
+cargo run -- check-tree --changed-from origin/main --allow-empty --fail-on warning
 ```
 
-Рекурсивный обход не следует directory symlinks и пропускает `.git`, `target`, `node_modules`, `.venv`, `vendor`; `--exclude-dir` добавляет свои имена. `check-tree` JSONL содержит `{path, issues}`. `fix-tree` по умолчанию только показывает verified closure (`changed`, `written`, `applied_fixes`, `stages`, `skipped`), а `--in-place` пишет только изменяемые файлы. Каждый файл заменяется атомарно с сохранением permissions, и все документы полностью планируются до первой записи; весь набор файлов при этом не объявляется одной filesystem-транзакцией, если редкий I/O failure возникнет уже во время последовательных write/rename.
+Рекурсивный обход не следует directory symlinks и пропускает `.git`, `target`, `node_modules`, `.venv`, `vendor`, `.pytest_cache`, `.mypy_cache`, `.ruff_cache`, `.tox`, `.nox`, `dist`, `build`, `_build`; `--exclude-dir` добавляет свои имена. Если не выбран ни один файл, команда по умолчанию завершается ошибкой, чтобы опечатка не дала зелёный CI; для намеренно пустого shard есть `--allow-empty`. `check-tree` поддерживает JSONL `{path, path_uri, issues}` и единый SARIF 2.1.0 (`--format sarif`) с metadata правил, locations и replacement candidates. `fix-tree` по умолчанию только показывает verified closure (`changed`, `written`, `applied_fixes`, `stages`, `skipped`), а `--in-place` пишет только изменяемые файлы. Каждый файл заменяется атомарно с сохранением permissions, и все документы полностью планируются до первой записи; весь набор файлов при этом не объявляется одной filesystem-транзакцией, если редкий I/O failure возникнет уже во время последовательных write/rename.
+`check-tree` пишет короткий summary по файлам/issues/severity в STDERR; JSONL/SARIF в STDOUT остаётся чистым. `--quiet` убирает и обычный STDERR summary.
 
 ## Протокол независимых строк
 
@@ -47,6 +47,7 @@ cargo run -- check README.ru.md --rules rules --profile strict --format json --f
 Без `--fail-on` обратная совместимость сохраняется: найденные diagnostics сами по себе не меняют код возврата. При достижении порога Orthos сначала полностью пишет human/JSON-вывод, затем завершает процесс с кодом `2`; ошибки CLI, чтения корпуса или словаря остаются отдельными ошибками выполнения.
 
 `check-lines` один раз загружает правила и морфологию, затем проверяет каждую физическую строку входа как отдельный документ. На каждую входную строку выводится один компактный JSON-массив диагностик:
+Для multiline/interactive clients используйте protocol-v1 `check-jsonl`; см. [JSONL streaming protocol](STREAM_PROTOCOL.ru.md).
 
 ```bash
 cargo run -- check-lines records.txt \
@@ -189,7 +190,7 @@ cargo run -- check examples/bad.txt --rules rules \
 На маленьких файлах параллельный режим может быть медленнее. Это стабильная архитектурная точка расширения, а не гарантированное ускорение.
 
 ## Статус морфологии
-`orthos morph-status` показывает, активен ли production cache или demo fallback. Для CI/LSP используйте `orthos morph-status --require-production`; подробности и измерение coverage — в `docs/MORPHOLOGY_CACHE.md`.
+`orthos morph-status` показывает, активен ли production cache или demo fallback и соответствуют ли native-индексы конкретному кэшу. Для быстрого production-gate используйте `orthos morph-status --require-production --require-indexes`; подробности — в `docs/MORPHOLOGY_CACHE.md`.
 
 ## Компиляция морфологического кэша
 
@@ -264,34 +265,27 @@ cargo run -- check examples/bad.txt --rules rules --format json --timings > issu
 
 В stderr выводятся микросекунды и количество issues для каждого правила, отсортированные по id. Это полезно для быстрой проверки регрессий, но не является статистически строгим замером производительности.
 
-## Пакетная обработка через GNU Parallel
+## Shell completions
+
+`orthos completions bash` генерирует completions из фактической CLI-схемы;
+также поддерживаются `zsh`, `fish`, `powershell` и `elvish`. Команда не загружает
+project config, rule resources или morphology.
+
+## Встроенная пакетная обработка
+
+Предпочитайте один процесс `check-tree`: он один раз загружает правила и
+морфологию, параллельно проверяет документы (auto CPU, максимум 8) и сохраняет
+детерминированный порядок.
 
 ```bash
-sudo pacman -S --needed rust cargo jq parallel
+orthos check-tree corpus --extension md,txt --profile strict --fail-on warning
+orthos check-tree --changed-from origin/main --allow-empty --fail-on warning
+orthos check-tree --staged --allow-empty --fail-on warning
 ```
 
-Отдельный JSON для каждого текстового файла:
-
-```bash
-find corpus -type f -name '*.txt' -print0 \
-  | parallel -0 'cargo run --quiet -- check {} --rules rules --format json > {.}.rulang.json'
-```
-
-Строгая пакетная проверка в стиле CI:
-
-```bash
-find corpus -type f -name '*.txt' -print0 \
-  | parallel -0 'cargo run --quiet -- check {} --rules rules --profile strict --format json > {.}.rulang.json'
-```
-
-Сбор только диагностик уровня `error`:
-
-```bash
-find corpus -type f -name '*.txt' -print0 \
-  | parallel -0 'cargo run --quiet -- check {} --rules rules --severity error --format json > {.}.errors.json'
-```
-
-Для каждого файла запускается отдельный процесс. Для очень больших корпусов будущая batch-команда сможет переиспользовать загруженный корпус правил, реестр детекторов и возможностей, морфологический словарь и скомпилированное состояние между файлами.
+`--jobs 1` включает serial execution, `--jobs N` задаёт лимит. `--files-from`
+нужен, когда внешняя система уже выбирает пути; `check-lines` — когда она
+передаёт содержимое документов по одному на физическую строку.
 
 ## Архитектура движка
 

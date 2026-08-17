@@ -1,7 +1,6 @@
 # Конвейер оценки
 
 **Русский** | [English](EVALUATION.md)
-
 Проект в первую очередь оценивает детерминированные диагностики. Метрики свободно генерируемых исправлений пока не оптимизируются.
 
 ## Конвейер
@@ -87,7 +86,7 @@ python scripts/eval/benchmark_jsonl.py \
   --output reports/eval/rlc-annotated-isolated.json
 ```
 
-`isolated-batch` сохраняет точную границу каждого документа. Однострочные записи группируются через быстрый протокол `check-lines`, поэтому правила и морфология загружаются один раз на блок. Записи с `\n`/`\r` автоматически проверяются обычным `check` как цельный документ: Markdown front matter, code fences, HTML и межстрочный синтаксис не схлопываются. Это рекомендуемый precision-режим; `--batch-size` управляет только группами однострочных записей.
+`isolated-batch` сохраняет точную границу каждого документа и по умолчанию использует protocol-v1 `check-jsonl`: single-line и multi-line records идут через один checker process на chunk без flattening Markdown, HTML, code fences или межстрочного синтаксиса. `--isolated-protocol legacy-lines` нужен только старым compatible checker adapters и сохраняет прежний `check-lines`/per-record fallback. Это рекомендуемый precision-режим; `--batch-size` ограничивает число requests на streaming process.
 
 Исследовательский режим объединённого документа остаётся доступен:
 
@@ -158,6 +157,8 @@ python scripts/eval/benchmark_jsonl.py \
   --checker-arg=--status=implemented \
   --checker-arg=--domain=orthography
 ```
+
+Fail-closed CI thresholds и machine-readable `gate` описаны в [Benchmark release gates](EVALUATION_GATES.ru.md).
 
 ## Проверенные ожидания диагностик
 

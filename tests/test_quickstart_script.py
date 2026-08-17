@@ -1,0 +1,88 @@
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+QUICKSTART = ROOT / "scripts/setup/quickstart.sh"
+
+
+def test_quickstart_help_exposes_demo_and_user_link_modes() -> None:
+    result = subprocess.run(
+        [str(QUICKSTART), "--help"], text=True, capture_output=True, check=True
+    )
+    assert "--demo" in result.stdout
+    assert "--link" in result.stdout
+    assert "--link-dir DIR" in result.stdout
+    text = QUICKSTART.read_text()
+    assert '--dest "$PROJECT_ROOT/data/lexicon"' in text
+    assert '"$ORTHOS" morph-install "${MORPH_INSTALL_ARGS[@]}"' in text
+
+
+def test_quickstart_refuses_to_replace_existing_non_symlink(tmp_path: Path) -> None:
+    existing = tmp_path / "orthos"
+    existing.write_text("keep me\n")
+
+    result = subprocess.run(
+        [
+            str(QUICKSTART),
+            "--demo",
+            "--no-smoke",
+            "--link-dir",
+            str(tmp_path),
+        ],
+        text=True,
+        capture_output=True,
+    )
+
+    assert result.returncode == 2
+    assert "refusing to replace non-symlink" in result.stderr
+    assert existing.read_text() == "keep me\n"
+
+
+def test_relative_link_dir_is_resolved_from_callers_working_directory(tmp_path: Path) -> None:
+    # Refusal happens before the build, so this validates path resolution cheaply.
+    relative = tmp_path / "bin"
+    relative.mkdir()
+    existing = relative / "orthos"
+    existing.write_text("keep me\n")
+
+    result = subprocess.run(
+        [
+            str(QUICKSTART),
+            "--demo",
+            "--no-smoke",
+            "--link-dir",
+            "bin",
+        ],
+        cwd=tmp_path,
+        text=True,
+        capture_output=True,
+    )
+
+    assert result.returncode == 2
+    assert str(existing) in result.stderr
+    assert existing.read_text() == "keep me\n"
+
+
+def test_quickstart_reports_missing_link_dir_argument() -> None:
+    result = subprocess.run(
+        [str(QUICKSTART), "--link-dir"], text=True, capture_output=True
+    )
+    assert result.returncode == 2
+    assert "--link-dir requires DIR" in result.stderr
+    assert "Usage:" in result.stderr
+
+
+def test_quickstart_setup_checks_ignore_project_policy() -> None:
+    text = QUICKSTART.read_text()
+    assert 'doctor --no-config "${MORPH_ARGS[@]}"' in text
+    assert 'MORPH_VERSION=${ORTHOS_MORPH_CACHE_VERSION:-morph-cache-v2}' in text
+    assert '--require-release "$MORPH_VERSION"' in text
+    assert '--version "$MORPH_VERSION"' in text
+    assert 'validate --no-config' in text
+    assert 'ORTHOS_MORPH_CACHE_BASE_URL' in text
+    lines = text.splitlines()
+    smoke_no_config = next(i for i, line in enumerate(lines) if line.strip() == "--no-config \\")
+    assert lines[smoke_no_config + 1].strip() == "--profile strict \\"

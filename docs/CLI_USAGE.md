@@ -1,19 +1,20 @@
 # CLI usage and integration notes
 
 **English** | [Русский](CLI_USAGE.ru.md)
-
 `orthos` keeps command-line behavior deterministic enough for editors, CI, and batch processing. Rule ids are stable; JSON issue output is sorted by byte span, then rule id.
 
 ## Basic commands
-
 ```bash
-cargo run -- check examples/bad.txt --rules rules
-cargo run -- check examples/bad.txt --rules rules --format json
-cargo run -- validate --rules rules
-cargo run -- test-examples --rules rules
+orthos doctor
+orthos check report.txt
+orthos check report.txt --format json
+orthos validate
+orthos test-examples
 ```
 
-Read from STDIN by omitting the input path, for example `cat examples/bad.txt | cargo run -- check --rules rules --format json`.
+Read from STDIN by omitting the input path, for example `cat report.txt | orthos check --format json`. From a source checkout, `cargo run -- <command>` is the equivalent development form.
+
+The standard rules are embedded in the binary; a checkout build still prefers its on-disk `rules/` so local edits remain visible. Detached/cargo-installed binaries therefore work without a resource directory and never consume an unrelated current directory's `rules/`. Production morphology discovery uses `ORTHOS_MORPH_CACHE`, then `ORTHOS_HOME`, then a checkout cache, then `$XDG_DATA_HOME/orthos/lexicon` (or `~/.local/share/orthos/lexicon`). `orthos morph-install` installs to that per-user location. Explicit `--morph-lexicon` and explicit `--rules` always win. Project/CI defaults such as profile, severity threshold, tree extensions, and exclusions can live in [`.orthos.yaml`](PROJECT_CONFIG.md). `orthos doctor` summarizes the discovered config, rule backend/counts, morphology source, production readiness, and native-index state in one human/JSON report.
 
 For CI/pre-commit, add `--fail-on warning` (warnings or errors) or `--fail-on error` (errors only). Orthos still writes complete human/JSON diagnostics first, then returns status `2` when the threshold is reached; without `--fail-on`, diagnostics keep the historical zero exit status and execution failures remain separate.
 
@@ -24,8 +25,11 @@ cargo run -- check-tree docs README.ru.md --extension ru.md --profile strict --f
 cargo run -- check-tree docs --extension md,txt --profile strict --format jsonl > issues.jsonl
 cargo run -- fix-tree docs --extension ru.md --profile strict --fail-on-changes
 cargo run -- fix-tree docs --extension ru.md --profile strict --in-place
+cargo run -- check-tree --staged --allow-empty --fail-on warning
+cargo run -- check-tree --changed-from origin/main --allow-empty --fail-on warning
 ```
-Recursion does not follow directory symlinks and skips `.git`, `target`, `node_modules`, `.venv`, and `vendor`; `--exclude-dir` adds more names. `check-tree` JSONL emits `{path, issues}`. `fix-tree` previews verified closures by default (`changed`, `written`, `applied_fixes`, `stages`, `skipped`); `--in-place` writes only changed files. Every replacement is atomic and permission-preserving and all documents are planned before the first write, but the whole file set is not claimed as one filesystem transaction if a later write itself fails.
+Recursion does not follow directory symlinks and skips `.git`, `target`, `node_modules`, `.venv`, `vendor`, `.pytest_cache`, `.mypy_cache`, `.ruff_cache`, `.tox`, `.nox`, `dist`, `build`, and `_build`; `--exclude-dir` adds more names. A tree selection that matches zero files is an error by default so a typo cannot silently green-light CI; use `--allow-empty` only when an empty shard is intentional. `check-tree` supports JSONL `{path, path_uri, issues}` and repository-level SARIF 2.1.0 (`--format sarif`) with rule metadata, locations, and replacement candidates. `fix-tree` previews verified closures by default (`changed`, `written`, `applied_fixes`, `stages`, `skipped`); `--in-place` writes only changed files. Every replacement is atomic and permission-preserving and all documents are planned before the first write, but the whole file set is not claimed as one filesystem transaction if a later write itself fails.
+`check-tree` writes a short file/issue/severity summary to STDERR; JSONL/SARIF on STDOUT remains clean. Add `--quiet` when even the normal STDERR summary is unwanted.
 ## Independent line protocol
 `check-lines` loads rules and morphology once, then checks every physical input line as an independent document. It writes one compact JSON issue array per input line:
 
@@ -36,7 +40,7 @@ cargo run -- check-lines records.txt --rules rules --profile strict > issues.jso
 A blank input line produces `[]`. Every issue uses coordinates local to its own document, so its first line is always `1`. The number of JSONL output rows must equal the number of newline-delimited input records. Embedded newlines inside one record are not supported by this protocol; use ordinary `check` for a real multi-line document.
 
 The command accepts the same profile, rule, suppression, execution-strategy, morphology-overlay, domain, severity, and status controls as `check`. It intentionally has no human output mode: stdout is always JSONL and stderr is reserved for errors.
-
+For multiline or interactive clients, use protocol-v1 `check-jsonl`; see [JSONL streaming protocol](STREAM_PROTOCOL.md).
 ## Plan/debug command
 
 Use `plan` to inspect selected and skipped rules without running detectors:
@@ -168,7 +172,7 @@ cargo run -- check examples/bad.txt --rules rules \
 For small files, parallel mode can be slower. It exists as a deterministic platform seam, not as magic speed powder.
 
 ## Morphology status
-`orthos morph-status` reports whether production cache or demo fallback is active. Use `orthos morph-status --require-production` in CI/LSP; see `docs/MORPHOLOGY_CACHE.md` for cache details and coverage measurements.
+`orthos morph-status` reports whether production cache or demo fallback is active and whether native form/lemma indexes match that exact cache. Use `orthos morph-status --require-production --require-indexes` for a fast production-mode gate; see `docs/MORPHOLOGY_CACHE.md` for cache details.
 ## Morphology cache compilation
 For small TSV files or binary-cache migration:
 
@@ -264,36 +268,26 @@ cargo run -- check examples/bad.txt --rules rules --format json --timings > issu
 
 Timing output is per-rule microseconds and issue count, sorted by rule id on stderr. It is useful for quick regressions, not statistically rigorous benchmark claims.
 
-## GNU Parallel batch usage
+## Shell completions
 
-Arch Linux setup:
+`orthos completions bash` generates completions from the installed CLI schema;
+`zsh`, `fish`, `powershell`, and `elvish` are also supported. Generation does
+not load project config, rule resources, or morphology.
 
-```bash
-sudo pacman -S --needed rust cargo jq parallel
-```
+## Native batch usage
 
-Batch JSON per text file:
-
-```bash
-find corpus -type f -name '*.txt' -print0 \
-  | parallel -0 'cargo run --quiet -- check {} --rules rules --format json > {.}.rulang.json'
-```
-
-Strict CI-style batch check:
+Prefer one `check-tree` process: it loads rules/morphology once, checks documents
+concurrently (auto CPU, capped at 8), and keeps deterministic output ordering.
 
 ```bash
-find corpus -type f -name '*.txt' -print0 \
-  | parallel -0 'cargo run --quiet -- check {} --rules rules --profile strict --format json > {.}.rulang.json'
+orthos check-tree corpus --extension md,txt --profile strict --fail-on warning
+orthos check-tree --changed-from origin/main --allow-empty --fail-on warning
+orthos check-tree --staged --allow-empty --fail-on warning
 ```
 
-Collect only error diagnostics:
-
-```bash
-find corpus -type f -name '*.txt' -print0 \
-  | parallel -0 'cargo run --quiet -- check {} --rules rules --severity error --format json > {.}.errors.json'
-```
-
-The command starts a fresh process per file. For very large corpora, a future batch subcommand can reuse the loaded corpus, detector registry, capability registry, morphology lexicon, and compiled detector state across files.
+Use `--jobs 1` for serial execution or `--jobs N` for an explicit bound. Use
+`--files-from` only when another system already owns path selection; use
+`check-lines` when it owns document *contents* one per physical line.
 
 ## Engine architecture
 

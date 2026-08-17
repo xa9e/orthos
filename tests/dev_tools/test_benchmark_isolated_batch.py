@@ -14,7 +14,7 @@ class BenchmarkIsolatedBatchTest(unittest.TestCase):
             for index, text in enumerate(
                 [
                     "Чистый текст.",
-                    "Здесь ошибка.",
+                    "Первая строка.\nЗдесь ошибка.",
                     "Ещё чисто.",
                     "Снова ошибка.",
                     "Финальный чистый текст.",
@@ -46,19 +46,21 @@ class BenchmarkIsolatedBatchTest(unittest.TestCase):
                 "from pathlib import Path\n"
                 f"Path({str(calls)!r}).open('a', encoding='utf-8').write(sys.argv[1] + '\\n')\n"
                 "command = sys.argv[1]\n"
-                "path = Path(sys.argv[2])\n"
-                "if command != 'check-lines':\n"
-                "    raise SystemExit('expected check-lines')\n"
-                "for text in path.read_text(encoding='utf-8').splitlines():\n"
+                "if command != 'check-jsonl':\n"
+                "    raise SystemExit('expected check-jsonl')\n"
+                "for raw in sys.stdin:\n"
+                "    request = json.loads(raw)\n"
+                "    text = request['text']\n"
                 "    issues = []\n"
                 "    if 'ошибка' in text:\n"
+                "        line = next(i for i, value in enumerate(text.splitlines(), 1) if 'ошибка' in value)\n"
                 "        issues.append({\n"
                 "            'rule_id': 'ru.grammar.fixture',\n"
-                "            'start': {'line': 1, 'column': 1},\n"
-                "            'end': {'line': 1, 'column': 2},\n"
+                "            'start': {'line': line, 'column': 1},\n"
+                "            'end': {'line': line, 'column': 2},\n"
                 "            'excerpt': 'ошибка',\n"
                 "        })\n"
-                "    print(json.dumps(issues, ensure_ascii=False))\n",
+                "    print(json.dumps({'version': 1, 'id': request['id'], 'issues': issues}, ensure_ascii=False))\n",
                 encoding="utf-8",
             )
             checker.chmod(0o755)
@@ -89,10 +91,11 @@ class BenchmarkIsolatedBatchTest(unittest.TestCase):
         self.assertEqual(payload["source_diagnostics"], 2)
         self.assertEqual(payload["source_issues_by_rule_id"], {"ru.grammar.fixture": 2})
         self.assertEqual(payload["runtime"]["checker_invocations"], 1)
-        self.assertEqual(call_lines, ["check-lines"])
+        self.assertEqual(call_lines, ["check-jsonl"])
         examples = payload["source_diagnostic_examples_by_rule_id"]["ru.grammar.fixture"]
         self.assertEqual([example["id"] for example in examples], ["fixture/1", "fixture/3"])
-        self.assertTrue(all(example["issues"][0]["start"]["line"] == 1 for example in examples))
+        self.assertEqual(examples[0]["issues"][0]["start"]["line"], 2)
+        self.assertEqual(examples[1]["issues"][0]["start"]["line"], 1)
 
     def test_isolated_batch_rejects_wrong_number_of_checker_rows(self):
         with TemporaryDirectory() as tmpdir:
@@ -121,7 +124,10 @@ class BenchmarkIsolatedBatchTest(unittest.TestCase):
             checker = tmp / "checker.py"
             checker.write_text(
                 "#!/usr/bin/env python3\n"
-                "print('[]')\n",
+                "import json, sys\n"
+                "requests = [json.loads(line) for line in sys.stdin]\n"
+                "if requests:\n"
+                "    print(json.dumps({'version': 1, 'id': requests[0]['id'], 'issues': []}))\n",
                 encoding="utf-8",
             )
             checker.chmod(0o755)
@@ -143,7 +149,7 @@ class BenchmarkIsolatedBatchTest(unittest.TestCase):
             )
 
         self.assertNotEqual(completed.returncode, 0)
-        self.assertIn("returned 1 rows for 2 input records", completed.stderr)
+        self.assertIn("check-jsonl returned 1 rows for 2 input records", completed.stderr)
 
 
 if __name__ == "__main__":

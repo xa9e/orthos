@@ -23,6 +23,36 @@ class RuntimeStats:
         }
 
 
+def probability_arg(value: str) -> float:
+    try:
+        parsed = float(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(f"expected a number in [0, 1], got {value!r}") from error
+    if not 0.0 <= parsed <= 1.0:
+        raise argparse.ArgumentTypeError(f"expected a number in [0, 1], got {value!r}")
+    return parsed
+
+
+def nonnegative_float_arg(value: str) -> float:
+    try:
+        parsed = float(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(f"expected a non-negative number, got {value!r}") from error
+    if parsed < 0.0:
+        raise argparse.ArgumentTypeError(f"expected a non-negative number, got {value!r}")
+    return parsed
+
+
+def positive_int_arg(value: str) -> int:
+    try:
+        parsed = int(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(f"expected an integer >= 1, got {value!r}") from error
+    if parsed < 1:
+        raise argparse.ArgumentTypeError(f"expected an integer >= 1, got {value!r}")
+    return parsed
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", required=True, type=Path, help="Normalized JSONL file")
@@ -35,6 +65,12 @@ def parse_args() -> argparse.Namespace:
         type=int,
         default=500,
         help="Maximum records per checker invocation in batch or isolated-batch mode (default: 500).",
+    )
+    parser.add_argument(
+        "--isolated-protocol",
+        choices=("jsonl", "legacy-lines"),
+        default="jsonl",
+        help="Transport for isolated-batch: check-jsonl v1 (default, multiline-safe) or legacy check-lines fallback.",
     )
     parser.add_argument(
         "--checker-bin",
@@ -65,9 +101,49 @@ def parse_args() -> argparse.Namespace:
         help="Optional TSV mapping record_id + rule_id to audited diagnostic verdicts.",
     )
     parser.add_argument(
+        "--gate-config",
+        type=Path,
+        help="Optional versioned JSON file with release-gate thresholds/pins; explicit CLI gate flags override threshold values.",
+    )
+    parser.add_argument(
         "--enforce-exact-expectations",
         action="store_true",
         help="Fail unless every record has exact expected_rule_ids, all source expectations match, and corrected targets are quiet.",
+    )
+    parser.add_argument(
+        "--gate-min-examples",
+        type=positive_int_arg,
+        help="Fail unless at least N records were evaluated.",
+    )
+    parser.add_argument(
+        "--gate-min-dirty-examples",
+        type=positive_int_arg,
+        help="Fail unless at least N dirty source records contribute to recall metrics.",
+    )
+    parser.add_argument(
+        "--gate-min-recall-proxy",
+        type=probability_arg,
+        help="Fail unless source detection recall proxy is at least this value in [0,1].",
+    )
+    parser.add_argument(
+        "--gate-min-precision-proxy",
+        type=probability_arg,
+        help="Fail unless source detection precision proxy is at least this value in [0,1].",
+    )
+    parser.add_argument(
+        "--gate-min-f0-5-proxy",
+        type=probability_arg,
+        help="Fail unless source detection F0.5 proxy is at least this value in [0,1].",
+    )
+    parser.add_argument(
+        "--gate-max-fp-diagnostics-per-1000-target-tokens",
+        type=nonnegative_float_arg,
+        help="Fail when corrected-target diagnostics per 1,000 tokens exceed this ceiling.",
+    )
+    parser.add_argument(
+        "--gate-max-fp-target-sentence-rate",
+        type=probability_arg,
+        help="Fail when the corrected-target sentence false-positive rate exceeds this value in [0,1].",
     )
     parser.add_argument("--output", type=Path, help="Optional JSON report path")
     return parser.parse_args()
@@ -95,6 +171,10 @@ def checker_command_for_file(path: Path, args: argparse.Namespace) -> list[str]:
 def checker_command_for_lines_file(path: Path, args: argparse.Namespace) -> list[str]:
     cmd = checker_base_command(args, "check-lines") + [str(path)]
     return append_checker_configuration(cmd, args)
+
+
+def checker_command_for_jsonl(args: argparse.Namespace) -> list[str]:
+    return append_checker_configuration(checker_base_command(args, "check-jsonl"), args)
 
 
 def shell_join(command: Sequence[str]) -> str:

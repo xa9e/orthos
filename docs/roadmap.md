@@ -20,7 +20,10 @@ Implemented today:
   machine-readable proofs;
 - ё/е-folded lexicon lookup with explicit-ё disambiguation;
 - dataset regression contract (precision + recall claims per curated record);
-- benchmark tooling for GEC-style datasets (LORuGEC, RLC, RuSpellGold).
+- benchmark tooling for GEC-style datasets (LORuGEC, RLC, RuSpellGold);
+- native verified OpenCorpora install (`morph-install`) with current RLM2/RLI3/RLL1
+  indexes, embedded standard rules, project config, Git-aware tree checks, SARIF,
+  and shell completions for detached/cargo-installed CLI use.
 
 Structural weaknesses to attack, in order of leverage:
 
@@ -28,12 +31,11 @@ Structural weaknesses to attack, in order of leverage:
    analyses, and most Russian word forms are ambiguous;
 2. clause segmentation is heuristic and shallow; participial/adverbial
    constructions are not modeled as units;
-3. no general dependency-like relation layer: each rule re-derives its own
-   token adjacency logic;
-4. the bundled lexicon is tiny; the OpenCorpora import path exists but the
-   full-dictionary experience is not turnkey;
-5. evaluation numbers are proxies; per-domain precision/recall is not yet a
-   release gate.
+3. the dependency-lite layer is still incomplete, so some rules retain local
+   adjacency logic instead of shared typed relations;
+4. evaluation numbers are still partly proxy metrics; per-domain precision and
+   recall are not yet mandatory release gates;
+5. protocol-v1 `check-jsonl` now provides a long-lived multiline-safe tooling transport; full LSP/editor lifecycle integration is still future work.
 
 ## Design invariants (do not trade away)
 
@@ -91,13 +93,12 @@ permanent error source and a showcase for the typed approach.
 
 ## Workstream C: data and evaluation
 
-- Make the OpenCorpora import + binary cache a one-command setup; document
-  licensing boundaries.
+- Keep the now-turnkey OpenCorpora native installer/release pipeline
+  reproducible, checksum-verified, index-consistent, and license/provenance clear.
 - Grow `gec_dataset_regressions.jsonl` continuously: every fixed noise class
   and every new detection capability gets a record with explicit
   precision/recall expectations.
-- Per-domain precision/recall dashboards from benchmark runs; define release
-  gates (e.g. target false-positive rate per 1k tokens on corrected targets).
+- Expand the landed exact per-domain precision/recall dashboard and versioned threshold gates from the curated technical baseline to reviewed external-domain corpora.
 - Add a stress-test corpus of adversarial well-formed Russian (quotes, poetry,
   dialogue, OCR artifacts) for false-positive control.
 
@@ -105,8 +106,9 @@ permanent error source and a showcase for the typed approach.
 
 - Performance budget: lexicon mmap/lazy loading, fact store reuse across
   rules, sub-100ms checks for editor-sized buffers with the full dictionary.
-- Suppression UX: inline directives, profile files, per-project config.
-- Stable JSON diagnostic schema with proofs, for editor and CI integrations.
+- Evolve the existing suppression/project-config UX without weakening
+  fail-closed CI semantics.
+- Evolve the landed `check-jsonl` streaming contract plus JSON/SARIF proof output into full editor/LSP integrations.
 
 ## Workstream E: productization (later, after A1–A3 mature)
 
@@ -119,8 +121,7 @@ permanent error source and a showcase for the typed approach.
 
 1. **M1 — disambiguation core (A1)**: constraint engine + traces + dataset
    evidence.
-2. **M2 — full-dictionary DX (C)**: turnkey OpenCorpora setup, benchmark
-   gates on real lexicon.
+2. **M2 — full-dictionary DX (C)**: **installer/release and threshold-gate plumbing landed**; the curated technical baseline is pinned, while external-domain baselines still need review.
 3. **M3 — clause model (A2)**: participial/adverbial обособление with
    fixtures.
 4. **M4 — relation layer (A3)** + subject-predicate rules v2.

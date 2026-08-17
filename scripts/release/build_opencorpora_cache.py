@@ -102,6 +102,50 @@ def run_checked(command: list[str], *, cwd: Path = ROOT) -> subprocess.Completed
     return completed
 
 
+def compile_cache_command(
+    orthos_bin: Path, sorted_tsv: Path, output_cache: Path
+) -> list[str]:
+    return [
+        str(orthos_bin),
+        "compile-lexicon",
+        "--input",
+        str(sorted_tsv),
+        "--output",
+        str(output_cache),
+        "--sorted-tsv",
+        "--with-indexes",
+    ]
+
+
+def verify_cache_command(orthos_bin: Path, output_cache: Path) -> list[str]:
+    return [
+        str(orthos_bin),
+        "morph-status",
+        "--morph-lexicon",
+        str(output_cache),
+        "--require-production",
+        "--require-indexes",
+    ]
+
+
+def cache_component_metadata(path: Path, expected_magic: bytes) -> dict[str, object]:
+    if not path.is_file():
+        raise SystemExit(f"missing compiled cache component: {path}")
+    with path.open("rb") as stream:
+        magic = stream.read(4)
+    if magic != expected_magic:
+        raise SystemExit(
+            f"unexpected compiled cache component magic in {path}: {magic!r}; "
+            f"expected {expected_magic!r}"
+        )
+    return {
+        "file": path.name,
+        "magic": magic.decode("ascii"),
+        "bytes": path.stat().st_size,
+        "sha256": sha256(path),
+    }
+
+
 def sort_tsv(source: Path, destination: Path, work_dir: Path, memory: str, parallel: int) -> None:
     if shutil.which("sort") is None:
         raise SystemExit("GNU sort is required")
@@ -163,21 +207,17 @@ def main() -> int:
     print(f"Sorting {linked_tsv} -> {sorted_tsv}", file=sys.stderr)
     sort_tsv(linked_tsv, sorted_tsv, args.work_dir, args.sort_memory, args.sort_parallel)
     compiled = run_checked(
-        [
-            str(args.orthos_bin),
-            "compile-lexicon",
-            "--input",
-            str(sorted_tsv),
-            "--output",
-            str(args.output_cache),
-            "--sorted-tsv",
-        ]
+        compile_cache_command(args.orthos_bin, sorted_tsv, args.output_cache)
     )
+    run_checked(verify_cache_command(args.orthos_bin, args.output_cache))
     summary = COMPILER_SUMMARY_RE.search(compiled.stderr)
-    with args.output_cache.open("rb") as stream:
-        magic = stream.read(4)
-    if magic != b"RLM2":
-        raise SystemExit(f"unexpected compiled cache magic: {magic!r}")
+    cache_meta = cache_component_metadata(args.output_cache, b"RLM2")
+    form_index_meta = cache_component_metadata(
+        Path(f"{args.output_cache}.idx"), b"RLI3"
+    )
+    lemma_index_meta = cache_component_metadata(
+        Path(f"{args.output_cache}.lidx"), b"RLL1"
+    )
 
     build_info = {
         "schema": "orthos.opencorpora-cache-build.v1",
@@ -186,13 +226,12 @@ def main() -> int:
         "link_semantics": "ordered_move_once",
         "excluded_link_types": ["7", "21", "23", "27"],
         "cache": {
-            "file": args.output_cache.name,
-            "magic": magic.decode("ascii"),
-            "bytes": args.output_cache.stat().st_size,
-            "sha256": sha256(args.output_cache),
+            **cache_meta,
             "analyses": int(summary.group("analyses")) if summary else None,
             "form_groups": int(summary.group("form_groups")) if summary else None,
         },
+        "form_index": form_index_meta,
+        "lemma_index": lemma_index_meta,
     }
     info_path = Path(f"{args.output_cache}.build.json")
     info_path.write_text(json.dumps(build_info, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

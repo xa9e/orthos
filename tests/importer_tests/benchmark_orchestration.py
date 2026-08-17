@@ -25,11 +25,15 @@ class BenchmarkOrchestrationTests(unittest.TestCase):
                 str(report_dir),
                 "--checker-bin",
                 "fake-checker",
+                "--gate-config",
+                "ci/release-gate.json",
                 "--dry-run",
             )
         self.assertIn("scripts/import/rlc_annotated.py", proc.stdout)
         self.assertIn("scripts/eval/benchmark_jsonl.py", proc.stdout)
         self.assertIn("data/eval/gec/rlc-annotated.jsonl", proc.stdout)
+        self.assertIn("--gate-config ci/release-gate.json", proc.stdout)
+        self.assertIn("--isolated-protocol jsonl", proc.stdout)
 
     def test_technical_benchmark_orchestrator_runs_clean_and_injected_gates(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -63,7 +67,18 @@ class BenchmarkOrchestrationTests(unittest.TestCase):
             (root / "README.ru.md").write_text("# Проект\n", encoding="utf-8")
             (root / "docs" / "guide.ru.md").write_text("# Руководство\n", encoding="utf-8")
             checker = tmp / "quiet-checker"
-            checker.write_text("#!/usr/bin/env python3\nprint('[]')\n", encoding="utf-8")
+            checker.write_text(
+                "#!/usr/bin/env python3\n"
+                "import json, sys\n"
+                "paths=[]\n"
+                "for value in sys.argv[2:]:\n"
+                "    if value.startswith('--'):\n"
+                "        break\n"
+                "    paths.append(value)\n"
+                "for path in paths:\n"
+                "    print(json.dumps({'path': path, 'issues': []}))\n",
+                encoding="utf-8",
+            )
             checker.chmod(0o755)
             report = tmp / "report.json"
             proc = run_cmd(
@@ -149,23 +164,18 @@ class BenchmarkOrchestrationTests(unittest.TestCase):
             checker.write_text(
                 "#!/usr/bin/env python3\n"
                 "import json,sys\n"
-                "from pathlib import Path\n"
                 "sub=sys.argv[1]\n"
-                "path=Path(sys.argv[2])\n"
-                "text=path.read_text(encoding='utf-8')\n"
-                "if sub=='check-lines':\n"
-                "    for line in text.splitlines():\n"
-                "        issues=[]\n"
-                "        if '\\t' in line:\n"
-                "            issues=[{'rule_id':'test.tab','severity':'warning','span':{'start':0,'end':1},'start':{'line':1,'column':1},'end':{'line':1,'column':2}}]\n"
-                "        print(json.dumps(issues))\n"
-                "elif sub=='check':\n"
+                "if sub!='check-jsonl':\n"
+                "    raise SystemExit(2)\n"
+                "for raw in sys.stdin:\n"
+                "    request=json.loads(raw)\n"
+                "    text=request['text']\n"
                 "    issues=[]\n"
                 "    if 'BAD\\nOK' in text:\n"
-                "        issues=[{'rule_id':'test.multiline','severity':'warning','span':{'start':0,'end':3},'start':{'line':1,'column':1},'end':{'line':1,'column':4}}]\n"
-                "    print(json.dumps(issues))\n"
-                "else:\n"
-                "    raise SystemExit(2)\n",
+                "        issues.append({'rule_id':'test.multiline','severity':'warning','span':{'start':0,'end':3},'start':{'line':1,'column':1},'end':{'line':1,'column':4}})\n"
+                "    if '\\t' in text:\n"
+                "        issues.append({'rule_id':'test.tab','severity':'warning','span':{'start':0,'end':1},'start':{'line':1,'column':1},'end':{'line':1,'column':2}})\n"
+                "    print(json.dumps({'version':1,'id':request['id'],'issues':issues}))\n",
                 encoding="utf-8",
             )
             checker.chmod(0o755)
@@ -212,4 +222,6 @@ class BenchmarkOrchestrationTests(unittest.TestCase):
         self.assertEqual(exact["fully_matched_records"], 2)
         self.assertEqual(exact["rule_precision"], 1.0)
         self.assertEqual(exact["rule_recall"], 1.0)
+        self.assertEqual(exact["by_domain"]["unknown"]["rule_precision"], 1.0)
+        self.assertEqual(exact["by_domain"]["unknown"]["rule_recall"], 1.0)
         self.assertEqual(summary["target_diagnostics"], 0)

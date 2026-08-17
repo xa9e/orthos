@@ -187,3 +187,21 @@ fn markdown_definition_bodies_are_structural_fragments() {
     assert!(!ids.contains("ru.orthography.sentence_initial_capital"), "{ids:?}");
     assert!(!ids.contains("ru.punctuation.sentence_terminal"), "{ids:?}");
 }
+
+#[test]
+fn wrapped_markdown_link_label_does_not_trigger_sentence_initial_capital() {
+    let checker = checker();
+    let text = "Подробности есть в каталоге и\n[документации](docs/guide.md).";
+    let result = checker
+        .check_with_options(text, &strict_options())
+        .expect("check wrapped markdown link");
+    let ids = result
+        .issues()
+        .iter()
+        .map(|issue| issue.rule_id.as_str())
+        .collect::<std::collections::HashSet<_>>();
+    assert!(
+        !ids.contains("ru.orthography.sentence_initial_capital"),
+        "{ids:?}"
+    );
+}

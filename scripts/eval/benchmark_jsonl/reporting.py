@@ -57,16 +57,18 @@ def diagnostic_examples_by_rule(
 
 def configuration_block(args: argparse.Namespace) -> dict[str, Any]:
     sample_file = Path("<record>.txt")
-    sample_command = (
-        checker_command_for_lines_file(sample_file, args)
-        if args.mode == "isolated-batch"
-        else checker_command_for_file(sample_file, args)
-    )
+    if args.mode == "isolated-batch" and args.isolated_protocol == "jsonl":
+        sample_command = checker_command_for_jsonl(args)
+    elif args.mode == "isolated-batch":
+        sample_command = checker_command_for_lines_file(sample_file, args)
+    else:
+        sample_command = checker_command_for_file(sample_file, args)
     return {
         "input_path": str(args.input),
         "output_path": str(args.output) if args.output else "",
         "mode": args.mode,
         "batch_size": args.batch_size,
+        "isolated_protocol": args.isolated_protocol,
         "examples_per_rule": args.examples_per_rule,
         "audit_expectations": str(args.audit_expectations) if args.audit_expectations else "",
         "enforce_exact_expectations": bool(args.enforce_exact_expectations),

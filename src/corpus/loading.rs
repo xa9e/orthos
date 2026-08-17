@@ -44,6 +44,8 @@ impl SourceRef {
     }
 }
 
+include!(concat!(env!("OUT_DIR"), "/embedded_rules.rs"));
+
 /// A corpus that has passed rule, source, uniqueness, and cross-reference validation.
 ///
 /// The fields are intentionally private: once [`Corpus::load_dir`] succeeds,
@@ -86,10 +88,6 @@ impl Corpus {
 
     pub fn load_dir(path: impl AsRef<Path>) -> Result<Self> {
         let path = path.as_ref();
-        let mut sources = Vec::new();
-        let mut rules = Vec::new();
-        let mut seen_rule_ids = HashSet::new();
-
         let mut yaml_files = Vec::<PathBuf>::new();
         for entry in WalkDir::new(path) {
             let entry = entry.with_context(|| format!("failed to walk {}", path.display()))?;
@@ -105,19 +103,42 @@ impl Corpus {
         }
         yaml_files.sort();
 
-        for file in yaml_files {
-            let raw = fs::read_to_string(&file)
-                .with_context(|| format!("failed to read corpus file {}", file.display()))?;
-            let parsed: CorpusFile = serde_yaml_ng::from_str(&raw).map_err(|error| {
-                anyhow::anyhow!("invalid YAML schema in {}: {error}", file.display())
-            })?;
+        let documents = yaml_files
+            .iter()
+            .map(|file| {
+                fs::read_to_string(file)
+                    .with_context(|| format!("failed to read corpus file {}", file.display()))
+                    .map(|raw| (file.display().to_string(), raw))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        Self::load_yaml_documents(documents.iter().map(|(name, raw)| (name.as_str(), raw.as_str())))
+    }
+
+    /// Loads the rule corpus compiled into the Orthos binary.
+    ///
+    /// This keeps a detached/cargo-installed CLI useful without a sibling
+    /// `rules/` directory while preserving `load_dir` for editable/custom rule
+    /// corpora in source checkouts and downstream projects.
+    pub fn load_embedded() -> Result<Self> {
+        Self::load_yaml_documents(EMBEDDED_RULE_DOCUMENTS.iter().copied())
+    }
+
+    fn load_yaml_documents<'a>(documents: impl IntoIterator<Item = (&'a str, &'a str)>) -> Result<Self> {
+        let mut sources = Vec::new();
+        let mut rules = Vec::new();
+        let mut seen_rule_ids = HashSet::new();
+
+        for (name, raw) in documents {
+            let parsed: CorpusFile = serde_yaml_ng::from_str(raw)
+                .map_err(|error| anyhow::anyhow!("invalid YAML schema in {name}: {error}"))?;
             sources.extend(parsed.source_refs);
             for rule in parsed.rules {
                 if !seen_rule_ids.insert(rule.id.clone()) {
-                    anyhow::bail!("duplicate rule id `{}` in {}", rule.id, file.display());
+                    anyhow::bail!("duplicate rule id `{}` in {name}", rule.id);
                 }
-                rule.validate()
-                    .map_err(|err| anyhow::anyhow!("invalid rule `{}` in {}: {err}", rule.id, file.display()))?;
+                rule.validate().map_err(|err| {
+                    anyhow::anyhow!("invalid rule `{}` in {name}: {err}", rule.id)
+                })?;
                 rules.push(rule);
             }
         }

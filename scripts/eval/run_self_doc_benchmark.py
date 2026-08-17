@@ -39,24 +39,24 @@ def russian_markdown_files(root: Path) -> list[Path]:
     return files
 
 
-def checker_command(args: argparse.Namespace, path: Path) -> list[str]:
+def checker_command(args: argparse.Namespace, paths: list[Path]) -> list[str]:
     checker = args.checker_bin
     if not checker.is_absolute():
         checker = ROOT / checker
     rules = args.rules
     if not rules.is_absolute():
         rules = ROOT / rules
-    command = [
-        str(checker),
-        "check",
-        str(path),
-        "--rules",
-        str(rules),
-        "--profile",
-        args.profile,
-        "--format",
-        "json",
-    ]
+    command = [str(checker), "check-tree", *(str(path) for path in paths)]
+    command.extend(
+        [
+            "--rules",
+            str(rules),
+            "--profile",
+            args.profile,
+            "--format",
+            "jsonl",
+        ]
+    )
     if args.morph_lexicon is not None:
         morph = args.morph_lexicon
         if not morph.is_absolute():
@@ -72,19 +72,30 @@ def main() -> int:
     if not files:
         raise SystemExit(f"no Russian Markdown files found below {root}")
 
-    diagnostics: list[dict] = []
-    for path in files:
-        proc = subprocess.run(
-            checker_command(args, path),
-            cwd=ROOT,
-            check=True,
-            capture_output=True,
-            text=True,
+    proc = subprocess.run(
+        checker_command(args, files),
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    reports = [json.loads(line) for line in proc.stdout.splitlines() if line.strip()]
+    if len(reports) != len(files):
+        raise SystemExit(
+            f"checker returned {len(reports)} file reports for {len(files)} requested files"
         )
-        issues = json.loads(proc.stdout)
+
+    diagnostics: list[dict] = []
+    for report in reports:
+        path = Path(report["path"])
+        if not path.is_absolute():
+            path = (ROOT / path).resolve()
+        try:
+            relative_path = path.relative_to(root)
+        except ValueError as error:
+            raise SystemExit(f"checker reported a path outside benchmark root: {path}") from error
         diagnostics.extend(
-            {"file": str(path.relative_to(root)), **issue}
-            for issue in issues
+            {"file": str(relative_path), **issue} for issue in report["issues"]
         )
 
     by_rule = Counter(item.get("rule_id", "<unknown>") for item in diagnostics)
@@ -100,7 +111,10 @@ def main() -> int:
     if not output.is_absolute():
         output = ROOT / output
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    output.write_text(
+        json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
 
     print(f"Self-doc benchmark: {len(files)} files, {len(diagnostics)} diagnostics")
     if diagnostics:

@@ -6,6 +6,9 @@ from scripts.dev.project_health import (
     cargo_lock_errors,
     dangling_rust_attribute_errors,
     find_oversized_files,
+    onboarding_errors,
+    pytest_discovery_errors,
+    license_metadata_errors,
     rust_include_str_errors,
 )
 
@@ -81,5 +84,87 @@ class ProjectHealthTests(unittest.TestCase):
         self.assertIn("dangling Rust attribute", errors[0])
 
 
+    def test_onboarding_errors_require_real_quickstart_markers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for relative in (
+                "docs/PROJECT_CONFIG.md",
+                "docs/PROJECT_CONFIG.ru.md",
+                "docs/CI_INTEGRATION.md",
+                "docs/CI_INTEGRATION.ru.md",
+                "scripts/setup/quickstart.sh",
+                "scripts/setup/install_morph_cache.sh",
+            ):
+                path = root / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("fixture\n", encoding="utf-8")
+                if relative.startswith("scripts/"):
+                    path.chmod(0o755)
+            (root / "README.md").write_text("orthos check file\n", encoding="utf-8")
+            (root / "README.ru.md").write_text("orthos check file\n", encoding="utf-8")
+
+            errors = onboarding_errors(root)
+
+        self.assertTrue(any("quickstart.sh" in error for error in errors))
+        self.assertTrue(any("orthos morph-install" in error for error in errors))
+        self.assertTrue(any("orthos init" in error for error in errors))
+
+    def test_onboarding_errors_accept_complete_minimal_surface(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for relative in (
+                "docs/PROJECT_CONFIG.md",
+                "docs/PROJECT_CONFIG.ru.md",
+                "docs/CI_INTEGRATION.md",
+                "docs/CI_INTEGRATION.ru.md",
+                "scripts/setup/quickstart.sh",
+                "scripts/setup/install_morph_cache.sh",
+            ):
+                path = root / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("fixture\n", encoding="utf-8")
+                if relative.startswith("scripts/"):
+                    path.chmod(0o755)
+            markers = "\n".join(
+                [
+                    "./scripts/setup/quickstart.sh",
+                    "orthos check file",
+                    "orthos check-tree docs",
+                    "orthos morph-install",
+                    "orthos init",
+                    "orthos doctor",
+                ]
+            )
+            (root / "README.md").write_text(markers, encoding="utf-8")
+            (root / "README.ru.md").write_text(markers, encoding="utf-8")
+
+            errors = onboarding_errors(root)
+
+        self.assertEqual(errors, [])
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_pytest_discovery_errors_require_target_exclusion(tmp_path: Path) -> None:
+    assert any("missing" in issue for issue in pytest_discovery_errors(tmp_path))
+    (tmp_path / "pytest.ini").write_text("[pytest]\ntestpaths = tests\n")
+    assert pytest_discovery_errors(tmp_path) == [
+        "pytest.ini: target must be excluded from recursive test discovery"
+    ]
+    (tmp_path / "pytest.ini").write_text(
+        "[pytest]\ntestpaths = tests\nnorecursedirs = .git .venv target\n"
+    )
+    assert pytest_discovery_errors(tmp_path) == []
+
+
+def test_license_metadata_errors_requires_declared_license_file(tmp_path: Path) -> None:
+    (tmp_path / "Cargo.toml").write_text(
+        '[package]\nname = "x"\nlicense = "AGPL-3.0-or-later"\n'
+    )
+    assert license_metadata_errors(tmp_path) == [
+        "LICENSE: missing for Cargo.toml AGPL-3.0-or-later metadata"
+    ]
+    (tmp_path / "LICENSE").write_text("GNU AFFERO GENERAL PUBLIC LICENSE\n")
+    assert license_metadata_errors(tmp_path) == []

@@ -1,0 +1,177 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/xa9e/orthos/main/data/config/orthos-config.schema.json",
+  "title": "Orthos project configuration",
+  "description": "Schema for committed .orthos.yaml project policy files.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "profile": {
+      "type": "string",
+      "enum": [
+        "default",
+        "strict",
+        "typography-only",
+        "grammar-research"
+      ]
+    },
+    "fail_on": {
+      "type": "string",
+      "enum": [
+        "info",
+        "warning",
+        "error"
+      ]
+    },
+    "domains": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "severities": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "info",
+          "warning",
+          "error"
+        ]
+      },
+      "uniqueItems": true
+    },
+    "include_rules": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "exclude_rules": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "suppress_rules": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "morphology": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "require_production": {
+          "type": "boolean",
+          "default": false
+        },
+        "require_indexes": {
+          "type": "boolean",
+          "default": false
+        },
+        "release": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^(?!\\.)(?!.*\\.\\.)[A-Za-z0-9._-]{1,128}$"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "require_indexes": {
+                "const": true
+              }
+            },
+            "required": [
+              "require_indexes"
+            ]
+          },
+          "then": {
+            "properties": {
+              "require_production": {
+                "const": true
+              }
+            },
+            "required": [
+              "require_production"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "release"
+            ]
+          },
+          "then": {
+            "properties": {
+              "require_production": {
+                "const": true
+              }
+            },
+            "required": [
+              "require_production"
+            ]
+          }
+        }
+      ]
+    },
+    "tree": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "not": {
+              "pattern": "(^/|(^|/)\\.\\.(/|$))"
+            }
+          },
+          "uniqueItems": true
+        },
+        "extensions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "exclude_dirs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?!\\.$)(?!\\.\\.$)[^/\\\\]+$"
+          },
+          "uniqueItems": true
+        },
+        "jobs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 256
+        }
+      }
+    }
+  }
+}

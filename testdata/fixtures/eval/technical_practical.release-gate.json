@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "dataset_sha256": "227c78c370f98fb29057175c6fa67ae6d26cc5ab90e78e9f450d711f980d777d",
+  "expected_profile": "strict",
+  "expected_mode": "isolated-batch",
+  "enforce_exact_expectations": true,
+  "min_examples": 319,
+  "min_dirty_examples": 178,
+  "min_recall_proxy": 1.0,
+  "min_precision_proxy": 1.0,
+  "min_f0_5_proxy": 1.0,
+  "max_fp_diagnostics_per_1000_target_tokens": 0.0,
+  "max_fp_target_sentence_rate": 0.0,
+  "exact_domains": {
+    "grammar": {
+      "min_expected_rule_occurrences": 102,
+      "min_precision": 1.0,
+      "min_recall": 1.0,
+      "min_f0_5": 1.0
+    },
+    "orthography": {
+      "min_expected_rule_occurrences": 49,
+      "min_precision": 1.0,
+      "min_recall": 1.0,
+      "min_f0_5": 1.0
+    },
+    "punctuation": {
+      "min_expected_rule_occurrences": 30,
+      "min_precision": 1.0,
+      "min_recall": 1.0,
+      "min_f0_5": 1.0
+    }
+  },
+  "expected_isolated_protocol": "jsonl"
+}

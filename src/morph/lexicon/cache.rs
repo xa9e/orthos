@@ -7,6 +7,9 @@ const CACHE_INDEX_MAGIC: &[u8; 4] = b"RLI3";
 const LEGACY_CACHE_INDEX_MAGIC: &[u8; 4] = b"RLI2";
 const CACHE_LEMMA_INDEX_MAGIC: &[u8; 4] = b"RLL1";
 const CACHE_IO_BUFFER_BYTES: usize = 8 * 1024 * 1024;
+// Selective index lookups seek between small records. Reusing the sequential
+// 8 MiB buffer there causes severe read amplification after each seek.
+const CACHE_RANDOM_IO_BUFFER_BYTES: usize = 4 * 1024;
 
 impl MorphLexicon {
     pub fn save_cache(&self, path: impl AsRef<Path>) -> anyhow::Result<()> {
@@ -87,6 +90,11 @@ impl MorphLexicon {
                 .map_err(|e| anyhow::anyhow!("open cache {}: {}", path.display(), e))?,
         );
         read_compact_cache(&mut file, path)
+    }
+
+    /// Builds or refreshes the native form and lemma indexes for an RLM2 cache.
+    pub fn ensure_cache_indexes(path: impl AsRef<Path>) -> anyhow::Result<()> {
+        ensure_compact_cache_indexes(path.as_ref())
     }
 
     pub fn load_cache_for_forms(

@@ -8,6 +8,7 @@ fn compile_lexicon_cmd(
     input: PathBuf,
     output: PathBuf,
     mode: LexiconCompileMode,
+    with_indexes: bool,
 ) -> Result<()> {
     if input == output {
         anyhow::bail!("input and output cache paths must differ");
@@ -24,6 +25,9 @@ fn compile_lexicon_cmd(
             "Wrote {analyses} analyses in {form_groups} form groups to {}.",
             output.display()
         );
+        if with_indexes {
+            build_cache_indexes(&output)?;
+        }
         return Ok(());
     }
     eprintln!(
@@ -42,7 +46,21 @@ fn compile_lexicon_cmd(
         output.display()
     );
     lexicon.save_cache(&output)?;
+    if with_indexes {
+        build_cache_indexes(&output)?;
+    }
     eprintln!("Done.");
+    Ok(())
+}
+
+fn build_cache_indexes(output: &std::path::Path) -> Result<()> {
+    eprintln!("Building native form/lemma indexes for {}...", output.display());
+    MorphLexicon::ensure_cache_indexes(output)?;
+    eprintln!(
+        "Indexes ready: {}.idx and {}.lidx",
+        output.display(),
+        output.display()
+    );
     Ok(())
 }
 
@@ -73,6 +91,7 @@ mod compile_lexicon_tests {
             input.clone(),
             output.clone(),
             LexiconCompileMode::LoadOrUpgrade,
+            false,
         ).unwrap();
 
         assert_eq!(&fs::read(&output).unwrap()[..4], b"RLM2");
@@ -82,6 +101,7 @@ mod compile_lexicon_tests {
             output.clone(),
             output.clone(),
             LexiconCompileMode::LoadOrUpgrade,
+            false,
         ).is_err());
 
         let _ = fs::remove_file(input);
@@ -105,6 +125,7 @@ mod compile_lexicon_tests {
             input.clone(),
             output.clone(),
             LexiconCompileMode::StreamSortedTsv,
+            false,
         ).unwrap();
 
         assert_eq!(&fs::read(&output).unwrap()[..4], b"RLM2");
@@ -123,10 +144,39 @@ mod compile_lexicon_tests {
             unsorted.clone(),
             output.clone(),
             LexiconCompileMode::StreamSortedTsv,
+            false,
         ).is_err());
 
         let _ = fs::remove_file(input);
         let _ = fs::remove_file(unsorted);
         let _ = fs::remove_file(output);
     }
+
+    #[test]
+    fn compile_lexicon_can_emit_matching_native_indexes() {
+        let input = temp_path("indexed-input").with_extension("tsv");
+        let output = temp_path("indexed-output");
+        fs::write(
+            &input,
+            "дом\tдом\tNOUN\tgender=masc|number=sing|case=nom\n",
+        )
+        .unwrap();
+
+        compile_lexicon_cmd(
+            input.clone(),
+            output.clone(),
+            LexiconCompileMode::LoadOrUpgrade,
+            true,
+        )
+        .unwrap();
+
+        assert_eq!(&fs::read(format!("{}.idx", output.display())).unwrap()[..4], b"RLI3");
+        assert_eq!(&fs::read(format!("{}.lidx", output.display())).unwrap()[..4], b"RLL1");
+
+        let _ = fs::remove_file(input);
+        let _ = fs::remove_file(format!("{}.idx", output.display()));
+        let _ = fs::remove_file(format!("{}.lidx", output.display()));
+        let _ = fs::remove_file(output);
+    }
+
 }

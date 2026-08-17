@@ -11,6 +11,7 @@
 *.bincache
 *.bincache.idx
 *.bincache.lidx
+*.bincache.version
 .DS_Store
 /data/eval/
 /data/lexicon/opencorpora.bincache
@@ -24,3 +25,4 @@ __pycache__/
 
 /data/lexicon/opencorpora.bincache.manifest.json
 /.venv/
+/.cache/

@@ -199,20 +199,20 @@ fn markdown_destination_spans(text: &str) -> Vec<TechnicalSpan> {
             continue;
         }
 
-        if bytes[cursor] == b'<' {
-            if let Some(local_end) = text[cursor + 1..].find('>') {
-                let start = cursor + 1;
-                let end = start + local_end;
-                let candidate = &text[start..end];
-                if markdown_destination_like(candidate) {
-                    out.push(TechnicalSpan {
-                        span: Span::new(start, end),
-                        kind: TechnicalSpanKind::MarkdownDestination,
-                    });
-                }
-                cursor = end + 1;
-                continue;
+        if bytes[cursor] == b'<'
+            && let Some(local_end) = text[cursor + 1..].find('>')
+        {
+            let start = cursor + 1;
+            let end = start + local_end;
+            let candidate = &text[start..end];
+            if markdown_destination_like(candidate) {
+                out.push(TechnicalSpan {
+                    span: Span::new(start, end),
+                    kind: TechnicalSpanKind::MarkdownDestination,
+                });
             }
+            cursor = end + 1;
+            continue;
         }
         cursor += 1;
     }

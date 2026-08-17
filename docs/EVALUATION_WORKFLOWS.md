@@ -68,6 +68,8 @@ checker twice. Per-record mode is the final gate
 for sentence-local precision because it prevents document-level rules from
 observing neighboring corpus sentences.
 
+For CI, a clean-only corpus can use the false-positive ceilings and sample floor from [Benchmark release gates](EVALUATION_GATES.md); do not request recall thresholds because clean controls have no recall denominator.
+
 ## Cross-rule example audit
 
 Run every selected rule against each valid embedded example to catch interactions

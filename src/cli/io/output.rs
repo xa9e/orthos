@@ -1,19 +1,3 @@
-fn checker_from_paths_for_text(
-    rules: PathBuf,
-    morph_lexicon: Option<PathBuf>,
-    include_curated_supplement: bool,
-    text: &str,
-) -> Result<Checker> {
-    let corpus = Corpus::load_dir(&rules)?;
-    let forms = morph_forms_for_text(text);
-    checker_from_corpus_and_morph(
-        corpus,
-        morph_lexicon,
-        include_curated_supplement,
-        Some(&forms),
-    )
-}
-
 fn checker_from_corpus_and_morph(
     corpus: Corpus,
     morph_lexicon: Option<PathBuf>,
@@ -21,8 +5,8 @@ fn checker_from_corpus_and_morph(
     requested_forms: Option<&BTreeSet<String>>,
 ) -> Result<Checker> {
     let Some(path) = morph_lexicon else {
-        let default_cache = std::path::Path::new("data/lexicon/opencorpora.bincache");
-        let morph = load_default_morph_lexicon(default_cache, requested_forms);
+        let default_cache = default_morph_cache_path();
+        let morph = load_default_morph_lexicon(&default_cache, requested_forms);
         return Ok(Checker::with_morph_lexicon(corpus, morph));
     };
     let morph = load_morph_lexicon(path, requested_forms, include_curated_supplement)?;
@@ -41,6 +25,16 @@ fn load_default_morph_lexicon(
                 cache_path.display()
             ),
         }
+    } else {
+        let install_hint = if is_user_morph_cache_path(cache_path) {
+            "Run `orthos morph-install`"
+        } else {
+            "Run scripts/setup/install_morph_cache.sh from the Orthos checkout"
+        };
+        eprintln!(
+            "warning: production morphology cache not found at {}; using bundled demo morphology. {install_hint} or pass --morph-lexicon.",
+            cache_path.display()
+        );
     }
     MorphLexicon::demo()
 }
@@ -131,13 +125,13 @@ fn read_input(input: Option<PathBuf>) -> Result<String> {
 }
 
 fn print_plan_summary(summary: &ExecutionPlanSummary) {
-    println!("Selected rules: {}", summary.selected_rule_count);
-    println!("Skipped rules: {}", summary.skipped_rule_count);
+    outln!("Selected rules: {}", summary.selected_rule_count);
+    outln!("Skipped rules: {}", summary.skipped_rule_count);
 
     if !summary.selected_rules.is_empty() {
-        println!("Selected:");
+        outln!("Selected:");
         for rule in &summary.selected_rules {
-            println!(
+            outln!(
                 "  {}\t{}\t{}\t{}\t{}\t{}",
                 rule.rule_id,
                 rule.domain,
@@ -150,9 +144,9 @@ fn print_plan_summary(summary: &ExecutionPlanSummary) {
     }
 
     if !summary.skipped_rules.is_empty() {
-        println!("Skipped:");
+        outln!("Skipped:");
         for skipped in &summary.skipped_rules {
-            println!(
+            outln!(
                 "  {}\t{}",
                 skipped.rule_id,
                 format_skipped_reason(&skipped.reason)
@@ -163,12 +157,12 @@ fn print_plan_summary(summary: &ExecutionPlanSummary) {
 
 fn print_human_issues(issues: &[orthos::Issue]) {
     if issues.is_empty() {
-        println!("No issues found.");
+        outln!("No issues found.");
         return;
     }
 
     for issue in issues {
-        println!(
+        outln!(
             "{}:{}:{} [{}] {}: {}",
             issue.start.line,
             issue.start.column,
@@ -178,17 +172,17 @@ fn print_human_issues(issues: &[orthos::Issue]) {
             issue.message
         );
         if let Some(replacement) = &issue.replacement {
-            println!("  replacement: {replacement}");
+            outln!("  replacement: {replacement}");
         }
         if let Some(suggestion) = &issue.suggestion {
-            println!("  suggestion: {suggestion}");
+            outln!("  suggestion: {suggestion}");
         }
         if let Some(explanation) = &issue.explanation {
-            println!("  explanation: {explanation}");
+            outln!("  explanation: {explanation}");
         }
         if !issue.source_refs.is_empty() {
-            println!("  source_refs: {}", issue.source_refs.join(", "));
+            outln!("  source_refs: {}", issue.source_refs.join(", "));
         }
-        println!("  excerpt: {}", issue.excerpt);
+        outln!("  excerpt: {}", issue.excerpt);
     }
 }

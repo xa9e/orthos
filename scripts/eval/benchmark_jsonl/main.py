@@ -32,12 +32,28 @@ def print_human(report: dict[str, Any]) -> None:
         print(f"    fully matched records: {exact['fully_matched_records']}/{exact['evaluated_records']}")
         print(f"    clean-control false-positive rate: {exact['clean_control_false_positive_rate']}")
         print(f"    mismatches: {len(exact['mismatches'])}")
+        if exact.get("by_domain"):
+            print("    exact metrics by rule domain:")
+            for domain, metrics in exact["by_domain"].items():
+                print(
+                    f"      {domain}: precision={metrics['rule_precision']} "
+                    f"recall={metrics['rule_recall']} f0.5={metrics['rule_f0_5']} "
+                    f"expected={metrics['expected_rule_occurrences']}"
+                )
     audit = report.get("source_diagnostic_audit")
     if audit:
         print("  source diagnostic audit:")
         for verdict, count in audit["diagnostics_by_verdict"].items():
             print(f"    {verdict}: {count}")
         print(f"    missing expectations: {len(audit['missing_expectations'])}")
+    gate = report.get("gate")
+    if gate and gate["enabled"]:
+        print(f"  release gate: {'passed' if gate['passed'] else 'failed'}")
+        for check in gate["checks"]:
+            print(
+                f"    {check['metric']}: {check['actual']} {check['comparator']} {check['threshold']} -> "
+                f"{'pass' if check['passed'] else 'fail'}"
+            )
     print("  runtime:")
     for key, value in report["runtime"].items():
         print(f"    {key}: {value}")
@@ -57,25 +73,13 @@ def print_human(report: dict[str, Any]) -> None:
 
 
 
-def exact_regression_failures(report: MappingLike) -> list[str]:
-    exact = report.get("source_exact_rule_expectations")
-    if not isinstance(exact, Mapping):
-        return ["no metadata.expected_rule_ids expectations were found"]
-    failures: list[str] = []
-    if exact.get("evaluated_records") != report.get("examples"):
-        failures.append(
-            f"only {exact.get('evaluated_records')} of {report.get('examples')} records have exact expectations"
-        )
-    if exact.get("fully_matched_records") != exact.get("evaluated_records"):
-        failures.append(
-            f"{exact.get('evaluated_records', 0) - exact.get('fully_matched_records', 0)} source records mismatch exact rule expectations"
-        )
-    if report.get("target_diagnostics") != 0:
-        failures.append(f"corrected targets produced {report.get('target_diagnostics')} diagnostics")
-    return failures
-
 def main() -> int:
     args = parse_args()
+    try:
+        apply_gate_config(args)
+    except ValueError as error:
+        print(f"Benchmark gate configuration error: {error}", file=sys.stderr)
+        return 1
     started = time.perf_counter()
     runtime = RuntimeStats()
     records = list(read_jsonl(args.input))
@@ -94,18 +98,17 @@ def main() -> int:
     args.reused_identical_targets = sources == targets
     target_results = source_results if args.reused_identical_targets else runner(targets, args, runtime)
     report = build_report(records, source_results, target_results, args, runtime, time.perf_counter() - started)
+    report["gate"] = benchmark_gate_report(report, args)
 
     print_human(report)
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    if args.enforce_exact_expectations:
-        failures = exact_regression_failures(report)
-        if failures:
-            print("Exact regression gate failed:", file=sys.stderr)
-            for failure in failures:
-                print(f"  - {failure}", file=sys.stderr)
-            return 2
+    if report["gate"]["enabled"] and not report["gate"]["passed"]:
+        print("Benchmark gate failed:", file=sys.stderr)
+        for failure in report["gate"]["failures"]:
+            print(f"  - {failure}", file=sys.stderr)
+        return 2
     return 0
 
 
