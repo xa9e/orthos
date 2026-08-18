@@ -192,3 +192,75 @@ fn changed_from_rejects_head_config_missing_from_worktree() {
 
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn snapshot_config_absence_is_quiet_for_no_config_machine_runs() {
+    let root = root("quiet-no-config");
+    init(&root);
+    fs::write(root.join("doc.md"), "Текст  с пробелом.\n").unwrap();
+    git(&root, &["add", "doc.md"]);
+
+    let output = Command::new(env!("CARGO_BIN_EXE_orthos"))
+        .args([
+            "check-tree",
+            "--staged",
+            "--no-config",
+            "--quiet",
+            "--format",
+            "jsonl",
+            "--morph-lexicon",
+        ])
+        .arg(demo())
+        .current_dir(&root)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "stderr={}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        output.stderr.is_empty(),
+        "stderr={}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(serde_json::from_slice::<serde_json::Value>(&output.stdout).is_ok());
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn no_config_overrides_policy_present_only_in_staged_snapshot() {
+    let root = root("no-config-snapshot-override");
+    init(&root);
+    fs::write(root.join(".orthos.yaml"), "version: 1\nprofile: default\n").unwrap();
+    fs::write(root.join("doc.md"), "Текст  с пробелом.\n").unwrap();
+    git(&root, &["add", ".orthos.yaml", "doc.md"]);
+    fs::remove_file(root.join(".orthos.yaml")).unwrap();
+
+    let output = Command::new(env!("CARGO_BIN_EXE_orthos"))
+        .args([
+            "check-tree",
+            "--staged",
+            "--no-config",
+            "--quiet",
+            "--format",
+            "jsonl",
+            "--morph-lexicon",
+        ])
+        .arg(demo())
+        .current_dir(&root)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "stderr={}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        output.stderr.is_empty(),
+        "stderr={}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(serde_json::from_slice::<serde_json::Value>(&output.stdout).is_ok());
+    fs::remove_dir_all(root).unwrap();
+}

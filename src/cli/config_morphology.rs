@@ -61,6 +61,10 @@ fn enforce_project_morphology_policy(
     }
 
     let source = match command {
+        Command::Fix(args) => Some((
+            args.morph_lexicon.clone(),
+            !args.no_curated_morph_supplement,
+        )),
         Command::CheckJsonl(args) => Some((
             args.morph_lexicon.clone(),
             !args.no_curated_morph_supplement,
@@ -71,11 +75,6 @@ fn enforce_project_morphology_policy(
             ..
         }
         | Command::CheckLines {
-            morph_lexicon,
-            no_curated_morph_supplement,
-            ..
-        }
-        | Command::Fix {
             morph_lexicon,
             no_curated_morph_supplement,
             ..
@@ -103,6 +102,8 @@ fn enforce_project_morphology_policy(
         | Command::Validate { .. }
         | Command::Init { .. }
         | Command::ConfigSchema
+        | Command::ProtocolSchema
+        | Command::MachineInfo
         | Command::MorphInstall(..) | Command::Explain(..) | Command::Completions(..)
         | Command::MorphStatus { .. }
         | Command::CompileLexicon { .. }

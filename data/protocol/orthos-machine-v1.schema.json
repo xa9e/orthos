@@ -1,0 +1,2127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:orthos:schema:machine:v1",
+  "title": "Orthos machine contracts v1",
+  "description": "Machine-readable JSON/JSONL contracts for Orthos check/fix/tree/status/plan/debug/explain/rule-catalog outputs, machine-info discovery, and check-jsonl protocol v1.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/request"
+    },
+    {
+      "$ref": "#/$defs/successResponse"
+    },
+    {
+      "$ref": "#/$defs/errorResponse"
+    }
+  ],
+  "$defs": {
+    "requestId": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        }
+      ]
+    },
+    "span": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "start",
+        "end"
+      ],
+      "properties": {
+        "start": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "end": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "description": "Half-open UTF-8 byte offsets [start, end) into the decoded document text."
+    },
+    "position": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "line",
+        "column"
+      ],
+      "properties": {
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "column": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "description": "One-based line and column coordinates; columns count Unicode scalar values, not UTF-8 bytes or UTF-16 code units."
+    },
+    "issue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rule_id",
+        "severity",
+        "message",
+        "span",
+        "start",
+        "end",
+        "excerpt"
+      ],
+      "properties": {
+        "rule_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "severity": {
+          "$ref": "#/$defs/severity"
+        },
+        "message": {
+          "type": "string"
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        },
+        "start": {
+          "$ref": "#/$defs/position"
+        },
+        "end": {
+          "$ref": "#/$defs/position"
+        },
+        "replacement": {
+          "type": "string"
+        },
+        "suggestion": {
+          "type": "string"
+        },
+        "explanation": {
+          "type": "string"
+        },
+        "source_refs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "excerpt": {
+          "type": "string"
+        },
+        "proof": {
+          "$ref": "#/$defs/diagnosticProof"
+        }
+      }
+    },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "text"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "$ref": "#/$defs/requestId"
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    },
+    "successResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "issues"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "$ref": "#/$defs/requestId"
+        },
+        "issues": {
+          "$ref": "#/$defs/checkOutput"
+        }
+      }
+    },
+    "error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "message"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "enum": [
+            "invalid_json",
+            "invalid_utf8",
+            "invalid_request",
+            "unsupported_version",
+            "request_too_large",
+            "check_failed"
+          ]
+        },
+        "message": {
+          "type": "string"
+        }
+      }
+    },
+    "errorResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "error"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/requestId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "error": {
+          "$ref": "#/$defs/error"
+        }
+      }
+    },
+    "checkOutput": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/issue"
+      }
+    },
+    "checkLinesRow": {
+      "$ref": "#/$defs/checkOutput"
+    },
+    "checkTreeRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "path_uri",
+        "content_sha256",
+        "issues"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Display-oriented filesystem path; may be lossy for non-UTF-8 Unix path bytes."
+        },
+        "path_uri": {
+          "type": "string",
+          "description": "URI-safe path identity. Prefer this field for machine joins/storage; non-UTF-8 Unix bytes are percent-encoded."
+        },
+        "issues": {
+          "$ref": "#/$defs/checkOutput"
+        },
+        "content_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "SHA-256 of the exact UTF-8 document bytes checked for this row, including Git snapshot content when a snapshot selector is used."
+        }
+      }
+    },
+    "skippedFix": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rule_id",
+        "span",
+        "reason"
+      ],
+      "properties": {
+        "rule_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "missing_replacement",
+            "insufficient_confidence",
+            "invalid_span",
+            "no_op",
+            "duplicate",
+            "overlap",
+            "postcondition_failed"
+          ]
+        }
+      }
+    },
+    "fixTreeRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "path_uri",
+        "changed",
+        "written",
+        "source_sha256",
+        "result_sha256",
+        "applied_fixes",
+        "stages",
+        "stage_fixes",
+        "skipped"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Display-oriented filesystem path; may be lossy for non-UTF-8 Unix path bytes."
+        },
+        "path_uri": {
+          "type": "string",
+          "description": "URI-safe path identity. Prefer this field for machine joins/storage; non-UTF-8 Unix bytes are percent-encoded."
+        },
+        "changed": {
+          "type": "boolean"
+        },
+        "written": {
+          "type": "boolean"
+        },
+        "applied_fixes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stages": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "skipped": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/skippedFix"
+          }
+        },
+        "stage_fixes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/fixStage"
+          },
+          "description": "Sequential postcondition-safe fix stages. Spans in each stage address that stage source; verify source_sha256 before applying edits and result_sha256 afterwards."
+        },
+        "source_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "result_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "machineInfo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "machine_info_version",
+        "machine_contract_version",
+        "orthos_version",
+        "exit_codes",
+        "streams",
+        "issue_coordinates",
+        "schemas",
+        "interfaces",
+        "media_types",
+        "text_encoding"
+      ],
+      "properties": {
+        "machine_info_version": {
+          "const": 1
+        },
+        "orthos_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "exit_codes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "success",
+            "error",
+            "findings_threshold_reached"
+          ],
+          "properties": {
+            "success": {
+              "const": 0
+            },
+            "error": {
+              "const": 1
+            },
+            "findings_threshold_reached": {
+              "const": 2
+            }
+          }
+        },
+        "streams": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "machine_payload",
+            "operational_messages",
+            "tree_summary_suppression"
+          ],
+          "properties": {
+            "machine_payload": {
+              "const": "stdout"
+            },
+            "operational_messages": {
+              "const": "stderr"
+            },
+            "tree_summary_suppression": {
+              "const": "--quiet"
+            }
+          }
+        },
+        "issue_coordinates": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "span",
+            "line_column"
+          ],
+          "properties": {
+            "span": {
+              "const": "utf8-byte-offsets-half-open"
+            },
+            "line_column": {
+              "const": "one-based-unicode-scalar-values"
+            }
+          }
+        },
+        "schemas": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "machine_info",
+            "project_config",
+            "diagnostics",
+            "operational",
+            "check_jsonl"
+          ],
+          "properties": {
+            "machine_info": {
+              "type": "object",
+              "additionalProperties": true,
+              "required": [
+                "command",
+                "schema_id",
+                "sha256",
+                "json_pointer",
+                "draft"
+              ],
+              "properties": {
+                "schema_id": {
+                  "const": "urn:orthos:schema:machine:v1"
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              }
+            },
+            "project_config": {
+              "type": "object",
+              "additionalProperties": true,
+              "required": [
+                "command",
+                "schema_id",
+                "sha256",
+                "draft"
+              ],
+              "properties": {
+                "schema_id": {
+                  "const": "urn:orthos:schema:project-config:v1"
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              }
+            },
+            "diagnostics": {
+              "type": "object",
+              "additionalProperties": true,
+              "required": [
+                "command",
+                "schema_id",
+                "issue_json_pointer",
+                "check_output_json_pointer",
+                "check_lines_row_json_pointer",
+                "check_tree_row_json_pointer",
+                "fix_tree_row_json_pointer",
+                "fix_output_json_pointer",
+                "execution_plan_json_pointer",
+                "draft"
+              ],
+              "properties": {
+                "schema_id": {
+                  "const": "urn:orthos:schema:machine:v1"
+                }
+              }
+            },
+            "check_jsonl": {
+              "type": "object",
+              "additionalProperties": true,
+              "required": [
+                "command",
+                "schema_id",
+                "protocol_version",
+                "request_json_pointer",
+                "success_response_json_pointer",
+                "error_response_json_pointer",
+                "draft"
+              ],
+              "properties": {
+                "schema_id": {
+                  "const": "urn:orthos:schema:machine:v1"
+                },
+                "protocol_version": {
+                  "const": 1
+                }
+              }
+            },
+            "operational": {
+              "type": "object",
+              "additionalProperties": true,
+              "required": [
+                "command",
+                "schema_id",
+                "doctor_report_json_pointer",
+                "morph_status_json_pointer",
+                "config_status_json_pointer",
+                "draft"
+              ],
+              "properties": {
+                "schema_id": {
+                  "const": "urn:orthos:schema:machine:v1"
+                }
+              }
+            }
+          }
+        },
+        "interfaces": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "check",
+            "check_lines",
+            "check_jsonl",
+            "check_tree",
+            "fix",
+            "debug",
+            "list_rules",
+            "plan",
+            "doctor",
+            "morph_status",
+            "config_status",
+            "explain",
+            "fix_tree"
+          ],
+          "properties": {
+            "check": {
+              "type": "object",
+              "required": [
+                "command",
+                "stability",
+                "input",
+                "output"
+              ],
+              "properties": {
+                "command": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "input": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "output": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "stability": {
+                  "const": "machine-v1"
+                }
+              },
+              "additionalProperties": true
+            },
+            "check_lines": {
+              "type": "object",
+              "required": [
+                "command",
+                "stability",
+                "input",
+                "output"
+              ],
+              "properties": {
+                "command": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "input": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "output": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "stability": {
+                  "const": "machine-v1"
+                }
+              },
+              "additionalProperties": true
+            },
+            "check_jsonl": {
+              "type": "object",
+              "required": [
+                "command",
+                "stability",
+                "input",
+                "output"
+              ],
+              "properties": {
+                "command": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "input": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "output": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "stability": {
+                  "const": "machine-v1"
+                }
+              },
+              "additionalProperties": true
+            },
+            "check_tree": {
+              "type": "object",
+              "required": [
+                "command",
+                "stability",
+                "input",
+                "output"
+              ],
+              "properties": {
+                "command": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "input": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "output": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "stability": {
+                  "const": "machine-v1"
+                }
+              },
+              "additionalProperties": true
+            },
+            "fix": {
+              "type": "object",
+              "required": [
+                "command",
+                "stability",
+                "input",
+                "output"
+              ],
+              "properties": {
+                "command": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "input": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "output": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "stability": {
+                  "const": "machine-v1"
+                }
+              },
+              "additionalProperties": true
+            },
+            "debug": {
+              "type": "object",
+              "required": [
+                "command",
+                "stability",
+                "input",
+                "output"
+              ],
+              "properties": {
+                "command": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "input": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "output": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "stability": {
+                  "const": "machine-v1"
+                }
+              },
+              "additionalProperties": true
+            },
+            "plan": {
+              "type": "object",
+              "required": [
+                "command",
+                "stability",
+                "input",
+                "output"
+              ],
+              "properties": {
+                "command": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "input": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "output": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "stability": {
+                  "const": "machine-v1"
+                }
+              },
+              "additionalProperties": true
+            },
+            "doctor": {
+              "type": "object",
+              "required": [
+                "command",
+                "stability",
+                "input",
+                "output"
+              ],
+              "properties": {
+                "command": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "input": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "output": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "stability": {
+                  "const": "machine-v1"
+                }
+              },
+              "additionalProperties": true
+            },
+            "morph_status": {
+              "type": "object",
+              "required": [
+                "command",
+                "stability",
+                "input",
+                "output"
+              ],
+              "properties": {
+                "command": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "input": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "output": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "stability": {
+                  "const": "machine-v1"
+                }
+              },
+              "additionalProperties": true
+            },
+            "config_status": {
+              "type": "object",
+              "required": [
+                "command",
+                "stability",
+                "input",
+                "output"
+              ],
+              "properties": {
+                "command": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "input": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "output": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "stability": {
+                  "const": "machine-v1"
+                }
+              },
+              "additionalProperties": true
+            },
+            "explain": {
+              "type": "object",
+              "required": [
+                "command",
+                "stability",
+                "input",
+                "output"
+              ],
+              "properties": {
+                "command": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "input": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "output": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "stability": {
+                  "const": "machine-v1"
+                }
+              },
+              "additionalProperties": true
+            },
+            "fix_tree": {
+              "type": "object",
+              "required": [
+                "command",
+                "stability",
+                "input",
+                "output"
+              ],
+              "properties": {
+                "command": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "input": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "output": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "stability": {
+                  "const": "machine-v1"
+                }
+              },
+              "additionalProperties": true
+            },
+            "list_rules": {
+              "type": "object",
+              "required": [
+                "command",
+                "stability",
+                "input",
+                "output"
+              ],
+              "properties": {
+                "command": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "input": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "output": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "stability": {
+                  "const": "machine-v1"
+                }
+              },
+              "additionalProperties": true
+            }
+          }
+        },
+        "media_types": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "json",
+            "jsonl",
+            "sarif"
+          ],
+          "properties": {
+            "json": {
+              "const": "application/json"
+            },
+            "jsonl": {
+              "const": "application/x-ndjson"
+            },
+            "sarif": {
+              "const": "application/sarif+json"
+            }
+          }
+        },
+        "text_encoding": {
+          "const": "utf-8"
+        },
+        "machine_contract_version": {
+          "const": 1
+        }
+      }
+    },
+    "morphStatus": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "backend",
+        "production_ready",
+        "indexes_ready",
+        "path",
+        "discovery",
+        "explicit_path",
+        "exists",
+        "bytes",
+        "release_tag",
+        "index_path",
+        "index_exists",
+        "index_current",
+        "index_bytes",
+        "lemma_index_path",
+        "lemma_index_exists",
+        "lemma_index_current",
+        "lemma_index_bytes",
+        "curated_project_supplement",
+        "recommendation"
+      ],
+      "properties": {
+        "backend": {
+          "type": "string",
+          "minLength": 1
+        },
+        "production_ready": {
+          "type": "boolean"
+        },
+        "indexes_ready": {
+          "type": "boolean"
+        },
+        "path": {
+          "type": "string"
+        },
+        "discovery": {
+          "type": "string",
+          "minLength": 1
+        },
+        "explicit_path": {
+          "type": "boolean"
+        },
+        "exists": {
+          "type": "boolean"
+        },
+        "bytes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "release_tag": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "index_path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "index_exists": {
+          "type": "boolean"
+        },
+        "index_current": {
+          "type": "boolean"
+        },
+        "index_bytes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "lemma_index_path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lemma_index_exists": {
+          "type": "boolean"
+        },
+        "lemma_index_current": {
+          "type": "boolean"
+        },
+        "lemma_index_bytes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "curated_project_supplement": {
+          "type": "boolean"
+        },
+        "recommendation": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "doctorReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "orthos_version",
+        "config",
+        "rules",
+        "morphology",
+        "requirements",
+        "morph_installer"
+      ],
+      "properties": {
+        "orthos_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "config": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "path",
+            "explicit",
+            "profile",
+            "fail_on",
+            "tree_jobs",
+            "require_production_morphology",
+            "require_morphology_indexes",
+            "morphology_release"
+          ],
+          "properties": {
+            "path": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "explicit": {
+              "type": "boolean"
+            },
+            "profile": {
+              "type": "string",
+              "minLength": 1
+            },
+            "fail_on": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "tree_jobs": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1
+            },
+            "require_production_morphology": {
+              "type": "boolean"
+            },
+            "require_morphology_indexes": {
+              "type": "boolean"
+            },
+            "morphology_release": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "rules": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "backend",
+            "path",
+            "rules",
+            "sources",
+            "sha256"
+          ],
+          "properties": {
+            "backend": {
+              "type": "string",
+              "minLength": 1
+            },
+            "path": {
+              "type": "string"
+            },
+            "rules": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "sources": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        },
+        "morphology": {
+          "$ref": "#/$defs/morphStatus"
+        },
+        "requirements": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "require_production",
+            "require_indexes",
+            "release",
+            "satisfied"
+          ],
+          "properties": {
+            "require_production": {
+              "type": "boolean"
+            },
+            "require_indexes": {
+              "type": "boolean"
+            },
+            "release": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "satisfied": {
+              "type": "boolean"
+            }
+          }
+        },
+        "morph_installer": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "backend",
+            "external_tools_required"
+          ],
+          "properties": {
+            "backend": {
+              "type": "string",
+              "minLength": 1
+            },
+            "external_tools_required": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    "configStatus": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "loaded",
+        "explicit",
+        "config",
+        "defaults",
+        "effective"
+      ],
+      "properties": {
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "loaded": {
+          "type": "boolean"
+        },
+        "explicit": {
+          "type": "boolean"
+        },
+        "config": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "defaults": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "profile",
+            "tree_extensions",
+            "tree_exclude_dirs",
+            "tree_jobs"
+          ],
+          "properties": {
+            "profile": {
+              "type": "string"
+            },
+            "tree_extensions": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "tree_exclude_dirs": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "tree_jobs": {
+              "type": "string"
+            }
+          }
+        },
+        "effective": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "profile",
+            "fail_on",
+            "domains",
+            "severities",
+            "include_rules",
+            "exclude_rules",
+            "suppress_rules",
+            "morphology_require_production",
+            "morphology_require_indexes",
+            "morphology_release",
+            "tree_paths",
+            "tree_extensions",
+            "tree_exclude_dirs",
+            "tree_jobs"
+          ],
+          "properties": {
+            "profile": {
+              "type": "string"
+            },
+            "fail_on": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "domains": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "severities": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "include_rules": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "exclude_rules": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "suppress_rules": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "morphology_require_production": {
+              "type": "boolean"
+            },
+            "morphology_require_indexes": {
+              "type": "boolean"
+            },
+            "morphology_release": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "tree_paths": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "tree_extensions": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "tree_exclude_dirs": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "tree_jobs": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      }
+    },
+    "proofConfidence": {
+      "type": "string",
+      "enum": [
+        "certain",
+        "strong",
+        "weak",
+        "ambiguous"
+      ]
+    },
+    "proofKind": {
+      "type": "string",
+      "enum": [
+        "agreement_conflict",
+        "government_conflict",
+        "quantity_conflict",
+        "punctuation_conflict",
+        "typography_conflict",
+        "lexical_conflict",
+        "boundary_suppression",
+        "island_suppression",
+        "ambiguity_suppression",
+        "capability_contract",
+        "document_consistency",
+        "document_abbreviation",
+        "unknown"
+      ]
+    },
+    "suppressionReason": {
+      "type": "string",
+      "enum": [
+        "inline_suppression",
+        "file_suppression",
+        "unsafe_boundary",
+        "quote_boundary",
+        "parenthesis_boundary",
+        "direct_speech_boundary",
+        "clause_boundary",
+        "sentence_boundary",
+        "ambiguous_morphology",
+        "unknown_morphology",
+        "insufficient_morphology",
+        "conflict_not_proven",
+        "competing_subject_role",
+        "competing_recipient_role",
+        "non_actionable_confidence",
+        "punctuation_between",
+        "newline_between",
+        "coordination",
+        "unsupported_rule_capability",
+        "empty_span",
+        "unknown"
+      ]
+    },
+    "diagnosticFact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "value"
+      ],
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        }
+      }
+    },
+    "diagnosticAssumption": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "value",
+        "confidence"
+      ],
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        },
+        "confidence": {
+          "$ref": "#/$defs/proofConfidence"
+        }
+      }
+    },
+    "diagnosticConflict": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "expected",
+        "observed",
+        "span"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "expected": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "observed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        }
+      }
+    },
+    "suppressedAlternative": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "reason"
+      ],
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "reason": {
+          "$ref": "#/$defs/suppressionReason"
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        }
+      }
+    },
+    "diagnosticProof": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "facts",
+        "assumptions",
+        "confidence",
+        "blockers",
+        "suppressed_alternatives"
+      ],
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/proofKind"
+        },
+        "facts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/diagnosticFact"
+          }
+        },
+        "assumptions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/diagnosticAssumption"
+          }
+        },
+        "conflict": {
+          "$ref": "#/$defs/diagnosticConflict"
+        },
+        "confidence": {
+          "$ref": "#/$defs/proofConfidence"
+        },
+        "blockers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/suppressionReason"
+          }
+        },
+        "suppressed_alternatives": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/suppressedAlternative"
+          }
+        }
+      }
+    },
+    "appliedFix": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rule_id",
+        "span",
+        "replacement"
+      ],
+      "properties": {
+        "rule_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        },
+        "replacement": {
+          "type": "string"
+        }
+      }
+    },
+    "fixStage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_sha256",
+        "result_sha256",
+        "applied"
+      ],
+      "properties": {
+        "source_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "result_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "applied": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/appliedFix"
+          }
+        }
+      }
+    },
+    "fixOutput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "changed",
+        "source_sha256",
+        "result_sha256",
+        "text",
+        "applied_fixes",
+        "stages",
+        "stage_fixes",
+        "skipped"
+      ],
+      "properties": {
+        "changed": {
+          "type": "boolean"
+        },
+        "text": {
+          "type": "string"
+        },
+        "applied_fixes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stages": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stage_fixes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/fixStage"
+          }
+        },
+        "skipped": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/skippedFix"
+          }
+        },
+        "source_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "result_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "plannedRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rule_id",
+        "detector_kind",
+        "domain",
+        "severity",
+        "status"
+      ],
+      "properties": {
+        "rule_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "detector_kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "domain": {
+          "$ref": "#/$defs/domain"
+        },
+        "severity": {
+          "$ref": "#/$defs/severity"
+        },
+        "status": {
+          "$ref": "#/$defs/ruleStatus"
+        },
+        "required_capabilities": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/capability"
+          }
+        }
+      }
+    },
+    "skippedRuleReason": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "detail"
+          ],
+          "properties": {
+            "kind": {
+              "const": "unknown_detector_kind"
+            },
+            "detail": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "detail"
+          ],
+          "properties": {
+            "kind": {
+              "const": "missing_capabilities"
+            },
+            "detail": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "skippedRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rule_id",
+        "reason"
+      ],
+      "properties": {
+        "rule_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reason": {
+          "$ref": "#/$defs/skippedRuleReason"
+        }
+      }
+    },
+    "executionPlan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "selected_rule_count",
+        "skipped_rule_count",
+        "selected_rules",
+        "skipped_rules"
+      ],
+      "properties": {
+        "selected_rule_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "skipped_rule_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "selected_rules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/plannedRule"
+          }
+        },
+        "skipped_rules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/skippedRule"
+          }
+        }
+      }
+    },
+    "ruleListEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rule_id",
+        "domain",
+        "severity",
+        "status",
+        "detector_kind",
+        "required_capabilities",
+        "profile_visibility",
+        "title"
+      ],
+      "properties": {
+        "rule_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "domain": {
+          "$ref": "#/$defs/domain"
+        },
+        "severity": {
+          "$ref": "#/$defs/severity"
+        },
+        "status": {
+          "$ref": "#/$defs/ruleStatus"
+        },
+        "detector_kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "required_capabilities": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/capability"
+          }
+        },
+        "profile_visibility": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "ruleListOutput": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ruleListEntry"
+      }
+    },
+    "ruleTiming": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rule_id",
+        "elapsed_micros",
+        "issue_count"
+      ],
+      "properties": {
+        "rule_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "elapsed_micros": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "issue_count": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "engineTimings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rules"
+      ],
+      "properties": {
+        "rules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ruleTiming"
+          }
+        }
+      }
+    },
+    "debugReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "analysis",
+        "engine"
+      ],
+      "properties": {
+        "schema_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "analysis": {
+          "type": "object",
+          "description": "Extensible diagnostic snapshot; debug internals may gain fields within the v1 envelope."
+        },
+        "engine": {
+          "type": "object",
+          "description": "Extensible engine diagnostic snapshot; debug internals may gain fields within the v1 envelope."
+        },
+        "language_model": {
+          "type": "object",
+          "description": "Optional extensible language-model diagnostic snapshot."
+        }
+      }
+    },
+    "debugOutput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "issues",
+        "execution_plan",
+        "timings",
+        "debug"
+      ],
+      "properties": {
+        "issues": {
+          "$ref": "#/$defs/checkOutput"
+        },
+        "execution_plan": {
+          "$ref": "#/$defs/executionPlan"
+        },
+        "timings": {
+          "$ref": "#/$defs/engineTimings"
+        },
+        "debug": {
+          "$ref": "#/$defs/debugReport"
+        }
+      },
+      "description": "Stable debug command envelope. Nested debug snapshots are intentionally extensible diagnostic data."
+    },
+    "explainExample": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "polarity",
+        "text"
+      ],
+      "properties": {
+        "polarity": {
+          "type": "string",
+          "enum": [
+            "invalid",
+            "valid"
+          ]
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    },
+    "explainRule": {
+      "type": "object",
+      "required": [
+        "id",
+        "title",
+        "domain",
+        "severity",
+        "status",
+        "detector",
+        "requires",
+        "source_refs",
+        "examples"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "domain": {
+          "type": "string",
+          "minLength": 1
+        },
+        "severity": {
+          "type": "string",
+          "enum": [
+            "info",
+            "warning",
+            "error"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "minLength": 1
+        },
+        "detector": {
+          "type": "object"
+        },
+        "requires": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "source_refs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "examples": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/explainExample"
+          }
+        }
+      },
+      "additionalProperties": true,
+      "description": "Rule metadata payload. Core fields are contracted; additional corpus metadata remains extensible."
+    },
+    "explainOutput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rule",
+        "detector_kind",
+        "default_safe"
+      ],
+      "properties": {
+        "rule": {
+          "$ref": "#/$defs/explainRule"
+        },
+        "detector_kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "default_safe": {
+          "type": "boolean"
+        }
+      }
+    },
+    "domain": {
+      "type": "string",
+      "enum": [
+        "orthography",
+        "punctuation",
+        "grammar",
+        "style",
+        "typography"
+      ]
+    },
+    "severity": {
+      "type": "string",
+      "enum": [
+        "info",
+        "warning",
+        "error"
+      ]
+    },
+    "ruleStatus": {
+      "type": "string",
+      "enum": [
+        "implemented",
+        "planned",
+        "research"
+      ]
+    },
+    "capability": {
+      "type": "string",
+      "enum": [
+        "tokenization",
+        "sentence_boundaries",
+        "regex",
+        "lexicon",
+        "morphology",
+        "syntax",
+        "semantics",
+        "named_entities",
+        "word_formation",
+        "stress",
+        "benchmark"
+      ]
+    }
+  },
+  "x-orthos-source": "https://raw.githubusercontent.com/xa9e/orthos/main/data/protocol/orthos-machine-v1.schema.json"
+}

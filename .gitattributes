@@ -1,0 +1,17 @@
+* text=auto
+
+*.rs text eol=lf diff
+*.py text eol=lf diff
+*.sh text eol=lf diff
+*.md text eol=lf diff
+*.toml text eol=lf diff
+*.json text eol=lf diff
+*.yaml text eol=lf diff
+*.yml text eol=lf diff
+*.txt text eol=lf diff
+*.tsv text eol=lf diff
+
+*.bincache -text
+*.idx -text
+*.lidx -text
+*.zst -text

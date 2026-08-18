@@ -223,3 +223,64 @@ fn morph_status_can_require_exact_release_marker() {
     let _ = fs::remove_file(cache);
     let _ = fs::remove_file(marker);
 }
+
+#[test]
+fn detached_binary_recognizes_explicit_demo_content_as_nonproduction() {
+    let root = fixture_path("detached-demo-content").with_extension("dir");
+    fs::create_dir_all(&root).unwrap();
+    let copied = root.join("orthos-copy");
+    fs::copy(env!("CARGO_BIN_EXE_orthos"), &copied).unwrap();
+    let demo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data/lexicon/demo_morph.tsv");
+    let renamed_demo = root.join("custom-looking.tsv");
+    fs::copy(&demo, &renamed_demo).unwrap();
+
+    let output = Command::new(&copied)
+        .args(["morph-status", "--morph-lexicon"])
+        .arg(&renamed_demo)
+        .arg("--require-production")
+        .current_dir(&root)
+        .env_remove("ORTHOS_HOME")
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("production morphology is unavailable"),
+        "stderr={}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn morph_status_recognizes_rlm2_magic_without_bincache_extension() {
+    let path = fixture_path("magic-custom-extension").with_extension("rlm2");
+    fs::write(&path, b"RLM2-test-cache").unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_orthos"))
+        .args(["morph-status", "--format", "json", "--morph-lexicon"])
+        .arg(&path)
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["backend"], "binary-cache");
+    assert_eq!(report["production_ready"], true);
+    assert_eq!(report["indexes_ready"], false);
+    let _ = fs::remove_file(path);
+}
+
+#[test]
+fn morph_status_treats_uppercase_bincache_extension_as_binary_candidate() {
+    let path = fixture_path("uppercase-extension").with_extension("BINCACHE");
+    fs::write(&path, b"not-a-cache").unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_orthos"))
+        .args(["morph-status", "--format", "json", "--morph-lexicon"])
+        .arg(&path)
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["backend"], "invalid-binary-cache");
+    assert_eq!(report["production_ready"], false);
+    let _ = fs::remove_file(path);
+}

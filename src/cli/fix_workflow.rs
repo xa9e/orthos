@@ -52,18 +52,47 @@ fn validate_atomic_write_target(path: &std::path::Path) -> Result<()> {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn fix_cmd(
+struct FixCommandArgs {
     input: Option<PathBuf>,
     rules: RuleCorpusSource,
     morph_lexicon: Option<PathBuf>,
     no_curated_morph_supplement: bool,
+    morph_requirements: MorphRequirementArgs,
     output: Option<PathBuf>,
     in_place: bool,
+    format: FixFormat,
+    quiet: bool,
+    fail_on_changes: bool,
     selection: RuleSelectionArgs,
     suppressions: SuppressionArgs,
     execution_strategy: ExecutionStrategy,
-) -> Result<()> {
+}
+
+fn fix_cmd(args: FixCommandArgs) -> Result<()> {
+    let FixCommandArgs {
+        input,
+        rules,
+        morph_lexicon,
+        no_curated_morph_supplement,
+        morph_requirements,
+        output,
+        in_place,
+        format,
+        quiet,
+        fail_on_changes,
+        selection,
+        suppressions,
+        execution_strategy,
+    } = args;
+    morph_requirements.enforce(
+        morph_lexicon.clone(),
+        !no_curated_morph_supplement,
+    )?;
+    if format == FixFormat::Json && (output.is_some() || in_place) {
+        anyhow::bail!(
+            "fix --format json is an in-memory machine result and cannot be combined with --output/--in-place; use fix-tree --format jsonl for machine-readable file writes"
+        );
+    }
     let destination = FixDestination::resolve(input.as_ref(), output.as_ref(), in_place)?;
     destination.validate_write_target()?;
     let text = read_input(input)?;
@@ -87,23 +116,45 @@ fn fix_cmd(
         |candidate| checker.check_with_options(candidate, &options),
     )?;
 
-    match destination {
-        FixDestination::InPlace(path) => {
-            if fixed.text() != text {
-                write_text_atomic(&path, fixed.text(), Some(&path))?;
+    if format == FixFormat::Json {
+        let value = serde_json::json!({
+            "changed": fixed.text() != text,
+            "source_sha256": sha256_text(&text),
+            "result_sha256": sha256_text(fixed.text()),
+            "text": fixed.text(),
+            "applied_fixes": fixed.applied_count(),
+            "stages": fixed.stage_count(),
+            "stage_fixes": fix_stage_rows(&fixed),
+            "skipped": fixed.skipped(),
+        });
+        outln!("{}", serde_json::to_string_pretty(&value)?);
+        flush_cli_stdout();
+    } else {
+        match destination {
+            FixDestination::InPlace(path) => {
+                if fixed.text() != text {
+                    write_text_atomic(&path, fixed.text(), Some(&path))?;
+                }
             }
-        }
-        FixDestination::File {
-            path,
-            preserve_from,
-        } => write_text_atomic(&path, fixed.text(), preserve_from.as_deref())?,
-        FixDestination::Stdout => {
-            out!("{}", fixed.text());
-            flush_cli_stdout();
+            FixDestination::File {
+                path,
+                preserve_from,
+            } => write_text_atomic(&path, fixed.text(), preserve_from.as_deref())?,
+            FixDestination::Stdout => {
+                out!("{}", fixed.text());
+                flush_cli_stdout();
+            }
         }
     }
 
-    print_fix_summary(&fixed);
+    if !quiet {
+        print_fix_summary(&fixed);
+    }
+    if fail_on_changes && fixed.text() != text {
+        flush_cli_stdout();
+        io::stderr().flush().context("failed to flush STDERR")?;
+        std::process::exit(2);
+    }
     Ok(())
 }
 

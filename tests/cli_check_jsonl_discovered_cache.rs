@@ -1,0 +1,57 @@
+use std::process::{Command, Stdio};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+fn demo_morph() -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data/lexicon/demo_morph.tsv")
+}
+
+fn scratch_path(label: &str) -> std::path::PathBuf {
+    let nonce = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    std::env::temp_dir().join(format!(
+        "orthos-check-jsonl-discovery-{label}-{}-{nonce}",
+        std::process::id()
+    ))
+}
+
+#[test]
+fn check_jsonl_does_not_silently_demo_fallback_when_discovered_cache_is_broken() {
+    let root = scratch_path("broken-default-cache");
+    std::fs::create_dir_all(&root).unwrap();
+    let cache = root.join("opencorpora.bincache");
+    let compile = Command::new(env!("CARGO_BIN_EXE_orthos"))
+        .args(["compile-lexicon", "--input"])
+        .arg(demo_morph())
+        .arg("--output")
+        .arg(&cache)
+        // Intentionally omit --with-indexes: discovered production streaming
+        // must reject this rather than quietly switching to demo morphology.
+        .output()
+        .unwrap();
+    assert!(compile.status.success());
+
+    let output = Command::new(env!("CARGO_BIN_EXE_orthos"))
+        .args(["check-jsonl", "--no-config"])
+        .env("ORTHOS_MORPH_CACHE", &cache)
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("failed to initialize default production morph cache"),
+        "stderr={stderr}"
+    );
+    assert!(
+        stderr.contains("requires current RLI3/RLL1 indexes"),
+        "stderr={stderr}"
+    );
+    assert!(
+        !stderr.contains("using bundled demo morphology"),
+        "stderr={stderr}"
+    );
+    std::fs::remove_dir_all(root).unwrap();
+}

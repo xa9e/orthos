@@ -117,7 +117,7 @@ impl CheckJsonlBackend {
         max_cached_forms: usize,
     ) -> Result<Self> {
         if let Some(path) = morph_lexicon {
-            if path.extension().is_some_and(|extension| extension == "bincache") {
+            if looks_like_binary_morph_cache(&path) {
                 return Self::indexed(corpus, path, include_curated_supplement, max_cached_forms);
             }
             let checker = checker_from_corpus_and_morph(
@@ -131,13 +131,12 @@ impl CheckJsonlBackend {
 
         let path = default_morph_cache_path();
         if path.exists() {
-            match Self::indexed(corpus.clone(), path.clone(), true, max_cached_forms) {
-                Ok(backend) => return Ok(backend),
-                Err(error) => eprintln!(
-                    "warning: failed to initialize default morph cache {} ({error:#}); using bundled demo morphology",
+            return Self::indexed(corpus, path.clone(), true, max_cached_forms).with_context(|| {
+                format!(
+                    "failed to initialize default production morph cache {}; streaming will not silently fall back to demo morphology when a cache is present",
                     path.display()
-                ),
-            }
+                )
+            });
         } else {
             eprintln!(
                 "warning: production morphology cache not found at {}; using bundled demo morphology. Run `orthos morph-install` or pass --morph-lexicon.",

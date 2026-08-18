@@ -3,6 +3,8 @@
 **Русский** | [English](CLI_USAGE.md)
 Поведение командной строки `orthos` достаточно детерминировано для редакторов, CI и пакетной обработки. Идентификаторы правил стабильны; диагностики в JSON сортируются по байтовому диапазону, затем по идентификатору правила.
 
+
+
 ## Основные команды
 ```bash
 orthos doctor
@@ -48,6 +50,8 @@ cargo run -- check README.ru.md --rules rules --profile strict --format json --f
 
 `check-lines` один раз загружает правила и морфологию, затем проверяет каждую физическую строку входа как отдельный документ. На каждую входную строку выводится один компактный JSON-массив диагностик:
 Для multiline/interactive clients используйте protocol-v1 `check-jsonl`; см. [JSONL streaming protocol](STREAM_PROTOCOL.ru.md).
+Формальную machine schema для issues, check/check-lines/check-tree/fix-tree rows и protocol-v1 request/response выдаёт `orthos protocol-schema`.
+Все machine-oriented check entry points (`check`, `check-tree`, `check-lines`, `check-jsonl`) принимают `--require-production`, `--require-indexes` и `--require-release TAG`; при нарушении guarantee startup падает до machine output. У `check-tree` намеренно пустой `--allow-empty` selection не требует morphology, потому что документы не анализируются.
 
 ```bash
 cargo run -- check-lines records.txt \
@@ -132,9 +136,12 @@ rule_id domain severity status detector_kind required_capabilities profile_visib
 ```bash
 cargo run -- list-rules --rules rules --all
 cargo run -- list-rules --rules rules --profile strict --domain typography
+cargo run -- list-rules --format json > orthos-rules.json
 ```
 
-Если правило не объявляет capabilities, в `required_capabilities` выводится `-`. `profile_visibility` принимает значения `default-safe`, `strict` или `non-executable`.
+Human output остаётся TSV из восьми колонок; `--format json` возвращает тот же реестр по
+contract `#/$defs/ruleListOutput` из `orthos protocol-schema`. В TSV отсутствующие
+capabilities — `-`; `profile_visibility`: `default-safe`, `strict` или `non-executable`.
 
 ## Подавления
 

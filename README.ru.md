@@ -1,5 +1,7 @@
 # Orthos
 
+[![CI](https://github.com/xa9e/orthos/actions/workflows/ci.yml/badge.svg)](https://github.com/xa9e/orthos/actions/workflows/ci.yml)
+
 **Русский** | [English](README.md)
 
 Orthos — быстрый rule-first корректор русского текста на Rust. Он проверяет
@@ -71,6 +73,8 @@ export PATH="$(pwd)/target/release:$PATH"
 | --- | --- |
 | Проверить setup/resources | `orthos doctor` |
 | Получить machine-readable config schema | `orthos config-schema` |
+| Получить machine JSON/JSONL schema | `orthos protocol-schema` |
+| Получить machine interface metadata | `orthos machine-info` |
 | Проверить файл | `orthos check report.txt` |
 | CI по tracked docs | `orthos check-tree --tracked` |
 | Проверить staged docs | `orthos check-tree --staged --allow-empty` |
@@ -78,6 +82,7 @@ export PATH="$(pwd)/target/release:$PATH"
 | Long-lived JSONL tooling | `orthos check-jsonl --profile strict` |
 | Объяснить finding | `orthos explain ru.punctuation.no_space_before_mark` |
 | Посмотреть безопасные исправления | `orthos fix report.txt` |
+| Structured fix plan | `orthos fix report.txt --format json --quiet` |
 | Применить безопасные исправления | `orthos fix report.txt --in-place` |
 
 `orthos init` создаёт [`.orthos.yaml`](docs/PROJECT_CONFIG.ru.md) в Git root; generated `tree.paths: [.]` делает project gate просто `orthos check-tree`.
@@ -128,20 +133,50 @@ printf 'Согласно важному приказа, встреча пере�
 каждой строке, `check-lines` выдаёт один JSON-массив диагностик на строку:
 
 ```bash
-orthos check-lines documents.txt --profile strict > diagnostics.jsonl
+orthos check-lines documents.txt --profile strict --require-production --require-indexes --fail-on warning > diagnostics.jsonl
 ```
+
+
+Для editor/workers/services, которые держат Orthos запущенным и передают
+многострочные документы, есть versioned request/response protocol:
+
+```bash
+printf '%s\n' '{"version":1,"id":"doc-42","text":"Первая строка.\nЯ незнаю."}' | \
+  orthos check-jsonl --profile strict --require-production --require-indexes
+# {"version":1,"id":"doc-42","issues":[...]}
+
+orthos protocol-schema > orthos-machine-v1.schema.json
+```
+
+`id` возвращается без изменений, каждый response сразу flush'ится, а request
+errors приходят структурированным JSON и не убивают long-lived stream. Для
+**Конечного** CI/batch stream добавьте `--fail-on warning`: gate вычисляется на
+EOF после выдачи всех response rows. Подробнее:
+[streaming protocol](docs/STREAM_PROTOCOL.ru.md).
 
 ### Машиночитаемый результат
 
 ```bash
-orthos check report.txt --profile strict --format json | jq
+set -o pipefail
+orthos check report.txt --profile strict --require-production --require-indexes --format json | jq
 orthos check-tree docs --profile strict --format jsonl > orthos.jsonl
 orthos check-tree docs --profile strict --format sarif > orthos.sarif
 ```
 
 JSON/JSONL содержит стабильный id правила, координаты, severity, сообщение и
 кандидат замены. SARIF 2.1.0 добавляет metadata правил, file regions и replacement
-candidates для систем code scanning/аннотаций.
+candidates для систем code scanning/аннотаций. `orthos machine-info` — versioned discovery
+document для transports, schemas, stream ownership и exit codes; `orthos protocol-schema`
+содержит v1 JSON Schema для check/fix/tree/status/plan/rule-catalog и streaming responses.
+Machine payload идёт в STDOUT, operational messages — в STDERR. Exit `0` означает успех,
+`1` — setup/runtime/protocol failure, `2` — достигнут настроенный threshold findings/changes
+после выдачи machine payload.
+
+Реестр правил тоже можно получить машинно:
+
+```bash
+orthos list-rules --format json > orthos-rules.json
+```
 
 ### Безопасные автоматические исправления
 
@@ -152,6 +187,9 @@ candidates для систем code scanning/аннотаций.
 ```bash
 # Исправленный текст в STDOUT; исходный файл не меняется.
 orthos fix report.txt --profile strict
+
+# Structured in-memory result с verified stages и SHA-256.
+orthos fix report.txt --profile strict --format json --quiet
 
 # Записать в новый файл.
 orthos fix report.txt --profile strict --output report.fixed.txt
@@ -222,6 +260,7 @@ punctuation safe zones, URL/code/identifier handling, кандидаты зам�
 suppressions работают по domain, severity и стабильным rule ids.
 
 ```bash
+set -o pipefail
 orthos check input.txt --profile strict
 orthos check input.txt --domain punctuation --severity error
 orthos check input.txt --rule-id ru.punctuation.no_space_before_mark
@@ -240,11 +279,13 @@ Completion scripts также генерируются для `zsh`, `fish`, `po
 
 ```bash
 cargo fmt --check && cargo check && cargo test
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-dev.txt
 .venv/bin/python scripts/dev/project_health.py
 .venv/bin/python -m pytest -q
 ```
 
-Подробнее: [project config](docs/PROJECT_CONFIG.ru.md),
+Подробнее: [автоматизация](docs/AUTOMATION.ru.md), [project config](docs/PROJECT_CONFIG.ru.md),
 [CI/pre-commit](docs/CI_INTEGRATION.ru.md), [морфология](docs/MORPHOLOGY_CACHE.md),
 [datasets/evaluation](docs/DATASETS.ru.md), [архитектура](docs/ARCHITECTURE.ru.md),
 [технический текст](docs/TECHNICAL_TEXT.ru.md),

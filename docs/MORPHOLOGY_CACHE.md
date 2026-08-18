@@ -15,6 +15,11 @@ orthos morph-install
 orthos morph-status --require-production --require-indexes --require-release morph-cache-v2
 ```
 
+Binary caches are identified by RLM2/RLM1 magic as well as the conventional
+`.bincache` suffix, so custom service filenames such as `morphology.rlm2` remain
+binary/indexed instead of being misread as TSV. Native sidecars stay adjacent as
+`<cache>.idx` and `<cache>.lidx`.
+
 It downloads over HTTPS, verifies SHA-256, decompresses Zstandard assets, validates
 RLM2/RLI3/RLL1 identity, and activates the complete set without shelling out to
 `curl`, `zstd`, or a system checksum utility. By default it installs into the

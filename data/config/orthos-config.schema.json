@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/xa9e/orthos/main/data/config/orthos-config.schema.json",
+  "$id": "urn:orthos:schema:project-config:v1",
   "title": "Orthos project configuration",
   "description": "Schema for committed .orthos.yaml project policy files.",
   "type": "object",
@@ -173,5 +173,6 @@
         }
       }
     }
-  }
+  },
+  "x-orthos-source": "https://raw.githubusercontent.com/xa9e/orthos/main/data/config/orthos-config.schema.json"
 }

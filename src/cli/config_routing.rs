@@ -6,7 +6,7 @@ fn command_uses_project_config(command: &Command) -> bool {
             | Command::CheckLines { .. }
             | Command::CheckJsonl(..)
             | Command::FixTree { .. }
-            | Command::Fix { .. }
+            | Command::Fix(..)
             | Command::Debug { .. }
             | Command::TestExamples { .. }
             | Command::Plan { .. }

@@ -211,3 +211,42 @@ fn files_from_respects_extension_and_directory_filters() {
     assert!(reports[0].contains("keep.md"));
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn files_from_stdin_may_be_selected_only_once() {
+    use std::io::Write as _;
+    use std::process::Stdio;
+
+    let mut child = Command::new(env!("CARGO_BIN_EXE_orthos"))
+        .args([
+            "check-tree",
+            "--no-config",
+            "--files-from",
+            "-",
+            "--files-from",
+            "-",
+            "--format",
+            "jsonl",
+            "--morph-lexicon",
+        ])
+        .arg(demo_morph())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(b"missing.txt\n")
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty());
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(
+        stderr.contains("--files-from - may be specified only once"),
+        "stderr={stderr}"
+    );
+}

@@ -7,12 +7,12 @@ fn print_check_tree_summary(files: usize, errors: usize, warnings: usize, infos:
     );
 }
 
-#[allow(clippy::too_many_arguments)]
-fn check_tree_cmd(
+struct CheckTreeCommandArgs {
     tree: TreeInputArgs,
     rules: RuleCorpusSource,
     morph_lexicon: Option<PathBuf>,
     no_curated_morph_supplement: bool,
+    morph_requirements: MorphRequirementArgs,
     format: CheckTreeFormat,
     selection: RuleSelectionArgs,
     suppressions: SuppressionArgs,
@@ -20,7 +20,23 @@ fn check_tree_cmd(
     jobs: Option<usize>,
     execution_strategy: ExecutionStrategy,
     morphology_policy: ProjectMorphologyPolicy,
-) -> Result<()> {
+}
+
+fn check_tree_cmd(args: CheckTreeCommandArgs) -> Result<()> {
+    let CheckTreeCommandArgs {
+        tree,
+        rules,
+        morph_lexicon,
+        no_curated_morph_supplement,
+        morph_requirements,
+        format,
+        selection,
+        suppressions,
+        fail_on,
+        jobs,
+        execution_strategy,
+        morphology_policy,
+    } = args;
     let files = resolve_tree_files(&tree)?;
     let morphology_status = build_morph_status_report(
         morph_lexicon.clone(),
@@ -55,6 +71,10 @@ fn check_tree_cmd(
         morph_lexicon.clone(),
         !no_curated_morph_supplement,
         &morphology_policy,
+    )?;
+    morph_requirements.enforce(
+        morph_lexicon.clone(),
+        !no_curated_morph_supplement,
     )?;
     let documents = read_tree_documents_for_selection(&tree, &files)?;
     let mut requested_forms = BTreeSet::new();
@@ -125,10 +145,11 @@ fn check_tree_cmd(
             }
         }
         CheckTreeFormat::Jsonl => {
-            for ((path, _text), result) in documents.iter().zip(&results) {
+            for ((path, text), result) in documents.iter().zip(&results) {
                 let row = serde_json::json!({
                     "path": path.to_string_lossy(),
                     "path_uri": sarif_artifact_uri(path, uri_root.as_deref()),
+                    "content_sha256": sha256_text(text),
                     "issues": result.issues(),
                 });
                 serde_json::to_writer(&mut output, &row)?;

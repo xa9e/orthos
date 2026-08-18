@@ -5,7 +5,9 @@ from pathlib import Path
 from scripts.dev.project_health import (
     cargo_lock_errors,
     dangling_rust_attribute_errors,
+    embedded_nul_errors,
     find_oversized_files,
+    invalid_utf8_errors,
     onboarding_errors,
     pytest_discovery_errors,
     license_metadata_errors,
@@ -37,6 +39,35 @@ class ProjectHealthTests(unittest.TestCase):
             oversized = find_oversized_files(root, limit=3)
 
         self.assertEqual(oversized, [])
+
+
+    def test_rejects_embedded_nul_in_textual_source(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / "src"
+            src.mkdir()
+            (src / "bad.rs").write_bytes(b"fn x() {}\n\0hidden\n")
+            (src / "ok.rs").write_text("fn y() {}\n", encoding="utf-8")
+
+            errors = embedded_nul_errors(root)
+
+        self.assertEqual(len(errors), 1)
+        self.assertIn("src/bad.rs", errors[0])
+        self.assertIn("embedded NUL", errors[0])
+
+    def test_rejects_invalid_utf8_in_textual_source(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / "src"
+            src.mkdir()
+            (src / "bad.rs").write_bytes(b"fn x() {}\n\xff\n")
+            (src / "ok.rs").write_text("fn y() {}\n", encoding="utf-8")
+
+            errors = invalid_utf8_errors(root)
+
+        self.assertEqual(len(errors), 1)
+        self.assertIn("src/bad.rs", errors[0])
+        self.assertIn("invalid UTF-8", errors[0])
 
     def test_rejects_placeholder_cargo_lock_checksums(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -92,6 +123,8 @@ class ProjectHealthTests(unittest.TestCase):
                 "docs/PROJECT_CONFIG.ru.md",
                 "docs/CI_INTEGRATION.md",
                 "docs/CI_INTEGRATION.ru.md",
+                "docs/AUTOMATION.md",
+                "docs/AUTOMATION.ru.md",
                 "scripts/setup/quickstart.sh",
                 "scripts/setup/install_morph_cache.sh",
             ):
@@ -117,6 +150,8 @@ class ProjectHealthTests(unittest.TestCase):
                 "docs/PROJECT_CONFIG.ru.md",
                 "docs/CI_INTEGRATION.md",
                 "docs/CI_INTEGRATION.ru.md",
+                "docs/AUTOMATION.md",
+                "docs/AUTOMATION.ru.md",
                 "scripts/setup/quickstart.sh",
                 "scripts/setup/install_morph_cache.sh",
             ):
@@ -133,6 +168,8 @@ class ProjectHealthTests(unittest.TestCase):
                     "orthos morph-install",
                     "orthos init",
                     "orthos doctor",
+                    "orthos machine-info",
+                    "orthos protocol-schema",
                 ]
             )
             (root / "README.md").write_text(markers, encoding="utf-8")

@@ -4,12 +4,12 @@ struct TreeFixPlan {
     fixed: orthos::PostconditionSafeFixClosure,
 }
 
-#[allow(clippy::too_many_arguments)]
-fn fix_tree_cmd(
+struct FixTreeCommandArgs {
     tree: TreeInputArgs,
     rules: RuleCorpusSource,
     morph_lexicon: Option<PathBuf>,
     no_curated_morph_supplement: bool,
+    morph_requirements: MorphRequirementArgs,
     in_place: bool,
     fail_on_changes: bool,
     format: TreeFormat,
@@ -18,7 +18,24 @@ fn fix_tree_cmd(
     suppressions: SuppressionArgs,
     execution_strategy: ExecutionStrategy,
     morphology_policy: ProjectMorphologyPolicy,
-) -> Result<()> {
+}
+
+fn fix_tree_cmd(args: FixTreeCommandArgs) -> Result<()> {
+    let FixTreeCommandArgs {
+        tree,
+        rules,
+        morph_lexicon,
+        no_curated_morph_supplement,
+        morph_requirements,
+        in_place,
+        fail_on_changes,
+        format,
+        jobs,
+        selection,
+        suppressions,
+        execution_strategy,
+        morphology_policy,
+    } = args;
     if tree.staged || tree.changed_from.is_some() {
         anyhow::bail!(
             "fix-tree does not rewrite Git snapshots selected by --staged/--changed-from; use check-tree for snapshot checks, or pass working-tree paths/--tracked to fix-tree and stage the result afterwards"
@@ -38,6 +55,10 @@ fn fix_tree_cmd(
         }
         return Ok(());
     }
+    morph_requirements.enforce(
+        morph_lexicon.clone(),
+        !no_curated_morph_supplement,
+    )?;
     enforce_morphology_policy_for_source(
         morph_lexicon.clone(),
         !no_curated_morph_supplement,
@@ -131,8 +152,11 @@ fn fix_tree_cmd(
                     "path_uri": sarif_artifact_uri(&plan.path, uri_root.as_deref()),
                     "changed": changed,
                     "written": in_place && changed,
+                    "source_sha256": sha256_text(&plan.source),
+                    "result_sha256": sha256_text(plan.fixed.text()),
                     "applied_fixes": plan.fixed.applied_count(),
                     "stages": plan.fixed.stage_count(),
+                    "stage_fixes": fix_stage_rows(&plan.fixed),
                     "skipped": plan.fixed.skipped(),
                 });
                 serde_json::to_writer(&mut output, &row)?;

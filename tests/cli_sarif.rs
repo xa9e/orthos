@@ -52,6 +52,14 @@ fn check_tree_sarif_contains_rules_locations_and_replacement_candidates() {
     );
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(report["version"], "2.1.0");
+    let artifact_hash = report["runs"][0]["artifacts"][0]["hashes"]["sha-256"]
+        .as_str()
+        .expect("artifact sha-256");
+    assert_eq!(artifact_hash.len(), 64);
+    assert_eq!(
+        report["$schema"],
+        "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json"
+    );
     assert_eq!(report["runs"][0]["columnKind"], "unicodeCodePoints");
     assert_eq!(
         report["runs"][0]["newlineSequences"],
@@ -214,5 +222,57 @@ fn check_tree_sarif_respects_rule_selection_and_allows_empty_shards() {
     let report: serde_json::Value = serde_json::from_slice(&empty.stdout).unwrap();
     assert!(report["runs"][0]["results"].as_array().unwrap().is_empty());
 
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn check_tree_sarif_percent_encodes_non_utf8_path_bytes() {
+    use std::io::Write as _;
+    use std::os::unix::ffi::{OsStrExt as _, OsStringExt as _};
+    use std::process::Stdio;
+
+    let root = fixture_dir("non-utf8-path");
+    let mut raw_name = b"doc-".to_vec();
+    raw_name.push(0xff);
+    raw_name.extend_from_slice(b".md");
+    let name = std::ffi::OsString::from_vec(raw_name);
+    fs::write(root.join(&name), "слово , тест.\n").unwrap();
+
+    let mut child = Command::new(env!("CARGO_BIN_EXE_orthos"))
+        .args([
+            "check-tree",
+            "--files-from",
+            "-",
+            "--null",
+            "--format",
+            "sarif",
+            "--profile",
+            "strict",
+            "--morph-lexicon",
+        ])
+        .arg(demo_morph())
+        .current_dir(&root)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut listed = name.as_bytes().to_vec();
+    listed.push(0);
+    child.stdin.take().unwrap().write_all(&listed).unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let uri = report["runs"][0]["artifacts"][0]["location"]["uri"]
+        .as_str()
+        .unwrap();
+    assert!(uri.contains("doc-%FF.md"), "uri={uri}");
+    assert!(!uri.contains('\u{fffd}'), "uri={uri}");
     fs::remove_dir_all(root).unwrap();
 }

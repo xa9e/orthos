@@ -44,7 +44,7 @@ fn load_morph_lexicon(
     requested_forms: Option<&BTreeSet<String>>,
     include_curated_supplement: bool,
 ) -> Result<MorphLexicon> {
-    let loaded = if path.extension().is_some_and(|ext| ext == "bincache") {
+    let loaded = if looks_like_binary_morph_cache(&path) {
         let loaded = if let Some(forms) = requested_forms {
             MorphLexicon::load_cache_for_forms(&path, forms)
         } else {

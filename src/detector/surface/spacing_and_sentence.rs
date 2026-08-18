@@ -100,7 +100,10 @@ fn missing_whitespace_after_punctuation_detector(rule: &Rule, ctx: &DetectorCont
         if next_ch.is_whitespace() || is_closing_punctuation(next_ch) || is_punctuation_requiring_space_after(next_ch) {
             continue;
         }
-        if ch == '.' && (decimal_context(ctx.text, idx, next_idx) || abbreviation_context(ctx.text, idx, next_idx)) {
+        if matches!(ch, '.' | ',') && numeric_separator_context(ctx.text, idx, next_idx) {
+            continue;
+        }
+        if ch == '.' && abbreviation_context(ctx.text, idx, next_idx) {
             continue;
         }
         if ctx.analysis.offset_in_technical(idx) || ctx.analysis.offset_in_technical(next_idx) {

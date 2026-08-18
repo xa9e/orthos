@@ -1,5 +1,5 @@
 const SARIF_VERSION: &str = "2.1.0";
-const SARIF_SCHEMA: &str = "https://json.schemastore.org/sarif-2.1.0.json";
+const SARIF_SCHEMA: &str = "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json";
 
 fn sarif_level(severity: Severity) -> &'static str {
     match severity {
@@ -180,6 +180,16 @@ fn sarif_report(
     let source_root = sarif_source_root();
     let source_root_ref = source_root.as_deref();
     let rule_corpus_sha256 = rule_corpus_sha256(corpus)?;
+    let sarif_artifacts = documents
+        .iter()
+        .map(|(path, text)| {
+            serde_json::json!({
+                "location": { "uri": sarif_artifact_uri(path, source_root_ref) },
+                "length": text.len(),
+                "hashes": { "sha-256": sha256_text(text) },
+            })
+        })
+        .collect::<Vec<_>>();
     let sarif_results = documents
         .iter()
         .zip(results)
@@ -205,6 +215,7 @@ fn sarif_report(
                     "rules": sarif_rule_descriptors(corpus, filter),
                 }
             },
+            "artifacts": sarif_artifacts,
             "results": sarif_results,
             "properties": {
                 "ruleCorpusSha256": rule_corpus_sha256,

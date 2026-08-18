@@ -1,0 +1,78 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Select declared MSRV
+        run: |
+          rustup toolchain install 1.91.0 --profile minimal --component rustfmt,clippy
+          rustup override set 1.91.0
+          rustc --version
+          cargo --version
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-rust-1.91-${{ hashFiles('Cargo.lock') }}
+
+      - name: Test prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends zstd shellcheck
+
+      - name: Shell scripts
+        run: find scripts -type f -name '*.sh' -print0 | xargs -0 shellcheck
+
+      - name: Rust format
+        run: cargo fmt --check
+
+      - name: Rust clippy
+        run: cargo clippy --all-targets --all-features -- -D warnings
+
+      - name: Rust tests
+        run: cargo test --locked --all-targets --all-features
+
+      - name: RustSec dependency audit
+        run: |
+          cargo install cargo-audit --locked --version 0.22.2 --no-default-features
+          cargo audit
+
+      - name: Python test environment
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python -m pip install --disable-pip-version-check --requirement requirements-dev.txt
+
+      - name: Python tests
+        run: .venv/bin/python -m pytest -q
+
+      - name: Repository health
+        run: .venv/bin/python scripts/dev/project_health.py
+
+      - name: Cargo package
+        run: cargo package --locked
+
+      - name: Detached package smoke
+        run: ./scripts/dev/package_smoke.sh
+
+      - name: Tests leave the repository clean
+        run: test -z "$(git status --porcelain --untracked-files=all)"

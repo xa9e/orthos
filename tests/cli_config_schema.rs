@@ -1,6 +1,20 @@
 use std::process::Command;
 
 #[test]
+fn config_schema_output_is_the_canonical_repository_bytes() {
+    let output = Command::new(env!("CARGO_BIN_EXE_orthos"))
+        .arg("config-schema")
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    assert_eq!(
+        output.stdout,
+        include_bytes!("../data/config/orthos-config.schema.json")
+    );
+    assert!(output.stderr.is_empty());
+}
+
+#[test]
 fn config_schema_is_valid_json_and_documents_tree_paths() {
     let output = Command::new(env!("CARGO_BIN_EXE_orthos"))
         .arg("config-schema")

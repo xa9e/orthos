@@ -13,7 +13,7 @@ fn compile_lexicon_cmd(
     if input == output {
         anyhow::bail!("input and output cache paths must differ");
     }
-    let binary_input = input.extension().is_some_and(|extension| extension == "bincache");
+    let binary_input = looks_like_binary_morph_cache(&input);
     if mode == LexiconCompileMode::StreamSortedTsv {
         if binary_input {
             anyhow::bail!("--sorted-tsv accepts a TSV input, not a binary cache");
@@ -79,7 +79,7 @@ mod compile_lexicon_tests {
 
     #[test]
     fn compile_lexicon_upgrades_binary_cache_to_current_format() {
-        let input = temp_path("compile-input");
+        let input = temp_path("compile-input").with_extension("rlm2");
         let output = temp_path("compile-output");
         let lexicon = MorphLexicon::parse_tsv(
             "колёса\tколесо\tNOUN\tgender=neut|number=plur|case=nom\n\

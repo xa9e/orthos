@@ -20,6 +20,12 @@ def test_cargo_package_contains_embedded_resources_without_local_morphology_stat
     assert "LICENSE" in files
     assert "build.rs" in files
     assert "data/lexicon/demo_morph.tsv" in files
+    assert "data/config/orthos-config.schema.json" in files
+    assert "data/protocol/orthos-machine-v1.schema.json" in files
+    assert "docs/AUTOMATION.md" in files
+    assert "docs/AUTOMATION.ru.md" in files
+    assert "examples/check_jsonl_client.py" in files
+    assert "requirements-dev.txt" in files
     assert "scripts/setup/install_morph_cache.sh" in files
     assert any(path.startswith("rules/") and path.endswith(".yaml") for path in files)
 

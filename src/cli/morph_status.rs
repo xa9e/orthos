@@ -31,7 +31,7 @@ fn build_morph_status_report(
         None => default_morph_cache_selection(),
     };
     let exists = path.is_file();
-    let is_binary_cache = path.extension().is_some_and(|ext| ext == "bincache");
+    let is_binary_cache = looks_like_binary_morph_cache(&path);
     let binary_cache_valid = !is_binary_cache || has_file_magic(&path, b"RLM2");
     let is_bundled_demo = is_bundled_demo_morph(&path);
     let production_ready = exists && binary_cache_valid && !is_bundled_demo;
@@ -123,24 +123,6 @@ fn build_morph_status_report(
     }
 }
 
-fn require_morph_status(
-    report: &MorphStatusReport,
-    require_production: bool,
-    require_indexes: bool,
-) -> Result<()> {
-    if require_production && !report.production_ready {
-        anyhow::bail!(
-            "production morphology is unavailable; run `orthos morph-install` or pass --morph-lexicon"
-        );
-    }
-    if require_indexes && !report.indexes_ready {
-        anyhow::bail!(
-            "current morphology indexes are unavailable; run `orthos morph-install` to reinstall the verified cache set"
-        );
-    }
-    Ok(())
-}
-
 fn morph_status_cmd(
     morph_lexicon: Option<PathBuf>,
     include_curated_supplement: bool,
@@ -155,26 +137,30 @@ fn morph_status_cmd(
         Format::Human => print_morph_status_human(&report),
     }
     require_morph_status(&report, require_production, require_indexes)?;
-    if let Some(required_release) = require_release.as_deref()
-        && report.release_tag.as_deref() != Some(required_release)
-    {
-        anyhow::bail!(
-            "morphology release mismatch: required `{required_release}`, active `{}`",
-            report.release_tag.as_deref().unwrap_or("unversioned")
-        );
-    }
-    Ok(())
+    require_morph_release(&report, require_release.as_deref())
 }
 
 
 fn is_bundled_demo_morph(path: &std::path::Path) -> bool {
-    let Some(demo) = discover_project_resource(DEFAULT_DEMO_MORPH_PATH) else {
-        return false;
-    };
-    match (fs::canonicalize(path), fs::canonicalize(demo)) {
-        (Ok(path), Ok(demo)) => path == demo,
-        _ => false,
+    const DEMO_BYTES: &[u8] = include_bytes!("../../data/lexicon/demo_morph.tsv");
+
+    if let Some(demo) = discover_project_resource(DEFAULT_DEMO_MORPH_PATH)
+        && let (Ok(path), Ok(demo)) = (fs::canonicalize(path), fs::canonicalize(demo))
+        && path == demo
+    {
+        return true;
     }
+    if fs::metadata(path).ok().map(|metadata| metadata.len()) != Some(DEMO_BYTES.len() as u64) {
+        return false;
+    }
+    fs::read(path).is_ok_and(|bytes| bytes == DEMO_BYTES)
+}
+
+fn looks_like_binary_morph_cache(path: &std::path::Path) -> bool {
+    let extension_marks_cache = path
+        .extension()
+        .is_some_and(|ext| ext.to_string_lossy().eq_ignore_ascii_case("bincache"));
+    extension_marks_cache || has_file_magic(path, b"RLM2") || has_file_magic(path, b"RLM1")
 }
 
 fn has_file_magic(path: &std::path::Path, expected: &[u8; 4]) -> bool {

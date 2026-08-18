@@ -20,15 +20,28 @@ fn git_snapshot_path_exists(
             root.display()
         )
     })?;
-    let spec = git_object_spec(prefix, relative);
-    let status = std::process::Command::new("git")
-        .arg("-C")
-        .arg(root)
-        .args(["cat-file", "-e"])
-        .arg(spec)
-        .status()
+    let mut command = std::process::Command::new("git");
+    command.arg("-C").arg(root);
+    match prefix {
+        ":" => {
+            command.args(["ls-files", "--cached", "--stage", "-z", "--"]).arg(relative);
+        }
+        "HEAD:" => {
+            command.args(["ls-tree", "-z", "--name-only", "HEAD", "--"]).arg(relative);
+        }
+        _ => anyhow::bail!("unsupported Git snapshot prefix {prefix:?}"),
+    }
+    let output = command
+        .output()
         .with_context(|| format!("failed to inspect Git snapshot path {}", path.display()))?;
-    Ok(status.success())
+    if !output.status.success() {
+        anyhow::bail!(
+            "failed to inspect Git snapshot path {}: {}",
+            path.display(),
+            String::from_utf8_lossy(&output.stderr).trim()
+        );
+    }
+    Ok(!output.stdout.is_empty())
 }
 
 fn discover_project_config_in_snapshot(

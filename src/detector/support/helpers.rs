@@ -1,5 +1,5 @@
-fn decimal_context(text: &str, dot_idx: usize, next_idx: usize) -> bool {
-    let prev_digit = char_before(text, dot_idx).is_some_and(|(_, ch)| ch.is_ascii_digit());
+fn numeric_separator_context(text: &str, mark_idx: usize, next_idx: usize) -> bool {
+    let prev_digit = char_before(text, mark_idx).is_some_and(|(_, ch)| ch.is_ascii_digit());
     let next_digit = char_after(text, next_idx).is_some_and(|(_, ch)| ch.is_ascii_digit());
     prev_digit && next_digit
 }

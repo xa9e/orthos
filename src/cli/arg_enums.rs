@@ -50,6 +50,13 @@ enum CheckTreeFormat {
     Sarif,
 }
 
+#[derive(Debug, Copy, Clone, Eq, PartialEq, ValueEnum)]
+#[value(rename_all = "kebab-case")]
+enum FixFormat {
+    Text,
+    Json,
+}
+
 #[derive(Debug, Copy, Clone, ValueEnum)]
 #[value(rename_all = "kebab-case")]
 enum TreeFormat {

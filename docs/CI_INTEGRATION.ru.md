@@ -27,6 +27,49 @@ orthos check-tree docs README.md README.ru.md
 Ошибки конфигурации или runtime дают обычный failure status, поэтому CI может
 отличать найденные проблемы от сломанного setup.
 
+### Пример GitHub Actions
+
+Для pull request нужен полный Git history, чтобы `--changed-from` мог вычислить
+merge-base. OpenCorpora assets удобно кэшировать отдельно, а выбор paths и gate
+оставить самому Orthos:
+
+```yaml
+name: orthos
+on:
+  pull_request:
+
+jobs:
+  text:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.local/share/orthos/lexicon
+            ~/.cache/orthos/morph-cache-v2
+          key: orthos-morph-morph-cache-v2
+
+      - name: Install Orthos
+        run: cargo install --git https://github.com/xa9e/orthos --locked
+
+      - name: Prepare production morphology
+        run: orthos morph-install
+
+      - name: Check changed documents
+        run: |
+          orthos doctor --require-production --require-indexes --require-release morph-cache-v2
+          orthos check-tree --changed-from "origin/${{ github.base_ref }}" --allow-empty
+```
+
+Для воспроизводимого production CI pin'ьте Orthos на reviewed commit через
+`--rev <sha>` (или выбранный release), а не отслеживайте `main`. Morphology
+release независимо фиксируется project policy/`--require-release`.
+
 ## Только изменённые файлы
 
 Для обычного pre-commit/PR workflow Orthos может сам получить path set из Git:
@@ -47,6 +90,7 @@ three-dot diff `REF...HEAD`. Оба
 Для других producers остаётся generic NUL-safe `--files-from`:
 
 ```bash
+set -o pipefail
 git diff --name-only -z --diff-filter=ACMR origin/main...HEAD | \
   orthos check-tree \
     --files-from - \
@@ -108,6 +152,34 @@ set -e
 exit "$orthos_status"
 ```
 
+Для GitHub code scanning сохраните findings-status как step output, загрузите
+полный SARIF и только потом примените gate (workflow требуется
+`security-events: write`):
+
+```yaml
+- id: orthos
+  shell: bash
+  run: |
+    set +e
+    orthos check-tree --tracked --format sarif --quiet --fail-on warning > orthos.sarif
+    rc=$?
+    set -e
+    echo "status=$rc" >> "$GITHUB_OUTPUT"
+    if [[ "$rc" -ne 0 && "$rc" -ne 2 ]]; then exit "$rc"; fi
+
+- uses: github/codeql-action/upload-sarif@v4
+  with:
+    sarif_file: orthos.sarif
+    category: orthos
+
+- name: Enforce Orthos gate
+  shell: bash
+  run: test "${{ steps.orthos.outputs.status }}" -eq 0
+```
+
+GitHub code scanning принимает subset SARIF 2.1.0; во время разработки Orthos
+SARIF дополнительно валидируется против OASIS 2.1.0 schema.
+
 ## Машиночитаемый результат
 
 Если CI сам строит annotations:
@@ -119,6 +191,32 @@ orthos check-tree docs --format jsonl > orthos.jsonl
 Каждая строка — file report с path и структурированными issues. Если downstream
 consumer закроет pipe раньше времени, Orthos корректно обработает `EPIPE` без
 panic.
+
+
+Для stream-oriented workers protocol выбирается по форме record:
+
+```bash
+# Одна физическая строка = один независимый document.
+orthos check-lines records.txt \
+  --require-production --require-indexes --fail-on warning > issues.jsonl
+
+# Correlated multi-line documents в одном long-lived process.
+orthos check-jsonl \
+  --require-production --require-indexes --require-release morph-cache-v2 \
+  --fail-on warning < requests.jsonl > responses.jsonl
+
+# Формальный request/response contract.
+orthos protocol-schema > orthos-machine-v1.schema.json
+
+# Discover всех machine transports/exit codes.
+orthos machine-info > orthos-machine-info.json
+```
+
+`check-lines` сохраняет одну output row на input row. `check-jsonl` принимает
+`{"version":1,"id":...,"text":...}` и возвращает тот же `id`; каждый response
+сразу flush'ится. Оба command выдают полный machine output до findings status `2`
+на EOF. Startup/protocol failures используют status `1`; точный error contract —
+в [streaming protocol](STREAM_PROTOCOL.ru.md).
 
 ## Существующий repository с накопленным шумом
 

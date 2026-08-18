@@ -28,6 +28,50 @@ orthos check-tree docs README.md README.ru.md
 is reached. Configuration or runtime errors use a normal failure status instead,
 so CI can distinguish findings from broken setup.
 
+### GitHub Actions example
+
+For pull requests, fetch full Git history so `--changed-from` can compute a
+merge-base, cache the installed OpenCorpora assets, and let Orthos own path
+selection and gating:
+
+```yaml
+name: orthos
+on:
+  pull_request:
+
+jobs:
+  text:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.local/share/orthos/lexicon
+            ~/.cache/orthos/morph-cache-v2
+          key: orthos-morph-morph-cache-v2
+
+      - name: Install Orthos
+        run: cargo install --git https://github.com/xa9e/orthos --locked
+
+      - name: Prepare production morphology
+        run: orthos morph-install
+
+      - name: Check changed documents
+        run: |
+          orthos doctor --require-production --require-indexes --require-release morph-cache-v2
+          orthos check-tree --changed-from "origin/${{ github.base_ref }}" --allow-empty
+```
+
+For reproducible production CI, pin the Orthos install to a reviewed commit with
+`--rev <sha>` (or to a release once your project selects one) instead of tracking
+repository `main`. The morphology release is already pinned independently by the
+project policy/`--require-release` contract.
+
 ## Changed-files gate
 
 Orthos can ask Git for the path set directly, so common hooks/PR jobs do not need
@@ -50,6 +94,7 @@ For another producer (or custom Git plumbing), `--files-from` remains the generi
 NUL-safe path-list interface:
 
 ```bash
+set -o pipefail
 git diff --name-only -z --diff-filter=ACMR origin/main...HEAD | \
   orthos check-tree \
     --files-from - \
@@ -115,6 +160,34 @@ set -e
 exit "$orthos_status"
 ```
 
+For GitHub code scanning, keep the findings status as step output, upload the
+complete file, and fail the job only afterwards (the workflow needs
+`security-events: write`):
+
+```yaml
+- id: orthos
+  shell: bash
+  run: |
+    set +e
+    orthos check-tree --tracked --format sarif --quiet --fail-on warning > orthos.sarif
+    rc=$?
+    set -e
+    echo "status=$rc" >> "$GITHUB_OUTPUT"
+    if [[ "$rc" -ne 0 && "$rc" -ne 2 ]]; then exit "$rc"; fi
+
+- uses: github/codeql-action/upload-sarif@v4
+  with:
+    sarif_file: orthos.sarif
+    category: orthos
+
+- name: Enforce Orthos gate
+  shell: bash
+  run: test "${{ steps.orthos.outputs.status }}" -eq 0
+```
+
+GitHub code scanning supports a subset of SARIF 2.1.0; Orthos SARIF is also
+validated against the OASIS 2.1.0 schema in development checks.
+
 ## Machine-readable artifacts
 
 For systems that annotate results themselves:
@@ -126,6 +199,31 @@ orthos check-tree docs --format jsonl > orthos.jsonl
 Each line is one file report with `path`, lossless URI-safe `path_uri`, plus
 structured issues. A broken downstream consumer can close the pipe early without
 causing Orthos to panic on `EPIPE`.
+
+For stream-oriented workers, choose the protocol by record shape:
+
+```bash
+# One physical input line = one independent document.
+orthos check-lines records.txt \
+  --require-production --require-indexes --fail-on warning > issues.jsonl
+
+# Correlated, true multi-line documents in one long-lived process.
+orthos check-jsonl \
+  --require-production --require-indexes --require-release morph-cache-v2 \
+  --fail-on warning < requests.jsonl > responses.jsonl
+
+# Formal request/response contract for client validation/codegen.
+orthos protocol-schema > orthos-machine-v1.schema.json
+
+# Discover all machine transports/exit codes.
+orthos machine-info > orthos-machine-info.json
+```
+
+`check-lines` preserves one output row per input row. `check-jsonl` accepts
+`{"version":1,"id":...,"text":...}` and echoes `id`; each response is flushed
+immediately. Both commands emit their complete machine output before returning
+findings status `2` at EOF. Startup/protocol failures use status `1`; see the
+[streaming protocol](STREAM_PROTOCOL.md) for the exact error contract.
 
 ## Existing repositories with noise
 

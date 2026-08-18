@@ -10,6 +10,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Sequence
 
+try:
+    from .project_health_ci import ci_workflow_errors
+    from .project_health_links import relative_markdown_link_errors
+except ImportError:  # direct `python scripts/dev/project_health.py`
+    from project_health_ci import ci_workflow_errors
+    from project_health_links import relative_markdown_link_errors
+
 CHECKED_SUFFIXES = {
     ".rs",
     ".py",
@@ -24,6 +31,9 @@ CHECKED_SUFFIXES = {
 IGNORED_PARTS = {".git", "target", "reports", "__pycache__", ".pytest_cache", ".venv", "venv"}
 OVERSIZED_FILE_ALLOWLIST = {
     Path("data/lexicon/demo_morph.tsv"),
+    # Machine schema is data/contract rather than implementation source; keep it
+    # pretty-printed for review even when the explicit shape exceeds the source-line budget.
+    Path("data/protocol/orthos-machine-v1.schema.json"),
 }
 BAD_LOCK_CHECKSUM = "Could not get crate checksum"
 ONBOARDING_MARKERS = {
@@ -34,6 +44,8 @@ ONBOARDING_MARKERS = {
         "orthos morph-install",
         "orthos init",
         "orthos doctor",
+        "orthos machine-info",
+        "orthos protocol-schema",
     ),
     "README.ru.md": (
         "./scripts/setup/quickstart.sh",
@@ -42,6 +54,8 @@ ONBOARDING_MARKERS = {
         "orthos morph-install",
         "orthos init",
         "orthos doctor",
+        "orthos machine-info",
+        "orthos protocol-schema",
     ),
 }
 REQUIRED_ONBOARDING_PATHS = (
@@ -49,6 +63,8 @@ REQUIRED_ONBOARDING_PATHS = (
     Path("docs/PROJECT_CONFIG.ru.md"),
     Path("docs/CI_INTEGRATION.md"),
     Path("docs/CI_INTEGRATION.ru.md"),
+    Path("docs/AUTOMATION.md"),
+    Path("docs/AUTOMATION.ru.md"),
     Path("scripts/setup/quickstart.sh"),
     Path("scripts/setup/install_morph_cache.sh"),
 )
@@ -76,16 +92,13 @@ RUST_ITEM_STARTS = (
     "macro_rules!",
 )
 
-
 @dataclass(frozen=True)
 class OversizedFile:
     path: Path
     line_count: int
 
-
 def is_checked_file(path: Path) -> bool:
     return path.is_file() and path.suffix in CHECKED_SUFFIXES
-
 
 def is_ignored(path: Path) -> bool:
     return any(part in IGNORED_PARTS for part in path.parts)
@@ -108,6 +121,35 @@ def find_oversized_files(root: Path, limit: int) -> list[OversizedFile]:
         if line_count > limit:
             oversized.append(OversizedFile(relative, line_count))
     return oversized
+
+
+
+def text_integrity_errors(root: Path) -> list[str]:
+    errors: list[str] = []
+    for path in sorted(root.rglob("*")):
+        relative = path.relative_to(root)
+        if is_ignored(relative) or not is_checked_file(path):
+            continue
+        data = path.read_bytes()
+        if b"\0" in data:
+            errors.append(
+                f"{relative}: contains an embedded NUL byte; keep source/config files textual"
+            )
+        try:
+            data.decode("utf-8")
+        except UnicodeDecodeError as error:
+            errors.append(
+                f"{relative}: invalid UTF-8 at byte {error.start}; source/config files must be UTF-8"
+            )
+    return errors
+
+
+def embedded_nul_errors(root: Path) -> list[str]:
+    return [error for error in text_integrity_errors(root) if "embedded NUL" in error]
+
+
+def invalid_utf8_errors(root: Path) -> list[str]:
+    return [error for error in text_integrity_errors(root) if "invalid UTF-8" in error]
 
 
 def cargo_lock_errors(root: Path, require_lock: bool) -> list[str]:
@@ -235,10 +277,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     for item in oversized:
         errors.append(f"{item.path}: {item.line_count} lines > {args.line_limit}")
 
+    errors.extend(text_integrity_errors(root))
     errors.extend(cargo_lock_errors(root, args.require_cargo_lock))
     errors.extend(rust_include_str_errors(root))
     errors.extend(dangling_rust_attribute_errors(root))
     errors.extend(onboarding_errors(root))
+    errors.extend(ci_workflow_errors(root))
+    errors.extend(relative_markdown_link_errors(root, IGNORED_PARTS))
     errors.extend(pytest_discovery_errors(root))
     errors.extend(license_metadata_errors(root))
 

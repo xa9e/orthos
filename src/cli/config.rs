@@ -4,9 +4,9 @@ const PROJECT_CONFIG_FILENAME: &str = ".orthos.yaml";
 #[serde(deny_unknown_fields)]
 struct ProjectConfig {
     version: u32,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     profile: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     fail_on: Option<String>,
     #[serde(default)]
     domains: Vec<String>,
@@ -31,7 +31,7 @@ struct ProjectMorphologyConfig {
     require_production: bool,
     #[serde(default)]
     require_indexes: bool,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     release: Option<String>,
 }
 
@@ -44,7 +44,7 @@ struct ProjectTreeConfig {
     extensions: Vec<String>,
     #[serde(default)]
     exclude_dirs: Vec<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     jobs: Option<usize>,
 }
 
@@ -153,29 +153,28 @@ fn apply_project_config(command: &mut Command, loaded: Option<&LoadedProjectConf
         } => {
             apply_selection_config(selection, config, &loaded.path)?;
             apply_suppression_config(suppressions, config);
-            if fail_on.is_none() {
-                *fail_on = config
-                    .fail_on
-                    .as_deref()
-                    .map(|value| parse_config_severity(value, &loaded.path))
-                    .transpose()?;
-            }
+            apply_fail_on_config(fail_on, config, &loaded.path)?;
         }
         Command::CheckJsonl(args) => {
             apply_selection_config(&mut args.selection, config, &loaded.path)?;
             apply_suppression_config(&mut args.suppressions, config);
+            apply_fail_on_config(&mut args.fail_on, config, &loaded.path)?;
         }
         Command::CheckLines {
             selection,
             suppressions,
+            fail_on,
             ..
+        } => {
+            apply_selection_config(selection, config, &loaded.path)?;
+            apply_suppression_config(suppressions, config);
+            apply_fail_on_config(fail_on, config, &loaded.path)?;
         }
-        | Command::Fix {
-            selection,
-            suppressions,
-            ..
+        Command::Fix(args) => {
+            apply_selection_config(&mut args.selection, config, &loaded.path)?;
+            apply_suppression_config(&mut args.suppressions, config);
         }
-        | Command::Debug {
+        Command::Debug {
             selection,
             suppressions,
             ..
@@ -211,6 +210,8 @@ fn apply_project_config(command: &mut Command, loaded: Option<&LoadedProjectConf
         Command::Validate { .. }
         | Command::Init { .. }
         | Command::ConfigSchema
+        | Command::ProtocolSchema
+        | Command::MachineInfo
         | Command::ConfigStatus { .. }
         | Command::MorphInstall(..) | Command::Explain(..) | Command::Completions(..)
         | Command::MorphStatus { .. }
@@ -272,6 +273,22 @@ fn apply_selection_config(
     selection
         .exclude_rule_ids
         .extend(config.exclude_rules.iter().cloned());
+    Ok(())
+}
+
+
+fn apply_fail_on_config(
+    fail_on: &mut Option<SeverityArg>,
+    config: &ProjectConfig,
+    path: &std::path::Path,
+) -> Result<()> {
+    if fail_on.is_none() {
+        *fail_on = config
+            .fail_on
+            .as_deref()
+            .map(|value| parse_config_severity(value, path))
+            .transpose()?;
+    }
     Ok(())
 }
 

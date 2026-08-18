@@ -171,6 +171,22 @@ fn check_tree_fails_closed_on_empty_selection_unless_explicitly_allowed() {
     );
     assert!(allowed.stdout.is_empty());
 
+    let sarif = Command::new(env!("CARGO_BIN_EXE_orthos"))
+        .args(["check-tree"])
+        .arg(&root)
+        .args(["--allow-empty", "--format", "sarif", "--quiet"])
+        .output()
+        .unwrap();
+    assert!(
+        sarif.status.success(),
+        "{}",
+        String::from_utf8_lossy(&sarif.stderr)
+    );
+    assert!(sarif.stderr.is_empty());
+    let report: serde_json::Value = serde_json::from_slice(&sarif.stdout).unwrap();
+    assert_eq!(report["version"], "2.1.0");
+    assert_eq!(report["runs"][0]["results"], serde_json::json!([]));
+
     fs::remove_dir_all(root).unwrap();
 }
 

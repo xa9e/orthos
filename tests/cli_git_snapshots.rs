@@ -19,6 +19,11 @@ fn demo_morph() -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data/lexicon/demo_morph.tsv")
 }
 
+fn sha256(text: &str) -> String {
+    use sha2::Digest as _;
+    format!("{:x}", sha2::Sha256::digest(text.as_bytes()))
+}
+
 fn git(root: &std::path::Path, args: &[&str]) {
     let output = Command::new("git")
         .args(args)
@@ -72,6 +77,11 @@ fn staged_selection_checks_index_content_not_unstaged_worktree_edits() {
         String::from_utf8_lossy(&output.stderr)
     );
     let row: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(row["content_sha256"], sha256("Я незнаю.\n"));
+    assert_ne!(
+        row["content_sha256"],
+        sha256("Исправленный рабочий текст.\n")
+    );
     assert!(row["issues"].as_array().unwrap().iter().any(|issue| {
         issue["rule_id"]
             .as_str()
@@ -115,6 +125,11 @@ fn changed_from_checks_head_snapshot_not_uncommitted_worktree_edits() {
         String::from_utf8_lossy(&output.stderr)
     );
     let row: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(row["content_sha256"], sha256("Я незнаю.\n"));
+    assert_ne!(
+        row["content_sha256"],
+        sha256("Исправленный рабочий текст.\n")
+    );
     assert!(row["issues"].as_array().unwrap().iter().any(|issue| {
         issue["rule_id"]
             .as_str()

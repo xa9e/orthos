@@ -1,5 +1,7 @@
 # Orthos
 
+[![CI](https://github.com/xa9e/orthos/actions/workflows/ci.yml/badge.svg)](https://github.com/xa9e/orthos/actions/workflows/ci.yml)
+
 **English** | [Русский](README.ru.md)
 
 Orthos is a fast, rule-first Russian proofreader written in Rust. It checks
@@ -70,6 +72,8 @@ The examples below can then use `orthos` like a normal command. A symlink to
 | --- | --- |
 | Verify setup/resources | `orthos doctor` |
 | Inspect machine-readable config schema | `orthos config-schema` |
+| Inspect machine JSON/JSONL schema | `orthos protocol-schema` |
+| Discover machine interfaces | `orthos machine-info` |
 | Check one file | `orthos check report.txt` |
 | CI gate on tracked docs | `orthos check-tree --tracked` |
 | Check staged docs | `orthos check-tree --staged --allow-empty` |
@@ -77,6 +81,7 @@ The examples below can then use `orthos` like a normal command. A symlink to
 | Long-lived JSONL tooling | `orthos check-jsonl --profile strict` |
 | Explain a finding | `orthos explain ru.punctuation.no_space_before_mark` |
 | Preview safe fixes | `orthos fix report.txt` |
+| Structured fix plan | `orthos fix report.txt --format json --quiet` |
 | Apply safe fixes | `orthos fix report.txt --in-place` |
 
 Run `orthos init` to create [`.orthos.yaml`](docs/PROJECT_CONFIG.md) at the Git root; the generated `tree.paths: [.]` makes the project gate simply `orthos check-tree`.
@@ -126,20 +131,49 @@ For services or batch jobs that already have one document per line,
 `check-lines` emits one JSON issue array per input line:
 
 ```bash
-orthos check-lines documents.txt --profile strict > diagnostics.jsonl
+orthos check-lines documents.txt --profile strict --require-production --require-indexes --fail-on warning > diagnostics.jsonl
 ```
+
+For editors, workers, or services that keep Orthos alive and need true multi-line
+documents, use the versioned request/response protocol:
+
+```bash
+printf '%s\n' '{"version":1,"id":"doc-42","text":"Первая строка.\nЯ незнаю."}' | \
+  orthos check-jsonl --profile strict --require-production --require-indexes
+# {"version":1,"id":"doc-42","issues":[...]}
+
+orthos protocol-schema > orthos-machine-v1.schema.json
+```
+
+`id` is echoed unchanged, one response is flushed for every request, and request
+errors are returned as structured JSON without killing a long-lived stream. For
+a **finite** CI/batch stream, add `--fail-on warning`; the gate is evaluated at
+EOF after all response rows have been flushed. See
+[the streaming protocol](docs/STREAM_PROTOCOL.md).
 
 ### Get machine-readable diagnostics
 
 ```bash
-orthos check report.txt --profile strict --format json | jq
+set -o pipefail
+orthos check report.txt --profile strict --require-production --require-indexes --format json | jq
 orthos check-tree docs --profile strict --format jsonl > orthos.jsonl
 orthos check-tree docs --profile strict --format sarif > orthos.sarif
 ```
 
 JSON/JSONL includes stable rule ids, source spans, severity, message, and
 replacement candidates. SARIF 2.1.0 adds rule metadata, file regions, and replacement candidates
-for code-scanning/annotation systems.
+for code-scanning/annotation systems. `orthos machine-info` is the versioned discovery
+document for transports, schemas, stream ownership, and exit codes; `orthos protocol-schema`
+contains the v1 JSON Schema definitions for check/fix/tree/status/plan/rule-catalog and
+streaming responses. Machine payloads go to STDOUT and operational messages go to STDERR.
+Exit `0` means success, `1` means setup/runtime/protocol failure, and `2` means a configured
+findings/changes threshold was reached after the machine payload was emitted.
+
+Rule catalogs are machine-readable too:
+
+```bash
+orthos list-rules --format json > orthos-rules.json
+```
 
 ### Apply safe fixes
 
@@ -150,6 +184,9 @@ safety re-check.
 ```bash
 # Corrected text to STDOUT; the source file is untouched.
 orthos fix report.txt --profile strict
+
+# Structured in-memory result: corrected text + verified replayable stages/hashes.
+orthos fix report.txt --profile strict --format json --quiet
 
 # Write a new file.
 orthos fix report.txt --profile strict --output report.fixed.txt
@@ -220,6 +257,7 @@ and RuSpellGold guard against obvious false positives. See the
 suppressions can target domains, severities, or stable rule ids.
 
 ```bash
+set -o pipefail
 orthos check input.txt --profile strict
 orthos check input.txt --domain punctuation --severity error
 orthos check input.txt --rule-id ru.punctuation.no_space_before_mark
@@ -239,11 +277,13 @@ JSON contracts.
 
 ```bash
 cargo fmt --check && cargo check && cargo test
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-dev.txt
 .venv/bin/python scripts/dev/project_health.py
 .venv/bin/python -m pytest -q
 ```
 
-Further reading: [project config](docs/PROJECT_CONFIG.md),
+Further reading: [automation](docs/AUTOMATION.md), [project config](docs/PROJECT_CONFIG.md),
 [CI/pre-commit](docs/CI_INTEGRATION.md), [morphology](docs/MORPHOLOGY_CACHE.md),
 [datasets/evaluation](docs/DATASETS.md), [architecture](docs/ARCHITECTURE.md),
 [technical text](docs/TECHNICAL_TEXT.md), [rule authoring](docs/rule-authoring-guide.md),

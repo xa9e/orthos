@@ -3,6 +3,7 @@
 **English** | [Русский](CLI_USAGE.ru.md)
 `orthos` keeps command-line behavior deterministic enough for editors, CI, and batch processing. Rule ids are stable; JSON issue output is sorted by byte span, then rule id.
 
+
 ## Basic commands
 ```bash
 orthos doctor
@@ -39,8 +40,11 @@ cargo run -- check-lines records.txt --rules rules --profile strict > issues.jso
 
 A blank input line produces `[]`. Every issue uses coordinates local to its own document, so its first line is always `1`. The number of JSONL output rows must equal the number of newline-delimited input records. Embedded newlines inside one record are not supported by this protocol; use ordinary `check` for a real multi-line document.
 
-The command accepts the same profile, rule, suppression, execution-strategy, morphology-overlay, domain, severity, and status controls as `check`. It intentionally has no human output mode: stdout is always JSONL and stderr is reserved for errors.
+The command accepts the same profile, rule, suppression, execution-strategy, morphology-overlay, domain, severity, and status controls as `check`. It intentionally has no human output mode: stdout is always JSONL; stderr is reserved for operational warnings and errors (for example an explicit demo-morphology fallback warning). Add `--fail-on info|warning|error` to emit all rows and return status `2` at EOF when the threshold is reached; project `fail_on` supplies the default when the CLI flag is absent.
+For config-free production batch jobs, add `--require-production --require-indexes` and optionally `--require-release TAG`; these checks run before any JSONL is emitted.
 For multiline or interactive clients, use protocol-v1 `check-jsonl`; see [JSONL streaming protocol](STREAM_PROTOCOL.md).
+All machine-oriented check entry points (`check`, `check-tree`, `check-lines`, and `check-jsonl`) accept `--require-production`, `--require-indexes`, and `--require-release TAG`; startup fails before machine output when the requested morphology guarantee is not satisfied. For `check-tree`, an intentionally empty `--allow-empty` selection skips morphology because no document will be analyzed.
+The formal machine schema for issues, check/check-lines/check-tree/fix-tree rows, and protocol-v1 request/response envelopes is emitted by `orthos protocol-schema`.
 ## Plan/debug command
 
 Use `plan` to inspect selected and skipped rules without running detectors:
@@ -109,14 +113,15 @@ Exact rule-id includes are explicit selections. Exact excludes always win.
 rule_id domain severity status detector_kind required_capabilities profile_visibility title
 ```
 
-Example:
-
 ```bash
 cargo run -- list-rules --rules rules --all
 cargo run -- list-rules --rules rules --profile strict --domain typography
+cargo run -- list-rules --format json > orthos-rules.json
 ```
 
-`required_capabilities` is `-` when the rule declares none. `profile_visibility` is `default-safe`, `strict`, or `non-executable`.
+Human output remains the eight-column TSV; `--format json` returns the same sorted inventory
+under `#/$defs/ruleListOutput` from `orthos protocol-schema`. In TSV, missing capabilities
+are `-`; `profile_visibility` is `default-safe`, `strict`, or `non-executable`.
 
 ## Suppressions
 

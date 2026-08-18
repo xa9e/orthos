@@ -5,8 +5,9 @@
     about,
     after_help = "Examples:
   orthos check report.txt
-  orthos check-tree docs README.md --fail-on warning
-  orthos fix report.txt --output report.fixed.txt
+  orthos check-tree --tracked --fail-on warning
+  orthos check-jsonl --require-production --require-indexes
+  orthos machine-info
   orthos doctor --require-production --require-indexes
 Resources:
   standard rules are embedded; checkout builds prefer editable ./rules
@@ -36,6 +37,8 @@ enum Command {
         /// Load only the explicitly supplied morphology source, without the built-in project supplement.
         #[arg(long, requires = "morph_lexicon")]
         no_curated_morph_supplement: bool,
+        #[command(flatten)]
+        morph_requirements: MorphRequirementArgs,
         /// Output format.
         #[arg(short, long, default_value = "human")]
         format: Format,
@@ -64,6 +67,8 @@ enum Command {
         /// Load only the explicitly supplied morphology source, without the built-in project supplement.
         #[arg(long, requires = "morph_lexicon")]
         no_curated_morph_supplement: bool,
+        #[command(flatten)]
+        morph_requirements: MorphRequirementArgs,
         /// Output format: human, JSONL, or SARIF 2.1.0.
         #[arg(short, long, value_enum, default_value = "human")]
         format: CheckTreeFormat,
@@ -96,13 +101,24 @@ enum Command {
         selection: RuleSelectionArgs,
         #[command(flatten)]
         suppressions: SuppressionArgs,
+        /// At EOF, exit 2 if any line contained this severity or higher.
+        #[arg(long, value_enum, value_name = "SEVERITY")]
+        fail_on: Option<SeverityArg>,
+        /// Reject a line payload larger than this many UTF-8 bytes; LF/CRLF delimiter bytes are excluded.
+        #[arg(long, default_value_t = DEFAULT_CHECK_JSONL_MAX_REQUEST_BYTES, value_parser = parse_positive_usize)]
+        max_line_bytes: usize,
+        /// Bound cumulative production morphology forms retained while streaming lines.
+        #[arg(long, default_value_t = DEFAULT_CHECK_JSONL_MAX_CACHED_MORPH_FORMS, value_parser = parse_positive_usize)]
+        max_cached_morph_forms: usize,
+        #[command(flatten)]
+        morph_requirements: MorphRequirementArgs,
         /// Execution strategy used inside each independent document.
         #[arg(long, value_enum, default_value = "serial")]
         execution_strategy: ExecutionStrategyArg,
     },
     /// Check JSONL requests in one long-lived process; request text may contain newlines.
     CheckJsonl(CheckJsonlArgs),
-    /// Preview or atomically apply verified fixes across multiple files.
+    /// Preview verified fixes, or atomically replace each changed file after a complete tree plan.
     FixTree {
         #[command(flatten)]
         tree: TreeInputArgs,
@@ -113,6 +129,8 @@ enum Command {
         /// Load only the explicitly supplied morphology source, without the built-in project supplement.
         #[arg(long, requires = "morph_lexicon")]
         no_curated_morph_supplement: bool,
+        #[command(flatten)]
+        morph_requirements: MorphRequirementArgs,
         /// Atomically replace every file whose verified fix closure changes its text.
         #[arg(long, conflicts_with = "fail_on_changes")]
         in_place: bool,
@@ -134,30 +152,7 @@ enum Command {
         execution_strategy: ExecutionStrategyArg,
     },
     /// Apply only exact, non-overlapping replacements proven by the checker.
-    Fix {
-        /// Input text file. If omitted, reads STDIN.
-        input: Option<PathBuf>,
-        #[arg(short, long, help = "Explicit YAML rule directory; otherwise checkout then embedded rules")]
-        rules: Option<PathBuf>,
-        #[arg(long, help = "Explicit morphology source; otherwise normal production/demo discovery")]
-        morph_lexicon: Option<PathBuf>,
-        /// Load only the explicitly supplied morphology source, without the built-in project supplement.
-        #[arg(long, requires = "morph_lexicon")]
-        no_curated_morph_supplement: bool,
-        /// Write corrected text to this path instead of STDOUT.
-        #[arg(short, long, conflicts_with = "in_place")]
-        output: Option<PathBuf>,
-        /// Atomically replace the input file. Requires an input path.
-        #[arg(long, conflicts_with = "output")]
-        in_place: bool,
-        #[command(flatten)]
-        selection: RuleSelectionArgs,
-        #[command(flatten)]
-        suppressions: SuppressionArgs,
-        /// Execution strategy. Parallel mode is opt-in and final output remains deterministic.
-        #[arg(long, value_enum, default_value = "serial")]
-        execution_strategy: ExecutionStrategyArg,
-    },
+    Fix(FixArgs),
     /// Run checks and emit a structured analysis/debug snapshot as JSON.
     Debug {
         /// Input text file. If omitted, reads STDIN.
@@ -169,6 +164,8 @@ enum Command {
         /// Load only the explicitly supplied morphology source, without the built-in project supplement.
         #[arg(long, requires = "morph_lexicon")]
         no_curated_morph_supplement: bool,
+        #[command(flatten)]
+        morph_requirements: MorphRequirementArgs,
         #[command(flatten)]
         selection: RuleSelectionArgs,
         #[command(flatten)]
@@ -194,6 +191,9 @@ enum Command {
         /// Include planned and research rules. Kept for backward compatibility.
         #[arg(long)]
         all: bool,
+        /// Output format. Human mode preserves the historical TSV rows.
+        #[arg(short, long, value_enum, default_value = "human")]
+        format: Format,
         #[command(flatten)]
         selection: RuleSelectionArgs,
     },
@@ -249,6 +249,10 @@ enum Command {
     },
     /// Print the JSON Schema for .orthos.yaml and exit.
     ConfigSchema,
+    /// Print the JSON Schema bundle for machine JSON/JSONL contracts and check-jsonl protocol v1.
+    ProtocolSchema,
+    /// Print versioned JSON describing machine-oriented interfaces and exit codes.
+    MachineInfo,
     /// Show the discovered/effective project configuration source.
     ConfigStatus {
         /// Output format.

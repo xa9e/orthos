@@ -46,6 +46,18 @@ fn detects_missing_space_after_punctuation() {
 }
 
 #[test]
+fn numeric_separators_do_not_trigger_missing_space_after_punctuation() {
+    let issues = checker()
+        .check("Версия 1.2; значение 1,5; лимит 250,000.")
+        .unwrap();
+    assert!(
+        !issues
+            .iter()
+            .any(|issue| { issue.rule_id == "ru.punctuation.missing_space_after_mark" })
+    );
+}
+
+#[test]
 fn detects_repeated_word() {
     let issues = checker().check("Это это ошибка.").unwrap();
     assert!(

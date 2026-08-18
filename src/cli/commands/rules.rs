@@ -13,58 +13,6 @@ fn plan_cmd(rules: RuleCorpusSource, format: Format, selection: RuleSelectionArg
     Ok(())
 }
 
-fn list_rules_cmd(rules: RuleCorpusSource, all: bool, selection: RuleSelectionArgs) -> Result<()> {
-    let corpus = load_rules_corpus(&rules)?;
-    let options = check_options(selection, SuppressionArgs::default())?;
-    validate_check_options(&corpus, &options)?;
-    let mut selected: Vec<&Rule> = corpus
-        .rules()
-        .iter()
-        .filter(|rule| list_rule_matches(rule, all, &options.rule_filter))
-        .collect();
-    selected.sort_by(|left, right| left.id.cmp(&right.id));
-
-    for rule in selected {
-        outln!(
-            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
-            rule.id,
-            rule.domain,
-            rule.severity,
-            rule.status,
-            rule.detector.kind(),
-            join_capabilities(&rule.requires),
-            profile_visibility(rule),
-            rule.title
-        );
-    }
-    Ok(())
-}
-
-
-fn list_rule_matches(rule: &Rule, all: bool, filter: &orthos::RuleFilter) -> bool {
-    if !all {
-        return filter.matches(rule);
-    }
-
-    if filter.exclude_rule_ids.contains(&rule.id) {
-        return false;
-    }
-    if !filter.include_rule_ids.is_empty() && !filter.include_rule_ids.contains(&rule.id) {
-        return false;
-    }
-    if !filter.domains.is_empty() && !filter.domains.contains(&rule.domain) {
-        return false;
-    }
-    if !filter.severities.is_empty() && !filter.severities.contains(&rule.severity) {
-        return false;
-    }
-    if !filter.statuses.is_empty() && !filter.statuses.iter().any(|status| status.matches(rule)) {
-        return false;
-    }
-
-    true
-}
-
 fn validate_cmd(rules: RuleCorpusSource) -> Result<()> {
     let corpus = load_rules_corpus(&rules)?;
     let checker = Checker::new(corpus.clone());
