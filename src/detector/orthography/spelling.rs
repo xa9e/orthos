@@ -40,6 +40,16 @@ fn cyrillic_lexicon_typo_basic_detector(
         let Some(candidate) = candidate else {
             continue;
         };
+        // A doubled н whose unique correction is a proven short passive participle
+        // belongs to the dedicated Н/НН rule. Leaving it to the generic typo rule
+        // would discard the stronger morphology-specific explanation during issue
+        // consolidation.
+        if candidate.kind == SpellingEditKind::DuplicateCollapse
+            && short_passive_participle_single_n_candidate(token.text, ctx.morph).as_deref()
+                == Some(candidate.surface.as_str())
+        {
+            continue;
+        }
         let replacement = preserve_cyrillic_case(token.text, &candidate.surface);
         let mut issue = mk_issue(
             rule,

@@ -223,6 +223,8 @@ impl Rule {
             | Detector::PostpositiveDeHyphenBasic { message }
             | Detector::NegatedVerbSpacingBasic { message }
             | Detector::NegatedParticipleDependentWordBasic { message }
+            | Detector::NegatedShortParticipleBasic { message }
+            | Detector::ShortParticipleSingleNBasic { message }
             | Detector::NeOppositionBasic { message, .. }
             | Detector::AdjNounAgreementDemo { message }
             | Detector::NominalGroupModifierAgreementBasic { message }

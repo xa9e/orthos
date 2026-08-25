@@ -13,7 +13,9 @@ impl Rule {
             | Detector::TakiParticleHyphenBasic { .. }
             | Detector::ImperativeKaHyphenBasic { .. }
             | Detector::PostpositiveDeHyphenBasic { .. }
-            | Detector::NegatedVerbSpacingBasic { .. } => {
+            | Detector::NegatedVerbSpacingBasic { .. }
+            | Detector::NegatedShortParticipleBasic { .. }
+            | Detector::ShortParticipleSingleNBasic { .. } => {
                 vec![Capability::Tokenization, Capability::Morphology]
             }
             Detector::NegatedParticipleDependentWordBasic { .. } => {

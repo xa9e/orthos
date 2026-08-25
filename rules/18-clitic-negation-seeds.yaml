@@ -140,6 +140,42 @@ rules:
   - particle
   - hyphen
   - clitic
+- id: ru.orthography.ne_short_participle
+  title: Раздельное не с доказанным кратким страдательным причастием
+  domain: orthography
+  level: school
+  status: implemented
+  severity: warning
+  source_refs:
+  - gramota_lopatin_full
+  - russian_grammar_1980
+  rationale: >-
+    Detector рассматривает только слитное неX, которого нет в активной морфологии.
+    После удаления не все предпочтительные разборы X должны доказывать краткое
+    причастие, хотя бы один — явно страдательный залог, а ни один не может доказывать
+    действительный залог. Любая adjective-омонимия, полная форма, отсутствие явного
+    passive-доказательства или известная слитная лексема заставляют правило abstain.
+  explanation: С краткими причастиями не пишется раздельно.
+  suggestion: Отделите не от краткого причастия пробелом.
+  detector:
+    kind: negated_short_participle_basic
+    message: С доказанным кратким страдательным причастием не нужно написать раздельно.
+  examples:
+    valid:
+    - Задание не выполнено.
+    - Система независима.
+    invalid:
+    - Задание невыполнено.
+  requires:
+  - tokenization
+  - morphology
+  tags:
+  - не
+  - participle
+  - short-form
+  - conservative
+  confidence: high
+  false_positive_risk: low
 - id: ru.orthography.ne_participle_dependent_word
   title: Не с причастиями при доказанном зависимом слове
   domain: orthography

@@ -140,7 +140,12 @@ The head resolver can skip a genitive nominal tail, for example linking
 Short participles (`PRTS`) are normalized as short predicates and cannot
 enter this relation. That distinction prevents phrases such as
 `ожидаемо ошибочных записей` from being interpreted as a detached
-participle construction.
+participle construction. The same typed form/voice evidence now supports two
+orthography seeds: `ru.orthography.ne_short_participle` separates fused `не` only for an
+short participle with explicit passive evidence and no active contradiction, while
+`ru.orthography.short_participle_single_n` removes one doubled `н` only when that
+one-letter correction uniquely resolves to the same proof. Both abstain on known source
+forms, adjective/participle ambiguity, and missing passive evidence.
 
 Full participles coordinated by `и`/`или`/`либо` may remain inside one detached phrase
 when each branch is compatible with the same nominal head. The closing-boundary scanner
@@ -185,6 +190,8 @@ inside the same relative-clause boundary and is not mistaken for the main predic
 ## Implemented rule consumers
 
 - `ru.grammar.participle_agreement`;
+- `ru.orthography.ne_short_participle`;
+- `ru.orthography.short_participle_single_n`;
 - `ru.grammar.relative_pronoun_antecedent_agreement_basic`;
 - `ru.grammar.relative_pronoun_case_role_basic`;
 - `ru.punctuation.comma_before_relative_clause_basic`;

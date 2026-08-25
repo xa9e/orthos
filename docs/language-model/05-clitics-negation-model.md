@@ -28,6 +28,20 @@ The project therefore uses `split_negated_verb_candidate`:
 
 This is conservative by design. Unknown words are not guessed.
 
+## Short participle negation
+
+`ru.orthography.ne_short_participle` covers the context-free case that morphology can
+actually prove. A fused `неX` is split only when the fused surface itself has no known
+analysis and every preferred analysis of `X` is a short participle
+(`PRTS` / `adjective_form=Short`). At least one preferred analysis must explicitly carry
+`voice=Passive`, and none may carry `voice=Active`; this tolerates a less-informative
+duplicate reading without turning missing voice into positive evidence. A known fused
+lexeme, an adjective homonym, a full participle, or no explicit passive evidence makes
+the detector abstain.
+This keeps lexicalized short adjectives such as `независима` outside the rule while
+allowing a safe fix such as `невыполнена` → `не выполнена` when the lexicon proves the
+short participle reading.
+
 ## Full participle with a proven dependent phrase
 
 `ru.orthography.ne_participle_dependent_word` handles a narrower construction than the

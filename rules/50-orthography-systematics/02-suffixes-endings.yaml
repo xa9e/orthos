@@ -26,6 +26,43 @@ rules:
   tags:
   - n-nn
   - adjective
+- id: ru.orthography.short_participle_single_n
+  title: Одна н в кратких страдательных причастиях
+  domain: orthography
+  level: school
+  status: implemented
+  severity: warning
+  source_refs:
+  - gramota_lopatin_full
+  - russian_grammar_1980
+  rationale: >-
+    Узкий detector исправляет только лишнюю н: исходная форма должна быть неизвестна
+    морфологии, а удаление ровно одной из соседних н должно давать единственный вариант,
+    все предпочтительные разборы которого — краткие причастия, есть явное passive-
+    доказательство и нет active-разбора. Известные краткие прилагательные, смешанные
+    adjective/participle разборы и отсутствие явного passive-доказательства подавляют диагностику.
+  explanation: В кратких страдательных причастиях пишется одна н.
+  suggestion: Оставьте одну н в краткой форме причастия.
+  detector:
+    kind: short_participle_single_n_basic
+    message: В доказанном кратком страдательном причастии пишется одна н.
+  examples:
+    valid:
+    - Задание выполнено вовремя.
+    - Девушка воспитанна и тактична.
+    invalid:
+    - Задание выполненно вовремя.
+  requires:
+  - tokenization
+  - morphology
+  rule_family: morphology_dependent
+  tags:
+  - n-nn
+  - participle
+  - short-form
+  - conservative
+  confidence: high
+  false_positive_risk: low
 - id: ru.orthography.nn_participles_suffix_model
   title: Н/нн в причастиях и отглагольных прилагательных
   domain: orthography

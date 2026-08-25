@@ -30,6 +30,26 @@ detector_runner!(
 );
 
 detector_runner!(
+    NegatedShortParticipleBasicRunner,
+    "negated_short_participle_basic",
+    [Capability::Tokenization, Capability::Morphology],
+    "Morphology-backed detector for fused не with a proven short passive participle.",
+    |rule, ctx| Detector::NegatedShortParticipleBasic { message } => {
+        negated_short_participle_basic_detector(rule, ctx, message)
+    }
+);
+
+detector_runner!(
+    ShortParticipleSingleNBasicRunner,
+    "short_participle_single_n_basic",
+    [Capability::Tokenization, Capability::Morphology],
+    "Morphology-backed detector for doubled н in a proven short passive participle candidate.",
+    |rule, ctx| Detector::ShortParticipleSingleNBasic { message } => {
+        short_participle_single_n_basic_detector(rule, ctx, message)
+    }
+);
+
+detector_runner!(
     NeOppositionBasicRunner,
     "ne_opposition_basic",
     [Capability::Tokenization, Capability::Morphology, Capability::Syntax],

@@ -188,6 +188,12 @@ pub enum Detector {
     NegatedParticipleDependentWordBasic {
         message: String,
     },
+    NegatedShortParticipleBasic {
+        message: String,
+    },
+    ShortParticipleSingleNBasic {
+        message: String,
+    },
     NeOppositionBasic {
         oppositions: Vec<String>,
         message: String,
