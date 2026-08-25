@@ -11,6 +11,7 @@ correction quality. It can run in three modes:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -32,6 +33,16 @@ MappingLike = Mapping[str, Any]
 MAX_EXAMPLE_TEXT = 240
 MAX_REPORTED_ISSUES_PER_EXAMPLE = 8
 MAX_UNEXPECTED_TARGET_EXAMPLES = 20
+
+
+def input_sha256(path: Path) -> str:
+    """Return a deterministic content digest for the normalized evaluation input."""
+    hasher = hashlib.sha256()
+    with path.open("rb") as source:
+        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+            hasher.update(chunk)
+    return hasher.hexdigest()
+
 
 def _exec_script_shard(relative_path: str) -> None:
     shard = Path(__file__).with_name("benchmark_jsonl") / relative_path

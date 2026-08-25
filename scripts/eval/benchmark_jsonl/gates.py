@@ -1,5 +1,3 @@
-import hashlib
-
 GATE_CONFIG_VERSION = 1
 GATE_CONFIG_THRESHOLD_KEYS = {
     "min_examples": ("gate_min_examples", positive_int_arg),
@@ -21,6 +19,7 @@ GATE_CONFIG_META_KEYS = {
     "expected_isolated_protocol",
     "enforce_exact_expectations",
     "exact_domains",
+    "exact_rules",
 }
 
 
@@ -31,9 +30,11 @@ def _validate_sha256(value: Any, path: Path) -> str:
     return text
 
 
-def _validate_exact_domain_config(value: Any, path: Path) -> dict[str, dict[str, Any]]:
+def _validate_exact_metric_config(
+    value: Any, path: Path, config_key: str
+) -> dict[str, dict[str, Any]]:
     if not isinstance(value, dict) or not value:
-        raise ValueError(f"exact_domains in {path} must be a non-empty JSON object")
+        raise ValueError(f"{config_key} in {path} must be a non-empty JSON object")
     validators = {
         "min_expected_rule_occurrences": positive_int_arg,
         "min_precision": probability_arg,
@@ -43,13 +44,13 @@ def _validate_exact_domain_config(value: Any, path: Path) -> dict[str, dict[str,
     normalized: dict[str, dict[str, Any]] = {}
     for domain, raw in value.items():
         if not isinstance(domain, str) or not domain.strip():
-            raise ValueError(f"exact_domains in {path} contains an empty/non-string domain")
+            raise ValueError(f"{config_key} in {path} contains an empty/non-string key")
         if not isinstance(raw, dict) or not raw:
-            raise ValueError(f"exact_domains.{domain} in {path} must be a non-empty JSON object")
+            raise ValueError(f"{config_key}.{domain} in {path} must be a non-empty JSON object")
         unknown = sorted(set(raw) - set(validators))
         if unknown:
             raise ValueError(
-                f"unknown exact_domains.{domain} keys in {path}: {', '.join(unknown)}"
+                f"unknown {config_key}.{domain} keys in {path}: {', '.join(unknown)}"
             )
         values: dict[str, Any] = {}
         for key, raw_value in raw.items():
@@ -57,10 +58,18 @@ def _validate_exact_domain_config(value: Any, path: Path) -> dict[str, dict[str,
                 values[key] = validators[key](str(raw_value))
             except argparse.ArgumentTypeError as error:
                 raise ValueError(
-                    f"invalid exact_domains.{domain}.{key} in {path}: {error}"
+                    f"invalid {config_key}.{domain}.{key} in {path}: {error}"
                 ) from error
         normalized[domain] = values
     return normalized
+
+
+def _validate_exact_domain_config(value: Any, path: Path) -> dict[str, dict[str, Any]]:
+    return _validate_exact_metric_config(value, path, "exact_domains")
+
+
+def _validate_exact_rule_config(value: Any, path: Path) -> dict[str, dict[str, Any]]:
+    return _validate_exact_metric_config(value, path, "exact_rules")
 
 
 def apply_gate_config(args: argparse.Namespace) -> None:
@@ -70,6 +79,7 @@ def apply_gate_config(args: argparse.Namespace) -> None:
     args.gate_expected_mode = None
     args.gate_expected_isolated_protocol = None
     args.gate_exact_domains = {}
+    args.gate_exact_rules = {}
     path = getattr(args, "gate_config", None)
     if path is None:
         return
@@ -123,6 +133,8 @@ def apply_gate_config(args: argparse.Namespace) -> None:
         args.gate_expected_isolated_protocol = protocol
     if "exact_domains" in payload:
         args.gate_exact_domains = _validate_exact_domain_config(payload["exact_domains"], path)
+    if "exact_rules" in payload:
+        args.gate_exact_rules = _validate_exact_rule_config(payload["exact_rules"], path)
     args.gate_config_data = payload
 
 
@@ -171,13 +183,6 @@ def _gate_check(metric: str, actual: Any, threshold: Any, comparator: str) -> di
     }
 
 
-def _input_sha256(path: Path) -> str:
-    hasher = hashlib.sha256()
-    with path.open("rb") as source:
-        for chunk in iter(lambda: source.read(1024 * 1024), b""):
-            hasher.update(chunk)
-    return hasher.hexdigest()
-
 
 def benchmark_gate_report(report: MappingLike, args: argparse.Namespace) -> dict[str, Any]:
     specs = [
@@ -204,7 +209,7 @@ def benchmark_gate_report(report: MappingLike, args: argparse.Namespace) -> dict
     ]
     expected_hash = getattr(args, "gate_dataset_sha256_expected", None)
     if expected_hash is not None:
-        checks.append(_gate_check("dataset_sha256", _input_sha256(args.input), expected_hash, "=="))
+        checks.append(_gate_check("dataset_sha256", report["configuration"]["dataset_sha256"], expected_hash, "=="))
     expected_profile = getattr(args, "gate_expected_profile", None)
     if expected_profile is not None:
         checks.append(_gate_check("profile", report["configuration"]["profile"], expected_profile, "=="))
@@ -237,6 +242,20 @@ def benchmark_gate_report(report: MappingLike, args: argparse.Namespace) -> dict
             checks.append(
                 _gate_check(
                     f"exact_domain.{domain}.{metric}",
+                    metrics.get(metric),
+                    threshold,
+                    ">=",
+                )
+            )
+
+    exact_by_rule = exact_report.get("by_rule", {}) if isinstance(exact_report, Mapping) else {}
+    for rule_id, requirements in getattr(args, "gate_exact_rules", {}).items():
+        metrics = exact_by_rule.get(rule_id, {})
+        for requirement, threshold in requirements.items():
+            metric = domain_metric_map[requirement]
+            checks.append(
+                _gate_check(
+                    f"exact_rule.{rule_id}.{metric}",
                     metrics.get(metric),
                     threshold,
                     ">=",

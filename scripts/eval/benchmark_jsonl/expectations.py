@@ -25,6 +25,9 @@ def exact_rule_expectation_report(
     domain_expected: Counter[str] = Counter()
     domain_hits: Counter[str] = Counter()
     domain_unexpected: Counter[str] = Counter()
+    rule_expected: Counter[str] = Counter()
+    rule_hits: Counter[str] = Counter()
+    rule_unexpected: Counter[str] = Counter()
     mismatches: list[dict[str, Any]] = []
 
     for record, result in zip(records, results):
@@ -44,6 +47,9 @@ def exact_rule_expectation_report(
         domain_expected.update(rule_domain(rule_id) for rule_id in expected)
         domain_hits.update(rule_domain(rule_id) for rule_id in hits)
         domain_unexpected.update(rule_domain(rule_id) for rule_id in unexpected)
+        rule_expected.update(expected)
+        rule_hits.update(hits)
+        rule_unexpected.update(unexpected)
         if not expected:
             clean_controls += 1
             if fired:
@@ -69,28 +75,35 @@ def exact_rule_expectation_report(
     recall = rate(hit_total, expected_total) if expected_total else None
     precision_denominator = hit_total + unexpected_total
     precision = rate(hit_total, precision_denominator) if precision_denominator else None
-    domains = sorted(set(domain_expected) | set(domain_hits) | set(domain_unexpected))
-    by_domain: dict[str, dict[str, Any]] = {}
-    for domain in domains:
-        expected_count = domain_expected[domain]
-        hit_count = domain_hits[domain]
-        unexpected_count = domain_unexpected[domain]
-        domain_recall = rate(hit_count, expected_count) if expected_count else None
-        domain_precision_denominator = hit_count + unexpected_count
-        domain_precision = (
-            rate(hit_count, domain_precision_denominator)
-            if domain_precision_denominator
-            else None
-        )
-        by_domain[domain] = {
-            "expected_rule_occurrences": expected_count,
-            "hit_rule_occurrences": hit_count,
-            "missing_rule_occurrences": expected_count - hit_count,
-            "unexpected_rule_occurrences": unexpected_count,
-            "rule_recall": rounded_or_none(domain_recall),
-            "rule_precision": rounded_or_none(domain_precision),
-            "rule_f0_5": rounded_or_none(fbeta(domain_precision, domain_recall, beta=0.5)),
-        }
+    def exact_breakdown(
+        expected_counts: Counter[str],
+        hit_counts: Counter[str],
+        unexpected_counts: Counter[str],
+    ) -> dict[str, dict[str, Any]]:
+        report: dict[str, dict[str, Any]] = {}
+        keys = sorted(set(expected_counts) | set(hit_counts) | set(unexpected_counts))
+        for key in keys:
+            expected_count = expected_counts[key]
+            hit_count = hit_counts[key]
+            unexpected_count = unexpected_counts[key]
+            item_recall = rate(hit_count, expected_count) if expected_count else None
+            precision_denominator = hit_count + unexpected_count
+            item_precision = (
+                rate(hit_count, precision_denominator) if precision_denominator else None
+            )
+            report[key] = {
+                "expected_rule_occurrences": expected_count,
+                "hit_rule_occurrences": hit_count,
+                "missing_rule_occurrences": expected_count - hit_count,
+                "unexpected_rule_occurrences": unexpected_count,
+                "rule_recall": rounded_or_none(item_recall),
+                "rule_precision": rounded_or_none(item_precision),
+                "rule_f0_5": rounded_or_none(fbeta(item_precision, item_recall, beta=0.5)),
+            }
+        return report
+
+    by_domain = exact_breakdown(domain_expected, domain_hits, domain_unexpected)
+    by_rule = exact_breakdown(rule_expected, rule_hits, rule_unexpected)
     return {
         "evaluated_records": evaluated,
         "clean_control_records": clean_controls,
@@ -104,6 +117,7 @@ def exact_rule_expectation_report(
         "fully_matched_records": fully_matched,
         "fully_matched_record_rate": rounded_or_none(rate(fully_matched, evaluated)),
         "by_domain": by_domain,
+        "by_rule": by_rule,
         "clean_controls_with_diagnostics": clean_controls_with_diagnostics,
         "clean_control_false_positive_rate": rounded_or_none(
             rate(clean_controls_with_diagnostics, clean_controls)

@@ -181,7 +181,7 @@ The JSON report stores `source_diagnostic_audit` with counts by verdict, unaudit
 
 The benchmark reports:
 
-- configuration block: input path, output path, mode, limit, rules path, profile, morphology lexicon, checker command, extra checker args;
+- configuration block: input path, deterministic `dataset_sha256`, output path, mode, limit, rules path, profile, morphology lexicon, checker command, extra checker args;
 - number of examples, expected dirty examples, expected clean examples, and token counts;
 - diagnostics on source inputs;
 - diagnostics per 1,000 source sentences and per 1,000 source tokens;

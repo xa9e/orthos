@@ -65,6 +65,7 @@ def configuration_block(args: argparse.Namespace) -> dict[str, Any]:
         sample_command = checker_command_for_file(sample_file, args)
     return {
         "input_path": str(args.input),
+        "dataset_sha256": input_sha256(args.input),
         "output_path": str(args.output) if args.output else "",
         "diagnostic_dump_dir": str(args.diagnostic_dump_dir) if args.diagnostic_dump_dir else "",
         "mode": args.mode,

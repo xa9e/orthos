@@ -64,11 +64,13 @@ actual value, threshold, pass/fail result, and actionable failure messages.
 
 Use `--gate-config PATH` to version thresholds with a corpus. Schema version 1
 accepts the threshold fields above plus `dataset_sha256`, `expected_profile`,
-`expected_mode`, `expected_isolated_protocol`, `enforce_exact_expectations`, and `exact_domains`.
+`expected_mode`, `expected_isolated_protocol`, `enforce_exact_expectations`, `exact_domains`, and `exact_rules`.
 Dataset/profile/mode/transport pins are comparisons, not silent runtime overrides. Explicit
 CLI threshold flags override the corresponding aggregate threshold from JSON.
 `exact_domains` can independently require minimum expected rule occurrences,
-precision, recall, and F0.5 for each exact-expectation rule domain.
+precision, recall, and F0.5 for each exact-expectation rule domain. `exact_rules`
+uses the same threshold keys for individual rule ids, so a regression in one
+grammar/orthography/punctuation rule cannot be hidden by stronger sibling rules.
 
 The repository's curated technical contract is pinned in
 `testdata/fixtures/eval/technical_practical.release-gate.json`. Its dataset hash,
@@ -81,6 +83,40 @@ python scripts/eval/benchmark_jsonl.py   --input testdata/fixtures/eval/technica
 
 Unknown config keys, unsupported schema versions, invalid thresholds, dataset
 hash drift, profile/mode drift, or transport drift all fail closed.
+
+Every JSON report also records `configuration.dataset_sha256`, even when no gate
+config is supplied. Store that digest with benchmark comparisons so two reports
+can be proven to have evaluated identical normalized corpus bytes.
+
+Per-rule gate example:
+
+```json
+{
+  "schema_version": 1,
+  "exact_rules": {
+    "ru.grammar.example_rule": {
+      "min_expected_rule_occurrences": 20,
+      "min_precision": 0.98,
+      "min_recall": 0.95
+    }
+  }
+}
+```
+
+## Local contract preflight
+
+The same Python test step used by CI also checks that registered dataset
+orchestration metadata is complete and that every versioned `*.release-gate.json`
+still matches its sibling JSONL hash, sample floors, exact-expectation coverage,
+and record identities:
+
+```bash
+python -m pytest -q tests/dev_tools/test_evaluation_assets.py tests/dev_tools/test_benchmark_exact_rule_gate.py
+```
+
+This preflight is deterministic and requires no dataset download, network access,
+wall-clock assumptions, or filesystem ordering. Run it when adding a rule-specific
+gate or changing a curated evaluation fixture.
 
 ## Choosing thresholds
 

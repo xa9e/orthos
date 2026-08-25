@@ -60,11 +60,13 @@ threshold и actionable failures для каждой проверки.
 
 `--gate-config PATH` позволяет version-control thresholds вместе с corpus.
 Schema version 1 принимает threshold fields, а также `dataset_sha256`,
-`expected_profile`, `expected_mode`, `expected_isolated_protocol`, `enforce_exact_expectations` и
-`exact_domains`. Dataset, profile, mode и transport именно проверяются, а не молча меняют
+`expected_profile`, `expected_mode`, `expected_isolated_protocol`, `enforce_exact_expectations`,
+`exact_domains` и `exact_rules`. Dataset, profile, mode и transport именно проверяются, а не молча меняют
 runtime. Явный CLI threshold перекрывает соответствующий aggregate threshold.
 `exact_domains` отдельно фиксирует minimum expected rule occurrences, precision,
-recall и F0.5 для каждого rule-domain exact expectations.
+recall и F0.5 для каждого rule-domain exact expectations. `exact_rules` принимает
+те же thresholds для отдельных rule id, чтобы регрессия одного правила не
+маскировалась агрегатом домена.
 
 Curated technical contract репозитория зафиксирован в
 `testdata/fixtures/eval/technical_practical.release-gate.json`: hash dataset,
@@ -77,6 +79,22 @@ python scripts/eval/benchmark_jsonl.py   --input testdata/fixtures/eval/technica
 
 Unknown config keys, unsupported schema versions, invalid thresholds, dataset
 hash drift, profile/mode drift и transport drift завершают gate fail-closed.
+
+Каждый JSON report также всегда содержит `configuration.dataset_sha256`, даже
+без gate config. Это позволяет доказать, что сравниваемые отчёты построены на
+идентичных байтах нормализованного корпуса.
+
+## Локальный preflight контрактов
+
+Тот же pytest step, который запускает CI, проверяет registry metadata и что
+каждый `*.release-gate.json` соответствует sibling JSONL по hash, sample floors,
+record ids и exact coverage:
+
+```bash
+python -m pytest -q tests/dev_tools/test_evaluation_assets.py tests/dev_tools/test_benchmark_exact_rule_gate.py
+```
+
+Проверка детерминирована и не требует сети.
 
 ## Как выбирать thresholds
 

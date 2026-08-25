@@ -213,6 +213,16 @@ class ImporterBenchmarkSmokeTests(unittest.TestCase):
         self.assertEqual(exact["unexpected_rule_occurrences"], 1)
         self.assertEqual(exact["rule_recall"], 0.5)
         self.assertEqual(exact["rule_precision"], 0.5)
+        expected_rule = exact["by_rule"]["rule.expected"]
+        self.assertEqual(expected_rule["expected_rule_occurrences"], 2)
+        self.assertEqual(expected_rule["hit_rule_occurrences"], 1)
+        self.assertEqual(expected_rule["missing_rule_occurrences"], 1)
+        self.assertEqual(expected_rule["rule_recall"], 0.5)
+        self.assertEqual(expected_rule["rule_precision"], 1.0)
+        unexpected_rule = exact["by_rule"]["rule.unexpected"]
+        self.assertEqual(unexpected_rule["unexpected_rule_occurrences"], 1)
+        self.assertEqual(unexpected_rule["rule_precision"], 0.0)
+        self.assertIsNone(unexpected_rule["rule_recall"])
         self.assertEqual(exact["clean_control_false_positive_rate"], 1.0)
         self.assertEqual(exact["fully_matched_records"], 1)
         self.assertEqual(len(exact["mismatches"]), 2)
