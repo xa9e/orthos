@@ -82,3 +82,100 @@
         }
     }
 
+
+    #[test]
+    fn postpositive_participle_opening_comma_resolves_head_before_genitive_tail() {
+        let r = rule(Detector::MissingCommaBeforePostpositiveParticipleBasic {
+            message: "x".into(),
+        });
+        let morph = MorphLexicon::parse_tsv(
+            "рамка\tрамка\tNOUN\tgender=fem|number=sing|case=nom|animacy=inan\n\
+             управления\tуправление\tNOUN\tgender=neut|number=sing|case=gen|animacy=inan\n\
+             пересекающая\tпересекать\tPRTF\tPRTF|gender=fem|number=sing|case=nom|adj_form=full|tense=pres|voice=actv\n\
+             зависимости\tзависимость\tNOUN\tgender=fem|number=plur|case=acc|animacy=inan\n\
+             остаётся\tоставаться\tVERB\tVERB|intr|number=sing|person=3|tense=pres|mood=ind\n",
+        );
+        let analysis = AnalysisContext::new(
+            "Рамка глагольного управления пересекающая зависимости, остаётся",
+            &morph,
+        );
+        let issues = run_detector(&r, &ctx(&analysis)).unwrap();
+        assert_eq!(issues.len(), 1, "{issues:?}");
+        assert_eq!(issues[0].replacement.as_deref(), Some(", "));
+        assert_eq!(&analysis.text()[issues[0].span.start..issues[0].span.end], " ");
+        let proof = issues[0].proof.as_ref().expect("punctuation proof");
+        assert!(proof.facts().iter().any(|fact| {
+            fact.key == "participle_head" && fact.value == "Рамка"
+        }), "facts={:?}", proof.facts());
+    }
+
+    #[test]
+    fn postpositive_participle_opening_comma_accepts_proven_separate_main_subject() {
+        let r = rule(Detector::MissingCommaBeforePostpositiveParticipleBasic {
+            message: "x".into(),
+        });
+        let morph = MorphLexicon::parse_tsv(
+            "письмом\tписьмо\tNOUN\tgender=neut|number=sing|case=ins|animacy=inan\n\
+             написанным\tнаписать\tPRTF\tPRTF|gender=neut|number=sing|case=ins|adj_form=full|tense=past|voice=pass\n\
+             вчера\tвчера\tADVB\tindecl\n\
+             я\tя\tNPRO\tgender=masc|number=sing|case=nom|person=1\n\
+             горжусь\tгордиться\tVERB\tVERB|intr|number=sing|person=1|tense=pres|mood=ind\n",
+        );
+        let analysis = AnalysisContext::new("Письмом написанным вчера, я горжусь", &morph);
+        let issues = run_detector(&r, &ctx(&analysis)).unwrap();
+        assert_eq!(issues.len(), 1, "{issues:?}");
+        assert_eq!(issues[0].replacement.as_deref(), Some(", "));
+    }
+
+    #[test]
+    fn postpositive_participle_opening_comma_abstains_on_ambiguous_head_and_other_clause() {
+        let r = rule(Detector::MissingCommaBeforePostpositiveParticipleBasic {
+            message: "x".into(),
+        });
+        let morph = MorphLexicon::parse_tsv(
+            "проект\tпроект\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
+             модуль\tмодуль\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
+             подготовленный\tподготовить\tPRTF\tPRTF|gender=masc|number=sing|case=nom|adj_form=full|tense=past|voice=pass\n\
+             вчера\tвчера\tADVB\tindecl\n\
+             опубликован\tопубликовать\tPRTS\tPRTS|gender=masc|number=sing|adj_form=short|tense=past|voice=pass\n\
+             рамка\tрамка\tNOUN\tgender=fem|number=sing|case=nom|animacy=inan\n\
+             управления\tуправление\tNOUN\tgender=neut|number=sing|case=gen|animacy=inan\n\
+             пересекающая\tпересекать\tPRTF\tPRTF|gender=fem|number=sing|case=nom|adj_form=full|tense=pres|voice=actv\n\
+             зависимости\tзависимость\tNOUN\tgender=fem|number=plur|case=acc|animacy=inan\n\
+             а\tа\tCONJ\tindecl\n\
+             система\tсистема\tNOUN\tgender=fem|number=sing|case=nom|animacy=inan\n\
+             работает\tработать\tVERB\tVERB|intr|number=sing|person=3|tense=pres|mood=ind\n",
+        );
+        for clean in [
+            "Проект модуль подготовленный вчера, опубликован",
+            "Рамка управления пересекающая зависимости, а система работает",
+            "Проект вчера подготовленный модуль, опубликован",
+        ] {
+            let analysis = AnalysisContext::new(clean, &morph);
+            assert!(run_detector(&r, &ctx(&analysis)).unwrap().is_empty(), "{clean}");
+        }
+    }
+
+    #[test]
+    fn coordinated_bare_participles_do_not_prove_expanded_phrase() {
+        let opening = rule(Detector::MissingCommaBeforePostpositiveParticipleBasic {
+            message: "x".into(),
+        });
+        let closing = rule(Detector::MissingCommaAfterPostpositiveParticipleBasic {
+            message: "x".into(),
+        });
+        let morph = MorphLexicon::parse_tsv(
+            "книга\tкнига\tNOUN\tgender=fem|number=sing|case=nom|animacy=inan\n\
+             прочитанная\tпрочитать\tPRTF\tPRTF|gender=fem|number=sing|case=nom|adj_form=full|tense=past|voice=pass\n\
+             обсуждённая\tобсудить\tPRTF\tPRTF|gender=fem|number=sing|case=nom|adj_form=full|tense=past|voice=pass\n\
+             и\tи\tCONJ\tindecl\n\
+             лежит\tлежать\tVERB\tVERB|intr|number=sing|person=3|tense=pres|mood=ind\n",
+        );
+        for (rule, text) in [
+            (&opening, "Книга прочитанная и обсуждённая, лежит"),
+            (&closing, "Книга, прочитанная и обсуждённая лежит"),
+        ] {
+            let analysis = AnalysisContext::new(text, &morph);
+            assert!(run_detector(rule, &ctx(&analysis)).unwrap().is_empty(), "{text}");
+        }
+    }

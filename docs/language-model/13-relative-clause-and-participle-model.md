@@ -157,12 +157,15 @@ final member (`Проект и система, подготовленная ...`
 kept ambiguous instead of producing a nearest-head correction.
 
 Two conservative punctuation seeds build on the same morphology. The opening-comma
-detector can operate before the normal comma-introduced relation exists, but only when
-a full participle agrees with the immediately preceding noun, has dependent material,
-has an explicit closing comma, and a finite predicate follows it. The closing-comma
-detector starts from an actionable `PostpositiveParticipleAgreement` relation and also
-requires a following predicate compatible with the head. This deliberately leaves
-ambiguous or object-main-clause cases untouched.
+detector can operate before the normal comma-introduced relation exists, but it reuses
+the bounded participle-head resolver instead of guessing from the nearest noun. It
+requires a unique fully agreeing left head, real dependent material, an explicit closing
+comma, and a proven continuation of the main clause. A coordinated conjunction plus a
+second full participle does not by itself count as expansion; dependent material in either
+coordinated branch does. The closing-comma detector starts from an actionable
+`PostpositiveParticipleAgreement` relation and requires a proven main-clause continuation,
+either by head-predicate agreement or by a separate nominative subject-predicate pair.
+Both scanners stop rather than cross a competing clause/attachment boundary.
 
 ## Relative-clause fact
 

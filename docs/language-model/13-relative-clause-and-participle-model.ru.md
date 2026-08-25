@@ -151,11 +151,15 @@ Singular participle не форсируется во множественное 
 attachment остаётся неоднозначным вместо nearest-head correction.
 
 На этой же морфологии работают два консервативных punctuation seed. Detector левой
-запятой требует full participle, непосредственно предшествующее согласуемое
-существительное, dependent material, уже существующую правую запятую и finite predicate
-после неё. Detector правой запятой начинает с actionable
-`PostpositiveParticipleAgreement` и дополнительно требует следующий predicate,
-совместимый с head. Неоднозначные и object-main-clause случаи остаются без диагностики.
+запятой может работать до появления обычной comma-introduced relation, но использует тот
+же bounded resolver определяемого слова, а не ближайшее существительное. Он требует
+уникальный полностью согласованный left head, реальный dependent material, уже
+существующую правую запятую и доказанное продолжение главной части. Союз координации и
+второе full participle сами по себе не считаются распространением; зависимый материал в
+любой координированной ветке считается. Detector правой запятой начинает с actionable
+`PostpositiveParticipleAgreement` и требует доказанное продолжение главной части: либо
+head-predicate agreement, либо отдельную nominative subject-predicate pair. Оба scanner
+abstain, если для продолжения нужно пересечь конкурирующую clause/attachment boundary.
 
 ## Факт относительного придаточного
 

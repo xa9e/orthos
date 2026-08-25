@@ -65,7 +65,8 @@ fn proven_participle_closing_gap(
 ) -> Option<(Span, usize)> {
     let tokens = ctx.tokens();
     let ambiguity = ctx.fact_store().ambiguity();
-    let mut words_inside = 0usize;
+    let mut words_scanned = 0usize;
+    let mut dependent_words_inside = 0usize;
     let mut previous_word = participle_index;
     for index in participle_index + 1..tokens.len() {
         let token = &tokens[index];
@@ -84,7 +85,7 @@ fn proven_participle_closing_gap(
             continue;
         }
         let analyses = ambiguity.analyses_for_token(crate::analysis::TokenIndex::new(index));
-        if words_inside > 0
+        if dependent_words_inside > 0
             && let Some(predicate_index) = participle_adjacent_word_index(tokens, index)
             && token_proves_predicate(ctx, &tokens[predicate_index])
         {
@@ -112,14 +113,16 @@ fn proven_participle_closing_gap(
                 index,
                 head_analyses,
             ) {
-                words_inside += 1;
+                words_scanned += 1;
                 previous_word = index;
                 continue;
             }
             return None;
         }
         if token_proves_predicate(ctx, token) {
-            if words_inside == 0 || !head_predicate_has_compatible_reading(head_analyses, analyses) {
+            if dependent_words_inside == 0
+                || !head_predicate_has_compatible_reading(head_analyses, analyses)
+            {
                 return None;
             }
             let gap = Span::new(tokens[previous_word].span.end, token.span.start);
@@ -127,8 +130,9 @@ fn proven_participle_closing_gap(
             return (!text.contains(['\n', '\r']) && text.chars().all(char::is_whitespace))
                 .then_some((gap, index));
         }
-        words_inside += 1;
-        if words_inside > 8 {
+        words_scanned += 1;
+        dependent_words_inside += 1;
+        if words_scanned > 8 {
             return None;
         }
         previous_word = index;

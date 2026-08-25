@@ -72,7 +72,7 @@ fn modifier_head_pair_score(
     score
 }
 
-fn resolve_participle_head_before<'a>(
+pub(crate) fn resolve_participle_head_before<'a>(
     tokens: &[Token<'a>],
     before: usize,
     participles: &[crate::morph::MorphAnalysis],

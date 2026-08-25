@@ -25,27 +25,32 @@ fn missing_comma_before_postpositive_participle_basic_detector(
             continue;
         }
 
-        let Some(head_index) = previous_non_whitespace_token(tokens, participle_index) else {
+        let analyses_for_token = |index: usize| {
+            crate::morph::prefer_project_analyses(
+                ambiguity
+                    .analyses_for_token(crate::analysis::TokenIndex::new(index))
+                    .to_vec(),
+            )
+        };
+        let Some((head_index, head_analyses)) = crate::syntax::resolve_participle_head_before(
+            tokens,
+            participle_index,
+            &participles,
+            &analyses_for_token,
+        ) else {
             continue;
         };
-        if tokens[head_index].kind != TokenKind::Word {
+        if !participle_head_has_compatible_reading(&participles, &head_analyses) {
             continue;
         }
-        let head_analyses = crate::morph::prefer_project_analyses(
-            ambiguity
-                .analyses_for_token(crate::analysis::TokenIndex::new(head_index))
-                .to_vec(),
-        );
-        if head_analyses.is_empty()
-            || head_analyses
-                .iter()
-                .any(|analysis| analysis.pos != crate::morph::PartOfSpeech::Noun)
-            || !participle_head_has_compatible_reading(&participles, &head_analyses)
-        {
+        let Some(boundary_index) = previous_non_whitespace_token(tokens, participle_index) else {
+            continue;
+        };
+        if boundary_index < head_index || tokens[boundary_index].kind != TokenKind::Word {
             continue;
         }
 
-        let gap = Span::new(tokens[head_index].span.end, tokens[participle_index].span.start);
+        let gap = Span::new(tokens[boundary_index].span.end, tokens[participle_index].span.start);
         if gap.start == gap.end
             || !ctx.text[gap.start..gap.end].chars().all(char::is_whitespace)
             || ctx.text[gap.start..gap.end].contains(['\n', '\r'])
@@ -55,6 +60,7 @@ fn missing_comma_before_postpositive_participle_basic_detector(
         let Some((closing_comma, main_predicate)) = proven_participle_phrase_right_boundary(
             ctx,
             participle_index,
+            &head_analyses,
         ) else {
             continue;
         };
@@ -99,53 +105,107 @@ fn participle_head_has_compatible_reading(
 fn proven_participle_phrase_right_boundary(
     ctx: &DetectorContext<'_>,
     participle_index: usize,
+    head_analyses: &[crate::morph::MorphAnalysis],
 ) -> Option<(usize, usize)> {
     let tokens = ctx.tokens();
     let ambiguity = ctx.fact_store().ambiguity();
-    let mut words_inside = 0usize;
+    let participles = ambiguity
+        .analyses_for_token(crate::analysis::TokenIndex::new(participle_index));
+    let mut words_scanned = 0usize;
+    let mut dependent_words_inside = 0usize;
     let mut closing = None;
     for (index, token) in tokens.iter().enumerate().skip(participle_index + 1) {
         if token.kind == TokenKind::Punctuation {
-            if token.text == "," && words_inside > 0 {
+            if token.text == "," && dependent_words_inside > 0 {
                 closing = Some(index);
             }
-            if token.text == "," || token.text.chars().any(|ch| matches!(ch, ';' | ':' | '.' | '!' | '?' | '—')) {
+            if token.text == ","
+                || token
+                    .text
+                    .chars()
+                    .any(|ch| matches!(ch, ';' | ':' | '.' | '!' | '?' | '—'))
+            {
                 break;
             }
         }
         if token.kind != TokenKind::Word {
             continue;
         }
-        words_inside += 1;
-        if words_inside > 8 || token_proves_predicate(ctx, token) {
+        words_scanned += 1;
+        if words_scanned > 8 || token_proves_predicate(ctx, token) {
             return None;
         }
-        let analyses = ambiguity.analyses_for_token(crate::analysis::TokenIndex::new(index));
-        if analyses.iter().any(|analysis| analysis.pos == crate::morph::PartOfSpeech::Noun) {
-            let participles = ambiguity
-                .analyses_for_token(crate::analysis::TokenIndex::new(participle_index));
-            if participle_head_has_compatible_reading(participles, analyses) {
-                return None;
-            }
+        if crate::syntax::is_coordination_conjunction(token.text) {
+            continue;
         }
+        let analyses = ambiguity.analyses_for_token(crate::analysis::TokenIndex::new(index));
+        if analyses
+            .iter()
+            .any(|analysis| analysis.pos == crate::morph::PartOfSpeech::Participle)
+        {
+            if coordinated_full_participle_matches_head(tokens, ambiguity, index, head_analyses) {
+                continue;
+            }
+            return None;
+        }
+        if analyses
+            .iter()
+            .any(|analysis| analysis.pos == crate::morph::PartOfSpeech::Noun)
+            && participle_head_has_compatible_reading(participles, analyses)
+        {
+            return None;
+        }
+        dependent_words_inside += 1;
     }
     let closing = closing?;
+    proven_main_predicate_after_participle_closing(ctx, closing, head_analyses)
+        .map(|predicate| (closing, predicate))
+}
+
+fn proven_main_predicate_after_participle_closing(
+    ctx: &DetectorContext<'_>,
+    closing: usize,
+    head_analyses: &[crate::morph::MorphAnalysis],
+) -> Option<usize> {
+    let tokens = ctx.tokens();
+    let ambiguity = ctx.fact_store().ambiguity();
     let mut words_after = 0usize;
     for (index, token) in tokens.iter().enumerate().skip(closing + 1) {
         if token.kind == TokenKind::Punctuation
-            && token.text.chars().any(|ch| matches!(ch, ';' | ':' | '.' | '!' | '?' | '—'))
+            && token
+                .text
+                .chars()
+                .any(|ch| matches!(ch, ';' | ':' | '.' | '!' | '?' | '—'))
         {
             return None;
         }
         if token.kind != TokenKind::Word {
             continue;
         }
+        if crate::syntax::is_coordination_conjunction(token.text) {
+            return None;
+        }
         words_after += 1;
         if words_after > 8 {
             return None;
         }
+        let analyses = ambiguity.analyses_for_token(crate::analysis::TokenIndex::new(index));
         if token_proves_predicate(ctx, token) {
-            return Some((closing, index));
+            return head_predicate_has_compatible_reading(head_analyses, analyses)
+                .then_some(index);
+        }
+        if let Some(predicate_index) = participle_adjacent_word_index(tokens, index)
+            && token_proves_predicate(ctx, &tokens[predicate_index])
+        {
+            let predicate_analyses = ambiguity
+                .analyses_for_token(crate::analysis::TokenIndex::new(predicate_index));
+            if crate::syntax::readings_prove_nominative_subject(analyses, predicate_analyses)
+                && crate::morph::subject_predicate_feature_unification(analyses, predicate_analyses)
+                    .compatibility()
+                    == crate::morph::MorphCompatibility::Compatible
+            {
+                return Some(predicate_index);
+            }
         }
     }
     None

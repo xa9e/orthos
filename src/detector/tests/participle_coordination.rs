@@ -91,3 +91,18 @@
         assert_eq!(group.agreement_number, None);
         assert!(run_detector(&r, &ctx(&analysis)).unwrap().is_empty());
     }
+
+    #[test]
+    fn coordinated_participle_phrase_keeps_opening_comma_boundary() {
+        let r = rule(Detector::MissingCommaBeforePostpositiveParticipleBasic {
+            message: "x".into(),
+        });
+        let morph = coordinated_participle_morph();
+        let missing = AnalysisContext::new(
+            "Книга прочитанная и обсуждённая сегодня, лежит",
+            &morph,
+        );
+        let issues = run_detector(&r, &ctx(&missing)).unwrap();
+        assert_eq!(issues.len(), 1, "{issues:?}");
+        assert_eq!(issues[0].replacement.as_deref(), Some(", "));
+    }
