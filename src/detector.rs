@@ -94,6 +94,7 @@ include!("detector/orthography/spelling.rs");
 include!("detector/orthography/technical_compounds.rs");
 include!("detector/orthography/clitics.rs");
 include!("detector/orthography/negated_participle.rs");
+include!("detector/orthography/negated_short_participle.rs");
 include!("detector/orthography/ne_opposition.rs");
 include!("detector/typography/typography_and_agreement.rs");
 include!("detector/word_formation/pol_compounds.rs");
