@@ -5,12 +5,37 @@ pub struct LinguisticFactStoreSummary {
     pub islands: usize,
     pub nominal_groups: usize,
     #[serde(default)]
+    pub prepositional_scope_groups: usize,
+    #[serde(default)]
+    pub introductory_constructions: usize,
+    #[serde(default)]
     pub clause_boundaries: usize,
     #[serde(default)]
     pub eliminated_readings: usize,
     pub clauses: usize,
+    #[serde(default)]
+    pub predicate_cores: usize,
+    #[serde(default)]
+    pub zero_copula_nominal_cores: usize,
+    #[serde(default)]
+    pub clause_cores: usize,
+    #[serde(default)]
+    pub clause_dependency_links: usize,
+    #[serde(default)]
+    pub clause_junctions: usize,
+    #[serde(default)]
+    pub clause_hierarchy_nodes: usize,
+    #[serde(default)]
+    pub clause_hierarchy_roots: usize,
+    #[serde(default)]
+    pub clause_hierarchy_max_depth: Option<usize>,
+    pub relative_clauses: usize,
     pub agreement_edges: usize,
     pub coordination_groups: usize,
+    #[serde(default)]
+    pub coordination_series: usize,
+    #[serde(default)]
+    pub clause_coordination_links: usize,
     pub punctuation_slots: usize,
     pub government_frames: usize,
     pub constructions: usize,
@@ -28,10 +53,19 @@ pub struct LinguisticFactStore<'a> {
     islands: SyntacticIslandMap,
     clause_boundaries: ClauseBoundaryMap,
     nominal_groups: Vec<NominalGroupCandidate<'a>>,
+    prepositional_scope_groups: Vec<PrepositionalScopeGroup<'a>>,
+    introductory_constructions: Vec<IntroductoryConstruction<'a>>,
     clauses: Vec<ClauseCandidate<'a>>,
+    predicate_cores: Vec<PredicateCore<'a>>,
+    zero_copula_nominal_cores: Vec<ZeroCopulaNominalCore<'a>>,
+    clause_cores: Vec<ClauseCore<'a>>,
+    clause_dependency_graph: ClauseDependencyGraph<'a>,
+    relative_clauses: Vec<RelativeClauseCandidate<'a>>,
     morphosyntax: MorphosyntaxDocument<'a>,
     agreement_graph: AgreementGraph<'a>,
     coordination_groups: Vec<CoordinationGroup<'a>>,
+    coordination_series: Vec<CoordinationSeries<'a>>,
+    clause_coordination_links: Vec<ClauseCoordinationLink<'a>>,
     punctuation_slots: Vec<PunctuationSlot<'a>>,
     government_frames: Vec<GovernmentFrame<'a>>,
     constructions: Vec<ConstructionPatternMatch<'a>>,
@@ -45,9 +79,12 @@ impl<'a> LinguisticFactStore<'a> {
         tokens: &[Token<'a>],
         morph: &dyn crate::morph::MorphAnalyzer,
     ) -> Self {
-        Self::from_tokens_with_analyses(text, tokens, |token_index| {
-            morph.analyze(tokens[token_index].text)
-        })
+        Self::from_tokens_with_analyses_and_surface_analyses(
+            text,
+            tokens,
+            |token_index| morph.analyze(tokens[token_index].text),
+            |surface| morph.analyze(surface),
+        )
     }
 
     pub fn from_tokens_with_analyses(
@@ -55,12 +92,28 @@ impl<'a> LinguisticFactStore<'a> {
         tokens: &[Token<'a>],
         analyses_for_token: impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
     ) -> Self {
+        Self::from_tokens_with_analyses_and_surface_analyses(
+            text,
+            tokens,
+            analyses_for_token,
+            |_| Vec::new(),
+        )
+    }
+
+    pub fn from_tokens_with_analyses_and_surface_analyses(
+        text: &'a str,
+        tokens: &[Token<'a>],
+        analyses_for_token: impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
+        analyses_for_surface: impl Fn(&str) -> Vec<crate::morph::MorphAnalysis>,
+    ) -> Self {
         // Contextual disambiguation runs first: every downstream fact layer
         // sees the reduced reading sets, and the trace keeps the proofs.
         let mut readings = (0..tokens.len())
             .map(|token_index| {
                 if matches!(tokens[token_index].kind, TokenKind::Word | TokenKind::Number) {
-                    analyses_for_token(token_index)
+                    crate::morph::prefer_specific_inflection_analyses(
+                        crate::morph::prefer_project_analyses(analyses_for_token(token_index)),
+                    )
                 } else {
                     Vec::new()
                 }
@@ -69,9 +122,9 @@ impl<'a> LinguisticFactStore<'a> {
         let disambiguation = disambiguate_readings(
             tokens,
             &mut readings,
-            &crate::morph::PrepositionGovernmentRegistry::russian_seed(),
-            &crate::morph::VerbGovernmentRegistry::russian_seed(),
-            &crate::morph::AdjectiveGovernmentRegistry::russian_seed(),
+            &SYNTAX_PREPOSITION_GOVERNMENT,
+            &SYNTAX_VERB_GOVERNMENT,
+            &SYNTAX_ADJECTIVE_GOVERNMENT,
         );
         let ambiguity =
             AmbiguityModel::from_tokens_with_analyses(tokens, |token_index| readings[token_index].clone());
@@ -81,13 +134,73 @@ impl<'a> LinguisticFactStore<'a> {
         let clauses = clause_candidates_from_islands(tokens, &ambiguity, &islands);
         let morphosyntax =
             MorphosyntaxDocument::from_tokens_with_analyses(tokens, |token_index| readings[token_index].clone());
-        let coordination_groups = coordination_groups_from_facts(tokens, &ambiguity, &islands);
-        let agreement_graph = AgreementGraph::from_facts(
-            &morphosyntax,
-            &clauses,
-            &coordination_groups,
+        let prepositional_scope_groups =
+            prepositional_scope_groups_from_facts(tokens, &ambiguity, &morphosyntax, &islands);
+        let introductory_constructions =
+            introductory_constructions_from_facts(text, tokens, &islands);
+        let mut predicate_cores =
+            predicate_cores_from_facts(tokens, &ambiguity, &islands, &analyses_for_surface);
+        let zero_copula_nominal_cores = zero_copula_nominal_cores_from_facts(
+            text,
+            tokens,
+            &ambiguity,
+            &clause_boundaries,
+            &predicate_cores,
             &islands,
         );
+        for core in zero_copula_nominal_cores.iter().filter(|core| core.is_actionable()) {
+            predicate_cores.push(core.to_predicate_core(predicate_cores.len()));
+        }
+        let clause_cores = clause_cores_from_facts(
+            &morphosyntax,
+            &zero_copula_nominal_cores,
+            &islands,
+        );
+        let clause_dependency_graph = ClauseDependencyGraph::from_facts(
+            text,
+            tokens,
+            &clause_boundaries,
+            &predicate_cores,
+            &islands,
+        );
+        let relative_clauses = relative_clause_candidates_from_facts(
+            tokens,
+            &ambiguity,
+            &morphosyntax,
+            &clause_boundaries,
+        );
+        let coordination_groups = coordination_groups_from_facts(tokens, &ambiguity, &islands);
+        let coordination_series = coordination_series_from_facts(CoordinationSeriesSource {
+            text,
+            tokens,
+            ambiguity: &ambiguity,
+            groups: &coordination_groups,
+            predicate_cores: &predicate_cores,
+            islands: &islands,
+        });
+        let clause_coordination_links = clause_coordination_links_from_facts(
+            ClauseCoordinationSource {
+                text,
+                tokens,
+                ambiguity: &ambiguity,
+                predicate_cores: &predicate_cores,
+                clause_cores: &clause_cores,
+                clause_dependencies: &clause_dependency_graph,
+                prepositional_scopes: &prepositional_scope_groups,
+                introductory_constructions: &introductory_constructions,
+                islands: &islands,
+            },
+        );
+        let agreement_graph = AgreementGraph::from_facts(AgreementGraphSource {
+            tokens,
+            ambiguity: &ambiguity,
+            morphosyntax: &morphosyntax,
+            clauses: &clauses,
+            relative_clauses: &relative_clauses,
+            coordination_groups: &coordination_groups,
+            prepositional_scopes: &prepositional_scope_groups,
+            islands: &islands,
+        });
         let punctuation_slots = punctuation_slots_from_facts(tokens, &ambiguity, &islands, &clauses, &coordination_groups);
         let government_frames = government_frames_from_facts(
             tokens,
@@ -117,107 +230,24 @@ impl<'a> LinguisticFactStore<'a> {
             islands,
             clause_boundaries,
             nominal_groups,
+            prepositional_scope_groups,
+            introductory_constructions,
             clauses,
+            predicate_cores,
+            zero_copula_nominal_cores,
+            clause_cores,
+            clause_dependency_graph,
+            relative_clauses,
             morphosyntax,
             agreement_graph,
             coordination_groups,
+            coordination_series,
+            clause_coordination_links,
             punctuation_slots,
             government_frames,
             constructions,
             document_context,
             diagnostic_ledger,
-        }
-    }
-
-    pub fn new(text: &'a str, morph: &dyn crate::morph::MorphAnalyzer) -> Self {
-        let tokens = tokenize(text);
-        Self::from_tokens(text, &tokens, morph)
-    }
-
-    pub fn tokens(&self) -> &[Token<'a>] {
-        &self.tokens
-    }
-
-    pub fn disambiguation(&self) -> &DisambiguationTrace {
-        &self.disambiguation
-    }
-
-    pub fn ambiguity(&self) -> &AmbiguityModel<'a> {
-        &self.ambiguity
-    }
-
-    pub fn islands(&self) -> &SyntacticIslandMap {
-        &self.islands
-    }
-
-    pub fn clause_boundaries(&self) -> &ClauseBoundaryMap {
-        &self.clause_boundaries
-    }
-
-    pub fn nominal_groups(&self) -> &[NominalGroupCandidate<'a>] {
-        &self.nominal_groups
-    }
-
-    pub fn clauses(&self) -> &[ClauseCandidate<'a>] {
-        &self.clauses
-    }
-
-    pub fn morphosyntax(&self) -> &MorphosyntaxDocument<'a> {
-        &self.morphosyntax
-    }
-
-    pub fn agreement_graph(&self) -> &AgreementGraph<'a> {
-        &self.agreement_graph
-    }
-
-    pub fn coordination_groups(&self) -> &[CoordinationGroup<'a>] {
-        &self.coordination_groups
-    }
-
-    pub fn punctuation_slots(&self) -> &[PunctuationSlot<'a>] {
-        &self.punctuation_slots
-    }
-
-    pub fn government_frames(&self) -> &[GovernmentFrame<'a>] {
-        &self.government_frames
-    }
-
-    pub fn constructions(&self) -> &[ConstructionPatternMatch<'a>] {
-        &self.constructions
-    }
-
-    pub fn document_context(&self) -> &DocumentContext<'a> {
-        &self.document_context
-    }
-
-    pub fn diagnostic_ledger(&self) -> &DiagnosticLedger {
-        &self.diagnostic_ledger
-    }
-
-    pub fn summary(&self) -> LinguisticFactStoreSummary {
-        LinguisticFactStoreSummary {
-            tokens: self.tokens.len(),
-            ambiguous_tokens: self
-                .ambiguity
-                .token_ambiguities()
-                .iter()
-                .filter(|item| item.class.is_ambiguous())
-                .count(),
-            islands: self.islands.islands().len(),
-            clause_boundaries: self.clause_boundaries.boundaries().len(),
-            eliminated_readings: self.disambiguation.eliminations.len(),
-            nominal_groups: self.nominal_groups.len(),
-            clauses: self.clauses.len(),
-            agreement_edges: self.agreement_graph.edges().len(),
-            coordination_groups: self.coordination_groups.len(),
-            punctuation_slots: self.punctuation_slots.len(),
-            government_frames: self.government_frames.len(),
-            constructions: self.constructions.len(),
-            document_terms: self.document_context.terms.len(),
-            document_abbreviations: self.document_context.abbreviations.len(),
-            glossary_entries: self.document_context.glossary_entries.len(),
-            diagnostic_ledger_entries: self.diagnostic_ledger.entries().len(),
-            suppressed_diagnostics: self.diagnostic_ledger.suppressed().count(),
         }
     }
 }

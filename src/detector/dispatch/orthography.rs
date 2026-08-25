@@ -20,6 +20,26 @@ detector_runner!(
 
 
 detector_runner!(
+    NegatedParticipleDependentWordBasicRunner,
+    "negated_participle_dependent_word_basic",
+    [Capability::Tokenization, Capability::Morphology, Capability::Syntax],
+    "Morphology-backed detector for fused не with a full participle that has a proven dependent phrase.",
+    |rule, ctx| Detector::NegatedParticipleDependentWordBasic { message } => {
+        negated_participle_dependent_word_basic_detector(rule, ctx, message)
+    }
+);
+
+detector_runner!(
+    NeOppositionBasicRunner,
+    "ne_opposition_basic",
+    [Capability::Tokenization, Capability::Morphology, Capability::Syntax],
+    "Lemma- and POS-backed detector for fused не in a curated а-opposition pair.",
+    |rule, ctx| Detector::NeOppositionBasic { oppositions, message } => {
+        ne_opposition_basic_detector(rule, ctx, oppositions, message)
+    }
+);
+
+detector_runner!(
     TechnicalCompoundHyphenMissingRunner,
     "technical_compound_hyphen_missing",
     [Capability::Tokenization, Capability::WordFormation],
@@ -46,6 +66,16 @@ detector_runner!(
     "Morphology-backed detector for missing hyphen before postpositive -ка.",
     |rule, ctx| Detector::ImperativeKaHyphenBasic { message } => {
         imperative_ka_hyphen_basic_detector(rule, ctx, message)
+    }
+);
+
+detector_runner!(
+    PostpositiveDeHyphenBasicRunner,
+    "postpositive_de_hyphen_basic",
+    [Capability::Tokenization, Capability::Morphology],
+    "Morphology-backed detector for separate postpositive particle -де with proper-name blockers.",
+    |rule, ctx| Detector::PostpositiveDeHyphenBasic { message } => {
+        postpositive_de_hyphen_basic_detector(rule, ctx, message)
     }
 );
 

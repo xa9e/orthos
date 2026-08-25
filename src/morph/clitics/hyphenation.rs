@@ -78,6 +78,34 @@ impl RussianCliticModel {
         (lexical_seed || morphology_proves_imperative).then(|| format!("{}-{}", base, particle))
     }
 
+    pub fn suggest_postpositive_de_hyphen(
+        base: &str,
+        particle: &str,
+        morph: &dyn MorphAnalyzer,
+    ) -> Option<String> {
+        let particle_analyses = prefer_project_analyses(morph.analyze(particle));
+        if lower_ru(particle) != "де"
+            || particle_analyses.is_empty()
+            || particle_analyses.iter().any(|analysis| {
+                analysis.pos != PartOfSpeech::Particle || lower_ru(&analysis.lemma) != "де"
+            })
+        {
+            return None;
+        }
+        let base_analyses = prefer_project_analyses(morph.analyze(base));
+        if base_analyses.is_empty()
+            || base_analyses.iter().any(|analysis| {
+                analysis
+                    .features
+                    .grammemes
+                    .contains(&Grammeme::ProperName)
+            })
+        {
+            return None;
+        }
+        Some(format!("{}-{}", base, particle))
+    }
+
     pub fn suggest_taki_hyphen(
         base: &str,
         particle: &str,

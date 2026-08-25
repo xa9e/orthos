@@ -13,6 +13,9 @@ fn apply_modifier_head_agreement(
         if tokens[left_idx].kind != TokenKind::Word {
             continue;
         }
+        if modifier_is_relative_pronoun_after_clause_boundary(tokens, readings, left_idx) {
+            continue;
+        }
         if modifier_has_competing_prepositional_substantive_reading(
             tokens,
             readings,
@@ -114,4 +117,21 @@ fn modifier_has_competing_prepositional_substantive_reading(
                     && crate::morph::can_agree_as_adj_noun(analysis, head)
             })
     })
+}
+
+fn modifier_is_relative_pronoun_after_clause_boundary(
+    tokens: &[Token<'_>],
+    readings: &[Vec<crate::morph::MorphAnalysis>],
+    modifier_index: usize,
+) -> bool {
+    if !readings[modifier_index]
+        .iter()
+        .any(|analysis| analysis.lemma == "который" && analysis.pos.can_modify_noun())
+    {
+        return false;
+    }
+    let Some(previous) = previous_non_whitespace_index(tokens, modifier_index) else {
+        return false;
+    };
+    tokens[previous].kind == TokenKind::Punctuation && tokens[previous].text == ","
 }

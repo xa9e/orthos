@@ -1,3 +1,16 @@
+fn coordination_members_share_role(
+    members: &[CoordinationMember<'_>],
+    candidate: &CoordinationMember<'_>,
+) -> bool {
+    let modifier_series = member_can_modify_noun(candidate)
+        && members.iter().all(member_can_modify_noun);
+    let nominal_series = member_can_be_nominal_subject(candidate)
+        && members.iter().all(member_can_be_nominal_subject);
+    let predicate_series = member_can_be_predicate(candidate)
+        && members.iter().all(member_can_be_predicate);
+    modifier_series || nominal_series || predicate_series
+}
+
 fn infer_coordination_kind(
     members: &[CoordinationMember<'_>],
     head_context: Option<&CoordinationHeadContext<'_>>,
@@ -25,7 +38,7 @@ fn infer_coordination_agreement_number(
     }
     match kind {
         CoordinationGroupKind::NominalSubject
-            if binary_additive_subject_coordination(members, connectors) =>
+            if additive_subject_coordination(members, connectors) =>
         {
             Some(crate::morph::Number::Plural)
         }
@@ -37,14 +50,24 @@ fn infer_coordination_agreement_number(
     }
 }
 
-fn binary_additive_subject_coordination(
+fn additive_subject_coordination(
     members: &[CoordinationMember<'_>],
     connectors: &[CoordinationConnector<'_>],
 ) -> bool {
-    members.len() == 2
-        && connectors.len() == 1
-        && connectors[0].kind == CoordinationConnectorKind::SingleConjunction
-        && lower_ru(connectors[0].token.text) == "и"
+    if members.len() < 2 || connectors.len() + 1 != members.len() {
+        return false;
+    }
+    let Some(last) = connectors.last() else {
+        return false;
+    };
+    if last.kind != CoordinationConnectorKind::SingleConjunction
+        || lower_ru(last.token.text) != "и"
+    {
+        return false;
+    }
+    connectors[..connectors.len() - 1]
+        .iter()
+        .all(|connector| connector.kind == CoordinationConnectorKind::Comma)
 }
 
 fn member_common_number(members: &[CoordinationMember<'_>]) -> Option<crate::morph::Number> {
@@ -112,6 +135,6 @@ fn member_can_be_predicate(member: &CoordinationMember<'_>) -> bool {
         .any(|analysis| matches!(analysis.pos, crate::morph::PartOfSpeech::Verb | crate::morph::PartOfSpeech::Predicative))
 }
 
-fn is_coordination_conjunction(value: &str) -> bool {
+pub(crate) fn is_coordination_conjunction(value: &str) -> bool {
     matches!(lower_ru(value).as_str(), "и" | "или" | "либо" | "ни" | "да" | "а" | "но")
 }

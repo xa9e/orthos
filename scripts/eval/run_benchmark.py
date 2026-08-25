@@ -37,6 +37,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--registry", type=Path, default=DEFAULT_REGISTRY)
     parser.add_argument("--output-dir", type=Path, default=ROOT, help="Base directory for normalized_output_path")
     parser.add_argument("--report-dir", type=Path, default=ROOT / "reports" / "eval")
+    parser.add_argument(
+        "--diagnostic-dump-dir",
+        type=Path,
+        help="Occurrence TP/FN/FP dump directory. For registered occurrence datasets, defaults to <report-dir>/<dataset>-diagnostics.",
+    )
     parser.add_argument("--rules", type=Path, default=Path("rules"))
     parser.add_argument("--checker-bin", type=Path, help="Compiled checker or compatible fake checker")
     parser.add_argument("--morph-lexicon", type=Path)
@@ -137,6 +142,11 @@ def benchmark_command(args: argparse.Namespace, dataset: Mapping[str, Any], norm
         command += ["--gate-config", str(args.gate_config)]
     if args.enforce_exact_expectations:
         command.append("--enforce-exact-expectations")
+    dump_dir = args.diagnostic_dump_dir
+    if dump_dir is None and dataset.get("occurrence_expectations"):
+        dump_dir = args.report_dir / f"{dataset['name']}-diagnostics"
+    if dump_dir is not None:
+        command += ["--diagnostic-dump-dir", str(dump_dir)]
     return command
 
 

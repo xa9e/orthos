@@ -71,6 +71,13 @@ pub fn can_agree_as_adj_noun(adj: &MorphAnalysis, noun: &MorphAnalysis) -> bool 
         return false;
     }
     has_compatible_case_number_gender(adj, noun)
+        && (adj.features.case != Some(Case::Accusative)
+            || noun.features.case != Some(Case::Accusative)
+            || optional_value_compatibility(
+                adj.features.animacy.as_ref(),
+                noun.features.animacy.as_ref(),
+            )
+            .permits_conservative_match())
 }
 
 /// Conservative detector helper: true means the adjacent pair is confidently

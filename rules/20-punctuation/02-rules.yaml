@@ -10,7 +10,7 @@ rules:
   source_refs:
   - gramota_lopatin_full
   - gramota_punctuation
-  rationale: Без явного то безопасный слой ограничен начальным если/когда, доказанным сказуемым условия и однозначным повелительным сказуемым главной части. При явном то допускается и обычная главная часть, но сказуемые должны быть доказаны по обе стороны границы. Полная модель препозитивных придаточных остаётся шире этого detector.
+  rationale: Без явного то безопасный слой покрывает либо однозначное повелительное сказуемое главной части, либо две последовательные части, в каждой из которых доказаны единственное именительное подлежащее и согласованное finite-сказуемое. В начальном придаточном допускается также однозначная инверсия predicate→subject; main-clause inversion, эллипсис и неоднозначные attachment остаются вне seed. При явном то допускается обычная главная часть с доказанными сказуемыми по обе стороны границы.
   requires:
   - tokenization
   - sentence_boundaries
@@ -32,10 +32,16 @@ rules:
     - Когда сервис работает, обновите статус.
     - Если нужно перезапустить сервис, сначала прочитайте runbook.
     - Если API недоступен, то сервис работает через fallback.
+    - Когда сеть работает, система отвечает.
+    - Когда заработала сеть, система ожила.
+    - Если сеть работает, система отвечает.
     invalid:
     - Если API не отвечает перезапустите сервис.
     - Когда сервис работает обновите статус.
     - Если API недоступен то сервис работает через fallback.
+    - Когда сеть работает система отвечает.
+    - Когда заработала сеть система ожила.
+    - Если сеть работает система отвечает.
   rule_family: syntax_dependent
   tags:
   - subordinate-clause
@@ -66,6 +72,43 @@ rules:
     - Он устал, но продолжил работу.
     invalid:
     - Он устал но продолжил работу.
+- id: ru.punctuation.direct_speech_colon_question_exclamation_basic
+  title: Двоеточие перед доказанной прямой речью после слов автора
+  domain: punctuation
+  level: intermediate
+  status: implemented
+  severity: warning
+  source_refs:
+  - gramota_punctuation
+  - gramota_lopatin_full
+  requires: [tokenization, sentence_boundaries, morphology, syntax]
+  confidence: high
+  false_positive_risk: low
+  detector:
+    kind: direct_speech_colon_basic
+    speech_verbs: [сказать, спросить, ответить, крикнуть]
+    message: Перед доказанной прямой речью после слов автора нужно двоеточие.
+  rationale: >-
+    Узкий seed требует ровно два слова авторской части: строго именительное подлежащее и
+    согласованное сказуемое из reviewed списка speech-verb lemmas. Реплика должна быть
+    отдельным span в русских кавычках «...». Сильным признаком считается либо ?/! внутри
+    кавычек, либо простое declarative предложение с одним строго именительным подлежащим и
+    одним согласованным сказуемым. Номинальные цитаты и названия не диагностируются.
+  explanation: После слов автора перед доказанной самостоятельной прямой речью ставится двоеточие.
+  suggestion: Поставьте двоеточие перед открывающей кавычкой.
+  examples:
+    valid:
+    - 'Он спросил: «Готово?»'
+    - 'Он сказал: «Я приду».'
+    - 'Она крикнула: «Стой!»'
+    - 'Он сказал «спасибо».'
+    - 'Он прочитал «Кто виноват?».'
+    invalid:
+    - 'Он спросил «Готово?»'
+    - 'Он сказал «Я приду».'
+    - 'Она крикнула «Стой!»'
+  rule_family: syntax_dependent
+  tags: [direct-speech, colon, quote, conservative]
 - id: ru.punctuation.direct_speech_author_words_boundary
   title: 'Граница прямой речи и слов автора: двоеточие, тире, запятая'
   domain: punctuation
@@ -82,7 +125,7 @@ rules:
   - syntax
   detector:
     kind: manual
-    note: 'Сначала выделить quote/direct-speech spans; затем проверять только безопасные шаблоны вроде ''Он сказал: «...»''.'
+    note: Узкий subject+speech-verb+«...?/!» слой уже реализован в ru.punctuation.direct_speech_colon_question_exclamation_basic; полное правило требует declarative direct speech, words-after-quote, dash/comma boundaries и цитатную семантику.
   examples:
     valid:
     - 'Он сказал: «Пора».'

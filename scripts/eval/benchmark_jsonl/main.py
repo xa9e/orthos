@@ -40,6 +40,25 @@ def print_human(report: dict[str, Any]) -> None:
                     f"recall={metrics['rule_recall']} f0.5={metrics['rule_f0_5']} "
                     f"expected={metrics['expected_rule_occurrences']}"
                 )
+    occurrence = report.get("source_occurrence_expectations")
+    if occurrence:
+        print("  occurrence-level expectations:")
+        print(f"    strict precision: {occurrence['precision']}")
+        print(f"    strict recall: {occurrence['recall']}")
+        print(f"    strict F0.5: {occurrence['f0_5']}")
+        print(f"    strict TP/FN/FP: {occurrence['tp']}/{occurrence['fn']}/{occurrence['fp']}")
+        print(
+            f"    location precision/recall: {occurrence['location_precision']}/"
+            f"{occurrence['location_recall']}"
+        )
+        print(
+            f"    rule accuracy: {occurrence['rule_accuracy']} "
+            f"({occurrence['rule_correct']}/{occurrence['rule_evaluable_location_matches']})"
+        )
+        print(
+            f"    replacement accuracy: {occurrence['replacement_accuracy']} "
+            f"({occurrence['replacement_correct']}/{occurrence['replacement_evaluable']})"
+        )
     audit = report.get("source_diagnostic_audit")
     if audit:
         print("  source diagnostic audit:")
@@ -98,6 +117,17 @@ def main() -> int:
     args.reused_identical_targets = sources == targets
     target_results = source_results if args.reused_identical_targets else runner(targets, args, runtime)
     report = build_report(records, source_results, target_results, args, runtime, time.perf_counter() - started)
+    occurrence_details = report.pop("_occurrence_details", {"tp": [], "fn": [], "fp": []})
+    paired_details = report.pop("_paired_differential_details", [])
+    occurrence_summary = report.get("source_occurrence_expectations")
+    if args.diagnostic_dump_dir and occurrence_summary is not None:
+        write_occurrence_dumps(
+            occurrence_details,
+            occurrence_summary.get("by_rule", {}),
+            args.diagnostic_dump_dir,
+        )
+    if args.diagnostic_dump_dir and report.get("paired_differential") is not None:
+        write_paired_differential_dump(paired_details, args.diagnostic_dump_dir)
     report["gate"] = benchmark_gate_report(report, args)
 
     print_human(report)

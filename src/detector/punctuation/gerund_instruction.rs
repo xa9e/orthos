@@ -111,11 +111,11 @@ fn token_is_proven_instruction_predicate(ctx: &DetectorContext<'_>, token: &Toke
 
 fn token_is_proven_finite_predicate(ctx: &DetectorContext<'_>, token: &Token<'_>) -> bool {
     let analyses = crate::morph::prefer_project_analyses(ctx.morph.analyze(token.text));
-    !analyses.is_empty() && analyses.iter().all(|analysis| {
-        analysis.pos == PartOfSpeech::Verb
-            && analysis.features.verb_form == Some(crate::morph::VerbForm::Finite)
-            && analysis.features.mood != Some(crate::morph::Mood::Imperative)
-    })
+    !analyses.is_empty()
+        && analyses.iter().all(|analysis| {
+            analysis.supports_subject_predicate_agreement()
+                && analysis.features.mood != Some(crate::morph::Mood::Imperative)
+        })
 }
 
 fn token_is_strict_nominative_subject(ctx: &DetectorContext<'_>, token: &Token<'_>) -> bool {

@@ -123,10 +123,12 @@ fn missing_whitespace_after_punctuation_detector(rule: &Rule, ctx: &DetectorCont
 }
 
 fn missing_sentence_terminal_detector(rule: &Rule, ctx: &DetectorContext<'_>, message: &str, replacement: &str) -> Result<Vec<Issue>> {
-    let trimmed = ctx.text.trim_end();
+    let document = ctx.text.trim_end();
+    let trimmed = trim_trailing_markdown_structural_tail(document);
+    let has_structural_tail = trimmed.len() < document.len();
     if trimmed.is_empty()
         || text_has_sentence_terminal(trimmed)
-        || is_markdown_non_sentence_block(trimmed)
+        || (has_structural_tail && trimmed.ends_with(':'))
     {
         return Ok(Vec::new());
     }

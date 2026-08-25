@@ -35,6 +35,12 @@ pub enum DisambiguationConstraint {
     /// A reading is kept only if it participates in a compatible adjacent
     /// subject-predicate pair licensed by the local context.
     SubjectPredicateAgreement,
+    /// An ambiguous `который` form is projected to nominative when an
+    /// immediately following reliable intransitive predicate proves a subject slot.
+    RelativePronounSubjectProjection,
+    /// An ambiguous `который` form is projected to accusative when a local
+    /// transitive predicate has a separately proven nominative subject.
+    RelativePronounObjectProjection,
 }
 
 impl DisambiguationConstraint {
@@ -50,6 +56,8 @@ impl DisambiguationConstraint {
             Self::ModifierHeadAgreement => "modifier_head_agreement",
             Self::SubjectPredicateRoleProjection => "subject_predicate_role_projection",
             Self::SubjectPredicateAgreement => "subject_predicate_agreement",
+            Self::RelativePronounSubjectProjection => "relative_pronoun_subject_projection",
+            Self::RelativePronounObjectProjection => "relative_pronoun_object_projection",
         }
     }
 }

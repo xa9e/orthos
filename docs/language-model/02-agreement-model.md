@@ -11,6 +11,7 @@ Russian agreement is not a string pattern. A useful checker needs typed facts:
 - case;
 - number;
 - gender;
+- animacy where Russian accusative agreement morphologically exposes it;
 - person;
 - tense;
 - syntactic relation type;
@@ -27,6 +28,7 @@ The current implementation exposes agreement checks as structured values rather 
   - `Case`
   - `Number`
   - `Gender`
+  - `Animacy`
   - `Person`
 - `AgreementConflict`
   - feature name;
@@ -40,11 +42,13 @@ The current implementation exposes agreement checks as structured values rather 
 
 This is the seed of a future diagnostic proof object.
 
-## Implemented seed detector
+For adjective–noun agreement, animacy is conditional rather than globally required: it is compared when both readings are accusative and the dictionary provides values. This distinguishes masculine singular accusative pairs such as animate `здорового` from an inanimate noun while leaving genuinely unknown animacy conservative. Less-informative duplicate readings of the same dictionary inflection are removed before contextual disambiguation when a more specific animacy-bearing reading exists.
 
-`ru.grammar.subject_predicate_agreement_basic` now uses the new agreement layer through conservative `syntax/relations` candidates.
+## Implemented subject-predicate detector
 
-It can catch a tiny safe subset:
+`ru.grammar.subject_predicate_agreement_basic` consumes conservative typed subject-predicate relations rather than searching raw neighboring words.
+
+The local model covers, among other bounded structures:
 
 - `Девочка пришёл.`
 - `Дети пришёл.`
@@ -58,25 +62,27 @@ The current implementation also generates proven replacements from a shared para
 
 ## Deliberate limitations
 
-The detector currently ignores:
+The detector remains deliberately conservative around:
 
-- inverted word order;
-- coordinated subjects and reciprocal groups such as `друг другу`;
+- inverted orders where a preposed object or another nominative subject is still plausible;
+- disjunctive coordination and reciprocal groups such as `друг другу` when number is unresolved;
 - title/name or title/abbreviation appositions and incomplete multiword names;
-- long-distance dependencies;
-- punctuation-separated clauses;
-- quantitative groups;
-- ambiguous analyses;
-- unknown tokens.
+- unbounded dependencies and punctuation-separated clauses;
+- quantitative groups without a proven agreement target;
+- unresolved morphological or syntactic ambiguity;
+- unknown tokens whose agreement features cannot be recovered locally.
 
 That is not weakness; that is damage control. A grammar checker that confidently hallucinates syntax is worse than no grammar checker.
 
 ## Next step
 
-The first `syntax/relations/` seed now exists. The next architectural move is to make it less toy-sized:
+The relation layer is now the shared proof boundary. Further coverage should come from new typed relation builders inside sentence/clause boundaries, not from weakening detector-level safety. The main remaining work is to model longer dependencies, PP/genitive dependents, and predicate homonyms only when the intervening structure itself supplies a proof.
 
-- produce relation candidates inside sentence and clause boundaries;
-- annotate blockers such as punctuation, coordination, and ambiguity;
-- feed agreement checks from candidate relations instead of raw neighboring words.
+## Bounded subject-predicate evidence
 
-Once relation candidates exist, adjective-noun, subject-predicate, participle agreement, and preposition government can share the same infrastructure.
+Subject-predicate agreement no longer means only adjacent tokens. A noun subject may cross one locally proven adverb/particle token. An explicit personal pronoun (`я/ты/мы/вы`) may cross up to four validated local words because nominative case, person, and number are explicit; the scan stops at punctuation/newlines, conjunctions/subordinators, another finite predicate, or a competing nominative nominal. Context can project away a parenthetical conjunction, particle, imperative homonym, or oblique nominal homonym of the finite verb only in this stronger personal-subject proof.
+
+Past-tense gender is different: `я пришёл/пришла` and `ты пришёл/пришла` cannot be resolved from the pronoun alone, so the model does not manufacture a gender conflict or correction.
+
+A resolved short nominal group can also prove a forward subject: modifier–head agreement narrows syncretic head readings before subject–predicate agreement (`Некоторые открытки была`). A separate copular relation accepts one postpositive genitive dependent when competing readings are morphologically incompatible with the head (`конец дороги было`). These are bounded proofs, not generic dependency guesses.
+An actionable `PrepositionalScopeGroup` may bridge a subject to the following finite predicate, optionally across one transparent adverb/particle. A nominative-only subject is sufficient; a nominative/accusative-syncretic subject additionally requires a proven intransitive predicate. Clause subordinators and relative introducers are never promoted to subjects by this bridge.

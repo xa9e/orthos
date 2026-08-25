@@ -77,6 +77,108 @@
       ]
     },
     {
+      "name": "gera",
+      "expected_local_archive_name": "GERA-main.zip",
+      "source_name": "GERA: Grammatical Errors for Russian",
+      "source_url": "https://github.com/ReginaNasyrova/GERA",
+      "license_usage_status": "No explicit license file was observed in the upstream repository during integration; keep raw and full normalized data local-only until redistribution terms are clarified.",
+      "importer_command": [
+        "python",
+        "scripts/import/gera.py",
+        "--input",
+        "{input}",
+        "--output",
+        "{output}"
+      ],
+      "normalized_output_path": "data/eval/gec/gera.jsonl",
+      "recommended_benchmark_mode": "isolated-batch",
+      "occurrence_expectations": true,
+      "observed_external_record_count": 6681,
+      "fixture_record_count": 3,
+      "known_limitations": [
+        "M2 token spans are converted to Orthos UTF-8 byte spans; source fine-grained labels remain external labels unless an explicit Orthos mapping is added.",
+        "Noop-only blocks are retained as clean controls by default; --drop-clean removes them.",
+        "When several annotators are present, the first annotator supplies expected_issues while all reconstructed corrections remain in targets."
+      ]
+    },
+    {
+      "name": "rublimp",
+      "expected_local_archive_name": "RuBLiMP-main.zip",
+      "source_name": "RuBLiMP: Russian Benchmark of Linguistic Minimal Pairs",
+      "source_url": "https://github.com/RussianNLP/RuBLiMP",
+      "license_usage_status": "The upstream repository publishes an Apache-2.0 LICENSE; source sentences still retain their original-corpus provenance, so Orthos keeps full imported data local-only by default.",
+      "importer_command": [
+        "python",
+        "scripts/import/rublimp.py",
+        "--input",
+        "{input}",
+        "--output",
+        "{output}"
+      ],
+      "normalized_output_path": "data/eval/diagnostic/rublimp.jsonl",
+      "recommended_benchmark_mode": "isolated-batch",
+      "occurrence_expectations": true,
+      "observed_external_record_count": 45000,
+      "fixture_record_count": 2,
+      "known_limitations": [
+        "The importer orients target_sentence as corrupted input and source_sentence as the clean target.",
+        "42,473 curated pairs have an exact local word-replacement span in the current upstream release; 2,527 nonlocal perturbations remain paired examples without claimed occurrence spans.",
+        "Only direct currently implemented Orthos counterparts are mapped to rule_ids_any_of; unmapped phenomena remain external subtype expectations.",
+        "The current strict Orthos mapping covers 5,909 structurally observable pairs: 1,000 adposition government, 3,000 NP agreement, 1,000 subject-predicate number, and 909 subject-predicate gender. 91 first/second-person gender pairs remain in the imported corpus as external-only expectations because speaker gender is not recoverable from the local sentence."
+      ]
+    },
+    {
+      "name": "synterr-v4",
+      "expected_local_archive_name": "qwen_sft_v4.jsonl",
+      "source_name": "SyntErr v4 SFT",
+      "source_url": "https://huggingface.co/datasets/synterr-nlp/synterr-v4-sft",
+      "license_usage_status": "The Hugging Face dataset card declares CC BY 4.0. Full imported data is still generated locally rather than vendored in this repository.",
+      "importer_command": [
+        "python",
+        "scripts/import/synterr.py",
+        "--input",
+        "{input}",
+        "--output",
+        "{output}"
+      ],
+      "normalized_output_path": "data/eval/diagnostic/synterr-v4.jsonl",
+      "recommended_benchmark_mode": "isolated-batch",
+      "occurrence_expectations": true,
+      "observed_external_record_count": 39209,
+      "fixture_record_count": 3,
+      "known_limitations": [
+        "The source is a single-error synthetic corpus and must not replace real-error evaluation.",
+        "39,091 current rows expose a bounded local contiguous expected span; 118 wide constructions remain paired examples without an exact occurrence claim.",
+        "No SyntErr v4 generator label is mapped to an Orthos rule by default: an audit found that similarly named broad punctuation labels contain examples outside the narrower Orthos diagnostic contracts. Labels remain external until subtype-level equivalence is demonstrated."
+      ]
+    },
+    {
+      "name": "rulec-gec",
+      "expected_local_archive_name": "RULEC-GEC-local.zip",
+      "source_name": "RULEC-GEC",
+      "source_url": "https://github.com/arozovskaya/RULEC-GEC",
+      "license_usage_status": "Upstream documents CC BY-SA 4.0 research use, but obtaining the annotated corpus requires signing and emailing the RULEC User Agreement. Orthos never downloads it automatically; import only a locally obtained copy.",
+      "importer_command": [
+        "python",
+        "scripts/import/rulec_gec.py",
+        "--input",
+        "{input}",
+        "--output",
+        "{output}"
+      ],
+      "normalized_output_path": "data/eval/gec/rulec-gec.jsonl",
+      "recommended_benchmark_mode": "isolated-batch",
+      "occurrence_expectations": true,
+      "observed_external_record_count": null,
+      "observed_external_token_count": 206258,
+      "fixture_record_count": 2,
+      "known_limitations": [
+        "The corpus itself is not downloadable from the public Git repository; the importer expects a copy obtained under the upstream User Agreement.",
+        "M2 token spans are converted to Orthos UTF-8 byte spans and source error categories remain external labels.",
+        "The importer does not guess exact Orthos rule IDs for broad RULEC-GEC error categories."
+      ]
+    },
+    {
       "name": "technical-prose-local",
       "expected_local_archive_name": "orthos-technical-corpus.zip",
       "source_name": "User-supplied technical prose corpus",

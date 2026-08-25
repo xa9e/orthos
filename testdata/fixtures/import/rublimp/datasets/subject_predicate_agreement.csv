@@ -1,0 +1,3 @@
+id,source_sentence,target_sentence,source_word,target_word,level,phenomenon,PID,subtype,domain,tree_depth
+101,Я вспомнил песню.,Я вспомнила песню.,вспомнил,вспомнила,Syntax,Agreement,noun_subj_predicate_agreement,noun_subj_predicate_agreement_gender,fixture,2
+102,"Я заметила, Игорь пришел.","Я заметила, Игорь пришло.",пришел,пришло,Syntax,Agreement,noun_subj_predicate_agreement,noun_subj_predicate_agreement_gender,fixture,3

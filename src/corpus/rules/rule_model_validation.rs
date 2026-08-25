@@ -52,6 +52,7 @@ impl Rule {
         self.validate_source_refs()?;
         self.validate_rule_links()?;
         self.validate_extended_metadata()?;
+        self.validate_detector_configuration()?;
         self.examples.validate()?;
         self.validate_implemented_contract()?;
         self.validate_declared_capabilities()?;
@@ -169,110 +170,8 @@ impl Rule {
         out
     }
 
-    fn capabilities_implied_by_detector(&self) -> Vec<Capability> {
-        match &self.detector {
-            Detector::AdjNounAgreementDemo { .. } => vec![Capability::Morphology],
-            Detector::NominalGroupModifierAgreementBasic { .. }
-            | Detector::SubjectPredicateAgreementBasic { .. } => {
-                vec![Capability::Tokenization, Capability::Morphology, Capability::Syntax]
-            }
-            Detector::TsyaHeuristic { .. }
-            | Detector::TakiParticleHyphenBasic { .. }
-            | Detector::ImperativeKaHyphenBasic { .. }
-            | Detector::NegatedVerbSpacingBasic { .. } => {
-                vec![Capability::Tokenization, Capability::Morphology]
-            }
-            Detector::PhraseMap { .. } | Detector::ConfusableTokens { .. } => {
-                vec![Capability::Tokenization, Capability::Lexicon]
-            }
-            Detector::CaseSensitivePhraseMap { .. } => vec![Capability::Tokenization],
-            Detector::CyrillicLexiconTypoBasic { .. } => {
-                vec![Capability::Tokenization, Capability::Morphology]
-            }
-            Detector::ParticleHyphenMissing { .. } => vec![Capability::Tokenization, Capability::Lexicon],
-            Detector::CliticHyphenMissing { .. } => {
-                vec![Capability::Tokenization, Capability::WordFormation]
-            }
-            Detector::PolCompoundHyphenMissing { .. }
-            | Detector::TechnicalCompoundHyphenMissing { .. } => {
-                vec![Capability::Tokenization, Capability::WordFormation]
-            }
-            Detector::PrefixFinalZSAssimilation { .. } | Detector::PrefixInitialIYShift { .. } => {
-                vec![Capability::Tokenization, Capability::Lexicon, Capability::WordFormation]
-            }
-            Detector::AdversativeConjunctionCommaBasic { .. } => {
-                vec![
-                    Capability::Tokenization,
-                    Capability::SentenceBoundaries,
-                    Capability::Morphology,
-                ]
-            }
-            Detector::CompoundSentenceCommaBasic { .. } => {
-                vec![
-                    Capability::Tokenization,
-                    Capability::SentenceBoundaries,
-                    Capability::Morphology,
-                    Capability::Syntax,
-                ]
-            }
-            Detector::InitialGerundCommaBasic { .. } => {
-                vec![Capability::Tokenization, Capability::SentenceBoundaries, Capability::Morphology, Capability::Syntax]
-            }
-            Detector::InitialSubordinateInstructionCommaBasic { .. } => {
-                vec![Capability::Tokenization, Capability::SentenceBoundaries, Capability::Morphology, Capability::Syntax]
-            }
-            Detector::ResultativeConnectorCommaBasic { .. } => {
-                vec![Capability::Tokenization, Capability::SentenceBoundaries, Capability::Morphology, Capability::Syntax]
-            }
-            Detector::ExplanatoryConnectorCommaBasic { .. } => {
-                vec![Capability::Tokenization, Capability::SentenceBoundaries, Capability::Morphology, Capability::Syntax]
-            }
-            Detector::KakTakICommaBasic { .. } => {
-                vec![Capability::Tokenization, Capability::SentenceBoundaries, Capability::Syntax]
-            }
-            Detector::RepeatedWord { .. } => vec![Capability::Tokenization, Capability::Morphology],
-            Detector::NoWhitespaceBeforePunctuation { .. }
-            | Detector::MissingWhitespaceAfterPunctuation { .. }
-            | Detector::UnbalancedQuotes { .. }
-            | Detector::UnpairedDelimiters { .. }
-            | Detector::SpaceAfterOpeningPunctuation { .. }
-            | Detector::SpaceBeforeClosingQuote { .. }
-            | Detector::HyphenInsteadOfDash { .. }
-            | Detector::DashSpacing { .. }
-            | Detector::MultiplePunctuation { .. }
-            | Detector::NumberUnitSpacing { .. }
-            | Detector::IntroductoryPhraseComma { .. }
-            | Detector::CoordinationCommaBasic { .. }
-            | Detector::PhraseologicalCoordinationComma { .. }
-            | Detector::MissingCommaBeforeSubordinator { .. }
-            | Detector::MixedAlphabetWord { .. }
-            | Detector::ZhiShiChaShcha { .. } => vec![Capability::Tokenization],
-            Detector::MultipleSpaces { .. }
-            | Detector::Regex { .. }
-            | Detector::SeparateParticleHyphenated { .. } => vec![Capability::Regex],
-           Detector::SentenceInitialLowercase { .. } | Detector::MissingSentenceTerminal { .. } => {
-               vec![Capability::SentenceBoundaries]
-           }
-            Detector::PrepositionGovernmentBasic { .. }
-            | Detector::PrepositionNominalGroupGovernmentBasic { .. }
-            | Detector::NumeralNounAgreementBasic { .. }
-            | Detector::ObaObeGenderAgreementBasic { .. }
-            | Detector::PoltoraAgreementBasic { .. }
-            | Detector::CollectiveFeminineNounBasic { .. }
-            | Detector::NumeralNominalGroupAgreementBasic { .. }
-            | Detector::CompoundNumeralNominalGroupAgreementBasic { .. }
-            | Detector::TypedCompoundNumeralNominalGroupAgreementBasic { .. }
-            | Detector::VerbGovernmentBasic { .. }
-            | Detector::ShortAdjectiveGovernmentBasic { .. } => {
-                vec![Capability::Tokenization, Capability::Morphology, Capability::Syntax]
-            }
-            Detector::DocumentAbbreviationExpansion { .. }
-            | Detector::DocumentStyleConsistency { .. } => {
-                vec![Capability::Tokenization, Capability::Syntax]
-            }
-            Detector::Manual { .. } => Vec::new(),
-        }
-    }
-
 
 }
+
+include!("rule_model_detector_configuration.rs");
+include!("rule_model_detector_capabilities.rs");

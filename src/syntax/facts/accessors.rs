@@ -1,0 +1,142 @@
+impl<'a> LinguisticFactStore<'a> {
+    pub fn new(text: &'a str, morph: &dyn crate::morph::MorphAnalyzer) -> Self {
+        let tokens = tokenize(text);
+        Self::from_tokens(text, &tokens, morph)
+    }
+
+    pub fn tokens(&self) -> &[Token<'a>] {
+        &self.tokens
+    }
+
+    pub fn disambiguation(&self) -> &DisambiguationTrace {
+        &self.disambiguation
+    }
+
+    pub fn ambiguity(&self) -> &AmbiguityModel<'a> {
+        &self.ambiguity
+    }
+
+    pub fn islands(&self) -> &SyntacticIslandMap {
+        &self.islands
+    }
+
+    pub fn clause_boundaries(&self) -> &ClauseBoundaryMap {
+        &self.clause_boundaries
+    }
+
+    pub fn nominal_groups(&self) -> &[NominalGroupCandidate<'a>] {
+        &self.nominal_groups
+    }
+
+    pub fn prepositional_scope_groups(&self) -> &[PrepositionalScopeGroup<'a>] {
+        &self.prepositional_scope_groups
+    }
+
+    pub fn introductory_constructions(&self) -> &[IntroductoryConstruction<'a>] {
+        &self.introductory_constructions
+    }
+
+    pub fn clauses(&self) -> &[ClauseCandidate<'a>] {
+        &self.clauses
+    }
+
+    pub fn predicate_cores(&self) -> &[PredicateCore<'a>] {
+        &self.predicate_cores
+    }
+
+    pub fn zero_copula_nominal_cores(&self) -> &[ZeroCopulaNominalCore<'a>] {
+        &self.zero_copula_nominal_cores
+    }
+
+    pub fn clause_cores(&self) -> &[ClauseCore<'a>] {
+        &self.clause_cores
+    }
+
+    pub fn clause_dependency_graph(&self) -> &ClauseDependencyGraph<'a> {
+        &self.clause_dependency_graph
+    }
+
+    pub fn relative_clauses(&self) -> &[RelativeClauseCandidate<'a>] {
+        &self.relative_clauses
+    }
+
+    pub fn morphosyntax(&self) -> &MorphosyntaxDocument<'a> {
+        &self.morphosyntax
+    }
+
+    pub fn agreement_graph(&self) -> &AgreementGraph<'a> {
+        &self.agreement_graph
+    }
+
+    pub fn coordination_groups(&self) -> &[CoordinationGroup<'a>] {
+        &self.coordination_groups
+    }
+
+    pub fn coordination_series(&self) -> &[CoordinationSeries<'a>] {
+        &self.coordination_series
+    }
+
+    pub fn clause_coordination_links(&self) -> &[ClauseCoordinationLink<'a>] {
+        &self.clause_coordination_links
+    }
+
+    pub fn punctuation_slots(&self) -> &[PunctuationSlot<'a>] {
+        &self.punctuation_slots
+    }
+
+    pub fn government_frames(&self) -> &[GovernmentFrame<'a>] {
+        &self.government_frames
+    }
+
+    pub fn constructions(&self) -> &[ConstructionPatternMatch<'a>] {
+        &self.constructions
+    }
+
+    pub fn document_context(&self) -> &DocumentContext<'a> {
+        &self.document_context
+    }
+
+    pub fn diagnostic_ledger(&self) -> &DiagnosticLedger {
+        &self.diagnostic_ledger
+    }
+
+    pub fn summary(&self) -> LinguisticFactStoreSummary {
+        LinguisticFactStoreSummary {
+            tokens: self.tokens.len(),
+            ambiguous_tokens: self
+                .ambiguity
+                .token_ambiguities()
+                .iter()
+                .filter(|item| item.class.is_ambiguous())
+                .count(),
+            islands: self.islands.islands().len(),
+            clause_boundaries: self.clause_boundaries.boundaries().len(),
+            eliminated_readings: self.disambiguation.eliminations.len(),
+            nominal_groups: self.nominal_groups.len(),
+            prepositional_scope_groups: self.prepositional_scope_groups.len(),
+            introductory_constructions: self.introductory_constructions.len(),
+            clauses: self.clauses.len(),
+            predicate_cores: self.predicate_cores.len(),
+            zero_copula_nominal_cores: self.zero_copula_nominal_cores.len(),
+            clause_cores: self.clause_cores.len(),
+            clause_dependency_links: self.clause_dependency_graph.links().len(),
+            clause_junctions: self.clause_dependency_graph.junctions().len(),
+            clause_hierarchy_nodes: self.clause_dependency_graph.hierarchy().nodes().len(),
+            clause_hierarchy_roots: self.clause_dependency_graph.hierarchy().root_ids().len(),
+            clause_hierarchy_max_depth: self.clause_dependency_graph.hierarchy().max_depth(),
+            relative_clauses: self.relative_clauses.len(),
+            agreement_edges: self.agreement_graph.edges().len(),
+            coordination_groups: self.coordination_groups.len(),
+            coordination_series: self.coordination_series.len(),
+            clause_coordination_links: self.clause_coordination_links.len(),
+            punctuation_slots: self.punctuation_slots.len(),
+            government_frames: self.government_frames.len(),
+            constructions: self.constructions.len(),
+            document_terms: self.document_context.terms.len(),
+            document_abbreviations: self.document_context.abbreviations.len(),
+            glossary_entries: self.document_context.glossary_entries.len(),
+            diagnostic_ledger_entries: self.diagnostic_ledger.entries().len(),
+            suppressed_diagnostics: self.diagnostic_ledger.suppressed().count(),
+        }
+    }
+}

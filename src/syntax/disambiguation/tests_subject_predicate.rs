@@ -183,3 +183,26 @@
                 || elimination.token_index != crate::analysis::TokenIndex::new(0)
         }));
     }
+
+#[test]
+fn first_person_pronoun_eliminates_imperative_homonym_before_agreement_pruning() {
+    let morph = MorphLexicon::parse_tsv(
+        "я\tя\tNPRO\tnumber=sing|case=nom|person=1\n\
+         пришли\tприйти\tVERB\tnumber=plur|tense=past|mood=ind\n\
+         пришли\tприслать\tVERB\tnumber=sing|person=2|mood=impr\n",
+    );
+    let store = LinguisticFactStore::new("Я пришли", &morph);
+    assert!(store.disambiguation().eliminations.iter().any(|elimination| {
+        elimination.form == "пришли"
+            && elimination.eliminated_lemma == "прислать"
+            && elimination.constraint == DisambiguationConstraint::SubjectPredicateRoleProjection
+    }));
+    assert!(store.disambiguation().eliminations.iter().all(|elimination| {
+        !(elimination.form == "пришли" && elimination.eliminated_lemma == "прийти")
+    }));
+    assert!(store
+        .agreement_graph()
+        .conflicts_by_kind(AgreementGraphEdgeKind::SubjectPredicate)
+        .next()
+        .is_some());
+}

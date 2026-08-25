@@ -8,6 +8,14 @@ pub fn split_negated_verb_candidate(
     token: &str,
     analyzer: &dyn MorphAnalyzer,
 ) -> Option<NegationSpacingSuggestion> {
+    split_negated_verb_candidate_with_analyses(token, |surface| analyzer.analyze(surface))
+        .map(|(suggestion, _)| suggestion)
+}
+
+pub fn split_negated_verb_candidate_with_analyses(
+    token: &str,
+    analyze: impl Fn(&str) -> Vec<MorphAnalysis>,
+) -> Option<(NegationSpacingSuggestion, Vec<MorphAnalysis>)> {
     let normalized = lower_ru(token);
     let base = normalized.strip_prefix("не")?;
     if base.chars().count() < 2 || is_lexicalized_ne_verb(&normalized) {
@@ -17,17 +25,22 @@ pub fn split_negated_verb_candidate(
     // A token already known to morphology must not be split merely because
     // removing не exposes a verbal homograph. This protects lexicalized
     // adjectives/participles such as `неприменёнными` and `нерешённой`.
-    if !analyzer.analyze(&normalized).is_empty() {
+    if !analyze(&normalized).is_empty() {
         return None;
     }
 
-    analyzer
-        .analyze(base)
+    let analyses = analyze(base);
+    analyses
         .iter()
         .any(|analysis| is_separable_ne_base_pos(analysis.pos))
-        .then(|| NegationSpacingSuggestion {
-            replacement: format!("не {}", match_case_after_ne(token, base)),
-            lexical_base: base.to_owned(),
+        .then(|| {
+            (
+                NegationSpacingSuggestion {
+                    replacement: format!("не {}", match_case_after_ne(token, base)),
+                    lexical_base: base.to_owned(),
+                },
+                analyses,
+            )
         })
 }
 

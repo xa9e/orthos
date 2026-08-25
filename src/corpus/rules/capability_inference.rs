@@ -188,13 +188,23 @@ impl Rule {
             | Detector::CliticHyphenMissing { message, .. }
             | Detector::SeparateParticleHyphenated { message, .. }
             | Detector::MissingCommaBeforeSubordinator { message, .. }
+            | Detector::MissingCommaBeforeRelativeClauseBasic { message }
+            | Detector::MissingCommaAfterRelativeClauseBasic { message }
+            | Detector::MissingCommaBeforePostpositiveParticipleBasic { message }
+            | Detector::MissingCommaAfterPostpositiveParticipleBasic { message }
             | Detector::IntroductoryPhraseComma { message, .. }
             | Detector::CoordinationCommaBasic { message }
+            | Detector::RepeatedCoordinationComma { message, .. }
             | Detector::PhraseologicalCoordinationComma { message }
             | Detector::AdversativeConjunctionCommaBasic { message, .. }
             | Detector::CompoundSentenceCommaBasic { message, .. }
+            | Detector::CommonElementCompoundComma { message, .. }
+            | Detector::HomogeneousSubordinateCoordinationComma { message }
+            | Detector::ConjunctionJunctionCommaGraph { message }
             | Detector::InitialGerundCommaBasic { message }
             | Detector::InitialSubordinateInstructionCommaBasic { message, .. }
+            | Detector::DirectSpeechColonBasic { message, .. }
+            | Detector::InanimateProperNominalDashBasic { message }
             | Detector::ResultativeConnectorCommaBasic { message, .. }
             | Detector::ExplanatoryConnectorCommaBasic { message, .. }
             | Detector::KakTakICommaBasic { message }
@@ -210,9 +220,15 @@ impl Rule {
             | Detector::TsyaHeuristic { message, .. }
             | Detector::TakiParticleHyphenBasic { message }
             | Detector::ImperativeKaHyphenBasic { message }
+            | Detector::PostpositiveDeHyphenBasic { message }
             | Detector::NegatedVerbSpacingBasic { message }
+            | Detector::NegatedParticipleDependentWordBasic { message }
+            | Detector::NeOppositionBasic { message, .. }
             | Detector::AdjNounAgreementDemo { message }
             | Detector::NominalGroupModifierAgreementBasic { message }
+            | Detector::PostpositiveParticipleAgreementBasic { message }
+            | Detector::RelativePronounAntecedentAgreementBasic { message }
+            | Detector::RelativePronounCaseRoleBasic { message }
             | Detector::SubjectPredicateAgreementBasic { message }
             | Detector::PrepositionGovernmentBasic { message }
             | Detector::PrepositionNominalGroupGovernmentBasic { message }

@@ -137,3 +137,7 @@ fn introductory_phrase_detector_uses_punctuation_slot_proof() {
             .any(|fact| fact.key == "slot_explanation" && fact.value.contains("introductory"))
     );
 }
+
+include!("syntax_punctuation/language_precision.rs");
+
+include!("syntax_punctuation/clause_coordination.rs");

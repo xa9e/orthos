@@ -195,3 +195,27 @@
                 .is_some(), "{text}");
         }
     }
+
+#[test]
+fn bounded_modifier_projection_resolves_substantivized_noun_homonym_by_head_agreement() {
+    let morph = crate::morph::MorphLexicon::parse_tsv(
+        "молодых\tмолодая\tNOUN\tgender=fem|number=plur|case=gen|animacy=anim\n\
+         молодых\tмолодой\tADJF\tnumber=plur|case=gen|adj_form=full\n\
+         женщин\tженщина\tNOUN\tgender=fem|number=plur|case=gen|animacy=anim\n",
+    );
+    let tokens = tokenize("молодых женщин");
+    let head = project_proven_attributive_head_analyses(
+        &tokens[2],
+        morph.analyze(tokens[2].text),
+    );
+    let modifier = project_bounded_attributive_modifier_analyses(
+        &tokens[0],
+        morph.analyze(tokens[0].text),
+        &head,
+    );
+    assert!(!modifier.is_empty());
+    assert!(modifier.iter().all(|analysis| analysis.lemma == "молодой"));
+    assert!(modifier
+        .iter()
+        .all(|analysis| analysis.pos == crate::morph::PartOfSpeech::Adjective));
+}

@@ -164,18 +164,59 @@ fn tsya_heuristic_detector(
     let mut out = Vec::new();
 
     for pair in words.windows(2) {
+        if ctx.text[pair[0].span.end..pair[1].span.start].contains(['\n', '\r']) {
+            continue;
+        }
         let prev = normalize_word(pair[0].text);
         let current = normalize_word(pair[1].text);
         if infinitive_triggers.contains(&prev) && current.ends_with("тся") {
             let fixed = replace_suffix(pair[1].text, "тся", "ться");
-            out.push(mk_issue(rule, ctx, pair[1].span, message.to_owned(), Some(fixed)));
+            if tsya_candidate_is_infinitive(&fixed, ctx.morph) {
+                out.push(mk_issue(rule, ctx, pair[1].span, message.to_owned(), Some(fixed)));
+            }
         } else if finite_subjects.contains(&prev) && current.ends_with("ться") {
             let fixed = replace_suffix(pair[1].text, "ться", "тся");
-            out.push(mk_issue(rule, ctx, pair[1].span, message.to_owned(), Some(fixed)));
+            if tsya_candidate_matches_subject(&prev, &fixed, ctx.morph) {
+                out.push(mk_issue(rule, ctx, pair[1].span, message.to_owned(), Some(fixed)));
+            }
         }
     }
 
     Ok(out)
+}
+
+fn tsya_candidate_is_infinitive(candidate: &str, morph: &dyn MorphAnalyzer) -> bool {
+    crate::morph::prefer_project_analyses(morph.analyze(candidate))
+        .iter()
+        .any(|analysis| {
+            analysis.pos == crate::morph::PartOfSpeech::Verb
+                && analysis.features.verb_form == Some(crate::morph::VerbForm::Infinitive)
+        })
+}
+
+fn tsya_candidate_matches_subject(
+    subject: &str,
+    candidate: &str,
+    morph: &dyn MorphAnalyzer,
+) -> bool {
+    let expected = match subject {
+        "я" => (crate::morph::Person::First, crate::morph::Number::Singular),
+        "ты" => (crate::morph::Person::Second, crate::morph::Number::Singular),
+        "он" | "она" | "оно" | "кто" | "что" => {
+            (crate::morph::Person::Third, crate::morph::Number::Singular)
+        }
+        "мы" => (crate::morph::Person::First, crate::morph::Number::Plural),
+        "вы" => (crate::morph::Person::Second, crate::morph::Number::Plural),
+        "они" => (crate::morph::Person::Third, crate::morph::Number::Plural),
+        _ => return false,
+    };
+    crate::morph::prefer_project_analyses(morph.analyze(candidate))
+        .iter()
+        .any(|analysis| {
+            analysis.pos == crate::morph::PartOfSpeech::Verb
+                && analysis.features.person == Some(expected.0)
+                && analysis.features.number == Some(expected.1)
+        })
 }
 
 fn case_sensitive_phrase_map_detector(

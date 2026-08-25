@@ -99,6 +99,7 @@ fn collective_feminine_noun_basic_detector(
     }
 
     out.extend(collective_feminine_range_issues(rule, ctx, message));
+    out.extend(collective_feminine_modified_many_issues(rule, ctx, message));
     out.extend(collective_feminine_oblique_issues(rule, ctx, message));
     out.extend(collective_feminine_dative_preposition_issues(rule, ctx, message));
     out.extend(collective_feminine_erykh_preposition_issues(rule, ctx, message));

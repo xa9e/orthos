@@ -4,7 +4,7 @@ fn verb_government_frames_from_tokens<'a>(
     islands: &SyntacticIslandMap,
     clause_boundaries: &ClauseBoundaryMap,
 ) -> Vec<GovernmentFrame<'a>> {
-    let registry = crate::morph::VerbGovernmentRegistry::russian_seed();
+    let registry = &*SYNTAX_VERB_GOVERNMENT;
     let mut frames = Vec::new();
     for governor_index in 0..tokens.len() {
         let Some(governor) = tokens.get(governor_index) else {
@@ -14,7 +14,7 @@ fn verb_government_frames_from_tokens<'a>(
             continue;
         }
         let governor_analyses = ambiguity.analyses_for_token(crate::analysis::TokenIndex::new(governor_index)).to_vec();
-        if !can_govern_as_verb(governor.text, &governor_analyses, &registry) {
+        if !can_govern_as_verb(governor.text, &governor_analyses, registry) {
             continue;
         }
         frames.extend(direct_verb_government_frames(
@@ -24,7 +24,7 @@ fn verb_government_frames_from_tokens<'a>(
             clause_boundaries,
             governor_index,
             &governor_analyses,
-            &registry,
+            registry,
         ));
         frames.extend(prepositional_verb_government_frames(
             tokens,
@@ -33,7 +33,7 @@ fn verb_government_frames_from_tokens<'a>(
             clause_boundaries,
             governor_index,
             &governor_analyses,
-            &registry,
+            registry,
         ));
     }
     frames
@@ -61,7 +61,11 @@ fn direct_verb_government_frames<'a>(
     let groups = maximal_plausible_nominal_groups(tokens, ambiguity, group_start);
     let mut frames = Vec::new();
     for entry in entries {
-        let expected_cases = sorted_cases(entry.allowed_cases.iter().copied());
+        let expected_cases = direct_verb_expected_cases(
+            tokens,
+            governor_index,
+            sorted_cases(entry.allowed_cases.iter().copied()),
+        );
         for group in &groups {
             let mut frame = case_government_frame(
                 tokens,

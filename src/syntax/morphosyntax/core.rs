@@ -1,6 +1,8 @@
 #[derive(Debug, Copy, Clone, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub enum MorphosyntacticRelationKind {
     AttributiveAgreement,
+    PostpositiveParticipleAgreement,
+    RelativePronounAntecedentAgreement,
     SubjectPredicateAgreement,
     QuantifiedSubjectPredicateAgreement,
     PrepositionCaseGovernment,
@@ -11,6 +13,8 @@ pub enum MorphosyntacticRelationKind {
 pub enum MorphosyntacticRole {
     Modifier,
     Head,
+    Antecedent,
+    RelativePronoun,
     Subject,
     Predicate,
     CaseGovernor,
@@ -101,18 +105,16 @@ impl<'a> MorphosyntaxDocument<'a> {
     }
 
     pub fn from_tokens(tokens: &[Token<'a>], morph: &dyn crate::morph::MorphAnalyzer) -> Self {
-        let preposition_registry = crate::morph::PrepositionGovernmentRegistry::russian_seed();
-        Self::from_tokens_with_preposition_registry(tokens, morph, &preposition_registry)
+        Self::from_tokens_with_preposition_registry(tokens, morph, &SYNTAX_PREPOSITION_GOVERNMENT)
     }
 
     pub fn from_tokens_with_analyses(
         tokens: &[Token<'a>],
         analyses_for_token: impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
     ) -> Self {
-        let preposition_registry = crate::morph::PrepositionGovernmentRegistry::russian_seed();
         Self::from_tokens_with_preposition_registry_and_analyses(
             tokens,
-            &preposition_registry,
+            &SYNTAX_PREPOSITION_GOVERNMENT,
             analyses_for_token,
         )
     }
@@ -134,9 +136,19 @@ impl<'a> MorphosyntaxDocument<'a> {
         preposition_registry: &crate::morph::PrepositionGovernmentRegistry,
         analyses_for_token: impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
     ) -> Self {
+        let subject_relations = subject_predicate_relations(tokens, &analyses_for_token);
+        let mut attributive = attributive_relations(tokens, &analyses_for_token);
+        attributive.extend(postposed_subject_case_locked_attributive_relations(
+            tokens,
+            &subject_relations,
+            &analyses_for_token,
+        ));
+
         let mut relations = Vec::new();
-        relations.extend(attributive_relations(tokens, &analyses_for_token));
-        relations.extend(subject_predicate_relations(tokens, &analyses_for_token));
+        relations.extend(attributive);
+        relations.extend(postpositive_participle_relations(tokens, &analyses_for_token));
+        relations.extend(relative_pronoun_antecedent_relations(tokens, &analyses_for_token));
+        relations.extend(subject_relations);
         relations.extend(quantified_indeclinable_subject_predicate_relations(
             tokens,
             &analyses_for_token,

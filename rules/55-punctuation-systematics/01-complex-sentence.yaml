@@ -1,66 +1,5 @@
 version: 1
 rules:
-- id: ru.punctuation.comma_between_compound_sentence_parts
-  title: Запятая между доказанными частями сложносочинённого предложения с союзом и
-  domain: punctuation
-  level: intermediate
-  status: implemented
-  severity: warning
-  source_refs:
-  - gramota_punctuation
-  - gramota_lopatin_full
-  detector:
-    kind: compound_sentence_comma_basic
-    conjunctions:
-    - и
-    message: Между самостоятельными предикативными частями перед союзом нужна запятая.
-  examples:
-    valid:
-    - Сервис отвечает, и воркер читает очередь.
-    - Сервис отвечает и читает очередь.
-    - Утром сервис отвечает и воркер читает очередь.
-    invalid:
-    - Сервис отвечает и воркер читает очередь.
-  requires:
-  - tokenization
-  - sentence_boundaries
-  - morphology
-  - syntax
-  confidence: high
-  false_positive_risk: low
-  rationale: Реализован намеренно узкий подслой. Обе части должны начинаться с морфологически доказанного подлежащего и содержать согласуемое сказуемое; левое подлежащее должно быть первым словом предложения. Это подавляет общий субъект и большинство конструкций с общим начальным обстоятельством.
-  explanation: Если союз и соединяет две явно самостоятельные предикативные части без уже стоящего знака, Orthos предлагает запятую.
-  suggestion: Поставьте запятую перед союзом и.
-  rule_family: syntax_dependent
-  tags:
-  - compound-sentence
-  - comma
-  - conservative
-- id: ru.punctuation.no_comma_with_common_element_compound
-  title: Нет запятой между частями ССП при общем элементе
-  domain: punctuation
-  level: advanced
-  status: research
-  severity: warning
-  source_refs:
-  - gramota_punctuation
-  - gramota_lopatin_full
-  detector:
-    kind: manual
-    note: Требуется доказывать общий второстепенный член, общую придаточную часть или общее вводное слово.
-  examples:
-    valid:
-    - Утром похолодало и пошёл снег.
-    invalid:
-    - Утром похолодало, и пошёл снег.
-  requires:
-  - tokenization
-  - syntax
-  - semantics
-  rule_family: syntax_dependent
-  tags:
-  - compound-sentence
-  - exception
 - id: ru.punctuation.comma_between_subordinate_and_main_clause
   title: Запятая между главной и придаточной частью
   domain: punctuation
@@ -89,13 +28,13 @@ rules:
   title: Нет запятой между однородными придаточными при одиночном и/или
   domain: punctuation
   level: advanced
-  status: research
+  status: implemented
   severity: warning
   source_refs:
   - gramota_punctuation
   detector:
-    kind: manual
-    note: Нужно определять общее главное предложение и однородность придаточных, а не просто видеть два союза.
+    kind: homogeneous_subordinate_coordination_comma
+    message: Между однородными придаточными, связанными одиночным и/или, запятая не нужна.
   examples:
     valid:
     - Я знаю, что он придёт и что встреча состоится.
@@ -103,35 +42,52 @@ rules:
     - Я знаю, что он придёт, и что встреча состоится.
   requires:
   - tokenization
+  - sentence_boundaries
+  - morphology
   - syntax
+  confidence: high
+  false_positive_risk: low
+  rationale: ClauseDependencyGraph доказывает две зависимые клаузы с одним parent-predicate; вторая получает тип CoordinatedDependent только при непосредственном одиночном союзе и доказанном предыдущем dependent-predicate.
+  explanation: Orthos удаляет запятую перед одиночным и/или только когда обе придаточные части имеют один и тот же доказанный parent-predicate.
+  suggestion: Уберите запятую перед одиночным союзом между однородными придаточными.
   rule_family: syntax_dependent
   tags:
   - subordinate-clause
   - homogeneous
+  - clause-graph
 - id: ru.punctuation.conjunction_junction_comma
   title: Запятая на стыке союзов
   domain: punctuation
   level: expert
-  status: research
+  status: implemented
   severity: warning
   source_refs:
   - gramota_punctuation
   - gramota_lopatin_full
   detector:
-    kind: manual
-    note: Нужна проверка возможности изъять придаточную часть и наличие второй части союза то/так/но.
+    kind: conjunction_junction_comma_graph
+    message: Между внешним и вложенным подчинительным союзом нужна запятая, если вложенная часть отделима и после неё нет коррелята то/так/но.
   examples:
     valid:
     - Он сказал, что, если будет дождь, встречу перенесут.
+    - Он сказал, что если будет дождь, то встречу перенесут.
     invalid:
     - Он сказал, что если будет дождь, встречу перенесут.
   requires:
   - tokenization
+  - sentence_boundaries
+  - morphology
   - syntax
+  confidence: high
+  false_positive_risk: low
+  rationale: ClauseJunction требует вложенную пару subordinators, доказанный inner-predicate, закрывающую запятую и continuation-predicate. При корреляторе то/так/но junction получает TightCorrelative и диагностика подавляется.
+  explanation: Orthos различает отделимую вложенную придаточную часть и тесную коррелятивную конструкцию по типизированному ClauseJunction.
+  suggestion: Поставьте запятую между внешним и вложенным союзом.
   rule_family: syntax_dependent
   tags:
   - conjunction-junction
   - comma
+  - clause-graph
 - id: ru.punctuation.comma_before_adversative_conjunction_basic
   title: Запятая перед противительными союзами но, зато и доказанным клаузальным а
   domain: punctuation
@@ -175,6 +131,37 @@ rules:
   - coordination
   - comma
   - practical
+- id: ru.punctuation.dash_inanimate_proper_nominal_predicate_basic
+  title: Тире в классификационной конструкции с неодушевлённым собственным именем
+  domain: punctuation
+  level: intermediate
+  status: implemented
+  severity: warning
+  source_refs: [gramota_lopatin_full, russian_grammar_1980]
+  requires: [tokenization, sentence_boundaries, morphology, syntax]
+  confidence: high
+  false_positive_risk: low
+  detector:
+    kind: inanimate_proper_nominal_dash_basic
+    message: Между доказанным именительным подлежащим и именной частью сказуемого нужно тире.
+  rationale: >-
+    Seed намеренно уже общего правила: первое слово должно быть доказанным неодушевлённым
+    собственным именем в именительном падеже, второе — только common noun в именительном.
+    Допускается до трёх последующих непредикативных слов. Личные имена, местоимения,
+    отрицание, связки, сравнительные конструкции и неоднозначный падеж не покрываются.
+  explanation: В классификационной конструкции без связки между существительными в именительном падеже ставится тире.
+  suggestion: Поставьте тире между подлежащим и именной частью сказуемого.
+  examples:
+    valid:
+    - Москва — столица России.
+    - Волга — река.
+    - Он инженер.
+    - Москва не столица России.
+    invalid:
+    - Москва столица России.
+    - Волга река.
+  rule_family: syntax_dependent
+  tags: [dash, subject-predicate, proper-name, conservative]
 - id: ru.punctuation.dash_between_subject_predicate_nominal
   title: Тире между подлежащим и именной частью сказуемого
   domain: punctuation
@@ -186,7 +173,7 @@ rules:
   - russian_grammar_1980
   detector:
     kind: manual
-    note: Нужны типы подлежащего и сказуемого, нулевая связка, частицы-исключения и интонационные варианты.
+    note: Узкий inanimate-proper + common-noun seed реализован в ru.punctuation.dash_inanimate_proper_nominal_predicate_basic; полное правило всё ещё требует типов именной группы, нулевой связки, частиц-исключений и интонационных вариантов.
   examples:
     valid:
     - Москва — столица России.

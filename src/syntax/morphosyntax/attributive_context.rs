@@ -226,3 +226,52 @@ fn capitalized_adjective_can_be_object_before_postposed_subject(
             })
     })
 }
+
+
+fn attributive_relation_is_preposition_locked(
+    tokens: &[Token<'_>],
+    modifier_index: usize,
+) -> bool {
+    let Some(previous_index) = previous_word_token(tokens, modifier_index) else {
+        return false;
+    };
+    only_whitespace_between(tokens, previous_index, modifier_index)
+        && crate::morph::is_known_russian_preposition(tokens[previous_index].text)
+}
+
+
+fn attributive_pronominal_modifier_is_postpredicate_locked(
+    tokens: &[Token<'_>],
+    modifier_index: usize,
+    analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
+) -> bool {
+    let modifier_analyses = analyses_for_token(modifier_index);
+    let has_pronominal_modifier = modifier_analyses.iter().any(|analysis| {
+        analysis_can_be_attributive_modifier(analysis)
+            && analysis.features.normalized_tags.contains("apro")
+    });
+    let has_competing_nonmodifier = modifier_analyses
+        .iter()
+        .any(|analysis| !analysis_can_be_attributive_modifier(analysis));
+    if !has_pronominal_modifier || !has_competing_nonmodifier {
+        return false;
+    }
+
+    let Some(previous_index) = previous_non_space_token(tokens, modifier_index) else {
+        return false;
+    };
+    if tokens[previous_index].kind != TokenKind::Word {
+        return false;
+    }
+    if readings_prove_predicate_role(&analyses_for_token(previous_index)) {
+        return true;
+    }
+    if !matches!(lower_ru(tokens[previous_index].text).as_str(), "же" | "ли" | "бы" | "б") {
+        return false;
+    }
+    let Some(predicate_index) = previous_non_space_token(tokens, previous_index) else {
+        return false;
+    };
+    tokens[predicate_index].kind == TokenKind::Word
+        && readings_prove_predicate_role(&analyses_for_token(predicate_index))
+}

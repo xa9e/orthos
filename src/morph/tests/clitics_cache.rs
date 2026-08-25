@@ -261,3 +261,24 @@
         assert_eq!(RussianCliticModel::suggest_taki_hyphen("он", "таки", &lexicon), None);
         assert_eq!(RussianCliticModel::suggest_taki_hyphen("сервер", "таки", &lexicon), None);
     }
+
+    #[test]
+    fn postpositive_de_model_requires_particle_and_nonproper_known_host() {
+        let lexicon = MorphLexicon::parse_tsv(
+            "он\tон\tNPRO\tgender=masc|number=sing|case=nom|person=3\n\
+             шарль\tшарль\tNOUN\tgender=masc|number=sing|case=nom|animacy=anim|Name\n\
+             де\tде\tPRCL\tindecl\n",
+        );
+        assert_eq!(
+            RussianCliticModel::suggest_postpositive_de_hyphen("он", "де", &lexicon).as_deref(),
+            Some("он-де")
+        );
+        assert_eq!(
+            RussianCliticModel::suggest_postpositive_de_hyphen("Шарль", "де", &lexicon),
+            None
+        );
+        assert_eq!(
+            RussianCliticModel::suggest_postpositive_de_hyphen("неизвестныйхост", "де", &lexicon),
+            None
+        );
+    }

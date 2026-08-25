@@ -88,6 +88,28 @@ python scripts/eval/run_benchmark.py \
 - `labels` сохраняет метки и правила источника;
 - специфичные поля набора помещаются в `metadata`, а не на верхний уровень.
 
+Диагностические корпуса могут дополнительно хранить occurrence-level expectations:
+
+```json
+"metadata": {
+  "expected_issues": [
+    {
+      "start": 18,
+      "end": 32,
+      "rule_ids_any_of": ["ru.grammar.preposition_government_basic"],
+      "replacement_any_of": ["приказу"],
+      "external_label": "adp_government_case"
+    }
+  ],
+  "span_unit": "utf8_bytes"
+}
+```
+
+`start`/`end` — **UTF-8 byte offsets**, то есть та же система координат, что у Orthos `Span`.
+`rule_ids_any_of` и `replacement_any_of` необязательны: внешний корпус может надёжно задавать
+позицию и phenomenon ещё до появления безопасного one-to-one mapping на Orthos-rule. Пустой
+`expected_issues` означает явный clean control.
+
 ## Политика репозитория
 
 По умолчанию полные сторонние наборы **не включаются** в репозиторий.
@@ -114,168 +136,11 @@ testdata/fixtures/import/
 
 ## Примечание о снимке
 
-В репозитории находятся только маленькие фикстуры. Полные архивы ниже в эту сессию не включены. Количества сохранены по предыдущему изучению архивов и могут устареть. При получении свежих данных нужно заново запустить импортёры и обновить наблюдаемые значения.
+В репозитории по-прежнему находятся только маленькие фикстуры; полные сторонние корпуса не вендорятся. Во время интеграционного прохода 2026-08-20 текущие публичные GERA, RuBLiMP и SyntErr были реально импортированы end-to-end, поэтому приведённые ниже количества проверены на этих upstream-версиях. RULEC-GEC не скачивался: upstream выдаёт размеченный корпус только после подписания User Agreement. При обновлении источников импортёры нужно запускать заново.
 
-## Конкретные наборы
+## Каталог источников датасетов
 
-### RLC-GEC / `rlc-annotated`
-
-Ожидаемый архив:
-
-```text
-rlc-annotated-main.zip
-```
-
-Ожидаемые файлы:
-
-```text
-LICENSE
-README.md
-documents.csv
-sentences.csv
-annotations.csv
-rlc_test.csv
-```
-
-Лицензия и распространение:
-
-- ранее изученный архив содержал MIT License;
-- MIT разрешает распространение, но политика проекта всё равно не коммитит полный корпус по умолчанию.
-
-Наблюдавшаяся схема и количества:
-
-- `documents.csv`: 2 004 документа;
-- `sentences.csv`: 31 519 строк с `text`, `corrected`, `status` и связью с документом;
-- `annotations.csv`: 41 410 правок с `tag`, `quote`, `correction`, токенными `start`/`end` и `annotation_source`;
-- `rlc_test.csv`: 519 строк правок; после группировки — 216 уникальных пар предложений.
-
-Поведение импортёра:
-
-- принимает распакованный каталог или ZIP;
-- создаёт основные записи из `sentences.csv`, обогащая их сгруппированными аннотациями и метаданными документа;
-- по умолчанию пропускает неизменённые пары; `--keep-uncorrected` сохраняет чистые контрольные примеры;
-- `--part all` добавляет сгруппированные пары из `rlc_test.csv`;
-- отсутствие ожидаемого CSV приводит к явной ошибке имени файла в архиве.
-
-```bash
-python scripts/import/rlc_annotated.py \
-  --input /path/to/rlc-annotated-main.zip \
-  --output data/eval/gec/rlc-annotated.jsonl \
-  --part all
-```
-
-Ранее наблюдавшийся результат с `--part all`: **16 512** записей.
-
-### LORuGEC / `lorugec`
-
-Ожидаемый архив:
-
-```text
-LORuGEC-main.zip
-```
-
-Ожидаемые файлы:
-
-```text
-README.md
-LORuGEC.xlsx
-LORuGEC.val.m2
-LORuGEC.test.m2
-```
-
-Лицензия и распространение:
-
-- README просит цитировать статью BEA 2025;
-- явного файла OSI-лицензии в ранее изученном архиве не было;
-- до публикации условий распространение считается неясным, workbook и M2 не коммитятся.
-
-Наблюдавшиеся данные:
-
-- `LORuGEC.xlsx`: 960 строк после заголовка;
-- столбцы: имя/описание правила, URL, раздел грамматики, сложность для базовой модели, ошибочное и исправленное предложение, совпадение, маркер `Prompt/Query`;
-- `Prompt`: 348 validation-строк;
-- `Query`: 612 test-строк;
-- разделы: Spelling, Punctuation, Grammar, Semantics;
-- `LORuGEC.val.m2`: 348 блоков;
-- `LORuGEC.test.m2`: 612 блоков.
-
-Поведение импортёра:
-
-- принимает каталог или ZIP;
-- по умолчанию читает `LORuGEC.xlsx` стандартным XML-парсером Python без `pandas` и `openpyxl`;
-- детокенизирует источник и исправление, чтобы артефакты вида `слово , слово .` не доминировали в диагностике;
-- `--source m2` используется, если доступны только M2;
-- строки XLSX без диапазонов получают заметку уровня пары, M2 сохраняет span и correction.
-
-```bash
-python scripts/import/lorugec.py \
-  --input /path/to/LORuGEC-main.zip \
-  --output data/eval/gec/lorugec.jsonl
-```
-
-```bash
-python scripts/import/lorugec.py \
-  --input /path/to/LORuGEC-main.zip \
-  --source m2 \
-  --output data/eval/gec/lorugec-m2.jsonl
-```
-
-Ранее наблюдавшийся результат: **960** записей.
-
-### RuSpellGold / `ruspellgold`
-
-Ожидаемый архив:
-
-```text
-RuSpellGold.zip
-```
-
-Ожидаемые файлы:
-
-```text
-README.md
-RuSpellGold.py
-data/complete_test/test.json
-data/aranea/split.json
-data/literature/split.json
-data/news/split.json
-data/social_media/split.json
-data/strategic_documents/split.json
-```
-
-Лицензия и распространение:
-
-- карточка набора указывает `apache-2.0`;
-- README сохраняет авторские права на исходные тексты за авторами и издателями;
-- пакет в целом допускает распространение, но полные нормализованные выгрузки по умолчанию не коммитятся.
-
-Наблюдавшаяся схема:
-
-- полный test JSONL: 1 711 пар;
-- домены: aranea 756, literature 260, news 245, social_media 200, strategic_documents 250;
-- поля: `source`, `correction`, `domain`;
-- детальных меток и диапазонов нет, импортёр назначает `spelling`.
-
-Поведение импортёра:
-
-- принимает каталог или ZIP;
-- по умолчанию использует `data/complete_test/test.json`;
-- одинаковые значения `source`/`correction` пропускаются, `--keep-identical` сохраняет чистые контроли;
-- `--split domains` объединяет доменные части вместо полного дубликата.
-
-```bash
-python scripts/import/ruspellgold.py \
-  --input /path/to/RuSpellGold.zip \
-  --output data/eval/spelling/ruspellgold.jsonl
-```
-
-Ранее наблюдавшийся результат: **1 213** записей.
-
-### `technical-prose-local`
-
-Локальный пользовательский корпус технической прозы. В отличие от сторонних GEC-наборов, он предназначен прежде всего для измерения false positives и контролируемого injected-error recall.
-
-В корне каталога или ZIP должен лежать `orthos-technical-corpus.json` со `schema_version: 1`, именем dataset и списком `sources`. Для каждого source обязательны `path`, `license`, `source_url` и `clean_reference: true`. Без явного подтверждения clean reference импорт прекращается с ошибкой. Сырые тексты не вендорятся автоматически.
+Source-specific команды импорта, provenance, лицензии и проверенные количества вынесены в [DATASET-SOURCES.ru.md](DATASET-SOURCES.ru.md).
 
 ## Универсальный импортёр пар
 

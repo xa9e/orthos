@@ -81,7 +81,11 @@ fn agreement_graph_detector(
             AgreementGraphEdgeKind::CoordinatedSubjectPredicate => {
                 coordinated_subject_predicate_replacement(ctx, edge)
             }
-            AgreementGraphEdgeKind::ModifierHead => modifier_head_replacement(ctx, edge),
+            AgreementGraphEdgeKind::ModifierHead
+            | AgreementGraphEdgeKind::PostpositiveParticipleHead => modifier_head_replacement(ctx, edge),
+            AgreementGraphEdgeKind::RelativePronounAntecedent => {
+                relative_pronoun_antecedent_replacement(ctx, edge)
+            }
             _ => None,
         };
         out.push(issue);
@@ -111,6 +115,9 @@ fn nominal_group_modifier_edge(
     ctx: &DetectorContext<'_>,
     edge: &crate::syntax::AgreementGraphEdge<'_>,
 ) -> bool {
+    if token_is_proven_predicate_in_agreement_graph(ctx, edge.right.token.span) {
+        return false;
+    }
     let before_modifier = &ctx.text[..edge.left.token.span.start];
     if before_modifier
         .trim_end_matches([' ', '\t'])
@@ -126,7 +133,12 @@ fn nominal_group_modifier_edge(
             || analysis.features.normalized_tags.contains("prtf"))
             && analysis.features.adjective_form != Some(crate::morph::AdjectiveForm::Short)
     });
-    if left_has_full_participle {
+    let left_has_ordinary_full_adjective = left_lexical_analyses.iter().any(|analysis| {
+        analysis.pos == PartOfSpeech::Adjective
+            && !analysis.features.normalized_tags.contains("prtf")
+            && analysis.features.adjective_form != Some(crate::morph::AdjectiveForm::Short)
+    });
+    if left_has_full_participle && !left_has_ordinary_full_adjective {
         // Adjacent full participles are safe for the basic rule only when
         // case+number already establish the noun as their attributive head.
         // Otherwise the noun can be the participle's own complement
@@ -154,15 +166,6 @@ fn nominal_group_modifier_edge(
     {
         return false;
     }
-    if left_lexical_analyses
-        .iter()
-        .any(|analysis| analysis.pos == PartOfSpeech::Pronoun)
-        && left_lexical_analyses
-            .iter()
-            .any(|analysis| analysis.pos.can_modify_noun())
-    {
-        return false;
-    }
     if edge.right.token.text.chars().any(|ch| ch.is_ascii_alphabetic())
         && !latin_hybrid_has_russian_lexical_head(edge.right.token.text)
     {
@@ -187,6 +190,24 @@ fn nominal_group_modifier_edge(
     span_matches_semantic_terms
         && middle_word_is_modifier
         && !word_before_span_is_numeral(ctx.tokens(), edge.span, ctx.morph)
+}
+
+
+fn token_is_proven_predicate_in_agreement_graph(
+    ctx: &DetectorContext<'_>,
+    span: Span,
+) -> bool {
+    ctx.fact_store().agreement_graph().edges().iter().any(|candidate| {
+        matches!(
+            candidate.kind,
+            crate::syntax::AgreementGraphEdgeKind::SubjectPredicate
+                | crate::syntax::AgreementGraphEdgeKind::QuantifiedSubjectPredicate
+                | crate::syntax::AgreementGraphEdgeKind::CoordinatedSubjectPredicate
+        ) && candidate.right.token.span == span
+            && candidate.confidence.is_actionable()
+            && candidate.blockers.is_empty()
+            && candidate.right.role == crate::syntax::MorphosyntacticRole::Predicate
+    })
 }
 
 fn latin_hybrid_has_russian_lexical_head(value: &str) -> bool {

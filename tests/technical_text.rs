@@ -34,9 +34,11 @@ fn rule_ids(text: &str) -> BTreeSet<String> {
 include!("technical_text/core.rs");
 include!("technical_text/exact.rs");
 include!("technical_text/markdown.rs");
+include!("technical_text/markdown_images.rs");
 include!("technical_text/markdown_structure.rs");
 include!("technical_text/dotfiles.rs");
 include!("technical_text/spelling.rs");
+include!("technical_text/negation.rs");
 
 #[test]
 fn technical_name_appositive_tail_does_not_steal_subject_role() {

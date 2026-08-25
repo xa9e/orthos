@@ -7,20 +7,53 @@ fn attributive_relations<'a>(
         .filter_map(|candidate| {
             let left_index = token_index_by_span(tokens, candidate.left.span)?;
             let right_index = token_index_by_span(tokens, candidate.right.span)?;
+            let preposition_locked =
+                attributive_relation_is_preposition_locked(tokens, left_index);
+            let postpredicate_pronominal_locked =
+                attributive_pronominal_modifier_is_postpredicate_locked(
+                    tokens,
+                    left_index,
+                    analyses_for_token,
+                );
+            let modifier_role_locked = preposition_locked || postpredicate_pronominal_locked;
             if is_coordination_conjunction(candidate.right.text)
                 || crate::morph::is_known_russian_preposition(candidate.right.text)
-                || !attributive_context_is_safe(tokens, left_index, analyses_for_token)
+                || (!modifier_role_locked
+                    && !attributive_context_is_safe(tokens, left_index, analyses_for_token))
             {
                 return None;
             }
-            let left_analyses = project_proven_attributive_modifier_analyses(
-                &candidate.left,
-                analyses_for_token(left_index),
-            );
-            let right_analyses = project_proven_attributive_head_analyses(
-                &candidate.right,
-                analyses_for_token(right_index),
-            );
+            let left_analyses = if modifier_role_locked {
+                project_context_locked_attributive_modifier_analyses(
+                    &candidate.left,
+                    analyses_for_token(left_index),
+                )
+            } else {
+                project_proven_attributive_modifier_analyses(
+                    &candidate.left,
+                    analyses_for_token(left_index),
+                )
+            };
+            let right_analyses = if modifier_role_locked {
+                project_context_locked_attributive_head_analyses(
+                    &candidate.right,
+                    analyses_for_token(right_index),
+                )
+            } else {
+                let proven = project_proven_attributive_head_analyses(
+                    &candidate.right,
+                    analyses_for_token(right_index),
+                );
+                if proven.is_empty() && !left_analyses.is_empty() {
+                    project_contextual_head_after_proven_modifier(
+                        &candidate.right,
+                        analyses_for_token(right_index),
+                        &left_analyses,
+                    )
+                } else {
+                    proven
+                }
+            };
             if left_analyses.is_empty() || right_analyses.is_empty() {
                 return None;
             }
@@ -36,25 +69,28 @@ fn attributive_relations<'a>(
             ) {
                 return None;
             }
-            if attributive_relation_has_competing_right_head(
-                tokens,
-                right_index,
-                &left_analyses,
-                &right_analyses,
-                analyses_for_token,
-            ) || attributive_relation_has_unresolved_proper_name_inflection(
+            if (!preposition_locked
+                && attributive_relation_has_competing_right_head(
+                    tokens,
+                    right_index,
+                    &left_analyses,
+                    &right_analyses,
+                    analyses_for_token,
+                ))
+                || attributive_relation_has_unresolved_proper_name_inflection(
                 &candidate.right,
                 &left_analyses,
                 &right_analyses,
-            ) || attributive_relation_has_competing_nonmodifier_role(
-                tokens,
-                left_index,
-                right_index,
-                &candidate.left,
-                &left_analyses,
-                &right_analyses,
-                analyses_for_token,
-            ) {
+            ) || (!preposition_locked
+                && attributive_relation_has_competing_nonmodifier_role(
+                    tokens,
+                    left_index,
+                    right_index,
+                    &candidate.left,
+                    &left_analyses,
+                    &right_analyses,
+                    analyses_for_token,
+                )) {
                 return None;
             }
             let constraint = MorphosyntacticConstraint::Agreement(agreement_check_for_analyses(
@@ -148,49 +184,4 @@ fn nominal_modifier_features_are_compatible(
             _ => true,
         };
     cases_compatible && numbers_compatible && genders_compatible
-}
-
-fn project_proven_attributive_modifier_analyses(
-    token: &Token<'_>,
-    analyses: Vec<crate::morph::MorphAnalysis>,
-) -> Vec<crate::morph::MorphAnalysis> {
-    let analyses = prefer_common_readings_for_lowercase(token, analyses);
-    if analyses.is_empty() || !analyses.iter().all(analysis_can_be_attributive_modifier) {
-        return Vec::new();
-    }
-    analyses
-}
-
-fn project_proven_attributive_head_analyses(
-    token: &Token<'_>,
-    analyses: Vec<crate::morph::MorphAnalysis>,
-) -> Vec<crate::morph::MorphAnalysis> {
-    let analyses = prefer_common_readings_for_lowercase(token, analyses);
-    if analyses.is_empty()
-        || !analyses
-            .iter()
-            .all(|analysis| analysis.pos == crate::morph::PartOfSpeech::Noun)
-    {
-        return Vec::new();
-    }
-    analyses
-}
-
-fn analysis_can_be_attributive_modifier(analysis: &crate::morph::MorphAnalysis) -> bool {
-    analysis.pos.can_modify_noun()
-        && analysis.features.adjective_form != Some(crate::morph::AdjectiveForm::Short)
-        && !analysis.features.normalized_tags.contains("adjs")
-        && !analysis.features.normalized_tags.contains("prts")
-        && !matches!(analysis.features.degree, Some(crate::morph::Degree::Comparative))
-        && !analysis_is_unproven_relative_pronoun(analysis)
-}
-
-fn analysis_is_unproven_relative_pronoun(analysis: &crate::morph::MorphAnalysis) -> bool {
-    lower_ru(&analysis.lemma) == "который"
-        && (analysis.features.normalized_tags.contains("apro")
-            || analysis.features.normalized_tags.contains("subx")
-            || analysis
-                .features
-                .grammemes
-                .contains(&crate::morph::Grammeme::Relative))
 }

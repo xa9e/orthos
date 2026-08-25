@@ -145,6 +145,11 @@ def parse_args() -> argparse.Namespace:
         type=probability_arg,
         help="Fail when the corrected-target sentence false-positive rate exceeds this value in [0,1].",
     )
+    parser.add_argument(
+        "--diagnostic-dump-dir",
+        type=Path,
+        help="Optional directory for complete occurrence-level tp.jsonl/fn.jsonl/fp.jsonl and by-rule.csv dumps.",
+    )
     parser.add_argument("--output", type=Path, help="Optional JSON report path")
     return parser.parse_args()
 

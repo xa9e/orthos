@@ -155,7 +155,7 @@ fn postposed_candidate_has_preverbal_nominative_subject(
         return false;
     };
     let mut inspected_words = 0usize;
-    for token in ctx.tokens()[..predicate_index].iter().rev() {
+    for (token_index, token) in ctx.tokens()[..predicate_index].iter().enumerate().rev() {
         if token.kind != TokenKind::Word {
             if token.text.chars().any(|ch| matches!(ch, '.' | '!' | '?' | ';' | ':')) {
                 break;
@@ -166,6 +166,13 @@ fn postposed_candidate_has_preverbal_nominative_subject(
         if inspected_words > 3 {
             break;
         }
+        if crate::morph::is_known_russian_preposition(token.text)
+            || token_is_inside_actionable_prepositional_scope(ctx, token)
+            || (crate::syntax::is_coordination_conjunction(token.text)
+                && crate::syntax::is_sentence_initial(ctx.tokens(), token_index))
+        {
+            continue;
+        }
         let readings = crate::morph::prefer_project_analyses(ctx.morph.analyze(token.text));
         if readings.iter().any(|analysis| {
             matches!(analysis.pos, PartOfSpeech::Noun | PartOfSpeech::Pronoun)
@@ -175,6 +182,17 @@ fn postposed_candidate_has_preverbal_nominative_subject(
         }
     }
     false
+}
+
+fn token_is_inside_actionable_prepositional_scope(
+    ctx: &DetectorContext<'_>,
+    token: &Token<'_>,
+) -> bool {
+    ctx.fact_store().prepositional_scope_groups().iter().any(|scope| {
+        scope.is_actionable()
+            && scope.span.start <= token.span.start
+            && token.span.end <= scope.span.end
+    })
 }
 
 fn subject_is_quantity_group_head(

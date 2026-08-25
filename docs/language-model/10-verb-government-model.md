@@ -122,3 +122,11 @@ emitted `ru.grammar.verb_government_basic` issue.
 The boundary itself is produced by `ClauseBoundaryMap`, which lives in the syntax
 layer and is intended to be reused by future agreement/government/punctuation
 rules. Do not reimplement this as local detector punctuation logic.
+
+## Direct objects under immediate negation
+
+A direct-object frame that normally licenses Accusative also admits Genitive when the
+finite governor is immediately preceded by same-line `не`. This models the normative
+Genitive/Accusative variation of negated transitive objects without weakening the
+affirmative frame: `не проверил документов` is compatible, while `проверил документов`
+remains a government conflict. Prepositional-object frames are unaffected.

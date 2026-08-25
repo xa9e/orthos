@@ -71,6 +71,9 @@ pub fn feature_unification_agreement_check(
 ) -> AgreementCheck {
     let unification = match relation {
         AgreementRelationKind::AdjectiveNoun => adjective_noun_feature_unification(left_analyses, right_analyses),
+        AgreementRelationKind::RelativePronounAntecedent => {
+            relative_pronoun_antecedent_feature_unification(left_analyses, right_analyses)
+        }
         AgreementRelationKind::SubjectPredicate => subject_predicate_feature_unification(left_analyses, right_analyses),
     };
     let compatibility = unification.compatibility();
@@ -87,11 +90,13 @@ pub fn adjective_noun_feature_unification(
     left_analyses: &[MorphAnalysis],
     right_analyses: &[MorphAnalysis],
 ) -> FeatureUnification {
-    let left_candidates = left_analyses
+    let left_specific = prefer_specific_inflection_analyses(left_analyses.to_vec());
+    let right_specific = prefer_specific_inflection_analyses(right_analyses.to_vec());
+    let left_candidates = left_specific
         .iter()
         .filter(|analysis| can_unify_as_nominal_modifier(analysis))
         .collect::<Vec<_>>();
-    let right_candidates = right_analyses
+    let right_candidates = right_specific
         .iter()
         .filter(|analysis| analysis.pos == PartOfSpeech::Noun)
         .collect::<Vec<_>>();
@@ -103,8 +108,12 @@ pub fn adjective_noun_feature_unification(
             "missing modifier or noun candidate",
         ));
     }
-    if left_analyses.iter().any(|analysis| !can_unify_as_nominal_modifier(analysis))
-        || right_analyses.iter().any(|analysis| analysis.pos != PartOfSpeech::Noun)
+    if left_specific
+        .iter()
+        .any(|analysis| !can_unify_as_nominal_modifier(analysis))
+        || right_specific
+            .iter()
+            .any(|analysis| analysis.pos != PartOfSpeech::Noun)
     {
         return unification.with_step(unknown_step(
             AgreementFeatureKind::Case,
@@ -142,6 +151,58 @@ pub fn adjective_noun_feature_unification(
             status: FeatureUnificationStatus::Conflict,
             note: Some("no compatible modifier-noun pair across individual analyses".to_owned()),
         });
+    }
+    unification
+}
+
+pub fn relative_pronoun_antecedent_feature_unification(
+    antecedent_analyses: &[MorphAnalysis],
+    relative_analyses: &[MorphAnalysis],
+) -> FeatureUnification {
+    let antecedents = antecedent_analyses
+        .iter()
+        .filter(|analysis| analysis.pos == PartOfSpeech::Noun)
+        .collect::<Vec<_>>();
+    let relatives = relative_analyses
+        .iter()
+        .filter(|analysis| analysis.lemma == "который" && analysis.pos.can_modify_noun())
+        .collect::<Vec<_>>();
+    let mut unification = FeatureUnification::new(AgreementRelationKind::RelativePronounAntecedent);
+    if antecedents.is_empty() || relatives.is_empty() {
+        return unification.with_step(unknown_step(
+            AgreementFeatureKind::Number,
+            "missing antecedent noun or relative-pronoun candidate",
+        ));
+    }
+
+    let antecedent = AgreementFeatureBuckets::from_adj_noun_side(&antecedents);
+    let relative = AgreementFeatureBuckets::from_adj_noun_side(&relatives);
+    unification = unification.with_step(unify_typed_sets(
+        AgreementFeatureKind::Number,
+        &antecedent.numbers,
+        &relative.numbers,
+        false,
+    ));
+
+    let shares_plural = antecedent.numbers.contains(&Number::Plural)
+        && relative.numbers.contains(&Number::Plural);
+    let shares_singular = antecedent.numbers.contains(&Number::Singular)
+        && relative.numbers.contains(&Number::Singular);
+    if shares_plural {
+        unification = unification.with_step(not_applicable_step(
+            AgreementFeatureKind::Gender,
+            "a plural antecedent-relative reading does not require gender agreement",
+        ));
+    } else if shares_singular {
+        unification = unification.with_step(unify_gender_sets(
+            &antecedent.genders,
+            &relative.genders,
+        ));
+    } else {
+        unification = unification.with_step(unknown_step(
+            AgreementFeatureKind::Gender,
+            "gender is evaluated only for a shared singular reading",
+        ));
     }
     unification
 }

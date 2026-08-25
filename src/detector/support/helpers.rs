@@ -63,13 +63,6 @@ fn sentence_starts(text: &str) -> Vec<usize> {
     sentence_spans(text).into_iter().map(|span| span.start).collect()
 }
 
-fn is_boundary_after(text: &str, byte_idx: usize) -> bool {
-    if byte_idx >= text.len() {
-        return true;
-    }
-    char_after(text, byte_idx).is_some_and(|(_, ch)| !ch.is_alphabetic())
-}
-
 fn phrase_boundary(text: &str, start: usize, end: usize) -> bool {
     let left_ok = start == 0
         || char_before(text, start).is_some_and(|(_, ch)| !ch.is_alphabetic());

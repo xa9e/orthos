@@ -88,6 +88,28 @@ Rules:
 - `labels` preserves source labels/rules where available.
 - `metadata` stores dataset-specific fields. Do not add dataset-specific top-level keys.
 
+Diagnostic corpora may additionally use occurrence-level expectations:
+
+```json
+"metadata": {
+  "expected_issues": [
+    {
+      "start": 18,
+      "end": 32,
+      "rule_ids_any_of": ["ru.grammar.preposition_government_basic"],
+      "replacement_any_of": ["приказу"],
+      "external_label": "adp_government_case"
+    }
+  ],
+  "span_unit": "utf8_bytes"
+}
+```
+
+`start`/`end` are **UTF-8 byte offsets**, exactly like Orthos `Span`. `rule_ids_any_of` and
+`replacement_any_of` are optional: external datasets may provide a trustworthy location and
+phenomenon label before a safe one-to-one Orthos rule mapping exists. An empty `expected_issues`
+list is an explicit clean control.
+
 ## Repository policy
 
 Do **not** vendor full third-party datasets into this repository by default.
@@ -115,173 +137,12 @@ The committed fixture suite also builds temporary ZIP archives in tests, so arch
 
 ## Snapshot note
 
-This submitted project snapshot contains only tiny committed fixtures under `testdata/fixtures/import/`. The full third-party archives named below were **not** attached in this run. Record counts in this document and `data/dataset-registry.json` are retained from prior archive inspection recorded in the merged project. When fresh archives are supplied, rerun importers and update observed counts instead of trusting stale metadata.
+The repository still contains only tiny committed fixtures under `testdata/fixtures/import/`; full third-party corpora are not vendored. During the 2026-08-20 integration pass the current public GERA, RuBLiMP, and SyntErr sources were imported end to end to verify the counts recorded below. RULEC-GEC was not downloaded because its upstream repository requires a signed User Agreement before the annotated corpus is supplied. Rerun importers against fresh upstream data rather than treating these counts as permanent constants.
 
-## Concrete datasets
+## Dataset source catalog
 
-### RLC-GEC / `rlc-annotated`
+Source-specific import commands, provenance, licensing notes, and observed counts are maintained in [DATASET-SOURCES.md](DATASET-SOURCES.md).
 
-Expected local archive:
-
-```text
-rlc-annotated-main.zip
-```
-
-Source files expected by the importer:
-
-```text
-LICENSE
-README.md
-documents.csv
-sentences.csv
-annotations.csv
-rlc_test.csv
-```
-
-License / redistribution:
-
-- The prior archive contained an MIT License file.
-- Redistribution is allowed under MIT terms, but the default project policy still avoids committing the full corpus.
-
-Schema and counts in the previously inspected archive:
-
-- `documents.csv`: 2,004 documents.
-- `sentences.csv`: 31,519 sentence rows with `text`, `corrected`, `status`, document linkage.
-- `annotations.csv`: 41,410 edit annotations with `tag`, `quote`, `correction`, token-boundary `start`/`end`, and `annotation_source`.
-- `rlc_test.csv`: 519 edit rows; grouped importer output has 216 unique sentence pairs.
-
-Importer behavior:
-
-- The importer accepts either an unpacked directory or a local ZIP archive.
-- Main sentence records are emitted from `sentences.csv` and enriched with grouped annotations from `annotations.csv` plus document metadata.
-- By default, unchanged sentence pairs are skipped; use `--keep-uncorrected` to keep clean controls.
-- `--part all` appends grouped `rlc_test.csv` pairs.
-- Missing expected CSV members fail with explicit file-member errors.
-
-Command:
-
-```bash
-python scripts/import/rlc_annotated.py \
-  --input /path/to/rlc-annotated-main.zip \
-  --output data/eval/gec/rlc-annotated.jsonl \
-  --part all
-```
-
-Observed default output on the previously attached archive with `--part all`: **16,512** normalized records.
-
-### LORuGEC / `lorugec`
-
-Expected local archive:
-
-```text
-LORuGEC-main.zip
-```
-
-Source files expected by the importer:
-
-```text
-README.md
-LORuGEC.xlsx
-LORuGEC.val.m2
-LORuGEC.test.m2
-```
-
-License / redistribution:
-
-- The referenced README asks users to cite the BEA 2025 paper.
-- No explicit OSI-style license file was present in the prior inspected archive. Treat redistribution as unclear until maintainers publish explicit terms.
-- Do not commit the full workbook or M2 files.
-
-Schema and counts in the previously inspected archive:
-
-- `LORuGEC.xlsx`: 960 data rows after the header.
-- Workbook columns include rule name, rule definition, source URL, grammar section, base-model difficulty, incorrect sentence, corrected sentence, whether both sentences match, and `Prompt/Query` marker.
-- `Prompt` rows map to validation: 348 rows.
-- `Query` rows map to test: 612 rows.
-- Grammar sections in the workbook: Spelling, Punctuation, Grammar, Semantics.
-- `LORuGEC.val.m2`: 348 M2 blocks.
-- `LORuGEC.test.m2`: 612 M2 blocks.
-
-Importer behavior:
-
-- The importer accepts either an unpacked directory or a local ZIP archive.
-- Default mode reads `LORuGEC.xlsx` using stdlib XML parsing, not `pandas` or `openpyxl`, to preserve rule metadata without extra dependencies.
-- XLSX source and correction sentences are detokenized before writing JSONL, so punctuation spacing artifacts such as `слово , слово .` do not dominate benchmark diagnostics.
-- `--source m2` is available as a fallback when only M2 files are present.
-- Spreadsheet rows without explicit spans create a pair-level edit note. M2 rows preserve span and correction fields.
-
-Command:
-
-```bash
-python scripts/import/lorugec.py \
-  --input /path/to/LORuGEC-main.zip \
-  --output data/eval/gec/lorugec.jsonl
-```
-
-Fallback command:
-
-```bash
-python scripts/import/lorugec.py \
-  --input /path/to/LORuGEC-main.zip \
-  --source m2 \
-  --output data/eval/gec/lorugec-m2.jsonl
-```
-
-Observed default output on the previously attached archive: **960** normalized records.
-
-### RuSpellGold / `ruspellgold`
-
-Expected local archive:
-
-```text
-RuSpellGold.zip
-```
-
-Source files expected by the importer:
-
-```text
-README.md
-RuSpellGold.py
-data/complete_test/test.json
-data/aranea/split.json
-data/literature/split.json
-data/news/split.json
-data/social_media/split.json
-data/strategic_documents/split.json
-```
-
-License / redistribution:
-
-- Dataset card declares `apache-2.0`.
-- README also notes that copyright of texts from source publications/resources remains with original authors or publishers.
-- Redistribution is broadly allowed under Apache-2.0 for the dataset package, but the source-text copyright caveat means the project should still avoid committing full normalized dumps by default.
-
-Schema and counts in the previously inspected archive:
-
-- Complete test JSONL: 1,711 sentence pairs.
-- Domain shards: aranea 756, literature 260, news 245, social_media 200, strategic_documents 250.
-- Fields: `source`, `correction`, `domain`.
-- No labels, spans, or rule annotations are present; importer assigns the coarse label `spelling`.
-
-Importer behavior:
-
-- The importer accepts either an unpacked directory or a local ZIP archive.
-- Default mode uses `data/complete_test/test.json`.
-- Identical source/correction pairs are skipped by default; use `--keep-identical` to keep all clean controls.
-- `--split domains` concatenates domain shards instead of the complete duplicate.
-
-Command:
-
-```bash
-python scripts/import/ruspellgold.py \
-  --input /path/to/RuSpellGold.zip \
-  --output data/eval/spelling/ruspellgold.jsonl
-```
-
-Observed default output on the previously attached archive: **1,213** normalized records.
-
-### `technical-prose-local`
-A local user-supplied technical prose corpus for false-positive measurement and controlled injected-error recall. Its directory or ZIP must contain `orthos-technical-corpus.json` with `schema_version: 1`, a dataset name, and `sources`; every source requires `path`, `license`, `source_url`, and explicit `clean_reference: true`. Raw texts are never vendored automatically.
 ## Generic pair importer
 For ad-hoc TSV/CSV sentence pairs without useful metadata:
 
@@ -297,4 +158,4 @@ python scripts/import/gec_pairs_to_jsonl.py input.tsv data/eval/gec/custom.jsonl
 Prefer dataset-specific importers when source labels, spans, domains, or rule metadata exist.
 ## Candidate future datasets
 
-Keep RULEC-GEC, EACL 2024 multi-reference Russian GEC, AI Forever spellcheck/punctuation, and MultiGEC 2025 as evaluation candidates, not as blindly copied rule text.
+EACL 2024 multi-reference Russian GEC, additional independently corrected Russian treebanks for clean controls, and MultiGEC-style multilingual benchmarks remain candidates. New sources should be added only with explicit provenance, licensing notes, deterministic importers, and regression fixtures.

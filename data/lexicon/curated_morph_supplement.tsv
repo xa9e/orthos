@@ -172,3 +172,4 @@
 меняя	менять	GRND	verb_form=gerund|aspect=impf	project:common:change-gerund	project:common:paradigm:change	project.curated_morph_supplement
 детерминированно	детерминированно	ADV		project:common:deterministically	project:common:deterministically	project.curated_morph_supplement
 доказанно	доказанно	ADV		project:common:provably	project:common:provably	project.curated_morph_supplement
+я	я	NPRO	number=sing|case=nom|person=1	project:pronoun:ya	project:paradigm:pronoun:ya	project.curated_morph_supplement

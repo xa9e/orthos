@@ -120,3 +120,83 @@ fn imperative_ka_hyphen_basic_detector(
     }
     Ok(out)
 }
+
+fn postpositive_de_hyphen_basic_detector(
+    rule: &Rule,
+    ctx: &DetectorContext<'_>,
+    message: &str,
+) -> Result<Vec<Issue>> {
+    let tokens = ctx.tokens();
+    let mut out = Vec::new();
+    for (start, window) in tokens.windows(3).enumerate() {
+        let [base, ws, particle] = window else { continue; };
+        let span = Span::new(base.span.start, particle.span.end);
+        if base.kind != TokenKind::Word
+            || ws.kind != TokenKind::Whitespace
+            || ws.text.contains(['\n', '\r'])
+            || particle.kind != TokenKind::Word
+            || ctx.analysis.span_overlaps_technical(span)
+            || postpositive_de_has_proper_name_continuation(ctx, start + 2)
+        {
+            continue;
+        }
+        let Some(replacement) = RussianCliticModel::suggest_postpositive_de_hyphen(
+            base.text,
+            particle.text,
+            ctx.morph,
+        ) else {
+            continue;
+        };
+        let mut issue = mk_issue(rule, ctx, span, message.to_owned(), Some(replacement));
+        issue.proof = Some(
+            crate::syntax::DiagnosticProof::new(
+                crate::syntax::DiagnosticProofKind::LexicalConflict,
+                crate::syntax::SyntaxConfidence::Strong,
+            )
+            .with_fact(crate::syntax::DiagnosticFact::new(
+                "postpositive_particle",
+                "де",
+                Some(particle.span),
+            ))
+            .with_fact(crate::syntax::DiagnosticFact::new(
+                "host_token",
+                base.text,
+                Some(base.span),
+            ))
+            .with_conflict(crate::syntax::DiagnosticConflict {
+                kind: "PostpositiveDeSeparatedFromHost".to_owned(),
+                expected: vec!["HyphenatedParticle".to_owned()],
+                observed: vec!["SeparateParticle".to_owned()],
+                span,
+            }),
+        );
+        out.push(issue);
+    }
+    Ok(out)
+}
+
+fn postpositive_de_has_proper_name_continuation(
+    ctx: &DetectorContext<'_>,
+    particle_index: usize,
+) -> bool {
+    let Some(next) = ctx.tokens().iter().skip(particle_index + 1).find(|token| {
+        token.kind != TokenKind::Whitespace
+    }) else {
+        return false;
+    };
+    if next.kind != TokenKind::Word {
+        return false;
+    }
+    let uppercase = next.text.chars().next().is_some_and(char::is_uppercase);
+    if uppercase {
+        return true;
+    }
+    crate::morph::prefer_project_analyses(ctx.morph.analyze(next.text))
+        .iter()
+        .any(|analysis| {
+            analysis
+                .features
+                .grammemes
+                .contains(&crate::morph::Grammeme::ProperName)
+        })
+}

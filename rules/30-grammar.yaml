@@ -18,8 +18,12 @@ rules:
     valid:
     - Девочка пришла.
     - Дети пришли.
+    - Мальчик, студент и учитель пришли.
+    - Проект, модуль и документ готовы.
     invalid:
     - Девочка пришёл.
+    - Мальчик, студент и учитель пришёл.
+    - Проект, модуль и документ готов.
   requires:
   - tokenization
   - morphology
@@ -38,19 +42,26 @@ rules:
     features:
     - number
     - gender
-    description: Predicate form must be compatible with subject number and, where applicable, gender.
+    - person
+    description: Predicate form must be compatible with subject number, present/future person and, where applicable, past-tense gender.
   - kind: coordination
     description: Coordinated subjects change agreement target and default number.
   evidence:
   - kind: corpus_attestation
     source_ref: ruscorpora_syntax
   implementation_notes: >-
-    Implemented as a conservative bounded relation seed. It supports simple Subject→Predicate order and
-    Predicate→postposed-Subject order when morphology proves the semantic roles. The postposed branch accepts a
-    clean nominative noun/pronoun head directly or through one/two resolved adjective/participle modifiers; it can
-    contextually project non-imperative predicate readings when a pure nominative subject disambiguates a verb-form
-    homonym. It intentionally ignores quantitative/coordination subjects, unbounded nominal continuations,
-    punctuation-separated/distant dependencies, and unresolved role ambiguity.
+    Implemented as conservative typed subject-predicate relations. Forward relations cover adjacency, one proven
+    transparent adverb/particle gap, resolved `modifier + head` nominal subjects, a narrow `head + genitive dependent`
+    subject before finite `быть`, and a separate explicit-personal-pronoun span with at most four validated intervening
+    words. Actionable prepositional scopes may also bridge a local subject to a finite predicate; nom/acc-syncretic
+    subjects require an intransitive predicate. The personal-pronoun span stops on punctuation, conjunction/subordinator,
+    a new finite predicate or a proven competing nominative nominal. Predicate→postposed-Subject remains conservative
+    for nom/acc object ambiguity, while bounded
+    modified postposed subjects have their own proof. Additive coordinated nominal subjects (`X и Y`, `X, Y и Z`) are
+    modeled as plural when all members have a safe nominal-subject reading; disjunctive `или/либо` groups deliberately
+    keep number unresolved. Contextual role projection may discard only locally defeated homonyms. First/second-person
+    past-tense gender is intentionally not inferred from `я/ты` because speaker gender is absent from the sentence.
+    Unbounded dependencies and unresolved role ambiguity remain blocked.
 - id: ru.grammar.case_government_prepositions
   title: Падежное управление предлогов
   domain: grammar
@@ -122,26 +133,6 @@ rules:
   - kind: corpus_attestation
     source_ref: ruscorpora_morph
   implementation_notes: Реализовано через QuantityAgreementCheck поверх numeral_government_class и numeral_noun_compatibility; правило молчит при неизвестной или неоднозначной морфологии.
-- id: ru.grammar.participle_agreement
-  title: Согласование причастия с определяемым словом
-  domain: grammar
-  level: advanced
-  status: research
-  severity: warning
-  source_refs:
-  - ruscorpora_morph
-  - ruscorpora_syntax
-  detector:
-    kind: manual
-    note: Требуется синтаксическая связь определения и определяемого слова.
-  examples:
-    valid:
-    - книга, прочитанная вчера
-    invalid:
-    - книга, прочитанный вчера
-  requires:
-  - morphology
-  - syntax
 - id: ru.grammar.verb_government_basic
   title: Базовое глагольное управление
   domain: grammar
@@ -159,6 +150,9 @@ rules:
     Глагол может задавать падеж зависимого именного слова: например, `ждать` допускает родительный
     или винительный, `угрожать` — дательный адресата или творительный содержания угрозы,
     `управлять` требует творительный, а `говорить о` — предложный падеж зависимого имени.
+    Для прямого объекта при непосредственно отрицательном переходном глаголе винительный
+    seed контекстно допускает и родительный (`не проверил документов`), поэтому эта
+    нормативная вариативность не превращается в ложный government conflict.
   suggestion: Проверить падеж зависимого слова при глаголе.
   detector:
     kind: verb_government_basic
@@ -171,6 +165,7 @@ rules:
     - управлять проектом
     - говорить о задаче
     - помогать проекту
+    - не проверил документов
     invalid:
     - управлять проект
     - ждать ответу
@@ -195,7 +190,7 @@ rules:
     features:
     - case
     description: Головное слово зависимой именной группы должно иметь падеж, заданный seed-валентностью глагола.
-  implementation_notes: Реализовано через GovernmentFrameKind::Verb и DiagnosticProof; seed-лексикон хранится в data/grammar/verb_government.seed.tsv и разделяет direct_object/prepositional_object.
+  implementation_notes: Реализовано через GovernmentFrameKind::Verb и DiagnosticProof; seed-лексикон хранится в data/grammar/verb_government.seed.tsv и разделяет direct_object/prepositional_object. Контекстный genitive-under-negation расширяет только direct Accusative frame при непосредственно предшествующем `не`; без отрицания исходная валентность сохраняется.
 - id: ru.grammar.preposition_nominal_group_government_basic
   title: Управление предлога в короткой именной группе
   domain: grammar

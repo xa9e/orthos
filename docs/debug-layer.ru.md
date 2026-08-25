@@ -20,7 +20,7 @@ jq '.debug.language_model.verb_government.entries[] | select(.lemma == "гово
 
 ## Структура снимка
 
-Текущая версия схемы — `5`.
+Текущая версия схемы — `20`.
 
 Снимок содержит:
 
@@ -29,6 +29,16 @@ jq '.debug.language_model.verb_government.entries[] | select(.lemma == "гово
 - `fact_store.summary`, включая `eliminated_readings`;
 - `fact_store.disambiguation` с доказательством для каждого исключённого морфологического разбора;
 - `fact_store.clause_boundaries` с диапазонами маркера, вида и уверенности;
+- `fact_store.predicate_cores` с доказанными предикативными центрами без требования явного субъекта;
+- `fact_store.clause_cores` с явными связками субъект/предикат, порядком слов, типом сказуемого и уверенностью;
+- `fact_store.clause_dependencies` со связями marker → parent/dependent predicate, состоянием разрешения и blockers;
+- `fact_store.clause_junctions` со структурой вложенного стыка союзов, закрывающей запятой, continuation-predicate и состоянием коррелята `то/так/но`;
+- `fact_store.clause_hierarchy` с predicate-nodes, roots, ids dependency-links, depth и blockers;
+- `fact_store.clause_coordinations` с независимыми частями, общим субъектом/элементом и готовой comma-policy;
+- `fact_store.coordination_series` с доказательством роли/контекста повторяющегося союза, состоянием запятых и blockers;
+- `fact_store.prepositional_scopes` с relation-backed предлогом и resolved nominal-group;
+- `fact_store.introductory_constructions` со структурой устойчивой начальной вводной фразы и состоянием запятой;
+- `fact_store.relative_clauses` с определённым антецедентом, относительным местоимением, предикатом придаточного, безопасно выведенным предикатом главной части и состоянием закрывающей границы;
 - рамки управления с управляющим, зависимым, падежами, уверенностью, блокерами и статусом конфликта;
 - `model_ref` у рамки глагольного управления, если она получена из языковой модели;
 - `engine.execution_plan`;
@@ -50,6 +60,148 @@ jq '.debug.language_model.verb_government.entries[] | select(.lemma == "гово
 3. `debug.engine.rule_outputs` — правило, выдавшее или подавившее итоговую диагностику.
 
 Тот же след источника копируется в `DiagnosticProof.facts` как `model_lemma`, `model_complement_kind`, `model_preposition` и `model_source_id`.
+
+## Факты нулевой связки
+
+Версия debug-схемы `20` показывает `debug.analysis.fact_store.zero_copula_nominal_cores`. Модель хранит доказанные subject и nominal predicate, evidence kind, clause-start kind, состояние
+separator, независимую `dash_policy`, blockers и признак требуемого тире. Actionable cores проецируются в `predicate_cores` как `predicate_kind: Nominal` и в `clause_cores`
+с явным subject; оба используют `source: ZeroCopulaNominal`. Dependency, hierarchy и coordination
+consumers поэтому видят одну общую предикативную структуру.
+
+```bash
+jq '.debug.analysis.fact_store | {zero_copula_nominal_cores, predicate_cores}' debug.json
+```
+
+## Иерархия clause dependency
+
+Версия debug-схемы `20` показывает `debug.analysis.fact_store.clause_hierarchy`: `root_ids`,
+`max_depth` и predicate-nodes с `incoming_links`, `outgoing_links`, `depth`, `actionable`, `root`.
+Nested links, уточнённые через junction, дополнительно показывают `refinement_junction` в
+`clause_dependencies`.
+
+```bash
+jq '.debug.analysis.fact_store | {clause_dependencies, clause_junctions, clause_hierarchy}' debug.json
+```
+
+## Факты координации клауз
+
+Версия debug-схемы `14` показывает `debug.analysis.fact_store.clause_coordinations` вместе с provenance общего элемента. Запись
+хранит союз, левый/правый predicates, явные либо общие субъекты, типизированный общий начальный
+элемент, состояние separator, blockers и выведенную comma-policy.
+
+```bash
+jq '.debug.analysis.fact_store.clause_coordinations' debug.json
+```
+
+`IndependentClauses` может требовать запятую; `SharedSubjectPredicates` подавляет запятую ССП;
+`CommonInitialElement` может доказать необходимость удалить уже стоящую запятую. Для общего придаточного поле `common_element_source_dependency` указывает исходный dependency-link.
+
+## Факты предложного scope
+
+Версия debug-схемы `20` показывает `debug.analysis.fact_store.prepositional_scopes`. Каждый scope
+объединяет известный предлог, resolved nominal-group (включая modifiers), actionable управление
+предлога, согласование modifiers, доказательство общего syntactic island и набор governed cases.
+
+```bash
+jq '.debug.analysis.fact_store.prepositional_scopes' debug.json
+```
+
+## Факты вводных конструкций
+
+Та же схема показывает `debug.analysis.fact_store.introductory_constructions`. Консервативный
+начальный inventory сейчас содержит `в частности`, `иными словами`, `более того` и
+`как правило`. Конструкция остаётся actionable, даже если обязательная запятая пропущена;
+состояние пунктуации явно отражается в `requires_closing_comma`.
+
+```bash
+jq '.debug.analysis.fact_store.introductory_constructions' debug.json
+```
+
+## Факты координационных серий
+
+Версия debug-схемы `20` показывает `debug.analysis.fact_store.coordination_series`. Серия с
+повторяющимся союзом — не строковый шаблон: она хранит однородную роль, доказанный context-head,
+необязательный governed case, members/connectors, уже стоящие запятые, gaps с пропущенными
+запятыми и явные blockers.
+
+```bash
+jq '.debug.analysis.fact_store.coordination_series' debug.json
+```
+
+Текущие actionable-контексты: `VerbGovernment`, `SubjectPredicate` и `ModifierHead`. Известные
+phraseological pairs остаются видимыми как blocked series, а не исчезают из модели.
+
+## Восстанавливаемое предикативное доказательство
+
+Версия debug-схемы `11` расширяет `predicate_cores` полями `source` и
+`normalized_surface`. `source: RecoverableNegatedVerb` означает, что исходный токен не имел
+морфологического разбора, но консервативная модель написания `не` доказала: после отделения `не`
+остаётся finite-глагол. Исходный токен остаётся predicate-token; восстановленная основа служит
+доказательством, а не скрытой правкой текста.
+
+Так верхний синтаксический слой не теряется из-за уже доказуемой орфографической ошибки, а само
+допущение остаётся видимым в debug.
+
+## Факты стыка союзов
+
+Версия debug-схемы `10` добавляет `debug.analysis.fact_store.clause_junctions`. Junction
+строится только для вложенной пары, уже подтверждённой dependency graph. Он хранит внутренний
+predicate, запятую, закрывающую внутреннее придаточное, continuation-predicate, необязательный
+коррелят `то/так/но` и наличие запятой между двумя subordinators. `SeparableNestedClause`
+разрешает открывающую запятую; `TightCorrelative` явно блокирует такое исправление.
+
+```bash
+jq '.debug.analysis.fact_store.clause_junctions' debug.json
+```
+
+## Граф зависимостей клауз
+
+Версия debug-схемы `9` добавляет `debug.analysis.fact_store.clause_dependencies`. Запись
+связывает подчинительный marker с предикативными доказательствами слева и справа. `Direct` и
+`InitialDependent` означают разрешённую пару parent/dependent predicate.
+`NestedRightContext` намеренно хранит только доказательство предикативной области справа, если
+до первого правого предиката встретился вложенный marker: модель не выдумывает прямое
+attachment. У внутреннего marker, чей родитель скрыт за ещё не разрешённым marker, появляется
+`UnresolvedParentMarker`.
+
+```bash
+jq '.debug.analysis.fact_store.clause_dependencies' debug.json
+```
+
+Так пунктуационное правило может использовать `proves_subordinate_boundary`, не приписывая
+модели более сильную синтаксическую связь. Правила, которым действительно нужна dependency-edge,
+обязаны требовать `actionable: true`.
+
+## Предикативные центры clause core
+
+Версия debug-схемы `8` добавляет `debug.analysis.fact_store.predicate_cores` и `clause_cores`. Predicate core доказывает роль сказуемого после снятия морфологической неоднозначности и не требует явного субъекта, поэтому покрывает нулевой/общий субъект и императив. Clause core — это
+предикативный центр, построенный после контекстного снятия морфологической неоднозначности:
+доказанные субъект и сказуемое, препозиция/постпозиция субъекта, морфологический тип
+сказуемого (`FiniteVerb`, `ShortAdjective`, `ShortParticiple` или `Predicative`), источник
+relation, уверенность и общий syntactic island. Конкурирующие соседние связи разрешаются
+глобально: один субъект и один предикат входят не более чем в один выбранный core.
+
+```bash
+jq '.debug.analysis.fact_store | {predicate_cores, clause_cores}' debug.json
+```
+
+## Факты относительных придаточных
+
+Версия debug-схемы `7` добавляет к relative-clause entry необязательное поле
+`relative_expected_case`. Оно заполняется, когда typed role доказывает падеж, включая
+reviewed verb-government: `говорить о` → предложный, `помогать` → дательный.
+
+Версия debug-схемы `6` добавляет `debug.analysis.fact_store.relative_clauses`. Это
+переиспользуемый синтаксический факт, а не output пунктуационного правила: он хранит
+именную вершину-антецедент, форму `который`, доказанный предикат придаточного, роль `subject`/`direct_object`/`governed_object`/`prepositional_object`/`unresolved`,
+безопасно выведенный предикат главной части и
+наличие закрывающей запятой. Один и тот же факт
+используют правила открывающей/закрывающей запятой и подавление межклаузного ложного
+согласования.
+
+```bash
+jq '.debug.analysis.fact_store.relative_clauses' debug.json
+```
 
 ## Дополнительные seed-инвентари
 

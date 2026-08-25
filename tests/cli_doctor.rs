@@ -19,6 +19,23 @@ fn demo_morph() -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data/lexicon/demo_morph.tsv")
 }
 
+fn embedded_rule_count() -> usize {
+    let output = Command::new(env!("CARGO_BIN_EXE_orthos"))
+        .args(["--no-config", "list-rules", "--all", "--format", "json"])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    serde_json::from_slice::<serde_json::Value>(&output.stdout)
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .len()
+}
+
 #[test]
 fn doctor_json_reports_config_rules_and_demo_morphology() {
     let root = fixture_dir("json");
@@ -35,7 +52,7 @@ fn doctor_json_reports_config_rules_and_demo_morphology() {
         String::from_utf8_lossy(&output.stderr)
     );
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(report["rules"]["rules"], 188);
+    assert_eq!(report["rules"]["rules"], embedded_rule_count());
     assert_eq!(report["rules"]["sources"], 16);
     assert!(
         report["config"]["path"]
@@ -106,7 +123,7 @@ fn doctor_with_no_config_still_reports_embedded_or_checkout_rules() {
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert!(report["config"]["path"].is_null());
     assert_eq!(report["config"]["profile"], "default");
-    assert_eq!(report["rules"]["rules"], 188);
+    assert_eq!(report["rules"]["rules"], embedded_rule_count());
     fs::remove_dir_all(root).unwrap();
 }
 

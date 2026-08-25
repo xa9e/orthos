@@ -33,6 +33,7 @@ pub struct CoordinationConnector<'a> {
     pub kind: CoordinationConnectorKind,
     pub token_index: crate::analysis::TokenIndex,
     pub token: Token<'a>,
+    pub preceding_comma_span: Option<Span>,
 }
 
 #[derive(Debug, Clone, Eq, PartialEq)]

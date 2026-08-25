@@ -4,14 +4,13 @@ rules:
 - id: ru.punctuation.comma_before_subordinator_basic
   title: 'Запятая перед частотными подчинительными союзами: что, чтобы, если, когда, потому что'
   domain: punctuation
-  level: heuristic
+  level: advanced
   status: implemented
   severity: warning
   source_refs:
   - gramota_lopatin_full
   - gramota_punctuation
-  rationale: 'Эвристика. В реальном движке требуется синтаксический парсер: союз может входить в устойчивый оборот, сравнительную
-    конструкцию, вопросительное местоимение и т. п.'
+  rationale: Для однословных союзов generic-ветка требует доказанный PredicateCore по обе стороны границы; вопросительные и лексические употребления без левой предикативной части подавляются. Многословные союзы и фокусные частицы используют отдельный консервативный predicate-proof.
   detector:
     kind: missing_comma_before_subordinator
     markers:
@@ -42,6 +41,10 @@ rules:
     - 'Он спросил: «что делать дальше?»'
     - Пометка (если возможно) останется.
     - А что он сказал?
+    - Что если он придёт?
+    - А что если он придёт?
+    - Он не то чтобы устал.
+    - Он сказал, что если будет дождь, то останется.
     - Детектор работает, только если условие выполнено.
     - Это верно, даже если сервис недоступен.
     invalid:
@@ -55,8 +58,8 @@ rules:
   - tokenization
   - syntax
   rule_family: syntax_dependent
-  confidence: medium
-  false_positive_risk: high
+  confidence: high
+  false_positive_risk: low
   pattern:
     kind: punctuation_context
     description: Candidate subordinator preceded by a non-comma token inside one sentence.
@@ -71,10 +74,12 @@ rules:
     description: Quoted questions and direct speech can contain the same marker without parent-clause comma.
   - kind: parenthetical_expression
     description: Parenthesized conditions are deliberately skipped by the current heuristic.
+  - kind: syntax
+    description: Не то чтобы, question Что если...? and стык что если... то are blocked when punctuation is optional or forbidden inside the conjunction complex.
   evidence:
   - kind: normative_source
     source_ref: gramota_punctuation
-  implementation_notes: This remains a heuristic until clause-boundary detection is parser-backed.
+  implementation_notes: Generic single-word markers are PredicateCore-backed; stable multiword subordinators and focus-particle forms keep dedicated conservative predicate proofs.
 - id: ru.punctuation.double_comma
   title: Две запятые подряд
   domain: punctuation

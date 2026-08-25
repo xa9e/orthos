@@ -1,0 +1,75 @@
+version: 1
+rules:
+- id: ru.punctuation.comma_before_postpositive_participle_basic
+  title: Запятая перед распространённым постпозитивным причастным оборотом
+  domain: punctuation
+  level: school
+  status: implemented
+  severity: warning
+  source_refs:
+  - gramota_punctuation
+  - russian_grammar_1980
+  detector:
+    kind: missing_comma_before_postpositive_participle_basic
+    message: Распространённый причастный оборот после определяемого существительного нужно отделить запятой.
+  examples:
+    valid:
+    - Книга, прочитанная вчера, лежит на столе.
+    - Прочитанная вчера книга лежит на столе.
+    invalid:
+    - Книга прочитанная вчера, лежит на столе.
+  requires:
+  - tokenization
+  - sentence_boundaries
+  - morphology
+  - syntax
+  confidence: high
+  false_positive_risk: low
+  rationale: Узкий seed требует непосредственно предшествующее существительное, доказанное полное причастие, хотя бы один зависимый token, уже существующую закрывающую запятую и доказанный предикат после неё. Если граница оборота или attachment неоднозначны, правило abstain.
+  explanation: Распространённый причастный оборот, стоящий после определяемого существительного, обычно обособляется; этот detector покрывает только случай с уже видимой правой границей оборота.
+  suggestion: Поставьте запятую между определяемым существительным и началом причастного оборота.
+  rule_family: syntax_dependent
+  tags:
+  - participle
+  - detached-member
+  - opening-comma
+  - conservative
+
+- id: ru.punctuation.comma_after_postpositive_participle_basic
+  title: Закрывающая запятая после распространённого постпозитивного причастного оборота
+  domain: punctuation
+  level: school
+  status: implemented
+  severity: warning
+  source_refs:
+  - gramota_punctuation
+  - russian_grammar_1980
+  detector:
+    kind: missing_comma_after_postpositive_participle_basic
+    message: После распространённого причастного оборота перед сказуемым главной части нужна запятая.
+  examples:
+    valid:
+    - Книга, прочитанная вчера, лежит на столе.
+    - Книга, прочитанная вчера рабочими, лежит на столе.
+    - Книга, прочитанная вчера и обсуждённая сегодня, лежит на столе.
+    - Книгу, прочитанную вчера, студент вернул.
+    invalid:
+    - Книга, прочитанная вчера лежит на столе.
+    - Книгу, прочитанную вчера студент вернул.
+    - Книга, прочитанная вчера и обсуждённая сегодня лежит на столе.
+  requires:
+  - tokenization
+  - sentence_boundaries
+  - morphology
+  - syntax
+  confidence: high
+  false_positive_risk: low
+  rationale: Узкий seed работает только при уже существующей левой запятой, actionable связи полного причастия с существительным, зависимом материале внутри оборота и следующем предикате, морфологически совместимом с определяемым существительным как сказуемое главной части. Согласованные полные причастия после координирующего союза продолжают тот же оборот и не обрывают поиск правой границы.
+  explanation: Распространённый причастный оборот после определяемого существительного обособляется; этот detector закрывает только случаи, где главная часть после оборота доказана согласованием.
+  suggestion: Поставьте запятую между концом причастного оборота и сказуемым главной части.
+  rule_family: syntax_dependent
+  tags:
+  - participle
+  - detached-member
+  - closing-comma
+  - conservative

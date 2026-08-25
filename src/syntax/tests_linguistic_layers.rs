@@ -164,6 +164,23 @@ mod linguistic_layer_tests {
                 .iter()
                 .any(|connector| connector.kind == CoordinationConnectorKind::RepeatedConjunction)
         }));
+
+        let punctuated_repeated = LinguisticFactStore::new("и рыба, и мясо", &lexicon);
+        assert!(punctuated_repeated.coordination_groups().iter().any(|group| {
+            group.connectors.iter().any(|connector| {
+                connector.kind == CoordinationConnectorKind::RepeatedConjunction
+                    && connector.preceding_comma_span.is_some()
+            })
+        }));
+
+        let mixed = LinguisticFactStore::new("либо рыба и мясо", &lexicon);
+        assert!(mixed.coordination_groups().iter().all(|group| {
+            group.connectors.iter().all(|connector| {
+                connector.kind != CoordinationConnectorKind::RepeatedConjunction
+            })
+        }));
+
+
     }
 
     #[test]

@@ -1,0 +1,222 @@
+# Relative-clause and postpositive-participle model
+
+**English** | [Русский](13-relative-clause-and-participle-model.ru.md)
+
+This layer turns several Russian constructions that look deceptively local
+into reusable typed syntax facts. The target is not maximum recall. It is a
+small high-confidence core that can support agreement, punctuation, safe
+fixes, and later clause/coreference work without each detector inventing its
+own nearest-word heuristic.
+
+## Pipeline
+
+The relevant path is:
+
+1. morphology normalizes OpenCorpora `PRTF`/`PRTS` into full/short
+   participles and preserves `verb_form=Participle`;
+2. contextual disambiguation can project an ambiguous `который` to a proven
+   subject or direct-object case;
+3. head resolution finds a defensible nominal antecedent rather than blindly
+   taking the nearest noun;
+4. morphosyntax emits typed participle-head and relative-pronoun-antecedent
+   relations;
+5. `RelativeClauseCandidate` combines the relative relation with a proven
+   clause predicate and, when safe, a following main-clause predicate;
+6. the agreement graph, punctuation rules, replacement engine, and debug
+   layer consume those facts.
+
+The order matters. A detector should not repeat steps 2–5 from raw tokens.
+
+## Relative pronoun agreement
+
+For `который`, the antecedent controls number and, in singular, gender. The
+relative pronoun's case is intentionally *not* compared with the antecedent:
+
+- `Книга, о которой говорили` is valid: nominative antecedent, prepositional
+  relative pronoun;
+- `Книга, о котором говорили` conflicts in gender;
+- plural agreement does not require a gender feature.
+
+The relation is represented as
+`RelativePronounAntecedentAgreement` and becomes a
+`RelativePronounAntecedent` agreement-graph edge.
+
+## Subject and object case projection
+
+Case may still be useful for a safe replacement when clause context proves
+its role.
+
+`relative_pronoun_subject_projection` keeps nominative readings only when an
+immediately following reliable intransitive predicate proves that `который`
+is the subject. This makes the replacement in
+`Система, который работает` deterministic: `которая`.
+
+A second path handles reviewed bare non-accusative government without pretending that
+it is an ordinary accusative direct object. `GovernedObject(case)` is emitted when a
+unique verb-government seed proves a case such as `помогать + dative` or
+`управлять + instrumental`. With an explicit nominative subject, the role can repair an
+incorrect relative case (`Сотрудник, которого помогает коллега` → `которому`). Without
+an explicit subject, Russian pro-drop is respected: an already compatible observed case
+may prove the governed-object reading (`которому помогает`), while a case compatible
+with neither subject nor the reviewed object frame remains unresolved instead of being
+forced to nominative. Multi-case frames such as `угрожать + dative|instrumental` abstain.
+
+`relative_pronoun_object_projection` is stricter. It projects to accusative
+only when:
+
+- the relative is not preposition-governed;
+- a nearby predicate is reliably verbal and has a transitive reading with no
+  competing intransitive reading;
+- a *separate* nominative subject compatible with that predicate is proven.
+
+Thus `Система, который использует оператор` can safely become
+`Система, которую использует оператор`, while
+`Система, который использует` keeps its case ambiguity and gets no guessed
+replacement.
+For accusative inflection, animacy comes from the antecedent when it actually changes
+the adjectival surface (plural and masculine singular). Syncretic source readings may
+still produce a fix when every admissible branch converges on one surface, e.g.
+`Документы, которое ...` → `Документы, которые ...`; otherwise replacement abstains.
+
+The role is also stored on `RelativeClauseCandidate`. A separate
+`ru.grammar.relative_pronoun_case_role_basic` rule checks the surface case only
+after that role is proven. Therefore `Система, которой работает` can become
+`Система, которая работает`, and `Система, которой использует оператор` can
+become `Система, которую использует оператор`. Fronted prepositional relatives
+can additionally use a reviewed verb-government frame when the bare preposition is
+not case-unique: `говорить о + prepositional` proves `о которую` → `о которой`, and
+`работать с + instrumental` proves `с которую` → `с которой`. Every competing verb
+lemma must license the same preposition and the union of allowed cases must be one
+case; otherwise the role stays unresolved.
+
+A relative `который` immediately after a comma is excluded from ordinary
+modifier-head pruning. Otherwise `который оператор использует` would be
+misread as a normal adjective+noun group before object-role projection gets
+a chance to run.
+
+## Antecedent head resolution
+
+The resolver scans a bounded local nominal region and uses morphology to
+prefer a unique head. Important guards include:
+
+- known prepositions are not allowed to masquerade as noun homonyms;
+- a genitive tail can be skipped when a farther noun is the unique
+  number/gender-compatible relative antecedent (`зависимостями кода,
+  которые ...`);
+- complex fronting such as `исправления, безопасность которых ...` is kept
+  ambiguous instead of linking `которых` to `безопасность`;
+- when no unique defensible head remains, the relation is not emitted.
+
+This head-aware rule is what keeps the relative-pronoun detector quiet on
+technical prose while still handling ordinary local relative clauses.
+
+### Coordinated antecedents
+
+The coordination layer is consulted before a nearest noun is treated as the sole
+antecedent. Additive nominal groups (`X и Y`, `X, Y и Z`) can prove aggregate plural
+number, so `Проект и система, которые работают` does not become the false nearest-head
+fix `система, которая`. A disjunctive group keeps number unresolved; a plural relative
+pronoun over it is treated as attachment ambiguity rather than rewritten. Conversely, a
+singular relative may legitimately attach only to the final member of an additive group,
+so the model does not force group agreement in that reading. Relative-pronoun **case** is
+still controlled by its role inside the subordinate clause, never by antecedent case.
+
+## Postpositive participles
+
+`PostpositiveParticipleAgreement` is deliberately narrower than generic
+modifier agreement. It requires:
+
+- an OpenCorpora/full-form participle (`PRTF` / `adjective_form=Full`);
+- a comma-introduced postpositive position;
+- a unique left nominal head selected with compatible case evidence;
+- no stronger competing nominal head to the right;
+- no unknown immediate ASCII/technical head such as `gate` that would make
+  the Russian noun guess unsafe.
+
+The head resolver can skip a genitive nominal tail, for example linking
+`Рамка глагольного управления, пересекающая ...` to `Рамка`, not
+`управления`.
+
+Short participles (`PRTS`) are normalized as short predicates and cannot
+enter this relation. That distinction prevents phrases such as
+`ожидаемо ошибочных записей` from being interpreted as a detached
+participle construction.
+
+Full participles coordinated by `и`/`или`/`либо` may remain inside one detached phrase
+when each branch is compatible with the same nominal head. The closing-boundary scanner
+therefore continues through `прочитанная вчера и обсуждённая сегодня` instead of
+stopping at the second participle. A proven nominal coordination may also license a
+plural participle over the aggregate group (`Проект и система, подготовленные ...`). A
+singular participle is not automatically forced to plural because it may modify only the
+final member (`Проект и система, подготовленная ...`). Disjunctive group attachment is
+kept ambiguous instead of producing a nearest-head correction.
+
+Two conservative punctuation seeds build on the same morphology. The opening-comma
+detector can operate before the normal comma-introduced relation exists, but only when
+a full participle agrees with the immediately preceding noun, has dependent material,
+has an explicit closing comma, and a finite predicate follows it. The closing-comma
+detector starts from an actionable `PostpositiveParticipleAgreement` relation and also
+requires a following predicate compatible with the head. This deliberately leaves
+ambiguous or object-main-clause cases untouched.
+
+## Relative-clause fact
+
+`RelativeClauseCandidate` records:
+
+- nominal antecedent;
+- relative pronoun;
+- proven relative-clause predicate;
+- optional inferred main-clause predicate;
+- proven relative-pronoun role: `subject`, `direct_object`, `governed_object`,
+  `prepositional_object`, or `unresolved`, plus its expected case when known;
+- clause span;
+- optional missing closing-comma gap;
+- whether a closing comma already exists;
+- confidence and blockers.
+
+Both relative-clause comma detectors consume this one fact. The agreement
+graph also uses it to suppress a cross-clause false edge. For example, in
+`Документы, которые подготовила команда готовы`, `команда → готовы` must not
+be treated as a subject-predicate pair; the actionable issue is the missing
+closing comma before `готовы`. A predicate belonging to a coordinated follow-up relative
+branch (`и которую обновляет оператор`, `и в которой хранится конфигурация`) remains
+inside the same relative-clause boundary and is not mistaken for the main predicate.
+
+## Implemented rule consumers
+
+- `ru.grammar.participle_agreement`;
+- `ru.grammar.relative_pronoun_antecedent_agreement_basic`;
+- `ru.grammar.relative_pronoun_case_role_basic`;
+- `ru.punctuation.comma_before_relative_clause_basic`;
+- `ru.punctuation.comma_after_relative_clause_basic`;
+- `ru.punctuation.comma_before_postpositive_participle_basic`;
+- `ru.punctuation.comma_after_postpositive_participle_basic`.
+
+The grammar rules consume typed agreement edges. Relative punctuation consumes
+`RelativeClauseCandidate`. Participle punctuation reuses the typed participle relation
+when it exists; the opening-comma seed uses a bounded local proof because the missing
+comma itself prevents the normal comma-introduced relation from being built.
+
+## Proof and debug contract
+
+Debug schema version `7` exposes bounded
+`debug.analysis.fact_store.relative_clauses`. Agreement diagnostics carry
+normal `AgreementConflict` proofs; comma diagnostics carry
+`PunctuationConflict` proofs with antecedent/relative/predicate facts.
+
+Every disambiguation removal is still visible through the typed
+`ReadingElimination` trace. This is important for replacement safety: a
+replacement is allowed to depend on a projected case only when the projection
+has an explicit linguistic reason.
+
+## Safety policy and evaluation
+
+The model is expected to abstain when a head, role, clause boundary, or
+replacement paradigm is ambiguous. Recall belongs in later, separately
+validated expansions.
+
+A useful regression gate is self-documentation: run only these four rules on
+Russian README/docs with production OpenCorpora morphology. During initial
+development this exposed 12 false positives; head-aware resolution,
+PRTF/PRTS normalization, clause-role projection, and technical-head guards
+reduced the same corpus to zero before the rules were accepted.

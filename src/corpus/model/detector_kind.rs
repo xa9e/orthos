@@ -12,13 +12,35 @@ impl Detector {
             Self::CliticHyphenMissing { .. } => "clitic_hyphen_missing",
             Self::SeparateParticleHyphenated { .. } => "separate_particle_hyphenated",
             Self::MissingCommaBeforeSubordinator { .. } => "missing_comma_before_subordinator",
+            Self::MissingCommaBeforeRelativeClauseBasic { .. } => {
+                "missing_comma_before_relative_clause_basic"
+            }
+            Self::MissingCommaAfterRelativeClauseBasic { .. } => {
+                "missing_comma_after_relative_clause_basic"
+            }
+            Self::MissingCommaBeforePostpositiveParticipleBasic { .. } => {
+                "missing_comma_before_postpositive_participle_basic"
+            }
+            Self::MissingCommaAfterPostpositiveParticipleBasic { .. } => {
+                "missing_comma_after_postpositive_participle_basic"
+            }
             Self::IntroductoryPhraseComma { .. } => "introductory_phrase_comma",
             Self::CoordinationCommaBasic { .. } => "coordination_comma_basic",
+            Self::RepeatedCoordinationComma { .. } => "repeated_coordination_comma",
             Self::PhraseologicalCoordinationComma { .. } => "phraseological_coordination_comma",
             Self::AdversativeConjunctionCommaBasic { .. } => "adversative_conjunction_comma_basic",
             Self::CompoundSentenceCommaBasic { .. } => "compound_sentence_comma_basic",
+            Self::CommonElementCompoundComma { .. } => "common_element_compound_comma",
+            Self::HomogeneousSubordinateCoordinationComma { .. } => {
+                "homogeneous_subordinate_coordination_comma"
+            }
+            Self::ConjunctionJunctionCommaGraph { .. } => "conjunction_junction_comma_graph",
             Self::InitialGerundCommaBasic { .. } => "initial_gerund_comma_basic",
             Self::InitialSubordinateInstructionCommaBasic { .. } => "initial_subordinate_instruction_comma_basic",
+            Self::DirectSpeechColonBasic { .. } => "direct_speech_colon_basic",
+            Self::InanimateProperNominalDashBasic { .. } => {
+                "inanimate_proper_nominal_dash_basic"
+            }
             Self::ResultativeConnectorCommaBasic { .. } => "resultative_connector_comma_basic",
             Self::ExplanatoryConnectorCommaBasic { .. } => "explanatory_connector_comma_basic",
             Self::KakTakICommaBasic { .. } => "kak_tak_i_comma_basic",
@@ -34,9 +56,23 @@ impl Detector {
             Self::TsyaHeuristic { .. } => "tsya_heuristic",
             Self::TakiParticleHyphenBasic { .. } => "taki_particle_hyphen_basic",
             Self::ImperativeKaHyphenBasic { .. } => "imperative_ka_hyphen_basic",
+            Self::PostpositiveDeHyphenBasic { .. } => "postpositive_de_hyphen_basic",
             Self::NegatedVerbSpacingBasic { .. } => "negated_verb_spacing_basic",
+            Self::NegatedParticipleDependentWordBasic { .. } => {
+                "negated_participle_dependent_word_basic"
+            }
+            Self::NeOppositionBasic { .. } => "ne_opposition_basic",
             Self::AdjNounAgreementDemo { .. } => "adj_noun_agreement_demo",
             Self::NominalGroupModifierAgreementBasic { .. } => "nominal_group_modifier_agreement_basic",
+            Self::PostpositiveParticipleAgreementBasic { .. } => {
+                "postpositive_participle_agreement_basic"
+            }
+            Self::RelativePronounAntecedentAgreementBasic { .. } => {
+                "relative_pronoun_antecedent_agreement_basic"
+            }
+            Self::RelativePronounCaseRoleBasic { .. } => {
+                "relative_pronoun_case_role_basic"
+            }
             Self::SubjectPredicateAgreementBasic { .. } => "subject_predicate_agreement_basic",
             Self::PrepositionGovernmentBasic { .. } => "preposition_government_basic",
             Self::PrepositionNominalGroupGovernmentBasic { .. } => "preposition_nominal_group_government_basic",

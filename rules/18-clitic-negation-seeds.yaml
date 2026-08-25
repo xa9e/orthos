@@ -66,6 +66,44 @@ rules:
   - seed
   confidence: high
   false_positive_risk: low
+- id: ru.orthography.de_particle_hyphen_basic
+  title: Постпозитивная частица -де пишется через дефис
+  domain: orthography
+  level: intermediate
+  status: implemented
+  severity: warning
+  source_refs:
+  - gramota_lopatin_full
+  rationale: >-
+    Seed требует, чтобы де морфологически доказывалось только как частица, а слева стояло
+    известное непроизводное от имени собственного слово. Контексты иностранных имён
+    блокируются по ProperName-признаку слева или справа; неизвестная левая база также
+    приводит к abstain. Поэтому «он де» исправляется, а «Шарль де Голль» и «маркиз де Сад»
+    не смешиваются с русской постпозитивной частицей.
+  explanation: Постпозитивная частица -де присоединяется к предшествующему слову через дефис.
+  suggestion: Соедините доказанную частицу -де с предшествующим словом дефисом.
+  detector:
+    kind: postpositive_de_hyphen_basic
+    message: Доказанная постпозитивная частица -де должна быть присоединена дефисом.
+  examples:
+    valid:
+    - Он-де не знает.
+    - Шарль де Голль приехал.
+    - Маркиз де Сад упомянут в тексте.
+    invalid:
+    - Он де не знает.
+    - Говорил де вчера.
+  requires:
+  - tokenization
+  - morphology
+  - word_formation
+  tags:
+  - particle
+  - hyphen
+  - clitic
+  - conservative
+  confidence: high
+  false_positive_risk: low
 - id: ru.orthography.general_postpositive_particles_hyphen
   title: Постпозитивные частицы -де, -ка, -те, -то, -с с предшествующим словом
   domain: orthography
@@ -74,11 +112,14 @@ rules:
   severity: warning
   source_refs:
   - gramota_lopatin_full
-  rationale: Полная проверка требует отличать частицу то от местоимения и связочного элемента и учитывать разговорные частицы.
+  rationale: >-
+    Отдельные безопасные seed уже покрывают -ка, местоименное -то и morphology-backed -де.
+    Полная проверка всё ещё должна различать широкое -то, разговорные -те/-с и одноимённые
+    самостоятельные слова по частеречным и синтаксическим контекстам.
   explanation: Ряд постпозитивных частиц пишется через дефис с предшествующим словом.
   detector:
     kind: manual
-    note: Нужна расширенная clitic model с частеречными и синтаксическими блокерами.
+    note: Безопасные -ка, местоименное -то и -де вынесены в отдельные implemented rules; остаются широкое -то, -те, -с и другие неоднозначные контексты.
   examples:
     valid:
     - Ответь-ка на вопрос.
@@ -91,23 +132,32 @@ rules:
   - morphology
   - syntax
   - word_formation
+  related_rules:
+  - ru.orthography.ka_particle_hyphen_seed
+  - ru.orthography.emphatic_to_particle_hyphen_seed
+  - ru.orthography.de_particle_hyphen_basic
   tags:
   - particle
   - hyphen
   - clitic
 - id: ru.orthography.ne_participle_dependent_word
-  title: Не с причастиями при зависимом слове
+  title: Не с причастиями при доказанном зависимом слове
   domain: orthography
   level: advanced
-  status: planned
+  status: implemented
   severity: warning
   source_refs:
   - gramota_lopatin_full
-  rationale: Для проверки нужен разбор причастного оборота и зависимых слов, иначе правило будет шуметь.
-  explanation: При наличии зависимого слова не с причастием обычно пишется раздельно.
+  rationale: >-
+    Conservative seed раскрывает слитное неX только если X морфологически однозначно является
+    полным причастием, справа доказана зависимая предложная группа либо творительный агенс,
+    а следующее существительное морфологически согласуется с причастием как определяемая
+    вершина. Без любого из этих доказательств detector abstain.
+  explanation: В покрываемых этим seed случаях зависимое слово сохраняет глагольное значение полного причастия, поэтому не пишется раздельно.
+  suggestion: Отделите не от полного причастия пробелом.
   detector:
-    kind: manual
-    note: Нужны participle analysis, dependent-word candidate и relation-level DiagnosticProof.
+    kind: negated_participle_dependent_word_basic
+    message: При доказанном зависимом слове не с полным причастием нужно написать раздельно.
   examples:
     valid:
     - Не прочитанная до конца книга лежала на столе.
@@ -122,26 +172,45 @@ rules:
   - не
   - participle
   - dependency
+  - conservative
+  confidence: high
+  false_positive_risk: low
 - id: ru.orthography.ne_opposition_nouns_adjectives_adverbs
-  title: Раздельное не при противопоставлении с а
+  title: Раздельное не при доказанном противопоставлении с а
   domain: orthography
   level: advanced
-  status: planned
+  status: implemented
   severity: warning
   source_refs:
   - gramota_lopatin_full
-  rationale: Нужно отличать настоящее противопоставление от присоединения и учитывать часть речи левого компонента.
-  explanation: С существительными, прилагательными и наречиями на -о не пишется раздельно при противопоставлении с союзом а.
+  rationale: >-
+    Conservative seed требует точную структуру неX, а Y, морфологически совместимую часть
+    речи у X и Y и reviewed undirected lemma pair из списка прямых противопоставлений; одна пара автоматически работает в обе стороны. Поэтому конструкции
+    вроде небольшой, а уютный не считаются автоматическим доказательством раздельного не.
+  explanation: В покрываемых seed прямых противопоставлениях с а отрицание свойства или понятия оформляется раздельным не.
+  suggestion: Отделите не от противопоставленного слова пробелом.
   detector:
-    kind: manual
-    note: Нужна модель negation scope и coordination/opposition relation.
+    kind: ne_opposition_basic
+    oppositions:
+    - правда=>ложь
+    - громко=>тихо
+    - большой=>маленький
+    - высокий=>низкий
+    - далеко=>близко
+    - быстро=>медленно
+    - хорошо=>плохо
+    - сильный=>слабый
+    message: При доказанном прямом противопоставлении с а не нужно написать раздельно.
   examples:
     valid:
     - Это не правда, а ложь.
     - Он говорил не громко, а тихо.
+    - Он говорил не тихо, а громко.
+    - Дом небольшой, а уютный.
     invalid:
     - Это неправда, а ложь.
     - Он говорил негромко, а тихо.
+    - Он говорил нетихо, а громко.
   requires:
   - tokenization
   - morphology
@@ -150,3 +219,6 @@ rules:
   - не
   - opposition
   - coordination
+  - conservative
+  confidence: high
+  false_positive_risk: low

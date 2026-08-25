@@ -26,7 +26,7 @@ from typing import Any, Iterable, Mapping, Sequence
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "import"))
-from common import clean_text, read_jsonl  # noqa: E402
+from common import clean_text, read_jsonl, unique_preserve_order  # noqa: E402
 
 MappingLike = Mapping[str, Any]
 MAX_EXAMPLE_TEXT = 240
@@ -42,6 +42,9 @@ _exec_script_shard("audit.py")
 _exec_script_shard("execution.py")
 _exec_script_shard("metrics.py")
 _exec_script_shard("expectations.py")
+_exec_script_shard("occurrence_matching.py")
+_exec_script_shard("occurrence_expectations.py")
+_exec_script_shard("paired_differential.py")
 _exec_script_shard("reporting.py")
 _exec_script_shard("gates.py")
 _exec_script_shard("main.py")

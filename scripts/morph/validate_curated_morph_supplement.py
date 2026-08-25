@@ -9,7 +9,7 @@ from collections import defaultdict
 from pathlib import Path
 
 EXPECTED_SOURCE = "project.curated_morph_supplement"
-SUPPORTED_POS = {"NOUN", "ADJ", "VERB", "PRTS", "GRND", "ADV"}
+SUPPORTED_POS = {"NOUN", "NPRO", "ADJ", "VERB", "PRTS", "GRND", "ADV"}
 NOUN_SIGNATURES = {
     (number, case)
     for number in ("sing", "plur")
@@ -100,6 +100,13 @@ def validate(path: Path) -> list[str]:
                 errors.append(f"line {line_number}: NOUN requires typed number/case")
             else:
                 noun_signatures[paradigm_id].add((number, case))
+        elif pos == "NPRO":
+            if (
+                features.get("number") not in {"sing", "plur"}
+                or features.get("case") not in {item[1] for item in NOUN_SIGNATURES}
+                or features.get("person") not in {"1", "2", "3"}
+            ):
+                errors.append(f"line {line_number}: NPRO requires typed number/case/person")
         elif pos in {"ADJ", "PRTS"}:
             if features.get("adj_form") != "short":
                 errors.append(f"line {line_number}: {pos} supplement row must be short-form")

@@ -21,6 +21,7 @@ fn missing_comma_before_subordinator_detector(
             continue;
         }
         if ctx.analysis.span_overlaps_technical(token.span)
+            || subordinator_boundary_is_nonactionable(ctx, token)
             || is_markdown_heading_line_at(ctx.text, token.span.start)
             || (lower_ru(token.text) == "хотя"
                 && next_word_after_span_is(ctx, token.span, "бы"))
@@ -47,13 +48,55 @@ fn missing_comma_before_subordinator_detector(
         }) {
             continue;
         }
-        out.push(mk_issue(
+        let Some(link) = ctx
+            .fact_store()
+            .clause_dependency_graph()
+            .link_for_marker_start(boundary.marker.span.start)
+            .filter(|link| link.proves_subordinate_boundary())
+        else {
+            continue;
+        };
+        let left_predicate = &link.parent_predicate.as_ref().expect("proven parent").token;
+        let right_predicate = &link
+            .boundary_evidence_predicate
+            .as_ref()
+            .expect("proven dependent-side predicate")
+            .token;
+        let mut issue = mk_issue(
             rule,
             ctx,
             Span::new(token.span.start, token.span.end),
             message.to_owned(),
             Some(format!(", {}", token.text)),
-        ));
+        );
+        issue.proof = Some(
+            crate::syntax::DiagnosticProof::new(
+                crate::syntax::DiagnosticProofKind::PunctuationConflict,
+                crate::syntax::SyntaxConfidence::Strong,
+            )
+            .with_fact(crate::syntax::DiagnosticFact::new(
+                "subordinator",
+                boundary.marker.canonical.clone(),
+                Some(boundary.marker.span),
+            ))
+            .with_fact(crate::syntax::DiagnosticFact::new(
+                "left_clause_predicate",
+                left_predicate.text,
+                Some(left_predicate.span),
+            ))
+            .with_fact(crate::syntax::DiagnosticFact::new(
+                "right_clause_predicate",
+                right_predicate.text,
+                Some(right_predicate.span),
+            ))
+            .with_conflict(crate::syntax::DiagnosticConflict {
+                kind: "missing_comma_before_proven_subordinate_clause".to_owned(),
+                expected: vec!["comma before subordinate clause".to_owned()],
+                observed: vec!["no separator".to_owned()],
+                span: Span::new(token.span.start, token.span.start),
+            }),
+        );
+        out.push(issue);
     }
     Ok(out)
 }
@@ -87,11 +130,10 @@ fn introductory_phrase_comma_detector(rule: &Rule, ctx: &DetectorContext<'_>, ph
         .cloned()
         .collect::<HashSet<_>>();
     let mut out = introductory_phrase_slots(rule, ctx, &single_word_phrases, message);
-    out.extend(introductory_phrase_surface_fallback(
+    out.extend(introductory_construction_issues(
         rule,
         ctx,
         &phrase_set,
-        &single_word_phrases,
         message,
     ));
     out.sort_by_key(|issue| (issue.span.start, issue.span.end, issue.rule_id.clone()));
@@ -112,6 +154,7 @@ fn introductory_phrase_slots(
         .filter(|slot| single_word_phrases.contains(&lower_ru(slot.left_token.text)))
         .filter(|slot| slot.after_introductory_candidate)
         .filter(|slot| starts.contains(&slot.left_token.span.start))
+        .filter(|slot| !introductory_candidate_is_nominal_predicate(ctx, slot))
         .filter(|slot| slot.missing_expected_mark(PunctuationMark::Comma))
         .map(|slot| {
             let mut issue = mk_issue(
@@ -127,46 +170,49 @@ fn introductory_phrase_slots(
         .collect()
 }
 
-fn introductory_phrase_surface_fallback(
+fn introductory_construction_issues(
     rule: &Rule,
     ctx: &DetectorContext<'_>,
     phrase_set: &HashSet<String>,
-    fact_store_phrases: &HashSet<String>,
     message: &str,
 ) -> Vec<Issue> {
-    let starts = sentence_starts(ctx.text);
-    let mut out = Vec::new();
-
-    for start in starts {
-        if is_inside_punctuation_safe_zone(ctx.text, start) {
-            continue;
-        }
-        let tail = &ctx.text[start..];
-        let tail_lower = lower_ru(tail);
-        for phrase in phrase_set {
-            if fact_store_phrases.contains(phrase) {
-                continue;
-            }
-            if !tail_lower.starts_with(phrase) {
-                continue;
-            }
-            let phrase_end = start + phrase.len();
-            if !is_boundary_after(ctx.text, phrase_end) {
-                continue;
-            }
-            let Some((next_idx, next_ch)) = next_non_ws_char(ctx.text, phrase_end) else { continue; };
-            if next_ch != ',' {
-                out.push(mk_issue(
-                    rule,
-                    ctx,
-                    Span::new(next_idx, next_idx + next_ch.len_utf8()),
-                    message.to_owned(),
-                    Some(format!(", {next_ch}")),
-                ));
-            }
-        }
-    }
-    out
+    ctx.fact_store()
+        .introductory_constructions()
+        .iter()
+        .filter(|construction| phrase_set.contains(&construction.canonical))
+        .filter(|construction| construction.requires_closing_comma())
+        .filter(|construction| {
+            !ctx.analysis.span_overlaps_grammar_opaque(construction.separator_gap)
+                && !is_inside_punctuation_safe_zone(ctx.text, construction.separator_gap.start)
+        })
+        .map(|construction| {
+            let mut issue = mk_issue(
+                rule,
+                ctx,
+                construction.separator_gap,
+                message.to_owned(),
+                Some(", ".to_owned()),
+            );
+            issue.proof = Some(
+                crate::syntax::DiagnosticProof::new(
+                    crate::syntax::DiagnosticProofKind::PunctuationConflict,
+                    construction.confidence,
+                )
+                .with_fact(crate::syntax::DiagnosticFact::new(
+                    "introductory_construction",
+                    construction.canonical.clone(),
+                    Some(construction.span),
+                ))
+                .with_conflict(crate::syntax::DiagnosticConflict {
+                    kind: "missing_comma_after_introductory_construction".to_owned(),
+                    expected: vec!["comma after introductory construction".to_owned()],
+                    observed: vec!["whitespace only".to_owned()],
+                    span: construction.separator_gap,
+                }),
+            );
+            issue
+        })
+        .collect()
 }
 
 fn unbalanced_quotes_detector(rule: &Rule, ctx: &DetectorContext<'_>, message: &str) -> Result<Vec<Issue>> {
@@ -215,47 +261,4 @@ fn unpaired_delimiters_detector(rule: &Rule, ctx: &DetectorContext<'_>, pairs: &
         out.push(mk_issue(rule, ctx, Span::new(idx, idx + open.len_utf8()), message.to_owned(), None));
     }
     Ok(out)
-}
-
-
-fn phraseological_coordination_comma_detector(
-    rule: &Rule,
-    ctx: &DetectorContext<'_>,
-    message: &str,
-) -> Result<Vec<Issue>> {
-    Ok(crate::syntax::phraseological_pair_commas(ctx.tokens())
-        .into_iter()
-        .map(|hit| {
-            mk_issue(
-                rule,
-                ctx,
-                hit.comma_span,
-                message.to_owned(),
-                Some(String::new()),
-            )
-        })
-        .collect())
-}
-
-fn coordination_comma_basic_detector(
-    rule: &Rule,
-    ctx: &DetectorContext<'_>,
-    message: &str,
-) -> Result<Vec<Issue>> {
-    Ok(ctx
-        .fact_store()
-        .punctuation_slots()
-        .iter()
-        .filter(|slot| slot.missing_expected_mark(PunctuationMark::Comma))
-        .filter(|slot| {
-            slot.evidence
-                .iter()
-                .any(|item| item.kind == crate::syntax::PunctuationSlotEvidenceKind::Coordination)
-        })
-        .map(|slot| {
-            let mut issue = mk_issue(rule, ctx, slot.span, message.to_owned(), Some(", ".to_owned()));
-            issue.proof = Some(punctuation_slot_proof(slot, PunctuationMark::Comma));
-            issue
-        })
-        .collect())
 }

@@ -28,17 +28,6 @@ pub fn analysis_is_project_curated(analysis: &MorphAnalysis) -> bool {
         .is_some_and(|source| source.as_str().starts_with("project."))
 }
 
-pub fn prefer_project_analyses(analyses: Vec<MorphAnalysis>) -> Vec<MorphAnalysis> {
-    if analyses.iter().any(analysis_is_project_curated) {
-        analyses
-            .into_iter()
-            .filter(analysis_is_project_curated)
-            .collect()
-    } else {
-        analyses
-    }
-}
-
 pub fn preferred_project_analysis_refs(
     analyses: &[MorphAnalysis],
 ) -> Vec<&MorphAnalysis> {
@@ -202,7 +191,15 @@ impl MorphFeatures {
             ("mood", value) => assign(&mut self.mood, Mood::parse(value)),
             ("voice", value) => assign(&mut self.voice, Voice::parse(value)),
             ("", value) => {
-                if let Some(case) = Case::parse(value) {
+                if value == "prtf" {
+                    self.adjective_form = Some(AdjectiveForm::Full);
+                    self.verb_form = Some(VerbForm::Participle);
+                    true
+                } else if value == "prts" {
+                    self.adjective_form = Some(AdjectiveForm::Short);
+                    self.verb_form = Some(VerbForm::Participle);
+                    true
+                } else if let Some(case) = Case::parse(value) {
                     self.case = Some(case);
                     true
                 } else if let Some(number) = Number::parse(value) {

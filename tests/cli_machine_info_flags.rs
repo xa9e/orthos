@@ -76,12 +76,14 @@ fn advertised_schema_hashes_match_exact_embedded_command_bytes() {
     }
 }
 
-
 #[test]
 fn advertised_stream_framing_accepts_unterminated_final_record() {
     let info = machine_info();
     for name in ["check_lines", "check_jsonl"] {
-        assert_eq!(info["interfaces"][name]["terminal_delimiter_required"], false);
+        assert_eq!(
+            info["interfaces"][name]["terminal_delimiter_required"],
+            false
+        );
     }
     assert_eq!(
         info["interfaces"]["check_jsonl"]["line_delimiters"],

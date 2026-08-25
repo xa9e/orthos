@@ -11,3 +11,6 @@ postverbal_subject_dative	следовать	direct_object		следует пе�
 postverbal_subject_accusative	оплатить	direct_object		оплатила Германия	оплатила Германия	CompetingSubjectRole	nominative postverbal subject must not be treated as an accusative object
 postverbal_subject_instrumental	управлять	direct_object		управляют другие Жнецы	управляют другие Жнецы	CompetingSubjectRole	nominative postverbal subject group must not be treated as an instrumental object
 recipient_before_prepositional	читать	direct_object		читать другу про мальчика	читать другу	CompetingRecipientRole	dative animate recipient precedes a modeled prepositional content complement
+negated_genitive_read	читать	direct_object		не читать этого романа	читать этого романа		genitive direct object is normative under immediate verbal negation
+negated_genitive_check	проверить	direct_object		не проверил документов	проверил документов		genitive direct object is normative under immediate verbal negation
+negated_genitive_fix	исправить	direct_object		не исправила ошибок	исправила ошибок		genitive direct object is normative under immediate verbal negation

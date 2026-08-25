@@ -9,6 +9,28 @@ fn subject_predicate_relations<'a>(
             forward_subject_predicate_relation(tokens, candidate, analyses_for_token)
         })
         .collect::<Vec<_>>();
+    relations.extend(bounded_transparent_subject_predicate_relations(
+        tokens,
+        analyses_for_token,
+    ));
+    relations.extend(preposed_modified_subject_predicate_relations(
+        tokens,
+        &relations,
+        analyses_for_token,
+    ));
+    relations.extend(genitive_dependent_subject_predicate_relations(
+        tokens,
+        &relations,
+        analyses_for_token,
+    ));
+    relations.extend(postpositive_possessive_subject_predicate_relations(
+        tokens,
+        analyses_for_token,
+    ));
+    relations.extend(bounded_personal_pronoun_subject_predicate_relations(
+        tokens,
+        analyses_for_token,
+    ));
     relations.extend(appositive_technical_name_subject_predicate_relations(
         tokens,
         analyses_for_token,
@@ -18,6 +40,12 @@ fn subject_predicate_relations<'a>(
     }));
     relations.extend(postposed_modified_subject_predicate_relations(
         tokens,
+        analyses_for_token,
+    ));
+    relations.extend(recovered_forward_relations_after_postposed_clause(
+        tokens,
+        &candidates,
+        &relations,
         analyses_for_token,
     ));
     relations
@@ -30,8 +58,29 @@ fn forward_subject_predicate_relation<'a>(
 ) -> Option<MorphosyntacticRelation<'a>> {
     let subject_index = token_index_by_span(tokens, candidate.left.span)?;
     let predicate_index = token_index_by_span(tokens, candidate.right.span)?;
-    let subject_readings = crate::morph::prefer_project_analyses(analyses_for_token(subject_index));
-    let predicate_readings = crate::morph::prefer_project_analyses(analyses_for_token(predicate_index));
+    if is_coordination_conjunction(candidate.left.text) {
+        return None;
+    }
+    let raw_subject_readings =
+        crate::morph::prefer_project_analyses(analyses_for_token(subject_index));
+    let predicate_readings = project_finite_copula_over_byl_noun_homonym(
+        project_predicate_readings_for_explicit_pronoun_subject(
+            &raw_subject_readings,
+            analyses_for_token(predicate_index),
+        ),
+    );
+    let subject_readings = if readings_prove_predicate_role(&predicate_readings)
+        && predicate_allows_contextual_subject_projection(&predicate_readings)
+        && contextual_subject_projection_is_safe(
+            tokens,
+            subject_index,
+            &raw_subject_readings,
+        )
+    {
+        project_subject_analyses(&candidate.left, raw_subject_readings)
+    } else {
+        raw_subject_readings
+    };
     if !readings_prove_nominative_subject(&subject_readings, &predicate_readings)
         || !adjacent_subject_context_is_safe(
             tokens,
@@ -92,11 +141,16 @@ fn adjacent_subject_context_is_safe(
         return true;
     };
     let previous = &tokens[previous_index];
-    if previous.kind == TokenKind::Word
-        && (is_coordination_conjunction(previous.text)
-            || crate::morph::is_known_russian_preposition(previous.text))
-    {
-        return false;
+    if previous.kind == TokenKind::Word {
+        if crate::morph::is_known_russian_preposition(previous.text) {
+            return false;
+        }
+        if is_coordination_conjunction(previous.text)
+            && !is_sentence_initial(tokens, previous_index)
+            && !subject_follows_initial_da_i_prefix(tokens, previous_index, subject_index)
+        {
+            return false;
+        }
     }
 
     let subject_is_proper = subject_readings.iter().any(|analysis| {

@@ -3,6 +3,7 @@ pub enum ConstructionPatternKind {
     PrepositionNominalGroup,
     NumeralNominalGroup,
     ModifierHead,
+    RelativeClause,
     SubjectPredicate,
     Clause,
     Parenthetical,
@@ -38,6 +39,10 @@ impl ConstructionPattern {
             ConstructionPatternKind::ModifierHead => (
                 vec![crate::corpus::Capability::Morphology, crate::corpus::Capability::Syntax],
                 "modifier plus nominal head",
+            ),
+            ConstructionPatternKind::RelativeClause => (
+                vec![crate::corpus::Capability::Morphology, crate::corpus::Capability::Syntax],
+                "relative pronoun linked to a nominal antecedent",
             ),
             ConstructionPatternKind::SubjectPredicate => (
                 vec![crate::corpus::Capability::Morphology, crate::corpus::Capability::Syntax],
@@ -103,7 +108,13 @@ fn construction_match_from_relation<'a>(
     relation: &MorphosyntacticRelation<'a>,
 ) -> Option<ConstructionPatternMatch<'a>> {
     let kind = match relation.kind {
-        MorphosyntacticRelationKind::AttributiveAgreement => ConstructionPatternKind::ModifierHead,
+        MorphosyntacticRelationKind::AttributiveAgreement
+        | MorphosyntacticRelationKind::PostpositiveParticipleAgreement => {
+            ConstructionPatternKind::ModifierHead
+        }
+        MorphosyntacticRelationKind::RelativePronounAntecedentAgreement => {
+            ConstructionPatternKind::RelativeClause
+        }
         MorphosyntacticRelationKind::SubjectPredicateAgreement
         | MorphosyntacticRelationKind::QuantifiedSubjectPredicateAgreement => {
             ConstructionPatternKind::SubjectPredicate

@@ -263,4 +263,4 @@ rules:
   evidence:
   - kind: normative_source
     source_ref: gramota_lopatin_full
-  implementation_notes: Do not implement with a bare regex; it needs stress dictionary, lexicon, and morphemic segmentation.
+  implementation_notes: Broad rule must not use a bare regex; it needs stress dictionary, lexicon, and morphemic segmentation. A few explicit high-confidence typo pairs (for example шопот→шёпот, жолтый→жёлтый) are intentionally handled by ru.orthography.cyrillic_lexicon_typo_basic instead of pretending to solve the general rule.

@@ -91,3 +91,23 @@
         let issues = run_detector(&r, &ctx(&analysis)).unwrap();
         assert!(issues.is_empty(), "unexpected coordinated object issue: {issues:?}");
     }
+
+    #[test]
+    fn modifier_replacement_preserves_dictionary_variant_family() {
+        let r = rule(Detector::NominalGroupModifierAgreementBasic { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "упустили\tупустить\tVERB\tnumber=plur|tense=past|verb_form=finite\n\
+             этот\tэтот\tADJF\tApro|Subx|gender=masc|number=sing|case=acc|animacy=inan|adj_form=full\tlemma:this|paradigm:this\n\
+             этого\tэтот\tADJF\tApro|Subx|gender=masc|number=sing|case=acc|animacy=anim|adj_form=full\tlemma:this|paradigm:this\n\
+             етого\tэтот\tADJF\tApro|Subx|Dist|gender=masc|number=sing|case=acc|animacy=anim|adj_form=full\tlemma:this|paradigm:this\n\
+             русского\tрусский\tADJF\tgender=masc|number=sing|case=acc|animacy=anim|adj_form=full\n\
+             ветерана\tветеран\tNOUN\tgender=masc|number=sing|case=acc|animacy=anim\n",
+        );
+        let analysis = AnalysisContext::new("Упустили этот русского ветерана", &morph);
+        let issues = run_detector(&r, &ctx(&analysis)).unwrap();
+        assert_eq!(issues.len(), 1, "expected typed modifier conflict: {issues:?}");
+        assert_eq!(
+            issues[0].replacement.as_deref(),
+            Some("этого русского ветерана")
+        );
+    }

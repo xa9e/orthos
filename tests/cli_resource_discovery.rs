@@ -1,6 +1,6 @@
 use std::fs;
-use std::process::Command;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::process::{Command, Output};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 fn scratch_dir(label: &str) -> std::path::PathBuf {
     let nonce = SystemTime::now()
@@ -10,6 +10,19 @@ fn scratch_dir(label: &str) -> std::path::PathBuf {
     let path = std::env::temp_dir().join(format!("orthos-{label}-{}-{nonce}", std::process::id()));
     fs::create_dir_all(&path).expect("create scratch directory");
     path
+}
+
+fn output_with_text_file_busy_retry(command: &mut Command) -> std::io::Result<Output> {
+    const MAX_ATTEMPTS: usize = 5;
+    for attempt in 0..MAX_ATTEMPTS {
+        match command.output() {
+            Err(error) if error.raw_os_error() == Some(26) && attempt + 1 < MAX_ATTEMPTS => {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            result => return result,
+        }
+    }
+    unreachable!("bounded command retry always returns")
 }
 
 #[test]
@@ -82,12 +95,13 @@ fn orthos_home_allows_a_copied_binary_to_use_checkout_resources() {
     let copied = bin_dir.join("orthos-copy");
     fs::copy(env!("CARGO_BIN_EXE_orthos"), &copied).expect("copy test binary");
 
-    let output = Command::new(&copied)
-        .arg("validate")
-        .env("ORTHOS_HOME", env!("CARGO_MANIFEST_DIR"))
-        .current_dir(&cwd)
-        .output()
-        .expect("run copied orthos binary");
+    let output = output_with_text_file_busy_retry(
+        Command::new(&copied)
+            .arg("validate")
+            .env("ORTHOS_HOME", env!("CARGO_MANIFEST_DIR"))
+            .current_dir(&cwd),
+    )
+    .expect("run copied orthos binary");
     assert!(
         output.status.success(),
         "stdout={}\nstderr={}",
@@ -95,12 +109,13 @@ fn orthos_home_allows_a_copied_binary_to_use_checkout_resources() {
         String::from_utf8_lossy(&output.stderr)
     );
 
-    let status = Command::new(&copied)
-        .args(["morph-status", "--format", "json"])
-        .env("ORTHOS_HOME", env!("CARGO_MANIFEST_DIR"))
-        .current_dir(&cwd)
-        .output()
-        .expect("run copied orthos morph-status");
+    let status = output_with_text_file_busy_retry(
+        Command::new(&copied)
+            .args(["morph-status", "--format", "json"])
+            .env("ORTHOS_HOME", env!("CARGO_MANIFEST_DIR"))
+            .current_dir(&cwd),
+    )
+    .expect("run copied orthos morph-status");
     assert!(status.status.success());
     let report: serde_json::Value = serde_json::from_slice(&status.stdout).unwrap();
     assert_eq!(
@@ -155,13 +170,14 @@ fn copied_binary_does_not_treat_an_unrelated_cwd_rules_directory_as_orthos_home(
     let copied = bin_dir.join("orthos-copy");
     fs::copy(env!("CARGO_BIN_EXE_orthos"), &copied).expect("copy test binary");
 
-    let output = Command::new(&copied)
-        .arg("validate")
-        .env("ORTHOS_HOME", "")
-        .env("ORTHOS_MORPH_CACHE", "")
-        .current_dir(&cwd)
-        .output()
-        .expect("run copied orthos binary");
+    let output = output_with_text_file_busy_retry(
+        Command::new(&copied)
+            .arg("validate")
+            .env("ORTHOS_HOME", "")
+            .env("ORTHOS_MORPH_CACHE", "")
+            .current_dir(&cwd),
+    )
+    .expect("run copied orthos binary");
     assert!(
         output.status.success(),
         "detached binary should fall back to embedded rules: stderr={}",

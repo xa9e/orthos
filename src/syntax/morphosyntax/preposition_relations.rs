@@ -236,3 +236,16 @@ fn preposition_head_has_unresolved_name_inflection(
         });
     starts_uppercase || proper_name_only
 }
+
+pub(crate) fn syntax_preposition_government_is_compatible(
+    preposition: &str,
+    nominal_analyses: &[crate::morph::MorphAnalysis],
+) -> bool {
+    crate::morph::preposition_government_check(
+        &SYNTAX_PREPOSITION_GOVERNMENT,
+        preposition,
+        nominal_analyses,
+    )
+    .compatibility
+        == crate::morph::MorphCompatibility::Compatible
+}

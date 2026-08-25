@@ -103,6 +103,8 @@ fn multiword_subordinator_focus_particles_take_comma_before_the_whole_block() {
         "Детектор работает, только если условие выполнено.",
         "Это верно, даже если сервис недоступен.",
         "Правило действует: лишь если доказан контекст.",
+        "Он оставляет винительный только если:",
+        "Он оставляет винительный только\nесли:",
     ] {
         let issues = checker.check_with_options(clean, &options).unwrap().into_issues();
         assert!(

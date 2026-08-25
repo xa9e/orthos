@@ -69,12 +69,22 @@ mod tests {
     include!("tests/government.rs");
     include!("tests/adjective_government.rs");
     include!("tests/numerals_core.rs");
+    include!("tests/negated_participle.rs");
+    include!("tests/ne_opposition.rs");
+    include!("tests/clitics_de.rs");
     include!("tests/collectives_a.rs");
     include!("tests/collectives_b.rs");
+    include!("tests/collectives_modified.rs");
     include!("tests/quantity.rs");
     include!("tests/agreement.rs");
     include!("tests/agreement_replacement.rs");
     include!("tests/coordinated_subject.rs");
     include!("tests/participle_agreement.rs");
+    include!("tests/participle_coordination.rs");
+    include!("tests/participle_punctuation.rs");
+    include!("tests/relative_government.rs");
+    include!("tests/relative_animacy.rs");
+    include!("tests/relative_coordination_agreement.rs");
+    include!("tests/relative_participle.rs");
     include!("tests/document.rs");
 }

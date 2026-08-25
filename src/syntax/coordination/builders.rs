@@ -31,8 +31,12 @@ fn collect_coordination_groups_for_island<'a>(
         let mut cursor = first_member;
 
         while let Some((connector, member_idx)) = next_coordination_link(tokens, cursor, end) {
+            let candidate = member_for_token(tokens, ambiguity, member_idx);
+            if !coordination_members_share_role(&members, &candidate) {
+                break;
+            }
             connectors.push(connector);
-            members.push(member_for_token(tokens, ambiguity, member_idx));
+            members.push(candidate);
             cursor = member_idx;
         }
 
@@ -93,23 +97,46 @@ fn next_coordination_link<'a>(
     current_member: usize,
     end: usize,
 ) -> Option<(CoordinationConnector<'a>, usize)> {
-    let connector_idx = next_non_ws_index(tokens, current_member + 1, end)?;
-    let connector_token = tokens.get(connector_idx)?;
-    let connector_kind = if connector_token.kind == TokenKind::Punctuation && connector_token.text == "," {
-        CoordinationConnectorKind::Comma
-    } else if connector_token.kind == TokenKind::Word && is_coordination_conjunction(connector_token.text) {
-        repeated_or_single_conjunction(tokens, connector_idx, current_member)
-    } else {
-        return None;
-    };
-    let member_idx = next_non_ws_index(tokens, connector_idx + 1, end)?;
+    let first_idx = next_non_ws_index(tokens, current_member + 1, end)?;
+    let first = tokens.get(first_idx)?;
+    let (connector_idx, connector_kind, preceding_comma_span, member_search_start) =
+        if first.kind == TokenKind::Punctuation && first.text == "," {
+            let after_comma = next_non_ws_index(tokens, first_idx + 1, end)?;
+            let after = tokens.get(after_comma)?;
+            if after.kind == TokenKind::Word && is_coordination_conjunction(after.text) {
+                (
+                    after_comma,
+                    repeated_or_single_conjunction(tokens, after_comma, current_member),
+                    Some(first.span),
+                    after_comma + 1,
+                )
+            } else {
+                (
+                    first_idx,
+                    CoordinationConnectorKind::Comma,
+                    None,
+                    first_idx + 1,
+                )
+            }
+        } else if first.kind == TokenKind::Word && is_coordination_conjunction(first.text) {
+            (
+                first_idx,
+                repeated_or_single_conjunction(tokens, first_idx, current_member),
+                None,
+                first_idx + 1,
+            )
+        } else {
+            return None;
+        };
+    let member_idx = next_non_ws_index(tokens, member_search_start, end)?;
     let member_token = tokens.get(member_idx)?;
     (member_token.kind == TokenKind::Word && !is_coordination_conjunction(member_token.text)).then(|| {
         (
             CoordinationConnector {
                 kind: connector_kind,
                 token_index: crate::analysis::TokenIndex::new(connector_idx),
-                token: connector_token.clone(),
+                token: tokens[connector_idx].clone(),
+                preceding_comma_span,
             },
             member_idx,
         )
@@ -121,10 +148,15 @@ fn repeated_or_single_conjunction(
     connector_idx: usize,
     current_member: usize,
 ) -> CoordinationConnectorKind {
+    let current = lower_ru(tokens[connector_idx].text);
     let prev_connector = previous_non_ws_index(tokens, current_member)
         .and_then(|idx| tokens.get(idx))
-        .is_some_and(|token| token.kind == TokenKind::Word && is_coordination_conjunction(token.text));
-    if prev_connector || lower_ru(tokens[connector_idx].text) == "ни" {
+        .is_some_and(|token| {
+            token.kind == TokenKind::Word
+                && is_coordination_conjunction(token.text)
+                && lower_ru(token.text) == current
+        });
+    if prev_connector || current == "ни" {
         CoordinationConnectorKind::RepeatedConjunction
     } else {
         CoordinationConnectorKind::SingleConjunction

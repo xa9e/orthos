@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![recursion_limit = "256"]
 
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand, ValueEnum};

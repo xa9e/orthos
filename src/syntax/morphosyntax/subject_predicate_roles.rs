@@ -1,4 +1,4 @@
-fn readings_prove_nominative_subject(
+pub(crate) fn readings_prove_nominative_subject(
     analyses: &[crate::morph::MorphAnalysis],
     predicate_analyses: &[crate::morph::MorphAnalysis],
 ) -> bool {
@@ -107,6 +107,9 @@ fn project_subject_analyses(
     token: &Token<'_>,
     analyses: Vec<crate::morph::MorphAnalysis>,
 ) -> Vec<crate::morph::MorphAnalysis> {
+    if is_coordination_conjunction(token.text) {
+        return Vec::new();
+    }
     prefer_common_readings_for_lowercase(
         token,
         crate::morph::prefer_project_analyses(analyses)
@@ -124,6 +127,125 @@ fn readings_prove_predicate_role(analyses: &[crate::morph::MorphAnalysis]) -> bo
         })
 }
 
+fn project_finite_copula_over_byl_noun_homonym(
+    analyses: Vec<crate::morph::MorphAnalysis>,
+) -> Vec<crate::morph::MorphAnalysis> {
+    let analyses = crate::morph::prefer_project_analyses(analyses);
+    if analyses.is_empty() {
+        return analyses;
+    }
+    let finite_copula = analyses
+        .iter()
+        .filter(|analysis| {
+            analysis.pos == crate::morph::PartOfSpeech::Verb
+                && lower_ru(&analysis.lemma) == "быть"
+                && analysis.supports_subject_predicate_agreement()
+                && analysis.features.mood != Some(crate::morph::Mood::Imperative)
+        })
+        .cloned()
+        .collect::<Vec<_>>();
+    if finite_copula.is_empty() {
+        return analyses;
+    }
+    let only_copula_or_byl_noun = analyses.iter().all(|analysis| {
+        (analysis.pos == crate::morph::PartOfSpeech::Verb
+            && lower_ru(&analysis.lemma) == "быть"
+            && analysis.supports_subject_predicate_agreement())
+            || (analysis.pos == crate::morph::PartOfSpeech::Noun
+                && lower_ru(&analysis.lemma) == "быль")
+    });
+    if only_copula_or_byl_noun {
+        finite_copula
+    } else {
+        analyses
+    }
+}
+
+fn project_predicate_readings_for_explicit_pronoun_subject(
+    subject_analyses: &[crate::morph::MorphAnalysis],
+    predicate_analyses: Vec<crate::morph::MorphAnalysis>,
+) -> Vec<crate::morph::MorphAnalysis> {
+    let predicate_analyses = crate::morph::prefer_project_analyses(predicate_analyses);
+    let mut persons = subject_analyses
+        .iter()
+        .filter(|analysis| analysis.pos == crate::morph::PartOfSpeech::Pronoun)
+        .filter_map(|analysis| analysis.features.person);
+    let Some(person) = persons.next() else {
+        return predicate_analyses;
+    };
+    if persons.any(|other| other != person) || person == crate::morph::Person::Second {
+        return predicate_analyses;
+    }
+    if subject_analyses
+        .iter()
+        .any(|analysis| analysis.pos != crate::morph::PartOfSpeech::Pronoun)
+    {
+        return predicate_analyses;
+    }
+    let narrowed = predicate_analyses
+        .iter()
+        .filter(|analysis| analysis.features.mood != Some(crate::morph::Mood::Imperative))
+        .cloned()
+        .collect::<Vec<_>>();
+    if narrowed.is_empty() { predicate_analyses } else { narrowed }
+}
+
+fn contextual_subject_projection_is_safe(
+    tokens: &[Token<'_>],
+    subject_index: usize,
+    analyses: &[crate::morph::MorphAnalysis],
+) -> bool {
+    let nominal = analyses
+        .iter()
+        .filter(|analysis| {
+            matches!(
+                analysis.pos,
+                crate::morph::PartOfSpeech::Noun
+                    | crate::morph::PartOfSpeech::Pronoun
+                    | crate::morph::PartOfSpeech::Numeral
+            )
+        })
+        .collect::<Vec<_>>();
+    let has_accusative = nominal
+        .iter()
+        .any(|analysis| analysis.features.case == Some(crate::morph::Case::Accusative));
+    if !has_accusative {
+        return true;
+    }
+
+    let token = &tokens[subject_index];
+    if !token.text.chars().next().is_some_and(char::is_uppercase) {
+        return false;
+    }
+    nominal.iter().any(|analysis| {
+        analysis.features.case == Some(crate::morph::Case::Nominative)
+            && analysis
+                .features
+                .grammemes
+                .contains(&crate::morph::Grammeme::ProperName)
+            && !nominal.iter().any(|other| {
+                other.lemma == analysis.lemma
+                    && other.features.case == Some(crate::morph::Case::Accusative)
+                    && other
+                        .features
+                        .grammemes
+                        .contains(&crate::morph::Grammeme::ProperName)
+            })
+    })
+}
+
+fn predicate_allows_contextual_subject_projection(
+    analyses: &[crate::morph::MorphAnalysis],
+) -> bool {
+    !analyses.is_empty()
+        && analyses.iter().all(|analysis| {
+            !matches!(
+                analysis.features.person,
+                Some(crate::morph::Person::First | crate::morph::Person::Second)
+            )
+        })
+}
+
 fn project_predicate_analyses(
     analyses: Vec<crate::morph::MorphAnalysis>,
 ) -> Vec<crate::morph::MorphAnalysis> {
@@ -131,4 +253,22 @@ fn project_predicate_analyses(
         .into_iter()
         .filter(is_predicate_analysis)
         .collect()
+}
+
+fn subject_follows_initial_da_i_prefix(
+    tokens: &[Token<'_>],
+    conjunction_index: usize,
+    subject_index: usize,
+) -> bool {
+    if lower_ru(tokens[conjunction_index].text) != "и"
+        || !only_whitespace_between(tokens, conjunction_index, subject_index)
+    {
+        return false;
+    }
+    let Some(prefix_index) = previous_word_token(tokens, conjunction_index) else {
+        return false;
+    };
+    lower_ru(tokens[prefix_index].text) == "да"
+        && only_whitespace_between(tokens, prefix_index, conjunction_index)
+        && is_sentence_initial(tokens, prefix_index)
 }

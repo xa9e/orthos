@@ -26,4 +26,40 @@ The project therefore uses `split_negated_verb_candidate`:
 4. Strip `не` and ask the morphological analyzer whether the remainder is a verb, participle, or gerund.
 5. Emit `не <verb>` only when the remainder is known.
 
-This is conservative by design. Unknown words are not guessed. The next milestone is to add lexicon-backed exception provenance and a larger OpenCorpora-derived test fixture.
+This is conservative by design. Unknown words are not guessed.
+
+## Full participle with a proven dependent phrase
+
+`ru.orthography.ne_participle_dependent_word` handles a narrower construction than the
+generic verb splitter. For a fused `неX`, `X` must resolve only to a full participle. The
+right context must then prove either a governed prepositional nominal group or an
+instrumental agent, followed by a noun that agrees with the participle. The prepositional
+branch uses the same reviewed government registry as the syntax layer, so ambiguous
+surfaces such as `в` and `на` are accepted only when the object's case proves the
+prepositional reading. Without the dependent phrase or an agreeing head the rule abstains.
+
+Examples covered by the seed include `Непрочитанная до конца книга` and
+`Невыполненное в срок задание`; lexicalized/adjectival forms such as
+`Независимый от системы модуль` are not inferred as participles. The diagnostic carries a
+Strong lexical-conflict proof, so the verified fixer may split `не` safely.
+
+## Curated opposition with `а`
+
+`ru.orthography.ne_opposition_nouns_adjectives_adverbs` does not treat every `а` as an
+opposition. It requires the exact local shape `неX, а Y`, a shared noun/adjective/adverb
+part of speech, and one reviewed lemma pair such as `правда=>ложь` or
+`громко=>тихо`. This is intentionally semantic-by-enumeration: `небольшой, а уютный`
+stays untouched, while `небольшой, а маленький` has a direct configured opposition.
+Malformed or duplicate opposition pairs are rejected when the rule corpus loads.
+
+## Postpositive `-де` and symmetric opposition
+
+The high-precision `-де` seed requires a morphology-proven particle, a known non-proper
+host, same-line adjacency, and no following capitalized/proper-name continuation. This
+keeps `он де` actionable while `Шарль де Голль` and `маркиз де Сад` remain untouched.
+The broader `-те/-с/-то` rule stays planned because those surfaces lack equally strong
+morphological evidence.
+
+Configured `не ... а ...` semantic opposition pairs are undirected: one reviewed pair
+`громко=>тихо` licenses both `негромко, а тихо` and `нетихо, а громко`. Reverse duplicate
+pairs are rejected when the corpus loads.

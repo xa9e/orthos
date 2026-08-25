@@ -34,7 +34,7 @@ fn debug_report_exposes_language_model_inventory_and_fact_store_frames() {
         .unwrap();
     let debug = result.debug.as_ref().expect("debug report");
 
-    assert_eq!(debug.schema_version, 5);
+    assert_eq!(debug.schema_version, 20);
     assert!(debug.analysis.summary_after.fact_store_cached);
     let verb_government_inventory = &debug
         .language_model
@@ -211,4 +211,64 @@ fn debug_report_exposes_clause_boundary_without_fabricated_government_frame() {
     assert!(fact_store.government_frames.iter().all(|frame| {
         !(frame.governor == "проверять" && frame.dependent == "проекту")
     }));
+}
+
+#[test]
+fn debug_report_exposes_prepositional_relative_role_and_case() {
+    let morph = "книга\tкнига\tNOUN\tgender=fem|number=sing|case=nom|animacy=inan\n\
+                 о\tо\tPREP\tindecl\n\
+                 которую\tкоторый\tADJF\tgender=fem|number=sing|case=acc|animacy=inan\n\
+                 говорили\tговорить\tVERB\tVERB|intr|number=plur|tense=past|mood=ind\n";
+    let mut options = strict_options();
+    options.debug = DebugOptions::enabled();
+    let result = checker_with_morph(morph)
+        .check_with_options("Книга, о которую говорили", &options)
+        .unwrap();
+    let clause = result
+        .debug
+        .as_ref()
+        .unwrap()
+        .analysis
+        .fact_store
+        .as_ref()
+        .unwrap()
+        .relative_clauses
+        .first()
+        .unwrap();
+    assert_eq!(clause.relative_role, "prepositional_object");
+    assert_eq!(
+        clause.relative_expected_case.as_deref(),
+        Some("Prepositional")
+    );
+}
+
+#[test]
+fn debug_report_exposes_typed_relative_clause_boundaries() {
+    let morph = "система\tсистема\tNOUN\tgender=fem|number=sing|case=nom|animacy=inan\n\
+                 которая\tкоторый\tADJF\tgender=fem|number=sing|case=nom\n\
+                 работает\tработать\tVERB\tVERB|intr|number=sing|person=3|tense=pres|mood=ind\n\
+                 стабильно\tстабильно\tADVB\t\n\
+                 готова\tготовый\tADJS\tADJS|gender=fem|number=sing\n";
+    let mut options = strict_options();
+    options.debug = DebugOptions::enabled();
+    let result = checker_with_morph(morph)
+        .check_with_options("Система, которая работает стабильно готова", &options)
+        .unwrap();
+    let debug = result.debug.as_ref().expect("debug report");
+    assert_eq!(debug.schema_version, 20);
+    let facts = debug.analysis.fact_store.as_ref().expect("fact store");
+    assert_eq!(facts.summary.relative_clauses, 1);
+    let clause = facts
+        .relative_clauses
+        .first()
+        .expect("relative clause debug entry");
+    assert_eq!(clause.antecedent, "Система");
+    assert_eq!(clause.relative_pronoun, "которая");
+    assert_eq!(clause.predicate, "работает");
+    assert_eq!(clause.relative_role, "subject");
+    assert_eq!(clause.relative_expected_case.as_deref(), Some("Nominative"));
+    assert_eq!(clause.main_predicate.as_deref(), Some("готова"));
+    assert!(clause.closing_gap.is_some());
+    assert!(!clause.explicit_closing_comma);
+    assert_eq!(clause.confidence, "Strong");
 }

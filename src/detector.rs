@@ -14,15 +14,15 @@ use crate::syntax::{
     punctuation_slot_proof, sentence_spans,
 };
 use crate::technical::{
-    is_intentional_mixed_script_compound, is_markdown_non_sentence_block, is_pure_latin_word,
+    is_intentional_mixed_script_compound, is_pure_latin_word,
+    trim_trailing_markdown_structural_tail,
 };
 use crate::technical::{
     is_markdown_fragment_line_at, is_markdown_heading_line_at, is_markdown_structural_indentation,
 };
 use crate::text::{
     LineIndex, Token, TokenKind, char_after, char_before, excerpt, has_cyrillic, has_latin,
-    is_punctuation_requiring_space_after, lower_ru, next_non_ws_char, normalize_word,
-    uppercase_first,
+    is_punctuation_requiring_space_after, lower_ru, normalize_word, uppercase_first,
 };
 use anyhow::{Context, Result};
 use once_cell::sync::Lazy;
@@ -45,21 +45,35 @@ include!("detector/dispatch/orthography.rs");
 include!("detector/surface/spacing_and_sentence.rs");
 include!("detector/surface/repeated_word.rs");
 include!("detector/syntax/punctuation.rs");
+include!("detector/syntax/coordination_punctuation.rs");
+include!("detector/syntax/introductory_predicate.rs");
 include!("detector/syntax/subordinator.rs");
+include!("detector/syntax/subordinator_blockers.rs");
 include!("detector/punctuation/adversative.rs");
 include!("detector/punctuation/compound_sentence.rs");
+include!("detector/punctuation/homogeneous_subordinate.rs");
+include!("detector/punctuation/conjunction_junction.rs");
 include!("detector/punctuation/gerund_instruction.rs");
 include!("detector/punctuation/initial_subordinate.rs");
+include!("detector/punctuation/direct_speech.rs");
+include!("detector/punctuation/nominal_dash.rs");
 include!("detector/punctuation/resultative.rs");
 include!("detector/punctuation/paired_conjunction.rs");
 include!("detector/punctuation/explanatory.rs");
+include!("detector/punctuation/relative_clause.rs");
+include!("detector/punctuation/participle_phrase_opening.rs");
+include!("detector/punctuation/participle_phrase_closing.rs");
 include!("detector/syntax/document.rs");
 include!("detector/grammar/agreement_semantic_safety.rs");
 include!("detector/grammar/agreement_safety.rs");
 include!("detector/grammar/agreement.rs");
+include!("detector/grammar/participle_relative.rs");
+include!("detector/grammar/participle_coordination_head.rs");
 include!("detector/grammar/agreement_quantity.rs");
 include!("detector/grammar/replacement_identity.rs");
 include!("detector/grammar/agreement_replacement.rs");
+include!("detector/grammar/relative_replacement.rs");
+include!("detector/grammar/relative_case.rs");
 include!("detector/grammar/agreement_predicate_replacement.rs");
 include!("detector/grammar/government.rs");
 include!("detector/grammar/government_replacement.rs");
@@ -70,6 +84,7 @@ include!("detector/grammar/poltora.rs");
 include!("detector/grammar/poltora_oblique.rs");
 include!("detector/grammar/collective_numerals.rs");
 include!("detector/grammar/collective_numerals_range.rs");
+include!("detector/grammar/collective_numerals_modified.rs");
 include!("detector/grammar/collective_numerals_oblique.rs");
 include!("detector/grammar/collective_numerals_dative_preposition.rs");
 include!("detector/grammar/collective_numerals_erykh.rs");
@@ -78,6 +93,8 @@ include!("detector/orthography/token_maps.rs");
 include!("detector/orthography/spelling.rs");
 include!("detector/orthography/technical_compounds.rs");
 include!("detector/orthography/clitics.rs");
+include!("detector/orthography/negated_participle.rs");
+include!("detector/orthography/ne_opposition.rs");
 include!("detector/typography/typography_and_agreement.rs");
 include!("detector/word_formation/pol_compounds.rs");
 include!("detector/support/helpers.rs");

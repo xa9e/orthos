@@ -9,6 +9,13 @@
         assert_eq!(suggestion.replacement, "не знаю");
         assert!(split_negated_verb_candidate("ненавидит", &lexicon).is_none());
         assert!(split_negated_verb_candidate("неведомо", &lexicon).is_none());
+        let (suggestion, analyses) =
+            split_negated_verb_candidate_with_analyses("незнаю", |surface| {
+                lexicon.analyze(surface)
+            })
+            .expect("analysis-preserving negation recovery");
+        assert_eq!(suggestion.lexical_base, "знаю");
+        assert!(analyses.iter().all(|analysis| analysis.pos == PartOfSpeech::Verb));
 
         let richer = MorphLexicon::parse_tsv(
             "применёнными	применить	PRTF	number=plur|case=ins|adj_form=full\n\

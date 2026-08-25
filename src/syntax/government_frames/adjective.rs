@@ -4,7 +4,7 @@ fn adjective_government_frames_from_tokens<'a>(
     islands: &SyntacticIslandMap,
     clause_boundaries: &ClauseBoundaryMap,
 ) -> Vec<GovernmentFrame<'a>> {
-    let registry = crate::morph::AdjectiveGovernmentRegistry::russian_seed();
+    let registry = &*SYNTAX_ADJECTIVE_GOVERNMENT;
     let mut frames = Vec::new();
 
     for governor_index in 0..tokens.len() {
@@ -17,7 +17,7 @@ fn adjective_government_frames_from_tokens<'a>(
         let governor_analyses = ambiguity
             .analyses_for_token(crate::analysis::TokenIndex::new(governor_index))
             .to_vec();
-        let entries = reliable_short_adjective_government_entries(&governor_analyses, &registry);
+        let entries = reliable_short_adjective_government_entries(&governor_analyses, registry);
         if entries.is_empty() {
             continue;
         }

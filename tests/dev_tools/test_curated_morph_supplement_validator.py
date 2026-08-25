@@ -9,6 +9,16 @@ class CuratedMorphSupplementValidatorTest(unittest.TestCase):
     def test_builtin_supplement_is_valid(self):
         self.assertEqual(validate(Path("data/lexicon/curated_morph_supplement.tsv")), [])
 
+
+    def test_accepts_typed_pronoun_supplement_row(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "supplement.tsv"
+            path.write_text(
+                "я\tя\tNPRO\tnumber=sing|case=nom|person=1\tproject:ya\tproject:paradigm:ya\tproject.curated_morph_supplement\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(validate(path), [])
+
     def test_rejects_incomplete_paradigm(self):
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / "supplement.tsv"

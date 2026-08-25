@@ -41,7 +41,9 @@
             message: "x".into(),
         });
         let text = "надо учится";
-        let morph = MorphLexicon::demo();
+        let morph = MorphLexicon::parse_tsv(
+            "учиться\tучиться\tVERB\tverb_form=infinitive|aspect=imperf\n",
+        );
         let analysis = AnalysisContext::new(text, &morph);
         assert_eq!(run_detector(&r, &ctx(&analysis)).unwrap().len(), 1);
     }
@@ -88,4 +90,51 @@
 
         assert_eq!(issues.len(), 1);
         assert_eq!(issues[0].replacement.as_deref(), Some("пол-яблока"));
+    }
+
+    #[test]
+    fn tsya_context_does_not_cross_line_boundaries() {
+        let r = rule(Detector::TsyaHeuristic {
+            infinitive_triggers: vec!["надо".into()],
+            finite_subjects: vec!["он".into()],
+            message: "x".into(),
+        });
+        let morph = MorphLexicon::parse_tsv(
+            "учиться\tучиться\tVERB\tverb_form=infinitive|aspect=imperf\n\
+             учится\tучиться\tVERB\tverb_form=finite|person=3|number=sing|tense=pres|mood=ind|aspect=imperf\n",
+        );
+        for text in ["надо\nучится", "он\nучиться", "надо\r\nучится"] {
+            let analysis = AnalysisContext::new(text, &morph);
+            assert!(run_detector(&r, &ctx(&analysis)).unwrap().is_empty(), "{text:?}");
+        }
+        for text in ["надо учится", "он учиться"] {
+            let analysis = AnalysisContext::new(text, &morph);
+            assert_eq!(run_detector(&r, &ctx(&analysis)).unwrap().len(), 1, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn tsya_context_requires_morphologically_valid_corrected_form() {
+        let r = rule(Detector::TsyaHeuristic {
+            infinitive_triggers: vec!["надо".into()],
+            finite_subjects: vec!["он".into(), "они".into(), "я".into()],
+            message: "x".into(),
+        });
+        let morph = MorphLexicon::parse_tsv(
+            "учиться\tучиться\tVERB\tverb_form=infinitive|aspect=imperf\n\
+             учится\tучиться\tVERB\tverb_form=finite|person=3|number=sing|tense=pres|mood=ind|aspect=imperf\n",
+        );
+        for (text, replacement) in [
+            ("надо учится", "учиться"),
+            ("он учиться", "учится"),
+        ] {
+            let analysis = AnalysisContext::new(text, &morph);
+            let issues = run_detector(&r, &ctx(&analysis)).unwrap();
+            assert_eq!(issues.len(), 1, "{text}");
+            assert_eq!(issues[0].replacement.as_deref(), Some(replacement));
+        }
+        for text in ["они учиться", "я учиться", "надо блаботся"] {
+            let analysis = AnalysisContext::new(text, &morph);
+            assert!(run_detector(&r, &ctx(&analysis)).unwrap().is_empty(), "{text}");
+        }
     }

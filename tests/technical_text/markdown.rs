@@ -110,6 +110,93 @@ fn markdown_fragment_endings_do_not_require_sentence_terminal() {
 }
 
 #[test]
+fn trailing_standalone_markdown_images_do_not_hide_or_create_sentence_terminal_issues() {
+    let punctuated = "Какой-то Markdown-текст, и какой-то код: `code`, а потом картинка и конец текста.\n![](V01-01.png)";
+    let ids = rule_ids(punctuated);
+    assert!(!ids.contains("ru.punctuation.sentence_terminal"), "{ids:?}");
+
+    for clean in [
+        "Текст завершён.\n\n![Схема](assets/diagram(v2).png)",
+        "![](V01-01.png)",
+        "Текст завершён.\n![](one.png)\n![](two.png)",
+        "Текст завершён.\n![Схема][architecture]",
+        "Текст завершён.\n![Схема][]",
+    ] {
+        let ids = rule_ids(clean);
+        assert!(!ids.contains("ru.punctuation.sentence_terminal"), "{clean}: {ids:?}");
+    }
+
+    let checker = checker();
+    let inline = checker
+        .check_with_options("Текст без точки ![](V01-01.png)", &strict_options())
+        .unwrap()
+        .into_issues();
+    assert!(inline.iter().any(|issue| issue.rule_id == "ru.punctuation.sentence_terminal"));
+
+    let issues = checker
+        .check_with_options(
+            "Текст без точки\n![](V01-01.png)",
+            &strict_options(),
+        )
+        .unwrap()
+        .into_issues();
+    let issue = issues
+        .iter()
+        .find(|issue| issue.rule_id == "ru.punctuation.sentence_terminal")
+        .expect("missing terminal before a trailing image must still be reported");
+    assert_eq!(issue.start.line, 1);
+    assert_eq!(issue.replacement.as_deref(), Some("."));
+}
+
+#[test]
+fn markdown_list_continuation_indentation_is_structural_not_prose_spacing() {
+    let text = "1. морфология сохраняет признаки и\n   передаёт их следующему слою;\n2. синтаксис строит факты.\n\n- родительное зависимое можно пропустить, если вершина\n  — единственный совместимый антецедент.";
+    let ids = rule_ids(text);
+    assert!(!ids.contains("ru.typography.multiple_spaces"), "{ids:?}");
+    assert!(
+        !ids.contains("ru.orthography.sentence_initial_capital"),
+        "{ids:?}"
+    );
+}
+
+#[test]
+fn trailing_markdown_structure_preserves_previous_prose_terminal_check() {
+    for tail in [
+        "# Заголовок",
+        "- пункт",
+        "> цитата",
+        "![Схема](V01-01.png)",
+        "[image]: V01-01.png",
+        "```text\ncode fragment\n```",
+        "Подзаголовок\n---",
+    ] {
+        let complete = format!("Текст завершён.\n{tail}");
+        let ids = rule_ids(&complete);
+        assert!(!ids.contains("ru.punctuation.sentence_terminal"), "{complete}: {ids:?}");
+
+        let missing = format!("Текст без точки\n{tail}");
+        let checker = checker();
+        let issues = checker
+            .check_with_options(&missing, &strict_options())
+            .unwrap()
+            .into_issues();
+        let issue = issues
+            .iter()
+            .find(|issue| issue.rule_id == "ru.punctuation.sentence_terminal")
+            .unwrap_or_else(|| panic!("missing terminal issue for {missing:?}: {issues:?}"));
+        assert_eq!(issue.start.line, 1, "{missing}");
+
+        let ids = rule_ids(tail);
+        assert!(!ids.contains("ru.punctuation.sentence_terminal"), "{tail}: {ids:?}");
+    }
+
+    let ids = rule_ids("Выполните:\n- первый пункт");
+    assert!(!ids.contains("ru.punctuation.sentence_terminal"), "{ids:?}");
+    let ids = rule_ids("Выполните:");
+    assert!(ids.contains("ru.punctuation.sentence_terminal"), "{ids:?}");
+}
+
+#[test]
 fn markdown_indented_code_task_boxes_and_changelog_headings_are_quiet() {
     let text = r#"# Runbook
 

@@ -9,24 +9,13 @@ fn stable_multiword_subordinator_comma_issue(
     marker: &crate::syntax::ClauseMarker,
     message: &str,
 ) -> Option<Issue> {
-    let sentence = sentence_spans(ctx.text)
-        .into_iter()
-        .find(|sentence| sentence.start <= marker.span.start && marker.span.end <= sentence.end)?;
-    let words = ctx.word_tokens();
-    let left_has_predicate = words
-        .iter()
-        .rev()
-        .filter(|word| sentence.start <= word.span.start && word.span.end <= marker.span.start)
-        .take(8)
-        .any(|word| token_proves_predicate(ctx, word));
-    let right_has_predicate = words
-        .iter()
-        .filter(|word| marker.span.end <= word.span.start && word.span.end <= sentence.end)
-        .take(8)
-        .any(|word| token_proves_predicate(ctx, word));
-    if !(left_has_predicate && right_has_predicate) {
-        return None;
-    }
+    let link = ctx
+        .fact_store()
+        .clause_dependency_graph()
+        .link_for_marker_start(marker.span.start)
+        .filter(|link| link.proves_subordinate_boundary())?;
+    let left_predicate = &link.parent_predicate.as_ref()?.token;
+    let right_predicate = &link.boundary_evidence_predicate.as_ref()?.token;
 
     let previous = previous_word_before_span(ctx, marker.span)?;
     let gap = &ctx.text[previous.span.end..marker.span.start];
@@ -53,6 +42,16 @@ fn stable_multiword_subordinator_comma_issue(
             surface,
             Some(marker.span),
         ))
+        .with_fact(crate::syntax::DiagnosticFact::new(
+            "left_predicate_core",
+            left_predicate.text,
+            Some(left_predicate.span),
+        ))
+        .with_fact(crate::syntax::DiagnosticFact::new(
+            "right_predicate_core",
+            right_predicate.text,
+            Some(right_predicate.span),
+        ))
         .with_conflict(crate::syntax::DiagnosticConflict {
             kind: "missing_comma_before_predicative_multiword_subordinator".to_owned(),
             expected: vec!["comma before multiword subordinator".to_owned()],
@@ -73,6 +72,13 @@ fn multiword_subordinator_comma_issue(
     if !is_subordinator_focus_particle(particle.text) {
         return None;
     }
+    let link = ctx
+        .fact_store()
+        .clause_dependency_graph()
+        .link_for_marker_start(marker.span.start)
+        .filter(|link| link.proves_subordinate_boundary())?;
+    let left_predicate = &link.parent_predicate.as_ref()?.token;
+    let right_predicate = &link.boundary_evidence_predicate.as_ref()?.token;
     let before_particle = previous_word_before_span(ctx, particle.span)?;
     let gap = &ctx.text[before_particle.span.end..particle.span.start];
     if gap.contains(['\n', '\r']) {
@@ -103,6 +109,16 @@ fn multiword_subordinator_comma_issue(
             "multiword_subordinator",
             format!("{} {}", particle.text, marker.text),
             Some(Span::new(particle.span.start, marker.span.end)),
+        ))
+        .with_fact(crate::syntax::DiagnosticFact::new(
+            "left_predicate_core",
+            left_predicate.text,
+            Some(left_predicate.span),
+        ))
+        .with_fact(crate::syntax::DiagnosticFact::new(
+            "right_predicate_core",
+            right_predicate.text,
+            Some(right_predicate.span),
         ))
         .with_conflict(crate::syntax::DiagnosticConflict {
             kind: "missing_comma_before_multiword_subordinator".to_owned(),

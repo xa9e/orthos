@@ -29,6 +29,7 @@ include!("corpus_metadata/identity_and_sources.rs");
 include!("corpus_metadata/extended_metadata.rs");
 include!("corpus_metadata/examples_and_confidence.rs");
 include!("corpus_metadata/rule_ids_patterns_sources.rs");
+include!("corpus_metadata/detector_configuration.rs");
 
 #[test]
 fn embedded_rule_corpus_matches_checkout_rule_corpus() {

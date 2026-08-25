@@ -20,7 +20,7 @@ jq '.debug.language_model.verb_government.entries[] | select(.lemma == "гово
 
 ## Snapshot shape
 
-The current schema version is `5`.
+The current schema version is `20`.
 
 The snapshot contains:
 
@@ -29,6 +29,17 @@ The snapshot contains:
 - `fact_store.summary` (including `eliminated_readings`);
 - `fact_store.disambiguation` with one proof per eliminated morphological reading;
 - `fact_store.clause_boundaries` with marker/kind/confidence spans;
+- `fact_store.predicate_cores` with proven predicate centers that do not require an explicit subject;
+- `fact_store.zero_copula_nominal_cores` with typed nominal subject/predicate evidence, separator state, blockers, and dash policy;
+- `fact_store.clause_cores` with explicit subject/predicate facts, word order, predicate kind, and confidence;
+- `fact_store.clause_dependencies` with marker → parent/dependent predicate links, resolution state, and blockers;
+- `fact_store.clause_junctions` with nested-subordinator structure, closing comma, continuation predicate, and `то/так/но` correlative state;
+- `fact_store.clause_hierarchy` with predicate nodes, roots, dependency-link ids, depth and blockers;
+- `fact_store.clause_coordinations` with independent/shared-subject/common-element clause coordination and comma policy;
+- `fact_store.coordination_series` with repeated-conjunction role/context proof, existing/missing comma state, and blockers;
+- `fact_store.prepositional_scopes` with relation-backed preposition + resolved nominal-group scope;
+- `fact_store.introductory_constructions` with stable sentence-initial phrase structure and comma state;
+- `fact_store.relative_clauses` with the resolved antecedent, relative pronoun, relative predicate, inferred main predicate, and opening/closing-boundary state;
 - government frames with governor/dependent/cases/confidence/blockers/conflict status;
 - verb-government frame `model_ref` when a frame was produced from the language model;
 - `engine.execution_plan`;
@@ -50,6 +61,149 @@ This lets a developer compare three layers without guessing:
 3. `debug.engine.rule_outputs`: which rule emitted or suppressed the final issue.
 
 The same source trace is also copied into `DiagnosticProof.facts` for emitted issues as `model_lemma`, `model_complement_kind`, `model_preposition`, and `model_source_id`.
+
+## Zero-copula nominal facts
+
+Debug schema version `20` exposes `debug.analysis.fact_store.zero_copula_nominal_cores`. The model records the proven subject and nominal predicate, evidence kind, clause-start kind, separator
+state, independent `dash_policy`, blockers, and whether a dash is required. Actionable cores are projected into `predicate_cores` with `predicate_kind: Nominal` and into
+`clause_cores` with the explicit subject; both use `source: ZeroCopulaNominal`. Dependency,
+hierarchy, and coordination consumers therefore see one shared predicative structure.
+
+```bash
+jq '.debug.analysis.fact_store | {zero_copula_nominal_cores, predicate_cores}' debug.json
+```
+
+## Clause-dependency hierarchy
+
+Debug schema version `20` exposes `debug.analysis.fact_store.clause_hierarchy`. The snapshot has
+`root_ids`, `max_depth`, and predicate nodes with `incoming_links`, `outgoing_links`, `depth`,
+`actionable`, and `root`. Nested links refined through a junction additionally expose
+`refinement_junction` in `clause_dependencies`.
+
+```bash
+jq '.debug.analysis.fact_store | {clause_dependencies, clause_junctions, clause_hierarchy}' debug.json
+```
+
+## Clause-coordination facts
+
+Debug schema version `14` exposes `debug.analysis.fact_store.clause_coordinations` with common-element provenance. Each entry
+records the conjunction, left/right predicates, explicit or shared subjects, a typed common
+initial element when proven, separator state, blockers, and the derived comma policy.
+
+```bash
+jq '.debug.analysis.fact_store.clause_coordinations' debug.json
+```
+
+`IndependentClauses` may require a comma; `SharedSubjectPredicates` suppresses the compound-clause
+comma; `CommonInitialElement` can prove that an existing comma must be removed. Dependency-backed common subordinate scope exposes `common_element_source_dependency`.
+
+## Prepositional-scope facts
+
+Debug schema version `20` exposes `debug.analysis.fact_store.prepositional_scopes`. Each scope
+combines a known preposition, a resolved nominal group (including modifiers), actionable
+preposition government, modifier agreement, common-island proof, and the governed case set.
+
+```bash
+jq '.debug.analysis.fact_store.prepositional_scopes' debug.json
+```
+
+## Introductory-construction facts
+
+The same schema exposes `debug.analysis.fact_store.introductory_constructions`. The conservative
+initial inventory currently contains `в частности`, `иными словами`, `более того`, and
+`как правило`. A construction remains actionable when its required comma is missing;
+`requires_closing_comma` represents that punctuation state explicitly.
+
+```bash
+jq '.debug.analysis.fact_store.introductory_constructions' debug.json
+```
+
+## Coordination-series facts
+
+Debug schema version `20` exposes `debug.analysis.fact_store.coordination_series`. A repeated-
+conjunction series is not just a token pattern: it records the homogeneous role, a proven context
+head, optional governed case, members, connectors, existing comma spans, missing-comma gaps, and
+explicit blockers.
+
+```bash
+jq '.debug.analysis.fact_store.coordination_series' debug.json
+```
+
+Current actionable contexts are `VerbGovernment`, `SubjectPredicate`, and `ModifierHead`. Known
+phraseological pairs remain visible as blocked series instead of disappearing from the model.
+
+## Recoverable predicate evidence
+
+Debug schema version `11` extends `predicate_cores` with `source` and
+`normalized_surface`. `source: RecoverableNegatedVerb` means the surface token itself had no
+morphological reading, but the conservative negation-spacing model proved that splitting `не`
+reveals a finite verbal base. The original token remains the predicate token; the recovered base
+is evidence, not a silent text rewrite.
+
+This lets higher syntax survive a proven lower-level spelling error while keeping the assumption
+visible in debug output.
+
+## Clause-junction facts
+
+Debug schema version `10` adds `debug.analysis.fact_store.clause_junctions`. A junction is
+created only for a nested pair already proven by the dependency graph. It records the inner
+predicate, the comma closing the inner clause, the continuation predicate, an optional
+`то/так/но` correlative, and whether the gap between the two subordinators already contains a
+comma. `SeparableNestedClause` licenses an opening comma; `TightCorrelative` explicitly blocks
+that edit.
+
+```bash
+jq '.debug.analysis.fact_store.clause_junctions' debug.json
+```
+
+## Clause-dependency graph
+
+Debug schema version `9` adds `debug.analysis.fact_store.clause_dependencies`. These entries
+connect a subordinate marker to predicate evidence on both sides. `Direct` and
+`InitialDependent` entries resolve an actual parent/dependent predicate pair.
+`NestedRightContext` deliberately keeps only boundary evidence when a nested marker appears
+before the first right-side predicate; it does not invent a direct attachment. An inner marker
+whose parent is hidden behind another unresolved marker is reported with
+`UnresolvedParentMarker`.
+
+```bash
+jq '.debug.analysis.fact_store.clause_dependencies' debug.json
+```
+
+This distinction lets punctuation rules use `proves_subordinate_boundary` without forcing
+stronger syntactic ownership than the model can justify. Rules that need a real dependency
+edge must require `actionable: true`.
+
+## Clause-core facts
+
+Debug schema version `8` adds `debug.analysis.fact_store.predicate_cores` and `clause_cores`. A predicate core proves a predicate role after disambiguation without requiring an explicit subject; this covers null/shared subjects and imperatives. A clause core is a
+predicate-centered, explicitly proven subject-predicate fact derived after contextual
+disambiguation. It records preposed vs postposed subject order, the predicate morphology
+(`FiniteVerb`, `ShortAdjective`, `ShortParticiple`, or `Predicative`), source relation,
+confidence, and the shared syntactic island. Competing adjacent subject-predicate readings
+are resolved globally so one subject and one predicate participate in at most one selected core.
+
+```bash
+jq '.debug.analysis.fact_store | {predicate_cores, clause_cores}' debug.json
+```
+
+## Relative-clause facts
+
+Debug schema version `7` extends each relative-clause entry with optional
+`relative_expected_case`. It is populated when the typed clause role proves a case,
+including reviewed verb+preposition government such as `говорить о` → prepositional.
+
+Debug schema version `6` adds `debug.analysis.fact_store.relative_clauses`. The entry is a
+reusable syntax fact, not punctuation-rule output: it records the nominal antecedent,
+`который` form, proven relative predicate, the proven relative role (`subject`,
+`direct_object`, `governed_object`, `prepositional_object`, or `unresolved`), an inferred
+main-clause predicate when one is safe, and whether the closing
+comma already exists. This is the same fact consumed by the
+opening- and closing-comma rules and by cross-clause agreement suppression.
+
+```bash
+jq '.debug.analysis.fact_store.relative_clauses' debug.json
+```
 
 ## Additional seed inventories
 

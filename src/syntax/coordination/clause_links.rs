@@ -1,0 +1,193 @@
+struct ClauseCoordinationSource<'b, 'a> {
+    text: &'b str,
+    tokens: &'b [Token<'a>],
+    ambiguity: &'b AmbiguityModel<'a>,
+    predicate_cores: &'b [PredicateCore<'a>],
+    clause_cores: &'b [ClauseCore<'a>],
+    clause_dependencies: &'b ClauseDependencyGraph<'a>,
+    prepositional_scopes: &'b [PrepositionalScopeGroup<'a>],
+    introductory_constructions: &'b [IntroductoryConstruction<'a>],
+    islands: &'b SyntacticIslandMap,
+}
+
+fn clause_coordination_links_from_facts<'a>(
+    source: ClauseCoordinationSource<'_, 'a>,
+) -> Vec<ClauseCoordinationLink<'a>> {
+    let mut out = Vec::new();
+    for sentence in sentence_spans(source.text) {
+        let sentence_link_start = out.len();
+        for (conjunction_index, conjunction) in source.tokens.iter().enumerate().filter(|(_, token)| {
+            token.kind == TokenKind::Word
+                && sentence.contains(token.span.start)
+                && is_clause_coordination_conjunction(token.text)
+        }) {
+            if let Some(mut link) = build_clause_coordination_link(
+                out.len(),
+                sentence,
+                conjunction_index,
+                conjunction,
+                &source,
+                &out[sentence_link_start..],
+            ) {
+                link.id = out.len();
+                out.push(link);
+            }
+        }
+    }
+    out
+}
+
+fn build_clause_coordination_link<'a>(
+    id: usize,
+    sentence: SentenceSpan,
+    conjunction_index: usize,
+    conjunction: &Token<'a>,
+    source: &ClauseCoordinationSource<'_, 'a>,
+    previous_links: &[ClauseCoordinationLink<'a>],
+) -> Option<ClauseCoordinationLink<'a>> {
+    let tokens = source.tokens;
+    let ambiguity = source.ambiguity;
+    let predicate_cores = source.predicate_cores;
+    let clause_cores = source.clause_cores;
+    let left = predicate_cores
+        .iter()
+        .filter(|core| core.is_actionable() && core.predicate.token.span.end <= conjunction.span.start)
+        .filter(|core| sentence.contains(core.predicate.token.span.start))
+        .max_by_key(|core| core.predicate.token.span.end)?;
+    let right = predicate_cores
+        .iter()
+        .filter(|core| core.is_actionable() && conjunction.span.end <= core.predicate.token.span.start)
+        .filter(|core| sentence.contains(core.predicate.token.span.start))
+        .min_by_key(|core| core.predicate.token.span.start)?;
+
+    let mut blockers = Vec::new();
+    if left.island_id != right.island_id
+        || source
+            .islands
+            .island_for_token(conjunction_index)
+            .is_none_or(|island| island.id != left.island_id)
+    {
+        blockers.push(ClauseCoordinationBlocker::CrossIsland);
+    }
+    let (comma_span, other_separator, separator_gap) =
+        separator_before_conjunction(tokens, conjunction_index);
+    if other_separator {
+        blockers.push(ClauseCoordinationBlocker::NonCommaSeparator);
+    }
+
+    let left_core = clause_core_for_predicate(clause_cores, left.predicate.token_index);
+    let right_core = clause_core_for_predicate(clause_cores, right.predicate.token_index);
+    let sentence_start_index = tokens
+        .iter()
+        .position(|token| sentence.start <= token.span.start)
+        .unwrap_or(0);
+    let inherited_left_subject = previous_links
+        .iter()
+        .rev()
+        .find(|previous| {
+            previous.is_actionable()
+                && previous.right_predicate.token_index == left.predicate.token_index
+        })
+        .and_then(|previous| {
+            previous
+                .right_subject
+                .as_ref()
+                .or(previous.shared_subject.as_ref())
+        })
+        .cloned();
+    let left_subject_inherited = left_core.is_none() && inherited_left_subject.is_some();
+    let left_subject = left_core
+        .map(|core| core.subject.clone())
+        .or(inherited_left_subject)
+        .or_else(|| {
+            local_preposed_subject(
+                tokens,
+                ambiguity,
+                sentence_start_index,
+                left,
+            )
+        });
+    let right_subject = right_core
+        .map(|core| core.subject.clone())
+        .or_else(|| {
+            local_preposed_subject(
+                tokens,
+                ambiguity,
+                conjunction_index + 1,
+                right,
+            )
+        });
+    let shared_subject = infer_shared_subject(
+        tokens,
+        ambiguity,
+        conjunction_index,
+        left_subject.as_ref(),
+        right_subject.as_ref(),
+        right,
+    );
+    let common_element = infer_common_initial_element(
+        sentence,
+        conjunction_index,
+        source,
+        left,
+        right,
+        left_subject.as_ref(),
+        right_subject.as_ref(),
+    )
+    .filter(|_| {
+        !right_has_own_initial_modifier(
+            conjunction_index,
+            source,
+            right,
+            right_subject.as_ref(),
+        )
+    });
+
+    let kind = if shared_subject.is_some() {
+        ClauseCoordinationKind::SharedSubjectPredicates
+    } else if common_element.is_some() {
+        ClauseCoordinationKind::CommonInitialElement
+    } else if left_subject
+        .as_ref()
+        .zip(right_subject.as_ref())
+        .is_some_and(|(left, right)| left.token_index != right.token_index)
+    {
+        ClauseCoordinationKind::IndependentClauses
+    } else {
+        blockers.push(ClauseCoordinationBlocker::UnresolvedClauseRoles);
+        ClauseCoordinationKind::Unresolved
+    };
+    blockers.sort_unstable();
+    blockers.dedup();
+    let confidence = if kind == ClauseCoordinationKind::Unresolved {
+        SyntaxConfidence::Weak
+    } else {
+        SyntaxConfidence::Strong
+    };
+
+    Some(ClauseCoordinationLink {
+        id,
+        conjunction: conjunction.clone(),
+        left_predicate: left.predicate.clone(),
+        right_predicate: right.predicate.clone(),
+        left_subject,
+        right_subject,
+        shared_subject,
+        left_subject_inherited,
+        common_element,
+        comma_span,
+        separator_gap,
+        kind,
+        confidence,
+        blockers,
+    })
+}
+
+fn clause_core_for_predicate<'b, 'a>(
+    cores: &'b [ClauseCore<'a>],
+    predicate_index: crate::analysis::TokenIndex,
+) -> Option<&'b ClauseCore<'a>> {
+    cores
+        .iter()
+        .find(|core| core.predicate.token_index == predicate_index && core.is_actionable())
+}

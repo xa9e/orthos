@@ -15,6 +15,35 @@ detector_runner!(
     }
 );
 detector_runner!(
+    PostpositiveParticipleAgreementBasicRunner,
+    "postpositive_participle_agreement_basic",
+    [Capability::Tokenization, Capability::Morphology, Capability::Syntax],
+    "Proof-driven agreement detector for comma-introduced postpositive full participles.",
+    |rule, ctx| Detector::PostpositiveParticipleAgreementBasic { message } => {
+        postpositive_participle_agreement_basic_detector(rule, ctx, message)
+    }
+);
+detector_runner!(
+    RelativePronounAntecedentAgreementBasicRunner,
+    "relative_pronoun_antecedent_agreement_basic",
+    [Capability::Tokenization, Capability::Morphology, Capability::Syntax],
+    "Proof-driven number/gender agreement detector for который and a local nominal antecedent.",
+    |rule, ctx| Detector::RelativePronounAntecedentAgreementBasic { message } => {
+        relative_pronoun_antecedent_agreement_basic_detector(rule, ctx, message)
+    }
+);
+
+detector_runner!(
+    RelativePronounCaseRoleBasicRunner,
+    "relative_pronoun_case_role_basic",
+    [Capability::Tokenization, Capability::Morphology, Capability::Syntax],
+    "Proof-driven case-role detector for который when a relative-clause subject or direct-object role is proven.",
+    |rule, ctx| Detector::RelativePronounCaseRoleBasic { message } => {
+        relative_pronoun_case_role_basic_detector(rule, ctx, message)
+    }
+);
+
+detector_runner!(
     SubjectPredicateAgreementBasicRunner,
     "subject_predicate_agreement_basic",
     [Capability::Tokenization, Capability::Morphology, Capability::Syntax],

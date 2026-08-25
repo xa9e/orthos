@@ -63,11 +63,27 @@ pub enum Detector {
         markers: Vec<String>,
         message: String,
     },
+    MissingCommaBeforeRelativeClauseBasic {
+        message: String,
+    },
+    MissingCommaAfterRelativeClauseBasic {
+        message: String,
+    },
+    MissingCommaBeforePostpositiveParticipleBasic {
+        message: String,
+    },
+    MissingCommaAfterPostpositiveParticipleBasic {
+        message: String,
+    },
     IntroductoryPhraseComma {
         phrases: Vec<String>,
         message: String,
     },
     CoordinationCommaBasic {
+        message: String,
+    },
+    RepeatedCoordinationComma {
+        conjunctions: Vec<String>,
         message: String,
     },
     PhraseologicalCoordinationComma {
@@ -81,11 +97,28 @@ pub enum Detector {
         conjunctions: Vec<String>,
         message: String,
     },
+    CommonElementCompoundComma {
+        conjunctions: Vec<String>,
+        message: String,
+    },
+    HomogeneousSubordinateCoordinationComma {
+        message: String,
+    },
+    ConjunctionJunctionCommaGraph {
+        message: String,
+    },
     InitialGerundCommaBasic {
         message: String,
     },
     InitialSubordinateInstructionCommaBasic {
         markers: Vec<String>,
+        message: String,
+    },
+    DirectSpeechColonBasic {
+        speech_verbs: Vec<String>,
+        message: String,
+    },
+    InanimateProperNominalDashBasic {
         message: String,
     },
     ResultativeConnectorCommaBasic {
@@ -146,13 +179,32 @@ pub enum Detector {
     ImperativeKaHyphenBasic {
         message: String,
     },
+    PostpositiveDeHyphenBasic {
+        message: String,
+    },
     NegatedVerbSpacingBasic {
+        message: String,
+    },
+    NegatedParticipleDependentWordBasic {
+        message: String,
+    },
+    NeOppositionBasic {
+        oppositions: Vec<String>,
         message: String,
     },
     AdjNounAgreementDemo {
         message: String,
     },
     NominalGroupModifierAgreementBasic {
+        message: String,
+    },
+    PostpositiveParticipleAgreementBasic {
+        message: String,
+    },
+    RelativePronounAntecedentAgreementBasic {
+        message: String,
+    },
+    RelativePronounCaseRoleBasic {
         message: String,
     },
     SubjectPredicateAgreementBasic {

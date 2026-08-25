@@ -49,7 +49,15 @@ fn initial_subordinate_instruction_comma_basic_detector(
                 else {
                     continue;
                 };
-                (*then_token, *main_predicate, *subordinate_predicate)
+                (
+                    (*then_token).clone(),
+                    (*main_predicate).clone(),
+                    (*subordinate_predicate).clone(),
+                )
+            } else if let Some(boundary) =
+                proven_initial_subordinate_finite_boundary(ctx, &sentence_words)
+            {
+                boundary
             } else {
                 let Some(main_predicate) = sentence_words
                     .iter()
@@ -81,7 +89,11 @@ fn initial_subordinate_instruction_comma_basic_detector(
                 if previous.span != subordinate_predicate.span {
                     continue;
                 }
-                (*main_predicate, *main_predicate, **subordinate_predicate)
+                (
+                    (*main_predicate).clone(),
+                    (*main_predicate).clone(),
+                    (**subordinate_predicate).clone(),
+                )
             };
 
         let Some(previous) = sentence_words
@@ -133,4 +145,36 @@ fn token_is_proven_nonimperative_predicate(ctx: &DetectorContext<'_>, token: &To
         analysis.supports_subject_predicate_agreement()
             && analysis.features.mood != Some(crate::morph::Mood::Imperative)
     })
+}
+
+fn proven_initial_subordinate_finite_boundary<'a>(
+    ctx: &DetectorContext<'a>,
+    words: &[&Token<'a>],
+) -> Option<(Token<'a>, Token<'a>, Token<'a>)> {
+    let marker = *words.first()?;
+    let facts = ctx.fact_store();
+    let link = facts
+        .clause_dependency_graph()
+        .link_for_marker_start(marker.span.start)?;
+    if !link.is_actionable()
+        || link.order != crate::syntax::ClauseDependencyOrder::DependentBeforeParent
+    {
+        return None;
+    }
+    let subordinate_predicate = link.dependent_predicate.as_ref()?;
+    let main_predicate = link.parent_predicate.as_ref()?;
+    let main_core = facts
+        .clause_cores()
+        .iter()
+        .find(|core| core.predicate.token_index == main_predicate.token_index)?;
+    let boundary_before = if main_core.subject.token.span.start < main_core.predicate.token.span.start {
+        main_core.subject.token.clone()
+    } else {
+        main_core.predicate.token.clone()
+    };
+    Some((
+        boundary_before,
+        main_predicate.token.clone(),
+        subordinate_predicate.token.clone(),
+    ))
 }

@@ -265,3 +265,35 @@
             }), "missing adverb {surface}");
         }
     }
+
+#[test]
+fn bundled_demo_contains_tsya_correction_forms() {
+    let lexicon = MorphLexicon::demo();
+    let infinitive = lexicon.analyze("учиться");
+    assert!(infinitive.iter().any(|analysis| {
+        analysis.pos == PartOfSpeech::Verb
+            && analysis.features.verb_form == Some(VerbForm::Infinitive)
+    }));
+    let finite = lexicon.analyze("учится");
+    assert!(finite.iter().any(|analysis| {
+        analysis.pos == PartOfSpeech::Verb
+            && analysis.features.person == Some(Person::Third)
+            && analysis.features.number == Some(Number::Singular)
+    }));
+}
+
+#[test]
+fn curated_supplement_recovers_first_person_nominative_pronoun_ya() {
+    let mut lexicon = MorphLexicon::parse_tsv(
+        "я\tя\tNOUN\tgender=common|number=sing|case=nom|animacy=inan|Name|Abbr\n",
+    );
+    lexicon.merge(MorphLexicon::curated_project_supplement());
+    let preferred = prefer_project_analyses(lexicon.analyze("Я"));
+    assert!(preferred.iter().any(|analysis| {
+        analysis.pos == PartOfSpeech::Pronoun
+            && analysis.lemma == "я"
+            && analysis.features.case == Some(Case::Nominative)
+            && analysis.features.number == Some(Number::Singular)
+            && analysis.features.person == Some(Person::First)
+    }));
+}

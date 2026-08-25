@@ -37,6 +37,27 @@ fn apply_subject_predicate_agreement(
         }
 
         let subject_reliable = is_reliable_subject(&readings[subject_idx]);
+        if subject_reliable {
+            let projected = project_predicate_readings_for_explicit_pronoun_subject(
+                &readings[subject_idx],
+                readings[predicate_idx].clone(),
+            );
+            if projected.len() < readings[predicate_idx].len() {
+                remove_readings(
+                    readings,
+                    predicate_idx,
+                    tokens,
+                    trace,
+                    DisambiguationConstraint::SubjectPredicateRoleProjection,
+                    subject_idx,
+                    |analysis| analysis.features.mood == Some(crate::morph::Mood::Imperative),
+                    |_| {
+                        "imperative homonym is incompatible with an explicit first/third-person pronoun subject"
+                            .to_owned()
+                    },
+                );
+            }
+        }
         if subject_reliable
             && can_project_sentence_final_short_predicate(tokens, readings, predicate_idx)
         {

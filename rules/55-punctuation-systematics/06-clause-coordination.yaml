@@ -1,0 +1,79 @@
+version: 1
+rules:
+- id: ru.punctuation.comma_between_compound_sentence_parts
+  title: Запятая между доказанными частями сложносочинённого предложения с союзом и
+  domain: punctuation
+  level: intermediate
+  status: implemented
+  severity: warning
+  source_refs:
+  - gramota_punctuation
+  - gramota_lopatin_full
+  detector:
+    kind: compound_sentence_comma_basic
+    conjunctions:
+    - и
+    message: Между самостоятельными предикативными частями перед союзом нужна запятая.
+  examples:
+    valid:
+    - Сервис отвечает, и воркер читает очередь.
+    - Сервис отвечает и читает очередь.
+    - Утром сервис отвечает и воркер читает очередь.
+    invalid:
+    - Сервис отвечает и воркер читает очередь.
+  requires:
+  - tokenization
+  - sentence_boundaries
+  - morphology
+  - syntax
+  confidence: high
+  false_positive_risk: low
+  rationale: ClauseCoordinationLink требует два доказанных predicate-center. Запятая предлагается только для IndependentClauses с разными доказанными субъектами; SharedSubjectPredicates и CommonInitialElement подавляют диагностику на уровне модели.
+  explanation: Если союз и соединяет две явно самостоятельные предикативные части без уже стоящего знака, Orthos предлагает запятую.
+  suggestion: Поставьте запятую перед союзом и.
+  rule_family: syntax_dependent
+  tags:
+  - compound-sentence
+  - comma
+  - conservative
+- id: ru.punctuation.no_comma_with_common_element_compound
+  title: Нет запятой между частями ССП при общем элементе
+  domain: punctuation
+  level: advanced
+  status: implemented
+  severity: warning
+  source_refs:
+  - gramota_punctuation
+  - gramota_lopatin_full
+  detector:
+    kind: common_element_compound_comma
+    conjunctions:
+    - и
+    - или
+    message: При доказанном общем начальном элементе запятая между координированными предикативными частями не нужна.
+  examples:
+    valid:
+    - Утром похолодало и пошёл снег.
+    - Утром сервис отвечает и воркер читает очередь.
+    - В системе сервис отвечает и воркер читает очередь.
+    - Когда сеть работает, сервис отвечает и воркер читает очередь.
+    invalid:
+    - Утром похолодало, и пошёл снег.
+    - Утром сервис отвечает, и воркер читает очередь.
+    - В системе сервис отвечает, и воркер читает очередь.
+    - Когда сеть работает, сервис отвечает, и воркер читает очередь.
+  requires:
+  - tokenization
+  - sentence_boundaries
+  - morphology
+  - syntax
+  confidence: high
+  false_positive_risk: low
+  rationale: 'Реализован узкий model-backed подслой общего элемента. ClauseCoordinationLink требует два predicate-center и один доказанный общий subtype: InitialAdverbial, relation-backed InitialPrepositionalPhrase либо узкий InitialSubordinateClause с actionable InitialDependent и параллельным finite-профилем главных predicates. Собственное правое обстоятельство блокирует общий scope. Общие вводные слова пока не моделируются.'
+  explanation: Orthos удаляет запятую только когда общий начальный элемент типизирован языковой моделью и его scope не конфликтует с правой частью.
+  suggestion: Уберите запятую перед союзом.
+  rule_family: syntax_dependent
+  tags:
+  - compound-sentence
+  - exception
+  - clause-coordination

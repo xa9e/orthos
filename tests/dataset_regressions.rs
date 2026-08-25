@@ -24,6 +24,11 @@ const DEFAULT_GUARDED_RULES: &[&str] = &[
     "ru.grammar.nominal_group_modifier_agreement_basic",
     "ru.grammar.subject_predicate_agreement_basic",
     "ru.grammar.preposition_nominal_group_government_basic",
+    "ru.grammar.participle_agreement",
+    "ru.grammar.relative_pronoun_antecedent_agreement_basic",
+    "ru.grammar.relative_pronoun_case_role_basic",
+    "ru.punctuation.comma_before_relative_clause_basic",
+    "ru.punctuation.comma_after_relative_clause_basic",
 ];
 
 #[derive(Debug, Deserialize)]

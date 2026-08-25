@@ -1,0 +1,2 @@
+id,source_sentence,target_sentence,source_word,target_word,level,phenomenon,PID,subtype,domain,tree_depth
+42,Он долго читал книгу.,Он долго прочитал книгу.,читал,прочитал,Semantics,Aspect,change_duration_aspect,change_duration_aspect,wikipedia,2

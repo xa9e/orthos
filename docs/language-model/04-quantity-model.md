@@ -189,6 +189,17 @@ The verb-government frame recognizes the resulting quantity chain rather than
 re-applying Accusative directly to the genitive-plural noun head. This prevents
 a false verb-government conflict on the corrected phrase.
 
+## Bounded collective-numeral groups
+
+The feminine-person collective rule now consumes a bounded attributive group rather than
+requiring immediate numeral+noun adjacency. One or two full genitive-plural adjective or
+participle modifiers may intervene. For `двоe`–`четверо`, the existing genitive-plural
+modifier is preserved while the feminine noun is inflected to genitive singular; for
+`пятеро`–`десятеро`, modifier and noun stay genitive plural and only the collective
+numeral changes. The bounded modifier projection may resolve a substantivized-noun
+homonym such as `молодых` only when a single modifier lemma agrees with the proven right
+head. Longer or structurally richer groups deliberately remain unresolved.
+
 ## Known limitations
 
 The generic relation now handles adjacent cardinals, one/two-modifier nominal

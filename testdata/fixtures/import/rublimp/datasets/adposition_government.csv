@@ -1,0 +1,2 @@
+id,source_sentence,target_sentence,source_word,target_word,level,phenomenon,PID,subtype,domain,tree_depth
+134852,Для человека не такие дома строят.,Для человеком не такие дома строят.,человека,человеком,Syntax,Government,adposition_government,adp_government_case,librusec,4

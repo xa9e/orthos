@@ -41,6 +41,10 @@ fn curated_spelling_aliases_cover_common_missing_letter_and_transposition_typos(
     for (source, expected) in [
         ("Сервр недоступен.", "Сервер"),
         ("Сревер недоступен.", "Сервер"),
+        ("Шопот слышен.", "Шёпот"),
+        ("Жолтый цвет.", "Жёлтый"),
+        ("Чорный цвет.", "Чёрный"),
+        ("Щолкать пальцами.", "Щёлкать"),
     ] {
         let issues = checker
             .check_with_options(source, &options)

@@ -35,6 +35,8 @@ pub fn disambiguate_readings(
         apply_compound_numeral_case_agreement(tokens, readings, &mut trace);
         apply_numeral_case_number_government(tokens, readings, &mut trace);
         apply_modifier_head_agreement(tokens, readings, prepositions, &mut trace);
+        apply_relative_pronoun_subject_projection(tokens, readings, &mut trace);
+        apply_relative_pronoun_object_projection(tokens, readings, &mut trace);
         apply_subject_predicate_agreement(tokens, readings, &mut trace);
         if trace.eliminations.len() == before {
             break;

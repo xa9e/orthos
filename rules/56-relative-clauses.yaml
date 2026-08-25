@@ -1,0 +1,78 @@
+version: 1
+rules:
+- id: ru.punctuation.comma_before_relative_clause_basic
+  title: Запятая перед придаточным с относительным который
+  domain: punctuation
+  level: school
+  status: implemented
+  severity: warning
+  source_refs:
+  - gramota_punctuation
+  - gramota_lopatin_full
+  - ruscorpora_syntax
+  detector:
+    kind: missing_comma_before_relative_clause_basic
+    message: Перед придаточным определительным с который нужна запятая.
+  examples:
+    valid:
+    - Система, которая работает стабильно, готова.
+    - Книга, о которой говорили вчера, вышла снова.
+    - Валидатор отклоняет правила, которые прямо называют ограничения.
+    - Можно применить исправления, безопасность которых Orthos доказал.
+    - Который час сейчас?
+    invalid:
+    - Система которая работает стабильно готова.
+    - Книга о которой говорили вчера вышла снова.
+  requires:
+  - tokenization
+  - sentence_boundaries
+  - morphology
+  - syntax
+  confidence: high
+  false_positive_risk: low
+  rationale: Диагностика требует локального существительного-антецедента, морфологически доказанного который и предикативного центра справа; вопросительное употребление который и фрагменты без предиката не затрагиваются.
+  explanation: Определительное придаточное с союзным словом который отделяется от определяемого существительного запятой.
+  suggestion: Поставьте запятую перед началом относительного придаточного.
+  rule_family: syntax_dependent
+  tags:
+  - relative-clause
+  - comma
+  - conservative
+- id: ru.punctuation.comma_after_relative_clause_basic
+  title: Закрывающая запятая после придаточного с относительным который
+  domain: punctuation
+  level: school
+  status: implemented
+  severity: warning
+  source_refs:
+  - gramota_punctuation
+  - gramota_lopatin_full
+  - ruscorpora_syntax
+  detector:
+    kind: missing_comma_after_relative_clause_basic
+    message: После придаточного определительного перед продолжением главной части нужна запятая.
+  examples:
+    valid:
+    - Система, которая работает стабильно, готова.
+    - Документы, которые подготовила команда, готовы.
+    - Система, которая работает и обновляется автоматически, готова.
+    - Система, которая работает стабильно и которую обновляет оператор, готова.
+    - Книга, о которой говорили вчера, вышла снова.
+    invalid:
+    - Система, которая работает стабильно готова.
+    - Документы, которые подготовила команда готовы.
+  requires:
+  - tokenization
+  - sentence_boundaries
+  - morphology
+  - syntax
+  confidence: high
+  false_positive_risk: low
+  rationale: Закрывающая граница предлагается только когда language model уже связала который с локальным антецедентом, доказала предикат относительной части и нашла следующий предикат, согласуемый с антецедентом как продолжение главной части. Координированный предикат после и/или/либо не считается главной частью.
+  explanation: Вставленное в главную часть определительное придаточное обособляется с двух сторон.
+  suggestion: Закройте относительное придаточное запятой перед сказуемым главной части.
+  rule_family: syntax_dependent
+  tags:
+  - relative-clause
+  - closing-comma
+  - conservative

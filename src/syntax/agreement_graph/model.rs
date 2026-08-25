@@ -1,6 +1,8 @@
 #[derive(Debug, Copy, Clone, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub enum AgreementGraphEdgeKind {
     ModifierHead,
+    PostpositiveParticipleHead,
+    RelativePronounAntecedent,
     SubjectPredicate,
     QuantifiedSubjectPredicate,
     CoordinatedSubjectPredicate,
@@ -33,13 +35,29 @@ pub struct AgreementGraph<'a> {
     edges: Vec<AgreementGraphEdge<'a>>,
 }
 
+pub struct AgreementGraphSource<'facts, 'a> {
+    pub tokens: &'facts [Token<'a>],
+    pub ambiguity: &'facts AmbiguityModel<'a>,
+    pub morphosyntax: &'facts MorphosyntaxDocument<'a>,
+    pub clauses: &'facts [ClauseCandidate<'a>],
+    pub relative_clauses: &'facts [RelativeClauseCandidate<'a>],
+    pub coordination_groups: &'facts [CoordinationGroup<'a>],
+    pub prepositional_scopes: &'facts [PrepositionalScopeGroup<'a>],
+    pub islands: &'facts SyntacticIslandMap,
+}
+
 impl<'a> AgreementGraph<'a> {
-    pub fn from_facts(
-        morphosyntax: &MorphosyntaxDocument<'a>,
-        clauses: &[ClauseCandidate<'a>],
-        coordination_groups: &[CoordinationGroup<'a>],
-        islands: &SyntacticIslandMap,
-    ) -> Self {
+    pub fn from_facts(source: AgreementGraphSource<'_, 'a>) -> Self {
+        let AgreementGraphSource {
+            tokens,
+            ambiguity,
+            morphosyntax,
+            clauses,
+            relative_clauses,
+            coordination_groups,
+            prepositional_scopes,
+            islands,
+        } = source;
         let mut edges = Vec::new();
         edges.extend(
             morphosyntax
@@ -55,8 +73,15 @@ impl<'a> AgreementGraph<'a> {
         edges.extend(
             coordination_groups
                 .iter()
-                .filter_map(|group| coordinated_subject_predicate_edge(group, islands)),
+                .filter_map(|group| coordinated_subject_predicate_edge(group, islands, tokens)),
         );
+        edges.extend(prepositional_scope_subject_predicate_edges(
+            tokens,
+            ambiguity,
+            prepositional_scopes,
+            islands,
+        ));
+        suppress_cross_relative_clause_subject_edges(&mut edges, relative_clauses);
         dedup_agreement_edges(&mut edges);
         Self { edges }
     }
@@ -114,6 +139,25 @@ fn agreement_edge_from_relation_without_islands<'a>(
 ) -> Option<AgreementGraphEdge<'a>> {
     let kind = match relation.kind {
         MorphosyntacticRelationKind::AttributiveAgreement => AgreementGraphEdgeKind::ModifierHead,
+        MorphosyntacticRelationKind::PostpositiveParticipleAgreement => {
+            AgreementGraphEdgeKind::PostpositiveParticipleHead
+        }
+        MorphosyntacticRelationKind::RelativePronounAntecedentAgreement => {
+            return Some(AgreementGraphEdge {
+                kind: AgreementGraphEdgeKind::RelativePronounAntecedent,
+                left: relation.dependent.clone(),
+                right: relation.governor.clone(),
+                span: relation.span,
+                constraint: relation.constraint.clone(),
+                confidence: relation.confidence,
+                blockers: relation
+                    .blockers
+                    .iter()
+                    .copied()
+                    .map(SuppressionReason::from)
+                    .collect(),
+            });
+        }
         MorphosyntacticRelationKind::SubjectPredicateAgreement => AgreementGraphEdgeKind::SubjectPredicate,
         MorphosyntacticRelationKind::QuantifiedSubjectPredicateAgreement => {
             AgreementGraphEdgeKind::QuantifiedSubjectPredicate
@@ -199,6 +243,31 @@ fn finalize_edge_safety(edge: &mut AgreementGraphEdge<'_>) {
     edge.blockers.dedup();
     if !edge.blockers.is_empty() && edge.confidence.is_actionable() {
         edge.confidence = SyntaxConfidence::Ambiguous;
+    }
+}
+
+fn suppress_cross_relative_clause_subject_edges(
+    edges: &mut [AgreementGraphEdge<'_>],
+    relative_clauses: &[RelativeClauseCandidate<'_>],
+) {
+    for edge in edges {
+        if !matches!(
+            edge.kind,
+            AgreementGraphEdgeKind::SubjectPredicate
+                | AgreementGraphEdgeKind::QuantifiedSubjectPredicate
+                | AgreementGraphEdgeKind::CoordinatedSubjectPredicate
+        ) {
+            continue;
+        }
+        let crosses = relative_clauses.iter().any(|clause| {
+            clause.is_actionable()
+                && clause.inferred_main_predicate_index() == Some(edge.right.token_index)
+                && clause.token_is_inside_body(edge.left.token_index)
+        });
+        if crosses {
+            edge.blockers.push(SuppressionReason::ClauseBoundary);
+            finalize_edge_safety(edge);
+        }
     }
 }
 

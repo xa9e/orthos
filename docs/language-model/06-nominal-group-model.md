@@ -104,8 +104,10 @@ The model is intentionally small:
 - relative-pronoun readings such as `который` are not treated as proven modifiers without separate syntactic evidence;
 - a modifier is not attached rightward when it already agrees with a plain left head, or when a genitive complement separates it from a later agreeing head;
 - a direct-plural modifier is not forced onto a capitalized proper name known only in oblique singular forms, and an instrumental adjective before or after a finite predicate is treated as potentially predicative;
-- `Subx` readings, pronominal plural forms before a singular proper name, adjectives agreeing with a pronoun to the left, and a capitalized accusative adjective after a transitive predicate are treated as competing non-modifier roles when agreement would otherwise conflict;
-- ambiguous analyses suppress diagnostics;
+- `Subx` readings, pronominal plural forms before a singular proper name, adjectives agreeing with a pronoun to the left, and a capitalized accusative adjective after a transitive predicate are competing non-modifier roles unless stronger local structure resolves them;
+- an immediate known preposition can lock `modifier + noun` roles and suppress irrelevant lexical homonyms of the preposition, modifier, or head;
+- in a bounded two-modifier group, a pronominal first modifier may be licensed after a proven predicate when the second modifier independently agrees with the same head; this does not generalize to sentence-initial substantivized pronouns;
+- unresolved ambiguity still blocks diagnostics when no stronger typed context projects a role;
 - coordination, apposition, detached modifiers and participial clauses are not parsed.
 
 The important design shift is the API. New rules can now ask for a *group with
@@ -129,11 +131,7 @@ as `group.start_token() + offset * 2`. Consumers now receive a typed role and a
 `TokenIndex` produced once by the group builder, so whitespace/token-layout
 arithmetic cannot silently change which token a morphology query targets.
 
-The next step is to attach role-projected morphology to these slots and classify
-modifier roles (adjective, participle, ordinal/numeral, determiner-like forms)
-after ambiguity resolution. That richer resolved layer should remain separate
-from the structural candidate builder so tokenization does not pretend to know
-morphology.
+`ResolvedNominalGroupCandidate` now attaches role-projected morphology after contextual ambiguity reduction. Structural slots remain morphology-free, while syntax consumers can request noun/head-only or modifier-only readings. Preposition-locked and bounded-group contexts may project away a competing POS reading only when the surrounding typed structure licenses that role; otherwise the ambiguity remains visible and suppresses the diagnostic.
 
 ## Bridge to quantity phrases
 

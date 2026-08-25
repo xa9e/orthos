@@ -1,4 +1,64 @@
 detector_runner!(
+    MissingCommaAfterRelativeClauseBasicRunner,
+    "missing_comma_after_relative_clause_basic",
+    [
+        Capability::Tokenization,
+        Capability::SentenceBoundaries,
+        Capability::Morphology,
+        Capability::Syntax,
+    ],
+    "Proof-driven closing-comma detector for an embedded relative clause before a proven main predicate.",
+    |rule, ctx| Detector::MissingCommaAfterRelativeClauseBasic { message } => {
+        missing_comma_after_relative_clause_basic_detector(rule, ctx, message)
+    }
+);
+
+detector_runner!(
+    MissingCommaBeforeRelativeClauseBasicRunner,
+    "missing_comma_before_relative_clause_basic",
+    [
+        Capability::Tokenization,
+        Capability::SentenceBoundaries,
+        Capability::Morphology,
+        Capability::Syntax,
+    ],
+    "Proof-driven comma detector for a local noun antecedent followed by который and a predicate.",
+    |rule, ctx| Detector::MissingCommaBeforeRelativeClauseBasic { message } => {
+        missing_comma_before_relative_clause_basic_detector(rule, ctx, message)
+    }
+);
+
+detector_runner!(
+    MissingCommaBeforePostpositiveParticipleBasicRunner,
+    "missing_comma_before_postpositive_participle_basic",
+    [
+        Capability::Tokenization,
+        Capability::SentenceBoundaries,
+        Capability::Morphology,
+        Capability::Syntax,
+    ],
+    "Proof-driven opening-comma detector for a bounded postpositive full-participle phrase.",
+    |rule, ctx| Detector::MissingCommaBeforePostpositiveParticipleBasic { message } => {
+        missing_comma_before_postpositive_participle_basic_detector(rule, ctx, message)
+    }
+);
+
+detector_runner!(
+    MissingCommaAfterPostpositiveParticipleBasicRunner,
+    "missing_comma_after_postpositive_participle_basic",
+    [
+        Capability::Tokenization,
+        Capability::SentenceBoundaries,
+        Capability::Morphology,
+        Capability::Syntax,
+    ],
+    "Proof-driven closing-comma detector for a bounded postpositive full-participle phrase before a compatible main predicate.",
+    |rule, ctx| Detector::MissingCommaAfterPostpositiveParticipleBasic { message } => {
+        missing_comma_after_postpositive_participle_basic_detector(rule, ctx, message)
+    }
+);
+
+detector_runner!(
     AdversativeConjunctionCommaBasicRunner,
     "adversative_conjunction_comma_basic",
     [Capability::Tokenization, Capability::SentenceBoundaries, Capability::Morphology],
@@ -24,6 +84,51 @@ detector_runner!(
 );
 
 detector_runner!(
+    CommonElementCompoundCommaRunner,
+    "common_element_compound_comma",
+    [
+        Capability::Tokenization,
+        Capability::SentenceBoundaries,
+        Capability::Morphology,
+        Capability::Syntax
+    ],
+    "ClauseCoordinationLink-backed removal of a comma when coordinated predications share a proven initial adverbial.",
+    |rule, ctx| Detector::CommonElementCompoundComma { conjunctions, message } => {
+        common_element_compound_comma_detector(rule, ctx, conjunctions, message)
+    }
+);
+
+detector_runner!(
+    HomogeneousSubordinateCoordinationCommaRunner,
+    "homogeneous_subordinate_coordination_comma",
+    [
+        Capability::Tokenization,
+        Capability::SentenceBoundaries,
+        Capability::Morphology,
+        Capability::Syntax
+    ],
+    "ClauseDependencyGraph-backed removal of a comma before a single conjunction joining homogeneous subordinate clauses.",
+    |rule, ctx| Detector::HomogeneousSubordinateCoordinationComma { message } => {
+        homogeneous_subordinate_coordination_comma_detector(rule, ctx, message)
+    }
+);
+
+detector_runner!(
+    ConjunctionJunctionCommaGraphRunner,
+    "conjunction_junction_comma_graph",
+    [
+        Capability::Tokenization,
+        Capability::SentenceBoundaries,
+        Capability::Morphology,
+        Capability::Syntax
+    ],
+    "ClauseJunction-backed comma insertion between nested subordinators when no tightening correlative follows.",
+    |rule, ctx| Detector::ConjunctionJunctionCommaGraph { message } => {
+        conjunction_junction_comma_graph_detector(rule, ctx, message)
+    }
+);
+
+detector_runner!(
     InitialGerundCommaBasicRunner,
     "initial_gerund_comma_basic",
     [Capability::Tokenization, Capability::SentenceBoundaries, Capability::Morphology, Capability::Syntax],
@@ -40,6 +145,26 @@ detector_runner!(
     "Comma after a proven sentence-initial conditional clause before an imperative instruction predicate.",
     |rule, ctx| Detector::InitialSubordinateInstructionCommaBasic { markers, message } => {
         initial_subordinate_instruction_comma_basic_detector(rule, ctx, markers, message)
+    }
+);
+
+detector_runner!(
+    InanimateProperNominalDashBasicRunner,
+    "inanimate_proper_nominal_dash_basic",
+    [Capability::Tokenization, Capability::SentenceBoundaries, Capability::Morphology, Capability::Syntax],
+    "Dash between an inanimate proper-name subject and a common nominative nominal predicate.",
+    |rule, ctx| Detector::InanimateProperNominalDashBasic { message } => {
+        inanimate_proper_nominal_dash_basic_detector(rule, ctx, message)
+    }
+);
+
+detector_runner!(
+    DirectSpeechColonBasicRunner,
+    "direct_speech_colon_basic",
+    [Capability::Tokenization, Capability::SentenceBoundaries, Capability::Morphology, Capability::Syntax],
+    "Colon before question/exclamation direct speech after a proven subject and speech verb.",
+    |rule, ctx| Detector::DirectSpeechColonBasic { speech_verbs, message } => {
+        direct_speech_colon_basic_detector(rule, ctx, speech_verbs, message)
     }
 );
 

@@ -100,6 +100,8 @@ fn government_frame_from_relation_without_islands<'a>(
         MorphosyntacticRelationKind::PrepositionCaseGovernment => GovernmentFrameKind::Preposition,
         MorphosyntacticRelationKind::NumeralCaseNumberGovernment => GovernmentFrameKind::Numeral,
         MorphosyntacticRelationKind::AttributiveAgreement
+        | MorphosyntacticRelationKind::PostpositiveParticipleAgreement
+        | MorphosyntacticRelationKind::RelativePronounAntecedentAgreement
         | MorphosyntacticRelationKind::SubjectPredicateAgreement
         | MorphosyntacticRelationKind::QuantifiedSubjectPredicateAgreement => return None,
     };

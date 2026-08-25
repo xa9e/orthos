@@ -20,9 +20,11 @@ rules:
   examples:
     valid:
     - Сервер недоступен.
+    - Жёлтый цвет.
     - API-шлюз недоступен.
     - Пакет `серверр` указан как тестовая строка.
     invalid:
     - Серверр недоступен.
+    - Жолтый цвет.
   rule_family: orthography
   tags: [spelling, lexicon, cyrillic, practical]

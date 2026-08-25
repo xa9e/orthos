@@ -1,12 +1,10 @@
 fn coordinated_subject_predicate_edge<'a>(
     group: &CoordinationGroup<'a>,
     islands: &SyntacticIslandMap,
+    tokens: &[Token<'a>],
 ) -> Option<AgreementGraphEdge<'a>> {
     if group.kind != CoordinationGroupKind::NominalSubject
         || group.agreement_number != Some(crate::morph::Number::Plural)
-        || group.members.len() != 2
-        || group.connectors.len() != 1
-        || lower_ru(group.connectors[0].token.text) != "и"
         || !coordinated_subject_cases_are_safe(group)
         || coordinated_subject_requires_person_resolution(group)
         || !group.is_actionable()
@@ -14,7 +12,12 @@ fn coordinated_subject_predicate_edge<'a>(
         return None;
     }
     let predicate = group.head_context.as_ref()?;
-    let check = coordinated_subject_predicate_number_check(&predicate.analyses);
+    let predicate_analyses = project_coordinated_predicate_analyses(
+        &predicate.analyses,
+        tokens,
+        predicate.token_index.get(),
+    )?;
+    let check = coordinated_subject_predicate_number_check(&predicate_analyses);
     if check.compatibility == crate::morph::MorphCompatibility::Unknown {
         return None;
     }
@@ -38,7 +41,7 @@ fn coordinated_subject_predicate_edge<'a>(
             token_index: predicate.token_index,
             token: predicate.token.clone(),
             role: MorphosyntacticRole::Predicate,
-            analyses: predicate.analyses.clone(),
+            analyses: predicate_analyses,
         },
         span: Span::new(group.span.start, predicate.token.span.end),
         constraint: MorphosyntacticConstraint::Agreement(check),
@@ -93,6 +96,48 @@ fn coordinated_subject_requires_person_resolution(group: &CoordinationGroup<'_>)
             )
         })
     })
+}
+
+fn project_coordinated_predicate_analyses(
+    analyses: &[crate::morph::MorphAnalysis],
+    tokens: &[Token<'_>],
+    predicate_index: usize,
+) -> Option<Vec<crate::morph::MorphAnalysis>> {
+    if analyses.is_empty() {
+        return None;
+    }
+    let predicates = analyses
+        .iter()
+        .filter(|analysis| {
+            is_predicate_analysis(analysis)
+                && analysis.features.mood != Some(crate::morph::Mood::Imperative)
+        })
+        .cloned()
+        .collect::<Vec<_>>();
+    if predicates.is_empty() {
+        return None;
+    }
+    let non_predicates = analyses
+        .iter()
+        .filter(|analysis| !is_predicate_analysis(analysis))
+        .collect::<Vec<_>>();
+    if !non_predicates.is_empty()
+        && (!token_is_sentence_final(tokens, predicate_index)
+            || !non_predicates.iter().all(|analysis| {
+            matches!(
+                analysis.pos,
+                crate::morph::PartOfSpeech::Noun
+                    | crate::morph::PartOfSpeech::Pronoun
+                    | crate::morph::PartOfSpeech::Numeral
+            ) && matches!(
+                analysis.features.case,
+                Some(case) if case != crate::morph::Case::Nominative
+            )
+        }))
+    {
+        return None;
+    }
+    Some(predicates)
 }
 
 fn coordinated_subject_predicate_number_check(

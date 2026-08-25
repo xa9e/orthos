@@ -67,7 +67,7 @@ impl DebugReport {
             return None;
         }
         Some(Self {
-            schema_version: 5,
+            schema_version: 20,
             analysis: AnalysisDebugSnapshot::from_analysis(analysis, summary_before, options),
             engine,
             language_model: options
@@ -133,45 +133,16 @@ pub struct TokenMorphDebugEntry {
     pub analyses: Vec<MorphAnalysis>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct FactStoreDebugSnapshot {
-    pub summary: crate::syntax::LinguisticFactStoreSummary,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub disambiguation: Vec<crate::syntax::ReadingElimination>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub clause_boundaries: Vec<ClauseBoundaryDebugEntry>,
-    pub government_frames: Vec<GovernmentFrameDebugEntry>,
-}
-
-impl FactStoreDebugSnapshot {
-    fn from_store(store: &LinguisticFactStore<'_>, options: &DebugOptions) -> Self {
-        Self {
-            summary: store.summary(),
-            disambiguation: store
-                .disambiguation()
-                .eliminations
-                .iter()
-                .take(options.limits.max_fact_items)
-                .cloned()
-                .collect(),
-            clause_boundaries: store
-                .clause_boundaries()
-                .boundaries()
-                .iter()
-                .take(options.limits.max_fact_items)
-                .map(ClauseBoundaryDebugEntry::from_boundary)
-                .collect(),
-            government_frames: store
-                .government_frames()
-                .iter()
-                .take(options.limits.max_fact_items)
-                .map(GovernmentFrameDebugEntry::from_frame)
-                .collect(),
-        }
-    }
-}
+include!("debug/fact_store.rs");
 
 include!("debug/clause.rs");
+include!("debug/clause_hierarchy.rs");
+include!("debug/zero_copula.rs");
+include!("debug/clause_coordination.rs");
+include!("debug/coordination_series.rs");
+include!("debug/prepositional_scope.rs");
+include!("debug/introductory.rs");
+include!("debug/relative_clause.rs");
 include!("debug/government.rs");
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

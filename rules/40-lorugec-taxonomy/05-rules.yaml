@@ -33,28 +33,42 @@ rules:
   title: Запятая при повторяющихся союзах в однородном ряду
   domain: punctuation
   level: advanced
-  status: research
+  status: implemented
   severity: warning
   source_refs:
   - lorugec_dataset
   - gramota_punctuation
   - rozental_online
-  explanation: Однородные члены с повторяющимися союзами обычно разделяются запятыми, кроме цельных сочетаний.
+  explanation: Однородные члены с повторяющимися союзами разделяются запятыми; Orthos применяет правку только к типизированному CoordinationSeries с доказанным role-context и phraseological blocker.
+  suggestion: Поставьте запятую перед повторяющимся союзом.
+  confidence: high
+  false_positive_risk: low
   requires:
   - tokenization
+  - morphology
   - syntax
   tags:
   - lorugec
   - punctuation
   - syntax-heavy
+  - coordination-series
   detector:
-    kind: manual
-    note: Нужны границы однородного ряда, тип союза и фильтр фразеологизмов.
+    kind: repeated_coordination_comma
+    conjunctions:
+    - и
+    - или
+    - либо
+    message: Перед повторяющимся союзом в доказанном однородном ряду нужна запятая.
+  rationale: 'CoordinationSeries требует одинаковый повторяющийся союз и безопасный role-context: verb-government для nominal series, plural predicate для subject series, following nominal head для modifier series либо общий доказанный препозитивный субъект для finite predicate-series. Известные цельные phraseological pairs блокируют автоправку; инфинитивные и subject-conflicting predicate-series остаются blocked.'
   examples:
     valid:
-    - Он купил и хлеб, и молоко.
+    - Он проверяет и текст, и правило.
+    - Это и быстрый, и точный анализатор.
+    - Он и читает, и пишет.
     invalid:
-    - Он купил и хлеб и молоко.
+    - Он проверяет и текст и правило.
+    - Это и быстрый и точный анализатор.
+    - Он и читает и пишет.
 - id: ru.punctuation.homogeneous_paired_units
   title: Однородный член с тесной парой однородных компонентов
   domain: punctuation

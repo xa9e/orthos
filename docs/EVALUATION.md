@@ -220,7 +220,7 @@ without external dictionaries.
 
 ## Technical quality gate
 
-IT-heavy text can use exact per-record expectations. `metadata.expected_rule_ids` contains the complete expected rule-id set; an empty list is a clean control. `--enforce-exact-expectations` fails when source diagnostics differ from that set or when a corrected target still produces diagnostics.
+IT-heavy text can use exact per-record expectations. Occurrence-level spans, duplicate rule occurrences, and complete TP/FN/FP dumps are specified in [EVALUATION-OCCURRENCES.md](EVALUATION-OCCURRENCES.md). `metadata.expected_rule_ids` contains the complete expected rule-id set; an empty list is a clean control. `--enforce-exact-expectations` fails when source diagnostics differ from that set or when a corrected target still produces diagnostics.
 
 Run the complete local technical pipeline with:
 

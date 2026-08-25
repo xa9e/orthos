@@ -8,110 +8,138 @@ fn compound_sentence_comma_basic_detector(
         .iter()
         .map(|value| lower_ru(value))
         .collect::<HashSet<_>>();
-    let sentences = sentence_spans(ctx.text);
-    let words = ctx.word_tokens();
     let mut out = Vec::new();
 
-    for token in words {
-        if !conjunctions.contains(&lower_ru(token.text))
-            || ctx.analysis.span_overlaps_technical(token.span)
-            || is_inside_visible_markdown_punctuation_safe_zone(ctx.text, token.span.start)
+    for link in ctx.fact_store().clause_coordination_links().iter().filter(|link| {
+        link.requires_comma() && conjunctions.contains(&lower_ru(link.conjunction.text))
+    }) {
+        let candidate = link.separator_gap;
+        if candidate.start >= candidate.end
+            || ctx.text[candidate.start..candidate.end].contains(['\n', '\r'])
+            || !ctx.text[candidate.start..candidate.end]
+                .chars()
+                .all(char::is_whitespace)
+            || ctx.analysis.span_overlaps_grammar_opaque(candidate)
+            || clause_coordination_evidence_overlaps_grammar_opaque(ctx, link)
         {
             continue;
         }
-        let Some(sentence) = sentences
-            .iter()
-            .find(|sentence| sentence.start <= token.span.start && token.span.end <= sentence.end)
-        else {
-            continue;
-        };
-        let left = words
-            .iter()
-            .filter(|word| word.span.start >= sentence.start && word.span.end <= token.span.start)
-            .collect::<Vec<_>>();
-        let right = words
-            .iter()
-            .filter(|word| word.span.start >= token.span.end && word.span.end <= sentence.end)
-            .collect::<Vec<_>>();
-        if !explicit_clause_from_start(ctx, &left) || !explicit_clause_from_start(ctx, &right) {
-            continue;
-        }
-
-        let left_text = &ctx.text[sentence.start..token.span.start];
-        let trimmed_left = left_text.trim_end_matches([' ', '\t']);
-        let Some(previous_char) = trimmed_left.chars().next_back() else {
-            continue;
-        };
-        if !previous_char.is_alphanumeric() && !matches!(previous_char, ')' | ']' | '}' | '»' | '”') {
-            continue;
-        }
-        let content_end = sentence.start + trimmed_left.len();
-        let candidate = Span::new(content_end, token.span.start);
-        if candidate.start >= candidate.end || ctx.text[candidate.start..candidate.end].contains(['\n', '\r']) {
-            continue;
-        }
-        out.push(mk_issue(
+        let mut issue = mk_issue(
             rule,
             ctx,
             candidate,
             message.to_owned(),
             Some(", ".to_owned()),
+        );
+        issue.proof = Some(compound_coordination_proof(
+            link,
+            "missing_comma_between_independent_clauses",
+            candidate,
         ));
+        out.push(issue);
     }
     Ok(out)
 }
 
-fn explicit_clause_from_start(ctx: &DetectorContext<'_>, words: &[&Token<'_>]) -> bool {
-    let words = words
+fn common_element_compound_comma_detector(
+    rule: &Rule,
+    ctx: &DetectorContext<'_>,
+    conjunctions: &[String],
+    message: &str,
+) -> Result<Vec<Issue>> {
+    let conjunctions = conjunctions
         .iter()
-        .copied()
-        .skip_while(|token| {
-            matches!(token.text, "-" | "*" | "+")
-                && is_markdown_fragment_line_at(ctx.text, token.span.start)
-        })
-        .collect::<Vec<_>>();
-    let Some(subject) = words.first() else {
-        return false;
-    };
-    let subject_analyses = ctx.morph.analyze(subject.text);
-    if !strong_subject_surface(&subject_analyses) {
-        return false;
-    }
+        .map(|value| lower_ru(value))
+        .collect::<HashSet<_>>();
+    let mut out = Vec::new();
 
-    words.iter().skip(1).take(4).any(|predicate| {
-        let between = &ctx.text[subject.span.end..predicate.span.start];
-        if between
-            .chars()
-            .any(|ch| matches!(ch, ',' | ';' | ':' | '—' | '–'))
+    for link in ctx.fact_store().clause_coordination_links().iter().filter(|link| {
+        link.forbids_comma_due_to_common_element()
+            && conjunctions.contains(&lower_ru(link.conjunction.text))
+    }) {
+        let Some(comma_span) = link.comma_span else {
+            continue;
+        };
+        if ctx.analysis.span_overlaps_grammar_opaque(comma_span)
+            || clause_coordination_evidence_overlaps_grammar_opaque(ctx, link)
+            || is_inside_visible_markdown_punctuation_safe_zone(ctx.text, comma_span.start)
         {
-            return false;
+            continue;
         }
-        let predicate_analyses = ctx.morph.analyze(predicate.text);
-        !predicate_analyses.is_empty()
-            && predicate_analyses
-                .iter()
-                .all(|analysis| analysis.supports_subject_predicate_agreement())
-            && subject_analyses.iter().any(|subject_analysis| {
-                subject_analysis.features.case == Some(crate::morph::Case::Nominative)
-                    && predicate_analyses.iter().any(|predicate_analysis| {
-                        crate::morph::subject_predicate_compatibility(
-                            subject_analysis,
-                            predicate_analysis,
-                        ) == crate::morph::MorphCompatibility::Compatible
-                    })
-            })
-    })
+        let mut issue = mk_issue(
+            rule,
+            ctx,
+            comma_span,
+            message.to_owned(),
+            Some(String::new()),
+        );
+        issue.proof = Some(compound_coordination_proof(
+            link,
+            "comma_with_proven_common_initial_element",
+            comma_span,
+        ));
+        out.push(issue);
+    }
+    Ok(out)
 }
 
-fn strong_subject_surface(analyses: &[crate::morph::MorphAnalysis]) -> bool {
-    !analyses.is_empty()
-        && analyses.iter().all(|analysis| {
-            matches!(
-                analysis.pos,
-                PartOfSpeech::Noun | PartOfSpeech::Pronoun | PartOfSpeech::Numeral
-            )
+
+fn clause_coordination_evidence_overlaps_grammar_opaque(
+    ctx: &DetectorContext<'_>,
+    link: &crate::syntax::ClauseCoordinationLink<'_>,
+) -> bool {
+    ctx.analysis
+        .span_overlaps_grammar_opaque(link.left_predicate.token.span)
+        || ctx
+            .analysis
+            .span_overlaps_grammar_opaque(link.right_predicate.token.span)
+        || ctx
+            .analysis
+            .span_overlaps_grammar_opaque(link.conjunction.span)
+        || link.common_element.as_ref().is_some_and(|common| {
+            ctx.analysis.span_overlaps_grammar_opaque(common.span)
         })
-        && analyses
-            .iter()
-            .any(|analysis| analysis.features.case == Some(crate::morph::Case::Nominative))
+}
+
+fn compound_coordination_proof(
+    link: &crate::syntax::ClauseCoordinationLink<'_>,
+    conflict_kind: &str,
+    span: Span,
+) -> crate::syntax::DiagnosticProof {
+    let mut proof = crate::syntax::DiagnosticProof::new(
+        crate::syntax::DiagnosticProofKind::PunctuationConflict,
+        crate::syntax::SyntaxConfidence::Strong,
+    )
+    .with_fact(crate::syntax::DiagnosticFact::new(
+        "left_predicate",
+        link.left_predicate.token.text,
+        Some(link.left_predicate.token.span),
+    ))
+    .with_fact(crate::syntax::DiagnosticFact::new(
+        "coordination_conjunction",
+        link.conjunction.text,
+        Some(link.conjunction.span),
+    ))
+    .with_fact(crate::syntax::DiagnosticFact::new(
+        "right_predicate",
+        link.right_predicate.token.text,
+        Some(link.right_predicate.token.span),
+    ));
+    if let Some(common) = &link.common_element {
+        proof = proof.with_fact(crate::syntax::DiagnosticFact::new(
+            "common_initial_element",
+            common.surface.clone(),
+            Some(common.span),
+        ));
+    }
+    proof.with_conflict(crate::syntax::DiagnosticConflict {
+        kind: conflict_kind.to_owned(),
+        expected: vec![format!("{:?}", link.kind)],
+        observed: vec![if link.comma_span.is_some() {
+            "comma".to_owned()
+        } else {
+            "no comma".to_owned()
+        }],
+        span,
+    })
 }

@@ -205,9 +205,12 @@ impl<'a> AnalysisContext<'a> {
 
     pub fn fact_store(&self) -> &LinguisticFactStore<'a> {
         self.fact_store_cache.get_or_init(|| {
-            LinguisticFactStore::from_tokens_with_analyses(self.text, self.tokens(), |idx| {
-                self.analyses_for_token_index(TokenIndex::new(idx)).to_vec()
-            })
+            LinguisticFactStore::from_tokens_with_analyses_and_surface_analyses(
+                self.text,
+                self.tokens(),
+                |idx| self.analyses_for_token_index(TokenIndex::new(idx)).to_vec(),
+                |surface| self.morph.analyze(surface),
+            )
         })
     }
 

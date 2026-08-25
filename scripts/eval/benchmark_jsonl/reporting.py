@@ -66,6 +66,7 @@ def configuration_block(args: argparse.Namespace) -> dict[str, Any]:
     return {
         "input_path": str(args.input),
         "output_path": str(args.output) if args.output else "",
+        "diagnostic_dump_dir": str(args.diagnostic_dump_dir) if args.diagnostic_dump_dir else "",
         "mode": args.mode,
         "batch_size": args.batch_size,
         "isolated_protocol": args.isolated_protocol,
@@ -82,6 +83,40 @@ def configuration_block(args: argparse.Namespace) -> dict[str, Any]:
         "checker_sample_command_shell": shell_join(sample_command),
         "checker_extra_args": list(args.checker_arg),
     }
+
+
+def write_occurrence_dumps(
+    details: Mapping[str, Sequence[MappingLike]],
+    by_rule: Mapping[str, MappingLike],
+    output_dir: Path,
+) -> None:
+    import csv
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    for kind in ("tp", "fn", "fp"):
+        path = output_dir / f"{kind}.jsonl"
+        with path.open("w", encoding="utf-8") as dst:
+            for item in details.get(kind, []):
+                dst.write(json.dumps(item, ensure_ascii=False, sort_keys=True) + "\n")
+    with (output_dir / "by-rule.csv").open("w", encoding="utf-8", newline="") as dst:
+        writer = csv.DictWriter(
+            dst,
+            fieldnames=(
+                "rule",
+                "tp",
+                "fp",
+                "fn",
+                "precision",
+                "recall",
+                "f0_5",
+                "replacement_evaluable",
+                "replacement_correct",
+                "replacement_accuracy",
+            ),
+        )
+        writer.writeheader()
+        for rule, metrics in sorted(by_rule.items()):
+            writer.writerow({"rule": rule, **{key: metrics.get(key) for key in writer.fieldnames if key != "rule"}})
 
 
 def build_report(
@@ -127,6 +162,10 @@ def build_report(
 
     source_tokens = sum(token_count(record.get("input", "")) for record in records)
     target_tokens = sum(token_count(target) for target in targets)
+    occurrence_summary, occurrence_details = occurrence_expectation_evaluation(records, source_results)
+    paired_summary, paired_details = paired_differential_evaluation(
+        records, source_results, target_results
+    )
 
     report = {
         "configuration": configuration_block(args),
@@ -184,6 +223,10 @@ def build_report(
             getattr(args, "audit_expectations_map", {}),
         ),
         "source_exact_rule_expectations": exact_rule_expectation_report(records, source_results),
+        "source_occurrence_expectations": occurrence_summary,
+        "paired_differential": paired_summary,
+        "_occurrence_details": occurrence_details,
+        "_paired_differential_details": paired_details,
         "runtime": runtime.as_report(total_seconds),
         "metric_notes": {
             "precision_proxy": "Detected dirty source records divided by detected dirty source records plus diagnostics on corrected targets.",
@@ -193,6 +236,8 @@ def build_report(
             "unexpected_target_diagnostic_examples": "Corrected targets that still triggered diagnostics; inspect these first for false positives or imperfect references.",
             "source_diagnostic_audit": "Optional manual verdicts keyed by record_id and rule_id; unaudited diagnostics remain visible and missing expectations detect behavior drift.",
             "source_exact_rule_expectations": "Optional metadata.expected_rule_ids gives exact per-record expected rule IDs for curated regression corpora; empty lists are clean controls.",
+            "source_occurrence_expectations": "Optional metadata.expected_issues performs one-to-one diagnostic matching by character span and optional rule/replacement constraints; full TP/FN/FP dumps are available with --diagnostic-dump-dir.",
+            "paired_differential": "For metadata.paired_differential records, compares rule-id multisets on corrupted input and clean target. A mapped pair is a hit only when an expected Orthos rule is introduced beyond the clean baseline.",
         },
     }
     return report

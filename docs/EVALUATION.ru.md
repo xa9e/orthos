@@ -217,7 +217,7 @@ cargo test --test dataset_regressions
 
 ## Технический quality gate
 
-Для IT-heavy текста есть строгий режим с точными ожиданиями. В нормализованной записи `metadata.expected_rule_ids` может содержать ожидаемый набор rule ID; пустой список означает clean control. Флаг `--enforce-exact-expectations` завершает benchmark с ошибкой, если набор диагностик не совпал полностью или исправленный target всё ещё вызывает диагностики.
+Для IT-heavy текста есть строгий режим с точными ожиданиями. Occurrence-level spans, duplicate rule occurrences и полный TP/FN/FP dump описаны в [EVALUATION-OCCURRENCES.ru.md](EVALUATION-OCCURRENCES.ru.md). В нормализованной записи `metadata.expected_rule_ids` может содержать ожидаемый набор rule ID; пустой список означает clean control. Флаг `--enforce-exact-expectations` завершает benchmark с ошибкой, если набор диагностик не совпал полностью или исправленный target всё ещё вызывает диагностики.
 
 Полный локальный technical pipeline:
 

@@ -1,6 +1,7 @@
 #[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum AgreementRelationKind {
     AdjectiveNoun,
+    RelativePronounAntecedent,
     SubjectPredicate,
 }
 
@@ -9,6 +10,7 @@ pub enum AgreementFeatureKind {
     Case,
     Number,
     Gender,
+    Animacy,
     Person,
 }
 
@@ -65,6 +67,16 @@ pub fn adj_noun_agreement_check(adj: &MorphAnalysis, noun: &MorphAnalysis) -> Ag
         adj.features.gender,
         noun.features.gender,
     );
+    if adj.features.case == Some(Case::Accusative)
+        && noun.features.case == Some(Case::Accusative)
+    {
+        compare_feature(
+            &mut check,
+            AgreementFeatureKind::Animacy,
+            adj.features.animacy,
+            noun.features.animacy,
+        );
+    }
     finalize_agreement_check(&mut check);
     check
 }

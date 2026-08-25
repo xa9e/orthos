@@ -66,6 +66,18 @@ fn agreement_conflict(
                     .map(|conflict| conflict.left.clone())
                     .collect(),
             ),
+            crate::morph::AgreementRelationKind::RelativePronounAntecedent => (
+                check
+                    .conflicts
+                    .iter()
+                    .map(|conflict| conflict.left.clone())
+                    .collect(),
+                check
+                    .conflicts
+                    .iter()
+                    .map(|conflict| conflict.right.clone())
+                    .collect(),
+            ),
         };
         DiagnosticConflict {
             kind: format!("{:?}", check.relation),

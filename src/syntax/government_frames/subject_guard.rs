@@ -5,6 +5,9 @@ fn postverbal_group_can_be_subject(
     if !readings_prove_predicate_role(governor_analyses) {
         return false;
     }
+    if postverbal_quantified_group_can_be_subject(group, governor_analyses) {
+        return true;
+    }
     let subject_analyses = group
         .head()
         .analyses()
@@ -37,6 +40,54 @@ fn postverbal_group_can_be_subject(
                     == crate::morph::MorphCompatibility::Compatible
             })
         })
+    })
+}
+
+
+fn postverbal_quantified_group_can_be_subject(
+    group: &ResolvedNominalGroupCandidate<'_>,
+    governor_analyses: &[crate::morph::MorphAnalysis],
+) -> bool {
+    let (surface, numeral_analyses) = if let Some(first_modifier) = group.modifiers().first() {
+        (
+            first_modifier.structural().token.text,
+            first_modifier.analyses(),
+        )
+    } else {
+        (group.head().structural().token.text, group.head().analyses())
+    };
+    let class = numeral_component_class_for_surface(surface);
+    if !matches!(
+        class,
+        NumeralComponentClass::UnitPaucal
+            | NumeralComponentClass::UnitMany
+            | NumeralComponentClass::Collective
+    ) || !numeral_analyses.iter().any(|analysis| {
+        analysis.pos == crate::morph::PartOfSpeech::Numeral
+            && analysis.features.case == Some(crate::morph::Case::Nominative)
+    }) {
+        return false;
+    }
+    if !governor_analyses.iter().any(|analysis| {
+        is_predicate_analysis(analysis)
+            && analysis.features.number == Some(crate::morph::Number::Plural)
+    }) {
+        return false;
+    }
+    if group.modifiers().is_empty() {
+        return true;
+    }
+
+    let (expected_case, expected_number) = match lower_ru(surface).as_str() {
+        "оба" | "обе" => (crate::morph::Case::Genitive, crate::morph::Number::Singular),
+        _ if class == NumeralComponentClass::UnitPaucal => {
+            (crate::morph::Case::Genitive, crate::morph::Number::Singular)
+        }
+        _ => (crate::morph::Case::Genitive, crate::morph::Number::Plural),
+    };
+    group.head().analyses().iter().any(|analysis| {
+        analysis.features.case == Some(expected_case)
+            && analysis.features.number == Some(expected_number)
     })
 }
 

@@ -8,7 +8,7 @@ rules:
   status: implemented
   severity: warning
   source_refs: [gramota_punctuation, gramota_lopatin_full]
-  requires: [tokenization, sentence_boundaries]
+  requires: [tokenization, sentence_boundaries, morphology, syntax]
   confidence: high
   false_positive_risk: low
   detector:
