@@ -1,3 +1,5 @@
+use std::cmp::Reverse;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PrefixAssimilationSuggestion {
     pub actual_prefix: String,
@@ -6,7 +8,6 @@ pub struct PrefixAssimilationSuggestion {
     pub replacement: String,
 }
 
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PrefixInitialIYShiftSuggestion {
     pub prefix: String,
@@ -14,35 +15,9 @@ pub struct PrefixInitialIYShiftSuggestion {
     pub replacement: String,
 }
 
-// Native consonant-final prefixes after which root-initial и regularly shifts
-// to ы. Prefixes such as меж- and сверх- are intentionally absent because
-// they preserve и; foreign prefixes are outside this seed model as well.
-const I_TO_Y_PREFIXES: &[&str] = &[
-    "через", "чрез", "пред", "без", "бес", "воз", "вос", "низ", "нис", "раз", "рас",
-    "роз", "рос", "под", "над", "из", "ис", "вз", "вс", "об", "от", "с",
-];
-
 pub fn prefix_initial_i_y_suggestion(word: &str) -> Option<PrefixInitialIYShiftSuggestion> {
     RussianDerivationModel::seed().prefix_initial_i_y_suggestion(word)
 }
-
-#[derive(Debug, Copy, Clone, PartialEq, Eq)]
-struct AlternatingPrefix {
-    voiced: &'static str,
-    voiceless: &'static str,
-}
-
-const ALTERNATING_PREFIXES: &[AlternatingPrefix] = &[
-    AlternatingPrefix { voiced: "через", voiceless: "черес" },
-    AlternatingPrefix { voiced: "чрез", voiceless: "чрес" },
-    AlternatingPrefix { voiced: "без", voiceless: "бес" },
-    AlternatingPrefix { voiced: "воз", voiceless: "вос" },
-    AlternatingPrefix { voiced: "из", voiceless: "ис" },
-    AlternatingPrefix { voiced: "низ", voiceless: "нис" },
-    AlternatingPrefix { voiced: "раз", voiceless: "рас" },
-    AlternatingPrefix { voiced: "роз", voiceless: "рос" },
-    AlternatingPrefix { voiced: "вз", voiceless: "вс" },
-];
 
 pub fn prefix_final_z_s_suggestion(word: &str) -> Option<PrefixAssimilationSuggestion> {
     RussianDerivationModel::seed().prefix_final_z_s_suggestion(word)
@@ -55,20 +30,45 @@ impl RussianDerivationModel {
         if lower.starts_with("взим") {
             return None;
         }
-        for prefix in I_TO_Y_PREFIXES {
-            let Some(base) = lower.strip_prefix(prefix) else {
+
+        if self
+            .matching_prefixes(&lower, PrefixOrthographyBehavior::PreserveInitialI)
+            .into_iter()
+            .any(|prefix| {
+                lower
+                    .strip_prefix(prefix.form)
+                    .is_some_and(|base| base.starts_with('и'))
+            })
+        {
+            return None;
+        }
+
+        for prefix in self.matching_prefixes(&lower, PrefixOrthographyBehavior::ShiftInitialIToY) {
+            let Some(candidate_base) = lower.strip_prefix(prefix.form) else {
                 continue;
             };
+            if !candidate_base.starts_with('и') {
+                continue;
+            }
+            let Some(proof) = self.prove_prefix_base_boundary(
+                &lower,
+                prefix,
+                PrefixBaseEvidence::DirectInitialIYRoot,
+            ) else {
+                continue;
+            };
+            let base = proof.base_parse.surface;
             let Some(rest) = base.strip_prefix('и') else {
                 continue;
             };
-            if rest.is_empty() || !self.likely_known_base_start(base) {
+            if rest.is_empty() {
                 continue;
             }
+            let replacement = format!("{}ы{rest}", proof.prefix.form);
             return Some(PrefixInitialIYShiftSuggestion {
-                prefix: (*prefix).to_owned(),
-                base: base.to_owned(),
-                replacement: format!("{prefix}ы{rest}"),
+                prefix: proof.prefix.form,
+                base,
+                replacement,
             });
         }
         None
@@ -76,43 +76,74 @@ impl RussianDerivationModel {
 
     pub fn prefix_final_z_s_suggestion(&self, word: &str) -> Option<PrefixAssimilationSuggestion> {
         let lower = lower_ru(word);
-        for prefix in ALTERNATING_PREFIXES {
-            if let Some(suggestion) = self.check_assimilation_side(&lower, prefix.voiced, prefix.voiceless) {
-                return Some(suggestion);
+        for actual in self.matching_prefixes(&lower, PrefixOrthographyBehavior::FinalZsAlternation) {
+            let Some(opposite) = self.z_s_counterpart(actual) else {
+                continue;
+            };
+            let remainder = lower.strip_prefix(actual.form)?;
+            let Some(first) = remainder.chars().next() else {
+                continue;
+            };
+            let Some(expected) = expected_prefix(actual, opposite, first) else {
+                continue;
+            };
+            if expected.form == actual.form {
+                continue;
             }
-            if let Some(suggestion) = self.check_assimilation_side(&lower, prefix.voiceless, prefix.voiced) {
-                return Some(suggestion);
-            }
+            let Some(proof) =
+                self.prove_prefix_base_boundary(&lower, actual, PrefixBaseEvidence::KnownBase)
+            else {
+                continue;
+            };
+            let proven_remainder = proof.base_parse.surface;
+            return Some(PrefixAssimilationSuggestion {
+                actual_prefix: proof.prefix.form,
+                expected_prefix: expected.form.to_owned(),
+                remainder: proven_remainder.clone(),
+                replacement: format!("{}{proven_remainder}", expected.form),
+            });
         }
         None
     }
 
-    fn check_assimilation_side(
-        &self,
+    fn matching_prefixes<'a>(
+        &'a self,
         word: &str,
-        actual: &str,
-        opposite: &str,
-    ) -> Option<PrefixAssimilationSuggestion> {
-        let remainder = word.strip_prefix(actual)?;
-        let first = remainder.chars().next()?;
-        let expected = expected_prefix(actual, opposite, first)?;
-        if expected == actual || !self.likely_known_base_start(remainder) {
-            return None;
-        }
-        Some(PrefixAssimilationSuggestion {
-            actual_prefix: actual.to_string(),
-            expected_prefix: expected.to_string(),
-            remainder: remainder.to_string(),
-            replacement: format!("{expected}{remainder}"),
+        behavior: PrefixOrthographyBehavior,
+    ) -> Vec<&'a MorphemeEntry> {
+        let mut matches = self
+            .inventory()
+            .prefixes
+            .iter()
+            .filter(|prefix| prefix.has_prefix_behavior(behavior) && word.starts_with(prefix.form))
+            .collect::<Vec<_>>();
+        matches.sort_by_key(|prefix| Reverse(prefix.form.len()));
+        matches
+    }
+
+    fn z_s_counterpart<'a>(&'a self, prefix: &MorphemeEntry) -> Option<&'a MorphemeEntry> {
+        let counterpart = if let Some(stem) = prefix.form.strip_suffix('з') {
+            format!("{stem}с")
+        } else {
+            let stem = prefix.form.strip_suffix('с')?;
+            format!("{stem}з")
+        };
+        self.inventory().prefixes.iter().find(|candidate| {
+            candidate.form == counterpart
+                && candidate.has_prefix_behavior(PrefixOrthographyBehavior::FinalZsAlternation)
         })
     }
 }
 
-fn expected_prefix<'a>(actual: &'a str, opposite: &'a str, next: char) -> Option<&'a str> {
+fn expected_prefix<'a>(
+    actual: &'a MorphemeEntry,
+    opposite: &'a MorphemeEntry,
+    next: char,
+) -> Option<&'a MorphemeEntry> {
     if is_voiceless_consonant(next) {
-        Some(if ends_with_s(actual) { actual } else { opposite })
+        Some(if ends_with_s(actual.form) { actual } else { opposite })
     } else if is_voiced_consonant(next) || is_vowel(next) {
-        Some(if ends_with_z(actual) { actual } else { opposite })
+        Some(if ends_with_z(actual.form) { actual } else { opposite })
     } else {
         None
     }

@@ -28,6 +28,44 @@ mod derivation_tests {
         assert!(prefix_final_z_s_suggestion("рассказать").is_none());
     }
     #[test]
+    fn prefix_boundary_proof_requires_complete_modelled_base() {
+        let model = RussianDerivationModel::seed();
+        let prefix = model
+            .inventory()
+            .prefixes
+            .iter()
+            .find(|prefix| prefix.form == "с")
+            .expect("с- is in seed inventory");
+
+        assert!(
+            model
+                .prove_prefix_base_boundary(
+                    "сиграть",
+                    prefix,
+                    PrefixBaseEvidence::DirectInitialIYRoot,
+                )
+                .is_some()
+        );
+        assert!(
+            model
+                .prove_prefix_base_boundary(
+                    "сигрекс",
+                    prefix,
+                    PrefixBaseEvidence::DirectInitialIYRoot,
+                )
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn i_y_shift_evidence_does_not_treat_homographic_root_prefixes_as_boundaries() {
+        // Both words begin with letters that the old starts_with(root) guard could
+        // interpret as с- + ид-/иде-. They are lexical roots, not prefixed forms.
+        assert!(prefix_initial_i_y_suggestion("сидр").is_none());
+        assert!(prefix_initial_i_y_suggestion("сидеть").is_none());
+    }
+
+    #[test]
     fn i_y_after_native_prefix_uses_known_base_and_exceptions() {
         for (bad, good) in [
             ("предистория", "предыстория"),
@@ -46,6 +84,9 @@ mod derivation_tests {
             "безыдейный",
             "взимать",
             "межинститутский",
+            "сверхинтересный",
+            "сидеть",
+            "сидр",
             "синий",
         ] {
             assert!(prefix_initial_i_y_suggestion(valid).is_none(), "{valid}");

@@ -3,6 +3,9 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+#[path = "build/morpheme_seed.rs"]
+mod morpheme_seed;
+
 fn collect_yaml(root: &Path, dir: &Path, out: &mut Vec<PathBuf>) {
     let mut entries = fs::read_dir(dir)
         .unwrap_or_else(|error| panic!("failed to read {}: {error}", dir.display()))
@@ -61,4 +64,6 @@ fn main() {
         .expect("write embedded rule entry");
     }
     writeln!(output, "];\n").expect("write embedded rule footer");
+
+    morpheme_seed::generate(&manifest, &out_dir);
 }

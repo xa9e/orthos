@@ -1,3 +1,15 @@
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+pub(crate) enum PrefixBaseEvidence {
+    KnownBase,
+    DirectInitialIYRoot,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct PrefixBaseBoundaryProof {
+    pub prefix: MorphemeSegment,
+    pub base_parse: WordFormationParse,
+}
+
 #[derive(Debug, Copy, Clone)]
 pub struct RussianDerivationModel {
     inventory: MorphemeInventory,
@@ -58,6 +70,39 @@ impl RussianDerivationModel {
 
     pub fn likely_known_base_start(&self, value: &str) -> bool {
         self.inventory.is_known_base_start(&lower_ru(value))
+    }
+
+    pub(crate) fn prove_prefix_base_boundary(
+        &self,
+        word: &str,
+        prefix: &MorphemeEntry,
+        evidence: PrefixBaseEvidence,
+    ) -> Option<PrefixBaseBoundaryProof> {
+        if prefix.kind != MorphemeKind::Prefix {
+            return None;
+        }
+        let normalized = lower_ru(word);
+        let base = normalized.strip_prefix(prefix.form)?;
+        if base.is_empty() {
+            return None;
+        }
+
+        let base_parse = self.analyze_word(base).into_iter().find(|parse| {
+            if parse.confidence == DerivationConfidence::Low || !is_complete_known_parse(parse) {
+                return false;
+            }
+            let Some(root) = parse.root() else {
+                return false;
+            };
+            match evidence {
+                PrefixBaseEvidence::KnownBase => true,
+                PrefixBaseEvidence::DirectInitialIYRoot => {
+                    root.start == 0 && root.supports_initial_i_y_shift()
+                }
+            }
+        })?;
+
+        Some(PrefixBaseBoundaryProof { prefix: prefix.segment(0), base_parse })
     }
 
     fn extend_with_known_roots(
@@ -160,4 +205,15 @@ impl RussianDerivationModel {
         }
         out
     }
+}
+
+fn is_complete_known_parse(parse: &WordFormationParse) -> bool {
+    let mut cursor = 0;
+    for segment in parse.segments.iter().filter(|segment| !segment.is_zero()) {
+        if !segment.known || segment.start != cursor || segment.end <= segment.start {
+            return false;
+        }
+        cursor = segment.end;
+    }
+    cursor == parse.surface.len()
 }

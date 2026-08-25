@@ -1,35 +1,140 @@
 kind	form	tags	productivity	note
-prefix	без	z_s_pair|negation_or_absence	productive	Alternates with бес- before voiceless consonants.
+prefix	без	z_s_pair|negation_or_absence|i_y_shift	productive	Alternates with бес- before voiceless consonants.
 prefix	бес	z_s_pair|negation_or_absence	productive	Alternates with без- before voiced consonants and vowels.
-prefix	воз	z_s_pair|renewal_or_upward	productive	Alternates with вос-.
+prefix	вз	z_s_pair|upward_or_intensive|i_y_shift	productive	Curated prefix seed for derivational parsing.
+prefix	вс	z_s_pair|upward_or_intensive	productive	Curated prefix seed for derivational parsing.
+prefix	воз	z_s_pair|renewal_or_upward|i_y_shift	productive	Alternates with вос-.
 prefix	вос	z_s_pair|renewal_or_upward	productive	Alternates with воз-.
-prefix	из	z_s_pair|outward	productive	Alternates with ис-.
+prefix	из	z_s_pair|outward|i_y_shift	productive	Alternates with ис-.
 prefix	ис	z_s_pair|outward	productive	Alternates with из-.
-prefix	раз	z_s_pair|separation_or_intensity	productive	Alternates with рас-.
+prefix	низ	z_s_pair|downward|i_y_shift	productive	Curated prefix seed for derivational parsing.
+prefix	нис	z_s_pair|downward	productive	Curated prefix seed for derivational parsing.
+prefix	раз	z_s_pair|separation_or_intensity|i_y_shift	productive	Alternates with рас-.
 prefix	рас	z_s_pair|separation_or_intensity	productive	Alternates with раз-.
-prefix	пере	productive	productive	General productive prefix seed.
-prefix	при	productive	productive	General productive prefix seed.
+prefix	роз	z_s_pair|distribution|i_y_shift	productive	Curated prefix seed for derivational parsing.
+prefix	рос	z_s_pair|distribution	productive	Curated prefix seed for derivational parsing.
+prefix	через	z_s_pair|across|i_y_shift	productive	Curated prefix seed for derivational parsing.
+prefix	черес	z_s_pair|across	productive	Curated prefix seed for derivational parsing.
+prefix	чрез	z_s_pair|across|i_y_shift	productive	Curated prefix seed for derivational parsing.
+prefix	чрес	z_s_pair|across	productive	Curated prefix seed for derivational parsing.
 prefix	по	productive	productive	General productive prefix seed.
-root	сказ	verb_root	limited	Seed root for сказать/рассказать family.
-root	би	verb_root	limited	Seed root for бить/разбить family.
-root	пис	verb_root	limited	Seed root for писать/писатель family.
-root	чит	verb_root	limited	Seed root for читать family.
-root	уч	verb_root	limited	Seed root for учить/учитель family.
-root	смерт	noun_root	limited	Seed root for смерть/бессмертный family.
-root	дом	noun_root	limited	Seed noun root.
-root	город	noun_root	limited	Seed noun root.
+prefix	под	spatial|i_y_shift	productive	Curated prefix seed for derivational parsing.
+prefix	над	spatial|i_y_shift	productive	Curated prefix seed for derivational parsing.
+prefix	пере	productive	productive	General productive prefix seed.
+prefix	пред	productive|i_y_shift	productive	Curated prefix seed for derivational parsing.
+prefix	при	productive	productive	General productive prefix seed.
+prefix	про	productive	productive	Curated prefix seed for derivational parsing.
+prefix	с	invariant|i_y_shift	productive	Curated prefix seed for derivational parsing.
+prefix	со	invariant	productive	Curated prefix seed for derivational parsing.
+prefix	у	productive	productive	Curated prefix seed for derivational parsing.
+prefix	до	productive	productive	Curated prefix seed for derivational parsing.
+prefix	на	productive	productive	Curated prefix seed for derivational parsing.
+prefix	о	productive	productive	Curated prefix seed for derivational parsing.
+prefix	об	productive|i_y_shift	productive	Curated prefix seed for derivational parsing.
+prefix	от	productive|i_y_shift	productive	Curated prefix seed for derivational parsing.
+prefix	за	productive	productive	Curated prefix seed for derivational parsing.
+prefix	меж	i_y_preserve|productive	productive	Native prefix-like element preserving root-initial и.
+prefix	сверх	i_y_preserve|productive	productive	Native prefix preserving root-initial и.
+root	би	verb_root|бить	limited	Seed root for бить/разбить family.
+root	бив	verb_root|бить	limited	Curated root seed for conservative derivational parsing.
 root	вод	noun_or_verb_root	limited	Seed alternating family root.
+root	воз	noun_root	limited	Curated root seed for conservative derivational parsing.
+root	город	noun_root	limited	Seed noun root.
+root	игр	verb_or_noun_root|i_y_shift_base	limited	Curated root seed for conservative derivational parsing.
+root	иде	noun_root	limited	Seed root for идея; the narrower идей allomorph carries i/y shift evidence.
+root	иск	verb_root|i_y_shift_base	limited	Curated root seed for conservative derivational parsing.
+root	истор	noun_root|i_y_shift_base	limited	Curated root seed for conservative derivational parsing.
+root	итог	noun_root|i_y_shift_base	limited	Curated root seed for conservative derivational parsing.
+root	дел	verb_or_noun_root	limited	Curated root seed for conservative derivational parsing.
+root	дом	noun_root	limited	Seed noun root.
+root	друг	noun_root	limited	Curated root seed for conservative derivational parsing.
+root	звук	noun_root	limited	Curated root seed for conservative derivational parsing.
+root	зем	noun_root	limited	Curated root seed for conservative derivational parsing.
+root	ид	verb_root	limited	Curated root seed for conservative derivational parsing.
+root	имен	noun_root	limited	Curated root seed for conservative derivational parsing.
+root	книг	noun_root	limited	Curated root seed for conservative derivational parsing.
+root	лимон	noun_root	limited	Curated root seed for conservative derivational parsing.
+root	лес	noun_root	limited	Curated root seed for conservative derivational parsing.
+root	люб	verb_root	limited	Curated root seed for conservative derivational parsing.
+root	москв	proper_root	limited	Curated root seed for conservative derivational parsing.
+root	пис	verb_root	limited	Seed root for писать/писатель family.
+root	пись	noun_root|alternation	limited	Curated root seed for conservative derivational parsing.
+root	прав	adjective_or_noun_root	limited	Curated root seed for conservative derivational parsing.
+root	род	noun_root	limited	Curated root seed for conservative derivational parsing.
+root	рус	ethnonym_root	limited	Curated root seed for conservative derivational parsing.
+root	сказ	verb_root	limited	Seed root for сказать/рассказать family.
+root	слов	noun_root	limited	Curated root seed for conservative derivational parsing.
+root	смерт	noun_root	limited	Seed root for смерть/бессмертный family.
+root	смотр	verb_root	limited	Curated root seed for conservative derivational parsing.
+root	уч	verb_root	limited	Seed root for учить/учитель family.
+root	ход	verb_or_noun_root	limited	Curated root seed for conservative derivational parsing.
+root	чит	verb_root	limited	Seed root for читать family.
+root	язык	noun_root	limited	Curated root seed for conservative derivational parsing.
+root	яблок	noun_root	limited	Curated root seed for conservative derivational parsing.
+root	идей	noun_root|i_y_shift_base|allomorph=иде	limited	Allomorph used in идейный/безыдейный.
+root	интерес	noun_or_adjective_root	limited	Seed root for сверхинтересный.
+root	институт	noun_root	limited	Seed root for межинститутский.
+derivational_suffix	а	verb_theme	productive	Verb theme vowel seed.
+derivational_suffix	и	verb_theme	productive	Curated productive derivational suffix seed.
+derivational_suffix	е	verb_theme	productive	Curated productive derivational suffix seed.
+derivational_suffix	ова	verb_theme	productive	Curated productive derivational suffix seed.
+derivational_suffix	ева	verb_theme	productive	Curated productive derivational suffix seed.
+derivational_suffix	ыва	verb_theme	productive	Curated productive derivational suffix seed.
+derivational_suffix	ива	verb_theme	productive	Curated productive derivational suffix seed.
 derivational_suffix	тель	actor_noun	productive	Actor noun suffix seed.
 derivational_suffix	ник	actor_or_object_noun	productive	Nominal suffix seed.
 derivational_suffix	ниц	feminine_noun	productive	Feminine noun suffix seed.
+derivational_suffix	чик	actor_noun	productive	Curated productive derivational suffix seed.
+derivational_suffix	щик	actor_noun	productive	Curated productive derivational suffix seed.
+derivational_suffix	ость	abstract_noun	productive	Abstract noun suffix seed.
+derivational_suffix	ств	abstract_or_collective_noun	productive	Curated productive derivational suffix seed.
 derivational_suffix	ск	relative_adjective	productive	Relative adjective suffix seed.
 derivational_suffix	н	adjective	productive	Adjective suffix seed.
-derivational_suffix	ость	abstract_noun	productive	Abstract noun suffix seed.
-derivational_suffix	а	verb_theme	productive	Verb theme vowel seed.
+derivational_suffix	ов	adjective_or_possessive	productive	Curated productive derivational suffix seed.
+derivational_suffix	ев	adjective_or_possessive	productive	Curated productive derivational suffix seed.
+derivational_suffix	еньк	evaluative_diminutive	productive	Curated productive derivational suffix seed.
+derivational_suffix	оньк	evaluative_diminutive	productive	Curated productive derivational suffix seed.
+derivational_suffix	к	diminutive_or_nominal	productive	Curated productive derivational suffix seed.
+derivational_suffix	очк	diminutive	productive	Curated productive derivational suffix seed.
+derivational_suffix	ечк	diminutive	productive	Curated productive derivational suffix seed.
+derivational_suffix	изм	abstract_noun	productive	Curated productive derivational suffix seed.
 derivational_suffix	ть	infinitive	productive	Infinitive suffix seed.
+derivational_suffix	л	past_tense	productive	Curated productive derivational suffix seed.
+ending	ами	case=ins|number=plur	productive	Curated inflectional ending seed.
+ending	ями	case=ins|number=plur	productive	Curated inflectional ending seed.
+ending	ого	adjective|case=gen_or_acc	productive	Curated inflectional ending seed.
+ending	ему	adjective|case=dat	productive	Curated inflectional ending seed.
+ending	ыми	adjective|case=ins|number=plur	productive	Curated inflectional ending seed.
+ending	ими	adjective|case=ins|number=plur	productive	Curated inflectional ending seed.
+ending	ой	feminine|case=gen_dat_ins_prep	productive	Curated inflectional ending seed.
 ending	ый	adjective|gender=masc|case=nom	productive	Adjective ending seed.
+ending	ий	adjective|gender=masc|case=nom	productive	Curated inflectional ending seed.
 ending	ая	adjective_or_noun|gender=fem|case=nom	productive	Feminine ending seed.
+ending	ое	adjective|gender=neut|case=nom_acc	productive	Curated inflectional ending seed.
+ending	ые	adjective|number=plur|case=nom_acc	productive	Curated inflectional ending seed.
+ending	ие	adjective_or_noun|number=plur|case=nom_acc	productive	Curated inflectional ending seed.
+ending	ом	case=ins_or_prep	productive	Curated inflectional ending seed.
+ending	ем	case=ins_or_prep	productive	Curated inflectional ending seed.
+ending	ам	case=dat|number=plur	productive	Curated inflectional ending seed.
+ending	ям	case=dat|number=plur	productive	Curated inflectional ending seed.
+ending	ах	case=prep|number=plur	productive	Curated inflectional ending seed.
+ending	ях	case=prep|number=plur	productive	Curated inflectional ending seed.
+ending	ов	case=gen|number=plur	productive	Curated inflectional ending seed.
+ending	ев	case=gen|number=plur	productive	Curated inflectional ending seed.
+ending	ей	case=gen_dat_prep|number=plur_or_sing	productive	Curated inflectional ending seed.
 ending	а	noun_or_verb_form	productive	Common ending seed.
+ending	я	noun_or_verb_form	productive	Curated inflectional ending seed.
+ending	о	noun_or_adverb	productive	Curated inflectional ending seed.
+ending	е	noun_or_adjective	productive	Curated inflectional ending seed.
+ending	ы	number=plur	productive	Curated inflectional ending seed.
 ending	и	number=plur_or_case	productive	Common ending seed.
+ending	у	case=acc_or_dat	productive	Curated inflectional ending seed.
+ending	ю	case=acc_or_dat	productive	Curated inflectional ending seed.
+ending	ь	soft_sign_ending	productive	Curated inflectional ending seed.
 interfix	о	compound_interfix	productive	Compound interfix seed.
+interfix	е	compound_interfix	productive	Curated compound interfix seed.
 postfix	ся	reflexive	productive	Reflexive postfix seed.
+postfix	сь	reflexive	productive	Curated postfix seed.
+postfix	то	indefinite	productive	Curated postfix seed.
+postfix	либо	indefinite	productive	Curated postfix seed.
+postfix	нибудь	indefinite	productive	Curated postfix seed.

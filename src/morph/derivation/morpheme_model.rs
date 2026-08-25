@@ -42,6 +42,13 @@ pub enum DerivationConfidence {
     High,
 }
 
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+pub(crate) enum PrefixOrthographyBehavior {
+    FinalZsAlternation,
+    ShiftInitialIToY,
+    PreserveInitialI,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WordFormationParse {
     pub surface: String,
@@ -70,6 +77,18 @@ impl MorphemeEntry {
             known: true,
         }
     }
+
+    pub(crate) fn has_prefix_behavior(&self, behavior: PrefixOrthographyBehavior) -> bool {
+        if self.kind != MorphemeKind::Prefix {
+            return false;
+        }
+        let tag = match behavior {
+            PrefixOrthographyBehavior::FinalZsAlternation => "z_s_pair",
+            PrefixOrthographyBehavior::ShiftInitialIToY => "i_y_shift",
+            PrefixOrthographyBehavior::PreserveInitialI => "i_y_preserve",
+        };
+        self.tags.contains(&tag)
+    }
 }
 
 impl MorphemeSegment {
@@ -87,6 +106,10 @@ impl MorphemeSegment {
 
     pub fn is_zero(&self) -> bool {
         self.form.is_empty()
+    }
+
+    pub(crate) fn supports_initial_i_y_shift(&self) -> bool {
+        self.kind == MorphemeKind::Root && self.tags.contains(&"i_y_shift_base")
     }
 }
 
