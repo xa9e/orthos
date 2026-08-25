@@ -132,8 +132,11 @@ impl<'a> LinguisticFactStore<'a> {
         let clause_boundaries = ClauseBoundaryMap::from_text_tokens(text, tokens);
         let nominal_groups = short_nominal_group_candidates(tokens, 3);
         let clauses = clause_candidates_from_islands(tokens, &ambiguity, &islands);
-        let morphosyntax =
-            MorphosyntaxDocument::from_tokens_with_analyses(tokens, |token_index| readings[token_index].clone());
+        let morphosyntax = MorphosyntaxDocument::from_tokens_with_analyses_and_surface_analyses(
+            tokens,
+            |token_index| readings[token_index].clone(),
+            |surface| analyses_for_surface(surface),
+        );
         let prepositional_scope_groups =
             prepositional_scope_groups_from_facts(tokens, &ambiguity, &morphosyntax, &islands);
         let introductory_constructions =

@@ -76,6 +76,7 @@ mod tests {
     include!("tests/collectives_b.rs");
     include!("tests/collectives_modified.rs");
     include!("tests/quantity.rs");
+    include!("tests/quantity_ranges.rs");
     include!("tests/agreement.rs");
     include!("tests/agreement_replacement.rs");
     include!("tests/coordinated_subject.rs");

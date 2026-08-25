@@ -105,6 +105,16 @@ fn quantity_frame_matches_shape<'a>(
         return false;
     }
 
+    if bounded_range_frame_word_count(&words, frame).is_some() {
+        return match shape {
+            QuantityFrameShape::AdjacentSingleNumeral => {
+                words.len() == 2 && !following_noun_extends_modifier_group(tokens, frame, morph)
+            }
+            QuantityFrameShape::SingleNumeralGroup => words.len() > 2,
+            QuantityFrameShape::CompoundNumeral(_) => false,
+        };
+    }
+
     let Some(numeral_prefix_len) = governing_numeral_prefix_len(&words, frame, morph) else {
         return false;
     };
@@ -129,6 +139,18 @@ fn quantity_frame_matches_shape<'a>(
         QuantityFrameShape::SingleNumeralGroup => numeral_prefix_len == 1 && words.len() > 2,
         QuantityFrameShape::CompoundNumeral(expected_len) => numeral_prefix_len == expected_len,
     }
+}
+
+fn bounded_range_frame_word_count(
+    words: &[&Token<'_>],
+    frame: &GovernmentFrame<'_>,
+) -> Option<usize> {
+    let first = *words.first()?;
+    if first.span.start != frame.span.start {
+        return None;
+    }
+    let (_, upper) = bounded_numeral_range_endpoints(first)?;
+    (upper.span == frame.governor.token.span).then_some(words.len())
 }
 
 fn following_noun_extends_modifier_group(

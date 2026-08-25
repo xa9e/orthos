@@ -112,10 +112,23 @@ impl<'a> MorphosyntaxDocument<'a> {
         tokens: &[Token<'a>],
         analyses_for_token: impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
     ) -> Self {
-        Self::from_tokens_with_preposition_registry_and_analyses(
+        Self::from_tokens_with_analyses_and_surface_analyses(
+            tokens,
+            analyses_for_token,
+            |_| Vec::new(),
+        )
+    }
+
+    pub fn from_tokens_with_analyses_and_surface_analyses(
+        tokens: &[Token<'a>],
+        analyses_for_token: impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
+        analyses_for_surface: impl Fn(&str) -> Vec<crate::morph::MorphAnalysis>,
+    ) -> Self {
+        Self::from_tokens_with_preposition_registry_and_analyses_and_surface_analyses(
             tokens,
             &SYNTAX_PREPOSITION_GOVERNMENT,
             analyses_for_token,
+            analyses_for_surface,
         )
     }
 
@@ -124,10 +137,11 @@ impl<'a> MorphosyntaxDocument<'a> {
         morph: &dyn crate::morph::MorphAnalyzer,
         preposition_registry: &crate::morph::PrepositionGovernmentRegistry,
     ) -> Self {
-        Self::from_tokens_with_preposition_registry_and_analyses(
+        Self::from_tokens_with_preposition_registry_and_analyses_and_surface_analyses(
             tokens,
             preposition_registry,
             |token_index| morph.analyze(tokens[token_index].text),
+            |surface| morph.analyze(surface),
         )
     }
 
@@ -135,6 +149,20 @@ impl<'a> MorphosyntaxDocument<'a> {
         tokens: &[Token<'a>],
         preposition_registry: &crate::morph::PrepositionGovernmentRegistry,
         analyses_for_token: impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
+    ) -> Self {
+        Self::from_tokens_with_preposition_registry_and_analyses_and_surface_analyses(
+            tokens,
+            preposition_registry,
+            analyses_for_token,
+            |_| Vec::new(),
+        )
+    }
+
+    pub fn from_tokens_with_preposition_registry_and_analyses_and_surface_analyses(
+        tokens: &[Token<'a>],
+        preposition_registry: &crate::morph::PrepositionGovernmentRegistry,
+        analyses_for_token: impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
+        analyses_for_surface: impl Fn(&str) -> Vec<crate::morph::MorphAnalysis>,
     ) -> Self {
         let subject_relations = subject_predicate_relations(tokens, &analyses_for_token);
         let mut attributive = attributive_relations(tokens, &analyses_for_token);
@@ -158,7 +186,11 @@ impl<'a> MorphosyntaxDocument<'a> {
             &analyses_for_token,
             preposition_registry,
         ));
-        relations.extend(numeral_government_relations(tokens, &analyses_for_token));
+        relations.extend(numeral_government_relations(
+            tokens,
+            &analyses_for_token,
+            &analyses_for_surface,
+        ));
         dedup_relations(&mut relations);
         Self {
             tokens: tokens.to_vec(),

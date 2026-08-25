@@ -1,6 +1,7 @@
 fn numeral_government_relations<'a>(
     tokens: &[Token<'a>],
     analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
+    analyses_for_surface: &impl Fn(&str) -> Vec<crate::morph::MorphAnalysis>,
 ) -> Vec<MorphosyntacticRelation<'a>> {
     let mut relations = Vec::new();
 
@@ -106,6 +107,64 @@ fn numeral_government_relations<'a>(
         ));
     }
 
+    let range_candidates = bounded_numeral_range_nominal_group_candidates(tokens, 3)
+        .into_iter()
+        .filter(|candidate| candidate.is_actionable())
+        .filter(|candidate| {
+            nominal_group_roles_have_possible_analyses(&candidate.group, analyses_for_token)
+        })
+        .filter(|candidate| {
+            !bounded_range_has_numeral_left_extension(candidate, tokens, analyses_for_token)
+        })
+        .collect::<Vec<_>>();
+
+    for candidate in range_candidates.iter().filter(|candidate| {
+        !range_candidates.iter().any(|other| {
+            other.range_token_index == candidate.range_token_index
+                && other.group.end_token() > candidate.group.end_token()
+        })
+    }) {
+        let Some(lower_analyses) = bounded_cardinal_range_endpoint_analyses(
+            analyses_for_surface(candidate.lower.token.text),
+        ) else {
+            continue;
+        };
+        let Some(upper_analyses) = bounded_cardinal_range_endpoint_analyses(
+            analyses_for_surface(candidate.upper.token.text),
+        ) else {
+            continue;
+        };
+        if !numeral_range_endpoint_cases_overlap(&lower_analyses, &upper_analyses) {
+            continue;
+        }
+
+        let left_index = candidate.range_token_index.get();
+        let right_index = candidate.group.end_token();
+        let right_analyses = project_quantified_noun_analyses(
+            &candidate.group.head.token,
+            analyses_for_token(right_index),
+        );
+        let constraint = MorphosyntacticConstraint::Quantity(crate::morph::numeral_noun_agreement_check(
+            &upper_analyses,
+            &right_analyses,
+        ));
+        relations.push(morphosyntactic_relation(
+            MorphosyntacticRelationKind::NumeralCaseNumberGovernment,
+            MorphosyntacticRole::Quantifier,
+            left_index,
+            candidate.upper.token.clone(),
+            upper_analyses,
+            MorphosyntacticRole::QuantifiedHead,
+            right_index,
+            candidate.group.head.token.clone(),
+            right_analyses,
+            candidate.span,
+            candidate.confidence,
+            candidate.blockers.clone(),
+            constraint,
+        ));
+    }
+
     relations
 }
 
@@ -151,6 +210,61 @@ fn prefer_common_readings_for_lowercase(
         });
     }
     analyses
+}
+
+
+fn bounded_cardinal_range_endpoint_analyses(
+    analyses: Vec<crate::morph::MorphAnalysis>,
+) -> Option<Vec<crate::morph::MorphAnalysis>> {
+    let analyses = prefer_specific_inflection_analyses(crate::morph::prefer_project_analyses(analyses));
+    if analyses.is_empty()
+        || analyses
+            .iter()
+            .any(|analysis| analysis.pos != crate::morph::PartOfSpeech::Numeral)
+        || analyses.iter().any(|analysis| {
+            !matches!(
+                crate::morph::numeral_government_class(analysis),
+                crate::morph::NumeralGovernmentClass::One
+                    | crate::morph::NumeralGovernmentClass::Paucal
+                    | crate::morph::NumeralGovernmentClass::Many
+            )
+        })
+    {
+        return None;
+    }
+    Some(analyses)
+}
+
+fn numeral_range_endpoint_cases_overlap(
+    lower: &[crate::morph::MorphAnalysis],
+    upper: &[crate::morph::MorphAnalysis],
+) -> bool {
+    let lower_cases = lower
+        .iter()
+        .filter_map(|analysis| analysis.features.case)
+        .collect::<BTreeSet<_>>();
+    !lower_cases.is_empty()
+        && upper
+            .iter()
+            .filter_map(|analysis| analysis.features.case)
+            .any(|case| lower_cases.contains(&case))
+}
+
+fn bounded_range_has_numeral_left_extension(
+    candidate: &BoundedNumeralRangeCandidate<'_>,
+    tokens: &[Token<'_>],
+    analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
+) -> bool {
+    let range_index = candidate.range_token_index.get();
+    if range_index < 2 {
+        return false;
+    }
+    let gap = &tokens[range_index - 1];
+    let previous = &tokens[range_index - 2];
+    gap.kind == TokenKind::Whitespace
+        && !gap.text.contains(['\n', '\r'])
+        && previous.kind == TokenKind::Word
+        && analyses_may_govern_quantity(&analyses_for_token(range_index - 2))
 }
 
 fn analyses_may_govern_quantity(analyses: &[crate::morph::MorphAnalysis]) -> bool {

@@ -8,10 +8,10 @@ use crate::morph::{
 use crate::syntax::{
     AgreementGraphEdgeKind, ClauseBoundaryKind, GovernmentFrame, GovernmentFrameKind,
     LinguisticFactStore, MorphosyntaxDocument, NumeralComponentClass, PunctuationMark,
-    SyntaxDocument, agreement_edge_proof, document_abbreviation_candidates,
-    document_abbreviation_proof, document_style_candidates, document_style_proof,
-    government_frame_proof, is_inside_punctuation_safe_zone, numeral_component_class_for_surface,
-    punctuation_slot_proof, sentence_spans,
+    SyntaxDocument, agreement_edge_proof, bounded_numeral_range_endpoints,
+    document_abbreviation_candidates, document_abbreviation_proof, document_style_candidates,
+    document_style_proof, government_frame_proof, is_inside_punctuation_safe_zone,
+    numeral_component_class_for_surface, punctuation_slot_proof, sentence_spans,
 };
 use crate::technical::{
     is_intentional_mixed_script_compound, is_pure_latin_word,

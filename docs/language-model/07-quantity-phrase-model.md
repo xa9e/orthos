@@ -109,6 +109,21 @@ This matters because partial phrase candidates are dangerous. In
 structurally possible if the engine only sees token windows. suppresses such
 partial candidates when the next plain word is also an unambiguous numeral.
 
+## Bounded word-cardinal ranges
+
+A separate bounded candidate now represents tokenizer words such as `два-три`
+and `два–три` followed by a head-only or short nominal group. It stores the
+full range token plus explicit lower/upper endpoint spans. Morphosyntax asks the
+surface analyzer for each endpoint instead of pretending the unsplit token has
+a normal numeral reading.
+
+Only pure cardinal endpoint readings are admitted, and the two endpoints must
+share a possible grammatical case. The right endpoint is the governing
+component (`два-три дома`, `пять-шесть домов`). Unknown classes, POS homonyms,
+line breaks, and a preceding numeral extension suppress the relation. This is a
+word-only seed: digit and mixed ranges still wait for numeric-token
+normalization.
+
 ## Current executable rules
 
 ```text
@@ -143,8 +158,8 @@ The seed intentionally does not handle:
 - digit numerals: `22 дома`;
 - long compounds beyond the configured window;
 - fractional numerals: `две третьих`;
-- ranges: `два-три дома`, `2–3 дома`;
-- oblique-case quantity phrases;
+- digit/mixed and multiword-endpoint ranges such as `2–3 дома`;
+- oblique phrase shapes whose surviving morphology does not collapse to one target;
 - coordination and apposition inside the counted group;
 - full numeric value normalization.
 

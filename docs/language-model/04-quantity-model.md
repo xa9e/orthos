@@ -200,14 +200,40 @@ numeral changes. The bounded modifier projection may resolve a substantivized-no
 homonym such as `молодых` only when a single modifier lemma agrees with the proven right
 head. Longer or structurally richer groups deliberately remain unresolved.
 
+## Bounded word-cardinal ranges
+
+The quantity layer now exposes a bounded candidate for single-word cardinal
+ranges such as `два-три` and `два–три`. The tokenizer deliberately keeps these
+forms in one `Word` token, so the candidate carries explicit lower and upper
+endpoint spans while the full quantity span still covers the range and its
+short nominal group. The right endpoint selects the noun form:
+
+```text
+два-три дома
+пять-шесть домов
+два-три новых дома
+```
+
+A relation is built only when both endpoint surfaces have morphology-backed,
+pure cardinal `NUMR` readings and the endpoints share at least one grammatical
+case. The ordinary quantity compatibility check is then run on the right
+endpoint. If an endpoint has a non-numeral homonym, an unknown numeral class,
+or surviving readings that imply different noun targets, no confident error is
+created. A preceding plain numeral component also blocks the seed, so a partial
+shape such as `двадцать два-три дома` is not reinterpreted as an independent
+range.
+
+This slice intentionally does not normalize digit ranges (`2–3 дома`), mixed
+digit/word endpoints, multiword endpoints, or em-dash-separated material.
+
 ## Known limitations
 
 The generic relation now handles adjacent cardinals, one/two-modifier nominal
-groups, safe oblique cases, and compound-cardinal case propagation. It still
-intentionally leaves these shapes conservative:
+groups, safe oblique cases, compound-cardinal case propagation, and bounded
+word-cardinal ranges. It still intentionally leaves these shapes conservative:
 
 - fractional numerals;
-- ranges such as `2–4 дома`;
+- digit/mixed or compound-endpoint ranges such as `2–4 дома`;
 - compound numerals with internal punctuation or non-numeral material;
 - longer nominal groups beyond the bounded modifier model;
 - context-sensitive forms whose surviving numeral readings imply different target shapes;
