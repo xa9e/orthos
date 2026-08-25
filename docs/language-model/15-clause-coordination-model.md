@@ -47,6 +47,12 @@ Coordination conjunction homographs are excluded from subject projection. In par
 OpenCorpora contains proper-name noun readings for the letter `и`; those readings must never
 create a spurious `и → читает` clause core.
 
+A `ClauseCore` backed by an additive coordinated subject retains the first member as its
+representative subject term but also records the full subject span and coordination-group id. The
+clause-coordination layer therefore does not propagate that representative member alone as a
+shared subject of a later predicate. Until group-level shared-subject propagation is modeled, this
+case stays unresolved rather than manufacturing singular agreement from a plural subject group.
+
 ## Shared subject
 
 If the left clause has an explicit subject, the right side has no competing nominative subject,

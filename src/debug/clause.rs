@@ -167,6 +167,9 @@ pub struct ClauseCoreDebugEntry {
     pub island_id: usize,
     pub subject: String,
     pub subject_token: usize,
+    pub subject_span: Span,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub coordination_group_id: Option<usize>,
     pub predicate: String,
     pub predicate_token: usize,
     pub subject_position: String,
@@ -184,6 +187,8 @@ impl ClauseCoreDebugEntry {
             island_id: core.island_id,
             subject: core.subject.token.text.to_owned(),
             subject_token: core.subject.token_index.get(),
+            subject_span: core.subject_span,
+            coordination_group_id: core.coordination_group_id,
             predicate: core.predicate.token.text.to_owned(),
             predicate_token: core.predicate.token_index.get(),
             subject_position: format!("{:?}", core.subject_position),

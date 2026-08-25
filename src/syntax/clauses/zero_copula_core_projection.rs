@@ -8,6 +8,8 @@ fn clause_core_from_zero_copula<'a>(core: &ZeroCopulaNominalCore<'a>) -> ClauseC
             role: MorphosyntacticRole::Subject,
             analyses: core.subject.analyses.clone(),
         },
+        subject_span: core.subject.token.span,
+        coordination_group_id: None,
         predicate: MorphosyntacticTerm {
             token_index: core.predicate.token_index,
             token: core.predicate.token.clone(),

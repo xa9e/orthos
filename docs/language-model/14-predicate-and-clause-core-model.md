@@ -79,13 +79,32 @@ This is deliberately an evidence bridge between layers, not an implicit autocorr
 A clause core records a selected explicit subject-predicate relation:
 
 - subject term and predicate term;
+- the complete subject span plus optional coordination-group provenance;
 - `Preposed` or `Postposed` subject order;
 - predicate kind;
-- relation source (`SubjectPredicateAgreement` or quantified-subject agreement);
+- relation source (`SubjectPredicateAgreement`, quantified-subject agreement, coordinated-subject agreement, or zero-copula projection);
 - span, island, confidence, and relation blockers.
 
 A core remains useful when agreement itself is a confident conflict: the grammatical error does
 not erase the structural hypothesis that these two terms form a subject-predicate relation.
+
+### Coordinated subjects
+
+An actionable additive `CoordinationGroup` can now project through the existing
+`CoordinatedSubjectPredicate` agreement proof into `ClauseCore`. The conservative seed covers
+`Маша и Петя пришли` and comma lists ending in `и`; the group supplies plural subject number,
+shared nominative safety and the predicate head. The representative `subject` term remains the
+first member for API compatibility, while `subject_span` covers the complete group and
+`coordination_group_id` makes that representation explicit. Agreement conflicts such as
+`Маша и Петя пришёл` still preserve the structural core and the agreement edge carries the
+number conflict.
+
+Projection is suppressed when the coordination proof itself is unresolved: disjunction does not
+force plural number, first/second-person groups wait for person resolution, unsafe case ambiguity
+is rejected, clause/island boundaries block the edge, and a member already proven as the subject
+of another predicate wins over a surface coordination reading. Clause coordination also does not
+reinterpret the representative first member as a singular shared subject; propagating an entire
+coordinated subject to a later predicate requires a future group-level subject representation.
 
 ## Safe postposed subjects
 

@@ -1,5 +1,6 @@
 fn coordinated_subject_predicate_edge<'a>(
     group: &CoordinationGroup<'a>,
+    morphosyntax: &MorphosyntaxDocument<'a>,
     islands: &SyntacticIslandMap,
     tokens: &[Token<'a>],
 ) -> Option<AgreementGraphEdge<'a>> {
@@ -7,6 +8,7 @@ fn coordinated_subject_predicate_edge<'a>(
         || group.agreement_number != Some(crate::morph::Number::Plural)
         || !coordinated_subject_cases_are_safe(group)
         || coordinated_subject_requires_person_resolution(group)
+        || coordinated_subject_has_competing_clause_relation(group, morphosyntax)
         || !group.is_actionable()
     {
         return None;
@@ -50,6 +52,22 @@ fn coordinated_subject_predicate_edge<'a>(
     };
     finalize_edge_safety(&mut edge);
     Some(edge)
+}
+
+fn coordinated_subject_has_competing_clause_relation(
+    group: &CoordinationGroup<'_>,
+    morphosyntax: &MorphosyntaxDocument<'_>,
+) -> bool {
+    let head_index = group.head_context.as_ref().map(|head| head.token_index);
+    group.members.iter().any(|member| {
+        morphosyntax.relations().iter().any(|relation| {
+            relation.kind == MorphosyntacticRelationKind::SubjectPredicateAgreement
+                && relation.is_actionable()
+                && relation.governor.role == MorphosyntacticRole::Subject
+                && relation.governor.token_index == member.token_index
+                && Some(relation.dependent.token_index) != head_index
+        })
+    })
 }
 
 fn coordinated_subject_cases_are_safe(group: &CoordinationGroup<'_>) -> bool {

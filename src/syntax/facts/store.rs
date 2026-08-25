@@ -154,9 +154,12 @@ impl<'a> LinguisticFactStore<'a> {
         for core in zero_copula_nominal_cores.iter().filter(|core| core.is_actionable()) {
             predicate_cores.push(core.to_predicate_core(predicate_cores.len()));
         }
+        let coordination_groups = coordination_groups_from_facts(tokens, &ambiguity, &islands);
         let clause_cores = clause_cores_from_facts(
+            tokens,
             &morphosyntax,
             &zero_copula_nominal_cores,
+            &coordination_groups,
             &islands,
         );
         let clause_dependency_graph = ClauseDependencyGraph::from_facts(
@@ -172,7 +175,6 @@ impl<'a> LinguisticFactStore<'a> {
             &morphosyntax,
             &clause_boundaries,
         );
-        let coordination_groups = coordination_groups_from_facts(tokens, &ambiguity, &islands);
         let coordination_series = coordination_series_from_facts(CoordinationSeriesSource {
             text,
             tokens,

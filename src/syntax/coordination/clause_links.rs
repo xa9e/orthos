@@ -117,14 +117,20 @@ fn build_clause_coordination_link<'a>(
                 right,
             )
         });
-    let shared_subject = infer_shared_subject(
-        tokens,
-        ambiguity,
-        conjunction_index,
-        left_subject.as_ref(),
-        right_subject.as_ref(),
-        right,
-    );
+    let shared_subject = if left_core.is_some_and(|core| {
+        core.source == ClauseCoreSource::CoordinatedSubjectPredicateAgreement
+    }) {
+        None
+    } else {
+        infer_shared_subject(
+            tokens,
+            ambiguity,
+            conjunction_index,
+            left_subject.as_ref(),
+            right_subject.as_ref(),
+            right,
+        )
+    };
     let common_element = infer_common_initial_element(
         sentence,
         conjunction_index,

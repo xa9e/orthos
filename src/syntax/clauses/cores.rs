@@ -18,6 +18,7 @@ pub enum ClausePredicateKind {
 pub enum ClauseCoreSource {
     SubjectPredicateAgreement,
     QuantifiedSubjectPredicateAgreement,
+    CoordinatedSubjectPredicateAgreement,
     ZeroCopulaNominal,
 }
 
@@ -26,6 +27,8 @@ pub struct ClauseCore<'a> {
     pub id: usize,
     pub island_id: usize,
     pub subject: MorphosyntacticTerm<'a>,
+    pub subject_span: Span,
+    pub coordination_group_id: Option<usize>,
     pub predicate: MorphosyntacticTerm<'a>,
     pub subject_position: ClauseSubjectPosition,
     pub predicate_kind: ClausePredicateKind,
@@ -151,8 +154,10 @@ fn predicate_core_readings(
 }
 
 pub fn clause_cores_from_facts<'a>(
+    tokens: &[Token<'a>],
     morphosyntax: &MorphosyntaxDocument<'a>,
     zero_copula_nominal_cores: &[ZeroCopulaNominalCore<'a>],
+    coordination_groups: &[CoordinationGroup<'a>],
     islands: &SyntacticIslandMap,
 ) -> Vec<ClauseCore<'a>> {
     let mut candidates = morphosyntax
@@ -166,6 +171,9 @@ pub fn clause_cores_from_facts<'a>(
             .filter(|core| core.is_actionable())
             .map(clause_core_from_zero_copula),
     );
+    candidates.extend(coordination_groups.iter().filter_map(|group| {
+        clause_core_from_coordinated_subject(group, tokens, morphosyntax, islands)
+    }));
 
     candidates.sort_by_key(|core| {
         (
@@ -182,7 +190,14 @@ pub fn clause_cores_from_facts<'a>(
     for mut core in candidates {
         let subject_index = core.subject.token_index.get();
         let predicate_index = core.predicate.token_index.get();
-        if used_subjects.contains(&subject_index) || used_predicates.contains(&predicate_index) {
+        let overlaps_selected_subject = selected.iter().any(|selected_core: &ClauseCore<'_>| {
+            core.subject_span.start < selected_core.subject_span.end
+                && selected_core.subject_span.start < core.subject_span.end
+        });
+        if used_subjects.contains(&subject_index)
+            || overlaps_selected_subject
+            || used_predicates.contains(&predicate_index)
+        {
             continue;
         }
         used_subjects.insert(subject_index);
@@ -226,6 +241,8 @@ fn clause_core_from_relation<'a>(
         id: 0,
         island_id: subject_island.id,
         subject: relation.governor.clone(),
+        subject_span: relation.governor.token.span,
+        coordination_group_id: None,
         predicate: relation.dependent.clone(),
         subject_position,
         predicate_kind: clause_predicate_kind(&relation.dependent.analyses),
@@ -233,6 +250,41 @@ fn clause_core_from_relation<'a>(
         span: relation.span,
         confidence: relation.confidence.min(subject_island.confidence),
         blockers: relation.blockers.clone(),
+    })
+}
+
+fn clause_core_from_coordinated_subject<'a>(
+    group: &CoordinationGroup<'a>,
+    tokens: &[Token<'a>],
+    morphosyntax: &MorphosyntaxDocument<'a>,
+    islands: &SyntacticIslandMap,
+) -> Option<ClauseCore<'a>> {
+    let edge = coordinated_subject_predicate_edge(group, morphosyntax, islands, tokens)?;
+    if !edge.confidence.is_actionable() || !edge.blockers.is_empty() {
+        return None;
+    }
+    let subject_island = islands.island_for_token(edge.left.token_index.get())?;
+    let predicate_island = islands.island_for_token(edge.right.token_index.get())?;
+    if subject_island.id != predicate_island.id || !subject_island.is_actionable() {
+        return None;
+    }
+    let predicate_kind = clause_predicate_kind(&edge.right.analyses);
+    if predicate_kind == ClausePredicateKind::Ambiguous {
+        return None;
+    }
+    Some(ClauseCore {
+        id: 0,
+        island_id: subject_island.id,
+        subject: edge.left,
+        subject_span: group.span,
+        coordination_group_id: Some(group.id),
+        predicate: edge.right,
+        subject_position: ClauseSubjectPosition::Preposed,
+        predicate_kind,
+        source: ClauseCoreSource::CoordinatedSubjectPredicateAgreement,
+        span: edge.span,
+        confidence: edge.confidence.min(subject_island.confidence),
+        blockers: Vec::new(),
     })
 }
 

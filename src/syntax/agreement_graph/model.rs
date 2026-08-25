@@ -73,7 +73,9 @@ impl<'a> AgreementGraph<'a> {
         edges.extend(
             coordination_groups
                 .iter()
-                .filter_map(|group| coordinated_subject_predicate_edge(group, islands, tokens)),
+                .filter_map(|group| {
+                    coordinated_subject_predicate_edge(group, morphosyntax, islands, tokens)
+                }),
         );
         edges.extend(prepositional_scope_subject_predicate_edges(
             tokens,
