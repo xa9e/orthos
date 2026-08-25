@@ -22,12 +22,12 @@ The original seed covered only simple one-word preposition + one-word nominal wi
 
 Stores a normalized preposition and its allowed cases. adds a curated seed registry for frequent single-case governors:
 
-- genitive: `без`, `для`, `до`, `из`, `от`, `у`, `около`, `вокруг`, `после`, `против`;
+- genitive: `без`, `для`, `до`, `из`, `от`, `у`, `около`, `вокруг`, `после`, `против`, `вследствие`;
 - dative: `к`, `согласно`, `благодаря`, `вопреки`;
 - prepositional: `о`, `об`, `при`;
 - instrumental: `между`, `над`, `под`.
 
-Ambiguous prepositions such as `в`, `на`, `с`, `за`, and broad `по` are intentionally not in the first executable seed. They need semantic/syntactic disambiguation, so adding them now would create noisy diagnostics.
+Ambiguous prepositions such as `в`, `на`, `с`, `за`, and broad `по` are represented by multi-case entries. Generic preposition government therefore does not pretend to resolve their sense; narrower verb/adjective valency frames may license a single case in context.
 
 ### `AdjectiveGovernmentRegistry`
 
@@ -35,7 +35,7 @@ Stores adjective lemmas with the case sets licensed for nominal complements. The
 
 ### Recipient before a modeled content complement
 
-A conflicting direct-object candidate is blocked as `CompetingRecipientRole` only when all of the following are proven: the candidate is an animate or proper-name oblique nominal with a dative reading, the next word is a preposition licensed by another valency entry of the same verb, and the following nominal group satisfies that prepositional entry. For example, `читать Лехе про мальчика` uses `Лехе` as the recipient and `про мальчика` as the modeled content complement. Dative is not added to the verb's direct-object case set, so `читать книге`, bare `читать Лехе`, and an invalid prepositional complement remain actionable.
+A conflicting direct-object candidate is blocked as `CompetingRecipientRole` only when the candidate is an animate or proper-name oblique nominal with a dative reading, the same verb has both direct and licensed prepositional valency, and that licensed preposition is followed by a nominal group. The prepositional extractor may then step over exactly that clear recipient and build the typed content frame. Thus `читать Лехе про мальчика` exposes both the blocked recipient candidate and the compatible `читать -> про мальчика` frame; `читать Лехе про мальчику` targets the bad content case instead of blaming `Лехе`. Inanimate dative candidates, bare recipients, and ordinary direct objects such as `читать книгу про ...` are not skipped.
 
 ### `FeatureConstraintSet`
 

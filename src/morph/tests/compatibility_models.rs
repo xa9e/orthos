@@ -64,7 +64,7 @@
     #[test]
     fn adjective_government_seed_registry_is_typed_and_validated() {
         let registry = AdjectiveGovernmentRegistry::russian_seed();
-        assert_eq!(registry.len(), 18);
+        assert_eq!(registry.len(), 19);
         let entries = registry.lookup("равноценный");
         assert_eq!(entries.len(), 1);
         assert!(entries[0].allows_case(Case::Dative));
@@ -77,6 +77,14 @@
         );
         assert_eq!(confident[0].preposition(), Some("в"));
         assert!(confident[0].allows_case(Case::Prepositional));
+        let ready = registry.lookup("готовый");
+        assert_eq!(ready.len(), 1);
+        assert_eq!(
+            ready[0].complement_kind(),
+            AdjectiveGovernmentComplementKind::PrepositionalObject
+        );
+        assert_eq!(ready[0].preposition(), Some("к"));
+        assert!(ready[0].allows_case(Case::Dative));
         assert!(registry.lookup("согласный").is_empty());
         assert!(registry.lookup("похожий").is_empty());
 

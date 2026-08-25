@@ -30,6 +30,7 @@
 верить	prepositional_object	в	acc	project.verb_government_seed	belief complement в + accusative
 участвовать	prepositional_object	в	prep	project.verb_government_seed	participation complement в + prepositional
 достигать	direct_object		gen	project.verb_government_seed	direct genitive object
+достигнуть	direct_object		gen	project.verb_government_seed	direct genitive object
 касаться	direct_object		gen	project.verb_government_seed	direct genitive object
 избегать	direct_object		gen	project.verb_government_seed	direct genitive object
 соответствовать	direct_object		dat	project.verb_government_seed	direct dative object

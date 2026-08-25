@@ -16,6 +16,7 @@ fn populate_russian_preposition_government_seed(
         registry.insert_many(preposition, [Case::Dative], "direction dative");
     }
     registry.insert_many("согласно", [Case::Dative], "normative dative");
+    registry.insert_many("вследствие", [Case::Genitive], "causal genitive");
     registry.insert_many("благодаря", [Case::Dative], "causal dative");
     registry.insert_many("вопреки", [Case::Dative], "concessive dative");
 

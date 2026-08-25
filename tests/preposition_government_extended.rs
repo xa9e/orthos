@@ -13,7 +13,9 @@ fn checker() -> Checker {
          годам\tгод\tNOUN\tgender=masc|number=plur|case=dat|animacy=inan\n\
          годы\tгод\tNOUN\tgender=masc|number=plur|case=acc|animacy=inan\n\
          изображением\tизображение\tNOUN\tgender=neut|number=sing|case=ins|animacy=inan\n\
-         изображения\tизображение\tNOUN\tgender=neut|number=sing|case=gen|animacy=inan\n",
+         изображения\tизображение\tNOUN\tgender=neut|number=sing|case=gen|animacy=inan\n\
+         аварии\tавария\tNOUN\tgender=fem|number=sing|case=gen|animacy=inan\n\
+         аварией\tавария\tNOUN\tgender=fem|number=sing|case=ins|animacy=inan\n",
     );
     Checker::with_morph_lexicon(corpus, morph)
 }
@@ -31,6 +33,7 @@ fn extended_preposition_inventory_emits_typed_government_fixes() {
         ("Ко мной.", "Ко мне"),
         ("Спустя годам.", "Спустя годы"),
         ("Поверх изображением.", "Поверх изображения"),
+        ("Вследствие аварией.", "Вследствие аварии"),
     ] {
         let issues = checker()
             .check_with_options(text, &strict_options())
@@ -56,6 +59,7 @@ fn extended_preposition_inventory_accepts_correct_government() {
         "Ко мне.",
         "Спустя годы.",
         "Поверх изображения.",
+        "Вследствие аварии.",
     ] {
         let issues = checker()
             .check_with_options(text, &strict_options())

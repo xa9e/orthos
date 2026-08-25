@@ -197,6 +197,27 @@ fn assert_proof_fact(proof: &DiagnosticProof, key: &str, expected: &str) {
     );
 }
 
+#[test]
+fn verb_government_targets_prepositional_content_after_clear_recipient() {
+    let issues = checker_with_morph(VERB_GOVERNMENT_FIXTURE_MORPH)
+        .check_with_options("читать другу про мальчику", &strict_options())
+        .unwrap()
+        .into_issues()
+        .into_iter()
+        .filter(|issue| issue.rule_id == "ru.grammar.verb_government_basic")
+        .collect::<Vec<_>>();
+
+    assert_eq!(issues.len(), 1, "{issues:?}");
+    let issue = &issues[0];
+    assert!(issue.excerpt.contains("читать другу про мальчику"));
+    let proof = issue.proof.as_ref().expect("verb-government proof");
+    assert_eq!(proof.kind(), DiagnosticProofKind::GovernmentConflict);
+    assert_proof_fact(proof, "model_lemma", "читать");
+    assert_proof_fact(proof, "model_complement_kind", "PrepositionalObject");
+    assert_proof_fact(proof, "model_preposition", "про");
+    assert_proof_fact(proof, "model_source_id", "project.verb_government_seed");
+}
+
 include!("model_backed_rules/adjective_government.rs");
 
 #[test]
@@ -245,6 +266,7 @@ fn verb_government_seed_fixtures_are_enforced_by_checker() {
         if let Some(preposition) = &fixture.key.preposition {
             assert_proof_fact(proof, "model_preposition", preposition);
         }
+        assert_proof_fact(proof, "model_source_id", "project.verb_government_seed");
     }
 }
 

@@ -8,9 +8,9 @@ lexically conservative: a frame exists only for an adjective/complement shape
 present in the committed seed registry.
 
 
-The trusted seed now contains 18 frames. In addition to the original `рад`,
+The trusted seed now contains 19 frames. In addition to the original `рад`,
 `доволен`, `богат`, `полон`, `достоин`, `верен`, `подобен`, `уверен в`,
-`склонен к`, and `равноценен` coverage, it includes clean short-adjective
+`склонен к`, `готов к`, and `равноценен` coverage, it includes clean short-adjective
 dative predicates for `равен`, `свойственен`, `полезен`, `вреден`, `понятен`,
 `интересен`, `доступен`, and `известен`. A nominative dependent on a direct
 frame is still preserved as a possible postposed subject.

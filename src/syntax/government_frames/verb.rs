@@ -163,41 +163,60 @@ fn prepositional_verb_government_frames<'a>(
     let Some(governor) = tokens.get(governor_index) else {
         return Vec::new();
     };
-    let entries = prepositional_entries_for_verb_governor(governor.text, governor_analyses, registry);
+    let entries =
+        prepositional_entries_for_verb_governor(governor.text, governor_analyses, registry);
     if entries.is_empty() {
         return Vec::new();
     }
-    let Some(preposition_index) = following_word_after_plain_gap(tokens, governor_index) else {
-        return Vec::new();
-    };
-    let Some(preposition) = tokens.get(preposition_index) else {
-        return Vec::new();
-    };
-    let preposition_text = lower_ru(preposition.text);
-    let Some(group_start) = following_word_after_plain_gap(tokens, preposition_index) else {
+    let Some(first_after_governor) = following_word_after_plain_gap(tokens, governor_index) else {
         return Vec::new();
     };
 
-    let groups = maximal_plausible_nominal_groups(tokens, ambiguity, group_start);
-    let mut frames = Vec::new();
-    for entry in entries {
-        if entry.preposition.as_deref() != Some(preposition_text.as_str()) {
-            continue;
+    let mut preposition_indexes = vec![first_after_governor];
+    if !direct_entries_for_verb_governor(governor.text, governor_analyses, registry).is_empty() {
+        for recipient_group in
+            maximal_plausible_nominal_groups(tokens, ambiguity, first_after_governor)
+        {
+            if clear_recipient_candidate(&recipient_group)
+                && let Some(preposition_index) =
+                    following_word_after_plain_gap(tokens, recipient_group.structural().end_token())
+            {
+                preposition_indexes.push(preposition_index);
+            }
         }
-        let expected_cases = sorted_cases(entry.allowed_cases.iter().copied());
-        for group in &groups {
-            frames.push(case_government_frame(
-                tokens,
-                islands,
-                clause_boundaries,
-                governor_index,
-                governor_analyses,
-                group.clone(),
-                expected_cases.clone(),
-                GovernmentFrameKind::Verb,
-                GovernmentFrameSource::VerbPrepositionalValencySeed,
-                Some(GovernmentFrameModelRef::from_verb_government(entry)),
-            ));
+    }
+    preposition_indexes.sort_unstable();
+    preposition_indexes.dedup();
+
+    let mut frames = Vec::new();
+    for preposition_index in preposition_indexes {
+        let Some(preposition) = tokens.get(preposition_index) else {
+            continue;
+        };
+        let preposition_text = lower_ru(preposition.text);
+        let Some(group_start) = following_word_after_plain_gap(tokens, preposition_index) else {
+            continue;
+        };
+        let groups = maximal_plausible_nominal_groups(tokens, ambiguity, group_start);
+        for entry in &entries {
+            if entry.preposition.as_deref() != Some(preposition_text.as_str()) {
+                continue;
+            }
+            let expected_cases = sorted_cases(entry.allowed_cases.iter().copied());
+            for group in &groups {
+                frames.push(case_government_frame(
+                    tokens,
+                    islands,
+                    clause_boundaries,
+                    governor_index,
+                    governor_analyses,
+                    group.clone(),
+                    expected_cases.clone(),
+                    GovernmentFrameKind::Verb,
+                    GovernmentFrameSource::VerbPrepositionalValencySeed,
+                    Some(GovernmentFrameModelRef::from_verb_government(entry)),
+                ));
+            }
         }
     }
     frames
@@ -235,6 +254,35 @@ fn direct_group_can_be_recipient_before_modeled_prepositional_object(
     group: &ResolvedNominalGroupCandidate<'_>,
     registry: &crate::morph::VerbGovernmentRegistry,
 ) -> bool {
+    if !clear_recipient_candidate(group) {
+        return false;
+    }
+
+    let Some(preposition_index) =
+        following_word_after_plain_gap(tokens, group.structural().end_token())
+    else {
+        return false;
+    };
+    let preposition = lower_ru(tokens[preposition_index].text);
+    let matching_entries = prepositional_entries_for_verb_governor(
+        tokens[governor_index].text,
+        governor_analyses,
+        registry,
+    )
+    .into_iter()
+    .filter(|entry| entry.preposition.as_deref() == Some(preposition.as_str()))
+    .collect::<Vec<_>>();
+    if matching_entries.is_empty() {
+        return false;
+    }
+
+    let Some(complement_start) = following_word_after_plain_gap(tokens, preposition_index) else {
+        return false;
+    };
+    !maximal_plausible_nominal_groups(tokens, ambiguity, complement_start).is_empty()
+}
+
+fn clear_recipient_candidate(group: &ResolvedNominalGroupCandidate<'_>) -> bool {
     let recipient_analyses = group.head().analyses();
     let recipient_has_dative = recipient_analyses
         .iter()
@@ -256,41 +304,5 @@ fn direct_group_can_be_recipient_before_modeled_prepositional_object(
                 Some(crate::morph::Case::Dative | crate::morph::Case::Prepositional)
             )
         });
-    if !recipient_has_dative
-        || !recipient_is_animate_or_named
-        || !recipient_readings_are_oblique_nominals
-    {
-        return false;
-    }
-
-    let Some(preposition_index) = following_word_after_plain_gap(tokens, group.structural().end_token()) else {
-        return false;
-    };
-    let preposition = lower_ru(tokens[preposition_index].text);
-    let matching_entries = prepositional_entries_for_verb_governor(
-        tokens[governor_index].text,
-        governor_analyses,
-        registry,
-    )
-    .into_iter()
-    .filter(|entry| entry.preposition.as_deref() == Some(preposition.as_str()))
-    .collect::<Vec<_>>();
-    if matching_entries.is_empty() {
-        return false;
-    }
-
-    let Some(complement_start) = following_word_after_plain_gap(tokens, preposition_index) else {
-        return false;
-    };
-    let complement_groups = maximal_plausible_nominal_groups(tokens, ambiguity, complement_start);
-    matching_entries.iter().any(|entry| {
-        let expected_cases = sorted_cases(entry.allowed_cases.iter().copied());
-        complement_groups.iter().any(|complement_group| {
-            case_government_result(
-                &expected_cases,
-                complement_group.head().analyses(),
-            )
-            .0 == crate::morph::MorphCompatibility::Compatible
-        })
-    })
+    recipient_has_dative && recipient_is_animate_or_named && recipient_readings_are_oblique_nominals
 }

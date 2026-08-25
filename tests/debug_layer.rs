@@ -58,7 +58,7 @@ fn debug_report_exposes_language_model_inventory_and_fact_store_frames() {
         .language_model
         .as_ref()
         .expect("language model snapshot");
-    assert_eq!(language_model.adjective_government.entry_count, 18);
+    assert_eq!(language_model.adjective_government.entry_count, 19);
     assert!(
         language_model
             .adjective_government
@@ -129,7 +129,7 @@ fn language_model_debug_limits_entries_without_hiding_counts() {
 
     assert!(language_model.verb_government.entry_count > 0);
     assert!(language_model.verb_government.entries.is_empty());
-    assert_eq!(language_model.adjective_government.entry_count, 18);
+    assert_eq!(language_model.adjective_government.entry_count, 19);
     assert!(language_model.adjective_government.entries.is_empty());
     assert_eq!(language_model.distributive_periods.entry_count, 1);
     assert!(language_model.distributive_periods.entries.is_empty());

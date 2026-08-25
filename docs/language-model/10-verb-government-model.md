@@ -43,6 +43,7 @@ The model must remain conservative:
 - no issue across actionable clause boundaries such as unpunctuated `что`;
 - no prepositional-object shortcut through the generic preposition detector;
 - no direct-object fallback when the registry only knows a prepositional complement.
+- stepping over a clear dative recipient before a licensed prepositional complement is allowed only when the same verb has both modeled valencies; an ordinary direct object is never skipped.
 
 ## Validation
 
