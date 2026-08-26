@@ -1,6 +1,7 @@
     #[test]
-    fn relative_case_expanded_repairs_unique_dative_preposition() {
-        let r = rule(Detector::RelativePronounCaseRoleExpanded { message: "x".into() });
+    fn relative_case_reviewed_dative_frame_is_owned_by_basic() {
+        let basic = rule(Detector::RelativePronounCaseRoleBasic { message: "x".into() });
+        let expanded = rule(Detector::RelativePronounCaseRoleExpanded { message: "x".into() });
         let morph = MorphLexicon::parse_tsv(
             "сервис\tсервис\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
              которого\tкоторый\tADJF\tgender=masc|number=sing|case=gen\n\
@@ -9,14 +10,15 @@
              клиент\tклиент\tNOUN\tgender=masc|number=sing|case=nom|animacy=anim\n",
         );
         let analysis = AnalysisContext::new("Сервис, к которого подключается клиент", &morph);
-        let issues = run_detector(&r, &ctx(&analysis)).unwrap();
+        let issues = run_detector(&basic, &ctx(&analysis)).unwrap();
         assert_eq!(issues.len(), 1);
         assert_eq!(issues[0].replacement.as_deref(), Some("которому"));
         let proof = issues[0].proof.as_ref().unwrap();
         assert_eq!(proof.kind(), DiagnosticProofKind::GovernmentConflict);
         assert!(proof.facts().iter().any(|fact| {
-            fact.key == "governing_preposition" && fact.value == "к"
+            fact.key == "relative_expected_case" && fact.value == "Dative"
         }));
+        assert!(run_detector(&expanded, &ctx(&analysis)).unwrap().is_empty());
     }
 
     #[test]
@@ -36,8 +38,9 @@
     }
 
     #[test]
-    fn relative_case_expanded_repairs_unique_instrumental_preposition() {
-        let r = rule(Detector::RelativePronounCaseRoleExpanded { message: "x".into() });
+    fn relative_case_reviewed_instrumental_frame_is_owned_by_basic() {
+        let basic = rule(Detector::RelativePronounCaseRoleBasic { message: "x".into() });
+        let expanded = rule(Detector::RelativePronounCaseRoleExpanded { message: "x".into() });
         let morph = MorphLexicon::parse_tsv(
             "проект\tпроект\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
              которого\tкоторый\tADJF\tgender=masc|number=sing|case=gen\n\
@@ -46,9 +49,10 @@
              команда\tкоманда\tNOUN\tgender=fem|number=sing|case=nom|animacy=inan\n",
         );
         let analysis = AnalysisContext::new("Проект, над которого работает команда", &morph);
-        let issues = run_detector(&r, &ctx(&analysis)).unwrap();
+        let issues = run_detector(&basic, &ctx(&analysis)).unwrap();
         assert_eq!(issues.len(), 1);
         assert_eq!(issues[0].replacement.as_deref(), Some("которым"));
+        assert!(run_detector(&expanded, &ctx(&analysis)).unwrap().is_empty());
     }
 
     #[test]
@@ -95,8 +99,9 @@
     }
 
     #[test]
-    fn relative_case_expanded_diagnostic_without_nonexistent_unique_fix() {
-        let r = rule(Detector::RelativePronounCaseRoleExpanded { message: "x".into() });
+    fn relative_case_reviewed_frame_keeps_diagnostic_without_nonexistent_unique_fix() {
+        let basic = rule(Detector::RelativePronounCaseRoleBasic { message: "x".into() });
+        let expanded = rule(Detector::RelativePronounCaseRoleExpanded { message: "x".into() });
         let morph = MorphLexicon::parse_tsv(
             "сервис\tсервис\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
              которого\tкоторый\tADJF\tgender=masc|number=sing|case=gen\n\
@@ -104,7 +109,8 @@
              клиент\tклиент\tNOUN\tgender=masc|number=sing|case=nom|animacy=anim\n",
         );
         let analysis = AnalysisContext::new("Сервис, к которого подключается клиент", &morph);
-        let issues = run_detector(&r, &ctx(&analysis)).unwrap();
+        let issues = run_detector(&basic, &ctx(&analysis)).unwrap();
         assert_eq!(issues.len(), 1);
         assert!(issues[0].replacement.is_none());
+        assert!(run_detector(&expanded, &ctx(&analysis)).unwrap().is_empty());
     }
