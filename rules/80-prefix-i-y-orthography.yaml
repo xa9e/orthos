@@ -1,0 +1,5 @@
+version: 1
+# A20 extends the already-implemented ru.orthography.i_y_after_native_prefix rule
+# through narrowly reviewed morpheme evidence and detector safety. Keeping this
+# assigned file empty avoids a second active rule that would duplicate diagnostics.
+rules: []

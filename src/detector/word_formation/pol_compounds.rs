@@ -74,6 +74,9 @@ fn prefix_initial_i_y_detector(
 ) -> Result<Vec<Issue>> {
     let mut out = Vec::new();
     for token in ctx.word_tokens() {
+        if !is_safe_prefix_i_y_shift_token(ctx, token) {
+            continue;
+        }
         let Some(suggestion) = prefix_initial_i_y_suggestion(token.text) else {
             continue;
         };
@@ -82,8 +85,23 @@ fn prefix_initial_i_y_detector(
             ctx,
             token.span,
             message.to_owned(),
-            Some(match_case(token.text, &suggestion.replacement)),
+            Some(suggestion.replacement),
         ));
     }
     Ok(out)
+}
+
+fn is_safe_prefix_i_y_shift_token(ctx: &DetectorContext<'_>, token: &Token<'_>) -> bool {
+    if ctx.analysis.span_overlaps_technical(token.span)
+        || !token
+            .text
+            .chars()
+            .all(|ch| is_cyrillic(ch) && ch.is_lowercase())
+    {
+        return false;
+    }
+
+    let identifier_adjacent = |ch: char| ch == '_' || ch.is_ascii_alphanumeric();
+    !char_before(ctx.text, token.span.start).is_some_and(|(_, ch)| identifier_adjacent(ch))
+        && !char_after(ctx.text, token.span.end).is_some_and(|(_, ch)| identifier_adjacent(ch))
 }

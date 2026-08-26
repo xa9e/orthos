@@ -23,7 +23,7 @@ use crate::technical::{
 };
 use crate::text::{
     LineIndex, Token, TokenKind, char_after, char_before, excerpt, has_cyrillic, has_latin,
-    is_punctuation_requiring_space_after, lower_ru, normalize_word, uppercase_first,
+    is_cyrillic, is_punctuation_requiring_space_after, lower_ru, normalize_word, uppercase_first,
 };
 use anyhow::{Context, Result};
 use once_cell::sync::Lazy;

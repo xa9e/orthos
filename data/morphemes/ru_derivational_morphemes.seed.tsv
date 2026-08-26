@@ -45,6 +45,7 @@ root	иде	noun_root	limited	Seed root for идея; the narrower идей allo
 root	иск	verb_root|i_y_shift_base	limited	Curated root seed for conservative derivational parsing.
 root	истор	noun_root|i_y_shift_base	limited	Curated root seed for conservative derivational parsing.
 root	итог	noun_root|i_y_shift_base	limited	Curated root seed for conservative derivational parsing.
+root	итож	verb_root|i_y_shift_base|allomorph=итог	limited	Reviewed allomorph for подытожить-family i/y shift.
 root	дел	verb_or_noun_root	limited	Curated root seed for conservative derivational parsing.
 root	дом	noun_root	limited	Seed noun root.
 root	друг	noun_root	limited	Curated root seed for conservative derivational parsing.
