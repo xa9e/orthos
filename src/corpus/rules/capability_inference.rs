@@ -231,6 +231,7 @@ impl Rule {
             | Detector::NegatedParticipleDependentWordBasic { message }
             | Detector::NegatedShortParticipleBasic { message }
             | Detector::ShortParticipleSingleNBasic { message }
+            | Detector::FullParticipleDoubleNBasic { message, .. }
             | Detector::NeOppositionBasic { message, .. }
             | Detector::AdjNounAgreementDemo { message }
             | Detector::NominalGroupModifierAgreementBasic { message }

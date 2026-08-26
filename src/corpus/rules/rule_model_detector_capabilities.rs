@@ -25,7 +25,8 @@ impl Rule {
             | Detector::ShortParticipleSingleNBasic { .. } => {
                 vec![Capability::Tokenization, Capability::Morphology]
             }
-            Detector::NegatedParticipleDependentWordBasic { .. } => {
+            Detector::NegatedParticipleDependentWordBasic { .. }
+            | Detector::FullParticipleDoubleNBasic { .. } => {
                 vec![Capability::Tokenization, Capability::Morphology, Capability::Syntax]
             }
             Detector::NeOppositionBasic { .. } => {

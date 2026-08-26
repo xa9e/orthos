@@ -172,6 +172,7 @@ impl Default for DetectorRegistry {
         registry.register(NegatedParticipleDependentWordBasicRunner);
         registry.register(NegatedShortParticipleBasicRunner);
         registry.register(ShortParticipleSingleNBasicRunner);
+        registry.register(FullParticipleDoubleNBasicRunner);
         registry.register(NeOppositionBasicRunner);
         registry.register(AdjNounAgreementDemoRunner);
         registry.register(NominalGroupModifierAgreementBasicRunner);

@@ -70,6 +70,7 @@ mod tests {
     include!("tests/adjective_government.rs");
     include!("tests/numerals_core.rs");
     include!("tests/negated_participle.rs");
+    include!("tests/nn_participle.rs");
     include!("tests/ne_opposition.rs");
     include!("tests/clitics_de.rs");
     include!("tests/collectives_a.rs");

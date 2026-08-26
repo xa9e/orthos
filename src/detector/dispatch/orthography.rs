@@ -50,6 +50,16 @@ detector_runner!(
 );
 
 detector_runner!(
+    FullParticipleDoubleNBasicRunner,
+    "full_participle_double_n_basic",
+    [Capability::Tokenization, Capability::Morphology, Capability::Syntax],
+    "Conservative N-to-NN correction for proven full passive participles and an exact lexical safe list.",
+    |rule, ctx| Detector::FullParticipleDoubleNBasic { safe_replacements, message } => {
+        full_participle_double_n_basic_detector(rule, ctx, safe_replacements, message)
+    }
+);
+
+detector_runner!(
     NeOppositionBasicRunner,
     "ne_opposition_basic",
     [Capability::Tokenization, Capability::Morphology, Capability::Syntax],

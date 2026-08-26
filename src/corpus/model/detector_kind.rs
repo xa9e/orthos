@@ -79,6 +79,7 @@ impl Detector {
             }
             Self::NegatedShortParticipleBasic { .. } => "negated_short_participle_basic",
             Self::ShortParticipleSingleNBasic { .. } => "short_participle_single_n_basic",
+            Self::FullParticipleDoubleNBasic { .. } => "full_participle_double_n_basic",
             Self::NeOppositionBasic { .. } => "ne_opposition_basic",
             Self::AdjNounAgreementDemo { .. } => "adj_noun_agreement_demo",
             Self::NominalGroupModifierAgreementBasic { .. } => "nominal_group_modifier_agreement_basic",

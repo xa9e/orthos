@@ -215,6 +215,11 @@ pub enum Detector {
     ShortParticipleSingleNBasic {
         message: String,
     },
+    FullParticipleDoubleNBasic {
+        #[serde(default)]
+        safe_replacements: Vec<String>,
+        message: String,
+    },
     NeOppositionBasic {
         oppositions: Vec<String>,
         message: String,
