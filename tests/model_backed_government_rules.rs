@@ -1,6 +1,7 @@
 use orthos::{
     CheckOptions, Checker, Corpus, DebugOptions, DiagnosticProof, DiagnosticProofKind,
     MorphLexicon, Profile, VerbGovernmentFalsePositiveFixtureSet, VerbGovernmentFixtureSet,
+    VerbGovernmentRegistry,
 };
 use pretty_assertions::assert_eq;
 use std::path::PathBuf;
@@ -132,15 +133,34 @@ fn verb_government_targets_prepositional_content_after_clear_recipient() {
 #[test]
 fn verb_government_seed_fixtures_are_enforced_by_checker() {
     let fixtures = VerbGovernmentFixtureSet::russian_seed();
+    let registry = VerbGovernmentRegistry::russian_seed();
     let checker = checker_with_morph(VERB_GOVERNMENT_FIXTURE_MORPH);
 
     for fixture in fixtures.fixtures() {
+        let entry = registry
+            .lookup(&fixture.key.lemma)
+            .iter()
+            .find(|entry| {
+                entry.complement_kind == fixture.key.complement_kind
+                    && entry.preposition == fixture.key.preposition
+            })
+            .expect("fixture must resolve to seed entry");
+        let source_id = entry
+            .source_id
+            .as_ref()
+            .expect("built-in verb government entry source id")
+            .as_str();
+        let expected_rule_id = match source_id {
+            "project.verb_government_seed" => "ru.grammar.verb_government_basic",
+            "project.verb_government_expanded" => "ru.grammar.verb_government_expanded",
+            other => panic!("unexpected verb government source id: {other}"),
+        };
         let valid_issues = checker
             .check_with_options(&fixture.valid_text, &strict_options())
             .unwrap()
             .into_issues()
             .into_iter()
-            .filter(|issue| issue.rule_id == "ru.grammar.verb_government_basic")
+            .filter(|issue| issue.rule_id == expected_rule_id)
             .collect::<Vec<_>>();
         assert!(
             valid_issues.is_empty(),
@@ -154,7 +174,7 @@ fn verb_government_seed_fixtures_are_enforced_by_checker() {
             .unwrap()
             .into_issues()
             .into_iter()
-            .filter(|issue| issue.rule_id == "ru.grammar.verb_government_basic")
+            .filter(|issue| issue.rule_id == expected_rule_id)
             .collect::<Vec<_>>();
         assert_eq!(
             invalid_issues.len(),
@@ -175,8 +195,23 @@ fn verb_government_seed_fixtures_are_enforced_by_checker() {
         if let Some(preposition) = &fixture.key.preposition {
             assert_proof_fact(proof, "model_preposition", preposition);
         }
-        assert_proof_fact(proof, "model_source_id", "project.verb_government_seed");
+        assert_proof_fact(proof, "model_source_id", source_id);
     }
+}
+
+#[test]
+fn expanded_verb_government_preserves_normative_accusative_alternative() {
+    let checker = checker_with_morph(VERB_GOVERNMENT_FIXTURE_MORPH);
+    let issues = checker
+        .check_with_options("требовать проект", &strict_options())
+        .unwrap()
+        .into_issues();
+    assert!(
+        issues
+            .iter()
+            .all(|issue| issue.rule_id != "ru.grammar.verb_government_expanded"),
+        "accusative object is normative for требовать: {issues:?}"
+    );
 }
 
 #[test]
@@ -191,7 +226,10 @@ fn verb_government_false_positive_fixtures_do_not_emit_issues() {
         let verb_government_issues = result
             .issues()
             .iter()
-            .filter(|issue| issue.rule_id == "ru.grammar.verb_government_basic")
+            .filter(|issue| {
+                issue.rule_id == "ru.grammar.verb_government_basic"
+                    || issue.rule_id == "ru.grammar.verb_government_expanded"
+            })
             .collect::<Vec<_>>();
         assert!(
             verb_government_issues.is_empty(),

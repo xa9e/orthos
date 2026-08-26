@@ -15,3 +15,4 @@ negated_genitive_read	читать	direct_object		не читать этого �
 negated_genitive_check	проверить	direct_object		не проверил документов	проверил документов		genitive direct object is normative under immediate verbal negation
 negated_genitive_fix	исправить	direct_object		не исправила ошибок	исправила ошибок		genitive direct object is normative under immediate verbal negation
 direct_object_before_prepositional_phrase	читать	prepositional_object	про	читать книгу про мальчику	читать книгу про мальчику		direct object followed by a noun-modifying prepositional phrase must not be reanalysed as an intervening recipient
+alternate_accusative_trebovat	требовать	direct_object		требовать проект	требовать проект		accusative direct object is a normative alternative alongside genitive

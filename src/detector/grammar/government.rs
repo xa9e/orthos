@@ -9,6 +9,7 @@ fn preposition_government_basic_detector(
         message,
         GovernmentFrameKind::Preposition,
         GovernmentSpanShape::Adjacent,
+        None,
     )
 }
 
@@ -23,6 +24,7 @@ fn preposition_nominal_group_government_basic_detector(
         message,
         GovernmentFrameKind::Preposition,
         GovernmentSpanShape::GovernedGroup,
+        None,
     )
 }
 
@@ -31,12 +33,18 @@ fn verb_government_basic_detector(
     ctx: &DetectorContext<'_>,
     message: &str,
 ) -> Result<Vec<Issue>> {
+    let model_source_id = match rule.id.as_str() {
+        "ru.grammar.verb_government_basic" => Some("project.verb_government_seed"),
+        "ru.grammar.verb_government_expanded" => Some("project.verb_government_expanded"),
+        _ => None,
+    };
     government_frame_detector(
         rule,
         ctx,
         message,
         GovernmentFrameKind::Verb,
         GovernmentSpanShape::Any,
+        model_source_id,
     )
 }
 
@@ -51,6 +59,7 @@ fn short_adjective_government_basic_detector(
         message,
         GovernmentFrameKind::Adjective,
         GovernmentSpanShape::Any,
+        None,
     )
 }
 
@@ -67,6 +76,7 @@ fn government_frame_detector(
     message: &str,
     kind: GovernmentFrameKind,
     shape: GovernmentSpanShape,
+    model_source_id: Option<&str>,
 ) -> Result<Vec<Issue>> {
     let mut out = Vec::new();
     let mut reported = BTreeSet::new();
@@ -77,6 +87,16 @@ fn government_frame_detector(
         .iter()
         .filter(|frame| frame.kind == kind)
     {
+        if let Some(expected_source_id) = model_source_id
+            && frame
+                .model_ref
+                .as_ref()
+                .and_then(|model_ref| model_ref.source_id())
+                .map(|source_id| source_id.as_str())
+                != Some(expected_source_id)
+        {
+            continue;
+        }
         if ctx.analysis.span_overlaps_grammar_opaque(frame.span) {
             continue;
         }

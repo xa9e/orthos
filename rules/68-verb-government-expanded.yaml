@@ -1,0 +1,60 @@
+version: 1
+rules:
+- id: ru.grammar.verb_government_expanded
+  title: Расширенное глагольное управление
+  domain: grammar
+  level: advanced
+  status: implemented
+  severity: warning
+  source_refs:
+  - russian_grammar_1980
+  - ruscorpora_syntax
+  rationale: >-
+    Частотные технические глаголы задают устойчивые падежные и предложно-падежные валентности.
+    Расширенный seed отделён от базового источником модели, чтобы оба правила не дублировали
+    диагностики и чтобы новые лексемы можно было проверять отдельными regression fixtures.
+  explanation: >-
+    Проверяются только высокоуверенные рамки: например, придерживаться чего, предшествовать чему,
+    противоречить чему, воспользоваться чем, исходить из чего, ссылаться на что и основываться на чём.
+    Нормативная вариативность кодируется явно: `требовать` допускает родительный и винительный объект.
+  suggestion: Проверить падеж зависимого слова или предложно-падежную форму при глаголе.
+  detector:
+    kind: verb_government_basic
+    message: >-
+      Возможна ошибка глагольного управления: зависимое слово стоит не в ожидаемом падеже.
+  examples:
+    valid:
+    - придерживаться стратегии
+    - предшествовать проекту
+    - воспользоваться интерфейсом
+    - требовать подтверждения
+    - требовать пароль
+    - основываться на проекте
+    invalid:
+    - придерживаться стратегию
+    - предшествовать проектом
+    - воспользоваться интерфейсу
+    - основываться на проект
+  requires:
+  - tokenization
+  - lexicon
+  - morphology
+  - syntax
+  - word_formation
+  rule_family: syntax_dependent
+  confidence: medium
+  false_positive_risk: medium
+  pattern:
+    kind: dependency
+    description: Глагол и ближайшая доказанная именная группа или предложная группа внутри безопасного синтаксического острова.
+    captures:
+    - verb
+    - nominal_head
+  constraints:
+  - kind: government
+    features:
+    - case
+    description: Падеж зависимой группы должен входить в expanded valency frame для леммы и предлога.
+  implementation_notes: >-
+    Использует GovernmentFrameKind::Verb и общий verb_government_basic detector, но detector
+    маршрутизирует model_source_id project.verb_government_expanded только в это правило.

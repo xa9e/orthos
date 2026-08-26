@@ -58,3 +58,34 @@
 находиться	prepositional_object	на	prep	project.verb_government_seed	static location на + prepositional
 запускаться	prepositional_object	в	prep	project.verb_government_seed	runtime location в + prepositional
 запускаться	prepositional_object	на	prep	project.verb_government_seed	runtime location на + prepositional
+придерживаться	direct_object		gen	project.verb_government_expanded	direct genitive adherence complement
+предшествовать	direct_object		dat	project.verb_government_expanded	direct dative sequence complement
+противоречить	direct_object		dat	project.verb_government_expanded	direct dative contradicted-object complement
+противодействовать	direct_object		dat	project.verb_government_expanded	direct dative opposed-process complement
+противостоять	direct_object		dat	project.verb_government_expanded	direct dative opposed-entity complement
+требовать	direct_object		gen|acc	project.verb_government_expanded	normative genitive or accusative required-object complement
+избежать	direct_object		gen	project.verb_government_expanded	direct genitive avoided-object complement
+воспользоваться	direct_object		ins	project.verb_government_expanded	direct instrumental used-resource complement
+распоряжаться	direct_object		ins	project.verb_government_expanded	direct instrumental controlled-resource complement
+руководствоваться	direct_object		ins	project.verb_government_expanded	direct instrumental guiding-basis complement
+обмениваться	direct_object		ins	project.verb_government_expanded	direct instrumental exchanged-content complement
+манипулировать	direct_object		ins	project.verb_government_expanded	direct instrumental manipulated-object complement
+основываться	prepositional_object	на	prep	project.verb_government_expanded	basis complement на + prepositional
+опираться	prepositional_object	на	acc	project.verb_government_expanded	basis complement на + accusative
+исходить	prepositional_object	из	gen	project.verb_government_expanded	basis or source complement из + genitive
+состоять	prepositional_object	из	gen	project.verb_government_expanded	composition complement из + genitive
+ссылаться	prepositional_object	на	acc	project.verb_government_expanded	reference complement на + accusative
+подключаться	prepositional_object	к	dat	project.verb_government_expanded	connection target complement к + dative
+готовиться	prepositional_object	к	dat	project.verb_government_expanded	preparation target complement к + dative
+приводить	prepositional_object	к	dat	project.verb_government_expanded	result complement к + dative
+привести	prepositional_object	к	dat	project.verb_government_expanded	result complement к + dative
+настаивать	prepositional_object	на	prep	project.verb_government_expanded	insistence complement на + prepositional
+сосредотачиваться	prepositional_object	на	prep	project.verb_government_expanded	focus complement на + prepositional
+сосредоточиться	prepositional_object	на	prep	project.verb_government_expanded	focus complement на + prepositional
+работать	prepositional_object	над	ins	project.verb_government_expanded	work-target complement над + instrumental
+отказаться	prepositional_object	от	gen	project.verb_government_expanded	rejection complement от + genitive
+отказываться	prepositional_object	от	gen	project.verb_government_expanded	rejection complement от + genitive
+переключаться	prepositional_object	на	acc	project.verb_government_expanded	switch target complement на + accusative
+переключиться	prepositional_object	на	acc	project.verb_government_expanded	switch target complement на + accusative
+переходить	prepositional_object	на	acc	project.verb_government_expanded	transition target complement на + accusative
+перейти	prepositional_object	на	acc	project.verb_government_expanded	transition target complement на + accusative
