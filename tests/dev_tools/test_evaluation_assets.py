@@ -1,5 +1,6 @@
 import hashlib
 import json
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -224,3 +225,81 @@ def test_practical_technical_clean_negatives_fixture_is_well_formed() -> None:
 
     assert set(category_counts) == expected_categories
     assert min(category_counts.values()) >= 8
+
+
+def test_document_context_fixture_exercises_long_form_occurrence_contracts() -> None:
+    fixture = EVAL_FIXTURES / "document_context_cases.jsonl"
+    records = load_jsonl(fixture)
+
+    assert 40 <= len(records) <= 80
+    assert len({record["id"] for record in records}) == len(records)
+    assert {record["metadata"]["document_type"] for record in records} >= {
+        "readme",
+        "release-notes",
+        "bug-report",
+        "technical-doc",
+        "instructions",
+    }
+
+    dirty = [record for record in records if record["input"] != record["correction"]]
+    clean = [record for record in records if record["input"] == record["correction"]]
+    assert len(dirty) >= 20
+    assert len(clean) >= 12
+    assert all(len(record["input"]) >= 300 for record in records)
+    assert all("\n\n" in record["input"] for record in records)
+
+    duplicate_rule_records = 0
+    distant_error_records = 0
+    for record in records:
+        metadata = record["metadata"]
+        expected_issues = metadata["expected_issues"]
+        assert metadata["span_unit"] == "utf8_bytes"
+        assert record["correction"] in record["targets"]
+
+        if record in clean:
+            assert metadata["expected_auto_fix"] is False
+            assert metadata["expected_rule_ids"] == []
+            assert expected_issues == []
+            continue
+
+        assert metadata["expected_auto_fix"] is True
+        assert len(expected_issues) >= 2
+        expected_rule_ids = [
+            issue["rule_ids_any_of"][0]
+            for issue in expected_issues
+        ]
+        assert set(metadata["expected_rule_ids"]) == set(expected_rule_ids)
+        if len(expected_rule_ids) > len(set(expected_rule_ids)):
+            duplicate_rule_records += 1
+
+        source = record["input"].encode("utf-8")
+        rebuilt = source
+        starts = []
+        for issue in expected_issues:
+            start = issue["start"]
+            end = issue["end"]
+            starts.append(start)
+            assert 0 <= start < end <= len(source)
+            assert issue["rule_ids_any_of"]
+            assert len(issue["replacement_any_of"]) == 1
+            assert source[start:end].decode("utf-8").strip()
+
+        if max(starts) - min(starts) >= 300:
+            distant_error_records += 1
+
+        for issue in sorted(expected_issues, key=lambda item: item["start"], reverse=True):
+            replacement = issue["replacement_any_of"][0].encode("utf-8")
+            rebuilt = rebuilt[: issue["start"]] + replacement + rebuilt[issue["end"] :]
+        assert rebuilt.decode("utf-8") == record["correction"]
+
+    assert duplicate_rule_records >= 3
+    assert distant_error_records >= 8
+
+    # Gold edits stay in prose; Markdown/code/technical literals must survive intact.
+    inline_code = re.compile(r"`[^`\n]+`")
+    assert sum(len(inline_code.findall(record["input"])) for record in records) >= 60
+    assert any("```" in record["input"] for record in records)
+    assert any("https://" in record["input"] for record in records)
+    assert any("--" in token for record in records for token in inline_code.findall(record["input"]))
+    for record in records:
+        assert inline_code.findall(record["input"]) == inline_code.findall(record["correction"])
