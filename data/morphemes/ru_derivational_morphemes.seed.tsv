@@ -59,6 +59,8 @@ root	лес	noun_root	limited	Curated root seed for conservative derivational pa
 root	люб	verb_root	limited	Curated root seed for conservative derivational parsing.
 root	москв	proper_root	limited	Curated root seed for conservative derivational parsing.
 root	пис	verb_root	limited	Seed root for писать/писатель family.
+root	пак	verb_or_noun_root|z_s_assimilation_base	limited	Reviewed root for high-confidence распаковать/распакован- family evidence.
+root	провод	noun_root|z_s_assimilation_base	limited	Reviewed root for беспроводной in technical prose.
 root	пись	noun_root|alternation	limited	Curated root seed for conservative derivational parsing.
 root	прав	adjective_or_noun_root	limited	Curated root seed for conservative derivational parsing.
 root	род	noun_root	limited	Curated root seed for conservative derivational parsing.
@@ -66,6 +68,7 @@ root	рус	ethnonym_root	limited	Curated root seed for conservative derivationa
 root	сказ	verb_root	limited	Seed root for сказать/рассказать family.
 root	слов	noun_root	limited	Curated root seed for conservative derivational parsing.
 root	смерт	noun_root	limited	Seed root for смерть/бессмертный family.
+root	шов	noun_root|z_s_assimilation_base	limited	Reviewed root for бесшовный in technical prose.
 root	смотр	verb_root	limited	Curated root seed for conservative derivational parsing.
 root	уч	verb_root	limited	Seed root for учить/учитель family.
 root	ход	verb_or_noun_root	limited	Curated root seed for conservative derivational parsing.

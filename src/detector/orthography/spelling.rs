@@ -100,6 +100,105 @@ fn cyrillic_lexicon_typo_basic_detector(
     Ok(out)
 }
 
+fn sibilant_o_yo_adjective_family_detector(
+    rule: &Rule,
+    ctx: &DetectorContext<'_>,
+    families: &[String],
+    endings: &[String],
+    message: &str,
+) -> Result<Vec<Issue>> {
+    let families = parse_replacement_map(families);
+    let endings = endings.iter().map(|ending| lower_ru(ending)).collect::<HashSet<_>>();
+    let mut out = Vec::new();
+
+    for token in ctx.word_tokens() {
+        if ctx.analysis.span_overlaps_grammar_opaque(token.span)
+            || ctx.analysis.span_overlaps_technical(token.span)
+            || span_touches_identifier_underscore(ctx.text, token.span)
+            || !eligible_cyrillic_spelling_token(token.text)
+            || token.text.chars().any(char::is_uppercase)
+            || !ctx.morph.analyze(token.text).is_empty()
+        {
+            continue;
+        }
+
+        let source = lower_ru(token.text);
+        for (bad_stem, canonical_stem) in &families {
+            if !is_reviewed_sibilant_o_yo_stem_pair(bad_stem, canonical_stem) {
+                continue;
+            }
+            let Some(ending) = source.strip_prefix(bad_stem) else {
+                continue;
+            };
+            if ending.is_empty() || !endings.contains(ending) {
+                continue;
+            }
+
+            // This detector deliberately handles adjective inflection families only.
+            // Requiring a known canonical masculine nominative supplies lexical/morphological
+            // evidence without pretending that every о after a sibilant is an error.
+            let canonical_lemma = format!("{canonical_stem}ый");
+            if ctx.morph.analyze(&canonical_lemma).is_empty() {
+                continue;
+            }
+            let replacement = format!("{canonical_stem}{ending}");
+            let mut issue = mk_issue(
+                rule,
+                ctx,
+                token.span,
+                message.to_owned(),
+                Some(replacement.clone()),
+            );
+            issue.proof = Some(
+                crate::syntax::DiagnosticProof::new(
+                    crate::syntax::DiagnosticProofKind::LexicalConflict,
+                    crate::syntax::SyntaxConfidence::Strong,
+                )
+                .with_fact(crate::syntax::DiagnosticFact::new(
+                    "reviewed_sibilant_adjective_family",
+                    canonical_lemma,
+                    None,
+                ))
+                .with_fact(crate::syntax::DiagnosticFact::new(
+                    "reviewed_inflectional_ending",
+                    ending,
+                    Some(token.span),
+                ))
+                .with_conflict(crate::syntax::DiagnosticConflict {
+                    kind: "sibilant_o_in_reviewed_yo_adjective_family".to_owned(),
+                    expected: vec![replacement.clone()],
+                    observed: vec![token.text.to_owned()],
+                    span: token.span,
+                }),
+            );
+            out.push(issue);
+            break;
+        }
+    }
+    Ok(out)
+}
+
+fn is_reviewed_sibilant_o_yo_stem_pair(bad: &str, canonical: &str) -> bool {
+    let bad = bad.chars().collect::<Vec<_>>();
+    let canonical = canonical.chars().collect::<Vec<_>>();
+    if bad.len() != canonical.len() {
+        return false;
+    }
+    let differences = bad
+        .iter()
+        .zip(canonical.iter())
+        .enumerate()
+        .filter_map(|(index, (left, right))| (left != right).then_some(index))
+        .collect::<Vec<_>>();
+    let [index] = differences.as_slice() else {
+        return false;
+    };
+    *index > 0
+        && bad[*index] == 'о'
+        && canonical[*index] == 'ё'
+        && matches!(bad[*index - 1], 'ж' | 'ш' | 'ч' | 'щ' | 'ц')
+}
+
 fn eligible_cyrillic_spelling_token(surface: &str) -> bool {
     let chars = surface.chars().collect::<Vec<_>>();
     (5..=24).contains(&chars.len())

@@ -90,11 +90,23 @@ impl RussianDerivationModel {
             if expected.form == actual.form {
                 continue;
             }
-            let Some(proof) =
-                self.prove_prefix_base_boundary(&lower, actual, PrefixBaseEvidence::KnownBase)
-            else {
+            let base = lower.strip_prefix(actual.form)?;
+            let evidence = if self.inventory().roots.iter().any(|root| {
+                root.tags.contains(&"z_s_assimilation_base") && base.starts_with(root.form)
+            }) {
+                PrefixBaseEvidence::DirectZsAssimilationRoot
+            } else {
+                PrefixBaseEvidence::KnownBase
+            };
+            let Some(proof) = self.prove_prefix_base_boundary(&lower, actual, evidence) else {
                 continue;
             };
+            let Some(root) = proof.base_parse.root() else {
+                continue;
+            };
+            if root.tags.contains(&"proper_root") {
+                continue;
+            }
             let proven_remainder = proof.base_parse.surface;
             return Some(PrefixAssimilationSuggestion {
                 actual_prefix: proof.prefix.form,

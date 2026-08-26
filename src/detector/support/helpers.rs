@@ -30,6 +30,10 @@ fn parse_delimiter_pairs(raw_pairs: &[String]) -> Vec<(char, char)> {
         .collect()
 }
 
+fn span_touches_identifier_underscore(text: &str, span: Span) -> bool {
+    text[..span.start].ends_with('_') || text[span.end..].starts_with('_')
+}
+
 fn parse_replacement_map(values: &[String]) -> HashMap<String, String> {
     let mut map = HashMap::new();
     for value in values {

@@ -27,6 +27,41 @@ mod derivation_tests {
         assert!(prefix_final_z_s_suggestion("расист").is_none());
         assert!(prefix_final_z_s_suggestion("рассказать").is_none());
     }
+
+    #[test]
+    fn z_s_prefix_assimilation_handles_reviewed_technical_roots() {
+        for (source, expected) in [
+            ("разпаковать", "распаковать"),
+            ("безпроводной", "беспроводной"),
+            ("безшовный", "бесшовный"),
+        ] {
+            let suggestion = prefix_final_z_s_suggestion(source).unwrap_or_else(|| panic!("reviewed derivation: {source}"));
+            assert_eq!(suggestion.replacement, expected);
+        }
+    }
+
+    #[test]
+    fn z_s_prefix_assimilation_requires_derived_form_for_expanded_roots() {
+        for source in [
+            "разпак",
+            "разпаковка",
+            "безпровод",
+            "безпровода",
+            "безпроводов",
+            "безпроводник",
+            "безшов",
+        ] {
+            assert!(
+                prefix_final_z_s_suggestion(source).is_none(),
+                "bare or merely inflected reviewed root must not license {source}"
+            );
+        }
+    }
+
+    #[test]
+    fn z_s_prefix_assimilation_rejects_proper_roots() {
+        assert!(prefix_final_z_s_suggestion("расмосква").is_none());
+    }
     #[test]
     fn prefix_boundary_proof_requires_complete_modelled_base() {
         let model = RussianDerivationModel::seed();

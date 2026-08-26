@@ -2,6 +2,7 @@
 pub(crate) enum PrefixBaseEvidence {
     KnownBase,
     DirectInitialIYRoot,
+    DirectZsAssimilationRoot,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -98,6 +99,28 @@ impl RussianDerivationModel {
                 PrefixBaseEvidence::KnownBase => true,
                 PrefixBaseEvidence::DirectInitialIYRoot => {
                     root.start == 0 && root.supports_initial_i_y_shift()
+                }
+                PrefixBaseEvidence::DirectZsAssimilationRoot => {
+                    root.start == 0
+                        && root.tags.contains(&"z_s_assimilation_base")
+                        && parse.segments.iter().enumerate().any(|(index, segment)| {
+                            if segment.kind != MorphemeKind::DerivationalSuffix
+                                || segment.is_zero()
+                                || segment.start < root.end
+                            {
+                                return false;
+                            }
+                            if segment.tags.contains(&"verb_theme")
+                                && segment.form.chars().count() > 1
+                            {
+                                return true;
+                            }
+                            segment.tags.contains(&"adjective")
+                                && segment.form == "н"
+                                && !parse.segments[index + 1..].iter().any(|tail| {
+                                    tail.kind == MorphemeKind::DerivationalSuffix && !tail.is_zero()
+                                })
+                        })
                 }
             }
         })?;

@@ -1,0 +1,79 @@
+version: 1
+rules:
+- id: ru.orthography.o_yo_after_sibilants_adjective_forms_expanded
+  title: О/ё после шипящих в проверенных формах прилагательных
+  domain: orthography
+  level: advanced
+  status: implemented
+  severity: error
+  source_refs:
+  - gramota_lopatin_full
+  - gramota_rules_1956
+  - gramota_morphemics
+  rationale: >-
+    Полное правило о/ё/е после шипящих требует более широкой морфемной и лексической модели.
+    Здесь реализован только безопасный лексико-морфологический подслучай: проверенная основа
+    прилагательного с нормативным ё и известное окончание косвенной/множественной формы.
+  explanation: >-
+    В семьях жёлт- и чёрн- буква о после шипящей не является допустимой заменой ё.
+    Написание через е/ё не трогается: правило исправляет только явно ошибочное о.
+  suggestion: Заменить о после шипящей на ё в проверенной лексической семье.
+  requires:
+  - tokenization
+  - morphology
+  - lexicon
+  - word_formation
+  tags:
+  - spelling
+  - sibilants
+  - lexical-family
+  - word-formation
+  rule_family: word_formation
+  confidence: high
+  false_positive_risk: low
+  pattern:
+    kind: word_formation
+    description: Проверенная основа прилагательного + известное окончание; ошибочная и нормативная основы различаются только о/ё после шипящей.
+    captures:
+    - root_or_base
+    - ending
+  constraints:
+  - kind: lexical
+    description: Каноническая мужская форма на -ый должна присутствовать в активном морфологическом словаре.
+  - kind: token_context
+    description: Пропускаются code/markup/technical spans, формы с прописными буквами и уже известные словарю слова.
+  evidence:
+  - kind: normative_source
+    source_ref: gramota_lopatin_full
+  - kind: morphology
+    source_ref: gramota_morphemics
+  implementation_notes: >-
+    Это намеренно не общее правило по последовательности «шипящая + о». Номинативы жолтый/чорный
+    уже покрывает exact lexical typo rule; здесь добавляются проверенные словоформы без дублирования.
+    Допустимое е вместо ё, имена собственные, идентификаторы и неизвестные technical tokens не меняются.
+  detector:
+    kind: sibilant_o_yo_adjective_family
+    families:
+    - жолт=>жёлт
+    - чорн=>чёрн
+    endings:
+    - ого
+    - ому
+    - ым
+    - ом
+    - ая
+    - ой
+    - ую
+    - ое
+    - ые
+    - ых
+    - ыми
+    message: В этой проверенной форме прилагательного после шипящей нужно ё, а не о.
+  examples:
+    valid:
+    - Индикатор мигает жёлтым цветом.
+    - Правило применяется к чёрному списку.
+    - Индикатор остаётся желтым цветом.
+    invalid:
+    - Индикатор мигает жолтым цветом.
+    - Элемент исключён из чорного списка.

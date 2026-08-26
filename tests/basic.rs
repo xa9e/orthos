@@ -186,6 +186,65 @@ fn detects_prefix_final_z_s_assimilation() {
 }
 
 #[test]
+fn detects_expanded_word_formation_orthography_without_touching_boundaries() {
+    let text = "индикатор мигает жолтым цветом; нужно разпаковать архив и включить безпроводной режим; `безшовный` разпак_mode Разпак жолтым_mode.";
+    let issues = checker()
+        .check_with_options(text, &strict_options())
+        .unwrap()
+        .into_issues();
+
+    let sibilant_issues = issues
+        .iter()
+        .filter(|i| i.rule_id == "ru.orthography.o_yo_after_sibilants_adjective_forms_expanded")
+        .collect::<Vec<_>>();
+    assert_eq!(sibilant_issues.len(), 1);
+    assert_eq!(sibilant_issues[0].replacement.as_deref(), Some("жёлтым"));
+
+    let prefix_replacements = issues
+        .iter()
+        .filter(|i| i.rule_id == "ru.orthography.prefix_final_s_z")
+        .filter_map(|i| i.replacement.as_deref())
+        .collect::<Vec<_>>();
+    assert_eq!(prefix_replacements.len(), 2);
+    assert!(prefix_replacements.contains(&"распаковать"));
+    assert!(prefix_replacements.contains(&"беспроводной"));
+    assert!(!prefix_replacements.contains(&"бесшовный"));
+    assert!(!prefix_replacements.contains(&"распак"));
+}
+
+#[test]
+fn expanded_sibilant_rule_handles_reviewed_inflections() {
+    let issues = checker()
+        .check_with_options("Сравнили чорного кота и жолтую метку.", &strict_options())
+        .unwrap()
+        .into_issues();
+    let replacements = issues
+        .iter()
+        .filter(|i| i.rule_id == "ru.orthography.o_yo_after_sibilants_adjective_forms_expanded")
+        .filter_map(|i| i.replacement.as_deref())
+        .collect::<Vec<_>>();
+    assert_eq!(replacements.len(), 2);
+    assert!(replacements.contains(&"чёрного"));
+    assert!(replacements.contains(&"жёлтую"));
+}
+
+#[test]
+fn expanded_sibilant_rule_preserves_e_and_unknown_tokens() {
+    let issues = checker()
+        .check_with_options(
+            "индикатор мигает желтым цветом; модуль жолтограф не меняется; Чорнов и Жолтым остаются именами.",
+            &strict_options(),
+        )
+        .unwrap()
+        .into_issues();
+    assert!(
+        !issues
+            .iter()
+            .any(|i| i.rule_id == "ru.orthography.o_yo_after_sibilants_adjective_forms_expanded")
+    );
+}
+
+#[test]
 fn detects_basic_preposition_government() {
     let issues = checker()
         .check_with_options(

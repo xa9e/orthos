@@ -271,6 +271,7 @@ impl Rule {
             | Detector::PolCompoundHyphenMissing { message }
             | Detector::PrefixFinalZSAssimilation { message }
             | Detector::PrefixInitialIYShift { message }
+            | Detector::SibilantOYoAdjectiveFamily { message, .. }
             | Detector::DocumentAbbreviationExpansion { message }
             | Detector::DocumentStyleConsistency { message }
             | Detector::VerbGovernmentBasic { message }

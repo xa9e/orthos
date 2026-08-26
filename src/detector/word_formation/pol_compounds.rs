@@ -51,6 +51,13 @@ fn prefix_final_z_s_detector(rule: &Rule, ctx: &DetectorContext<'_>, message: &s
     let mut out = Vec::new();
 
     for token in ctx.word_tokens() {
+        if ctx.analysis.span_overlaps_grammar_opaque(token.span)
+            || ctx.analysis.span_overlaps_technical(token.span)
+            || span_touches_identifier_underscore(ctx.text, token.span)
+            || token.text.chars().any(char::is_uppercase)
+        {
+            continue;
+        }
         let Some(suggestion) = prefix_final_z_s_suggestion(token.text) else {
             continue;
         };

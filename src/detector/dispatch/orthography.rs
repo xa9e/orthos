@@ -147,3 +147,19 @@ detector_runner!(
         cyrillic_lexicon_typo_basic_detector(rule, ctx, message)
     }
 );
+
+
+detector_runner!(
+    SibilantOYoAdjectiveFamilyRunner,
+    "sibilant_o_yo_adjective_family",
+    [
+        Capability::Tokenization,
+        Capability::Lexicon,
+        Capability::Morphology,
+        Capability::WordFormation,
+    ],
+    "Lexical-family detector for erroneous о in reviewed adjective stems with normative ё after a sibilant.",
+    |rule, ctx| Detector::SibilantOYoAdjectiveFamily { families, endings, message } => {
+        sibilant_o_yo_adjective_family_detector(rule, ctx, families, endings, message)
+    }
+);

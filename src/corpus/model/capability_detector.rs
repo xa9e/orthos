@@ -184,6 +184,11 @@ pub enum Detector {
     CyrillicLexiconTypoBasic {
         message: String,
     },
+    SibilantOYoAdjectiveFamily {
+        families: Vec<String>,
+        endings: Vec<String>,
+        message: String,
+    },
     ZhiShiChaShcha {
         #[serde(default)]
         exceptions: Vec<String>,

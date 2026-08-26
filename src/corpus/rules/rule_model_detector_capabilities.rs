@@ -53,6 +53,12 @@ impl Rule {
             Detector::PrefixFinalZSAssimilation { .. } | Detector::PrefixInitialIYShift { .. } => {
                 vec![Capability::Tokenization, Capability::Lexicon, Capability::WordFormation]
             }
+            Detector::SibilantOYoAdjectiveFamily { .. } => vec![
+                Capability::Tokenization,
+                Capability::Lexicon,
+                Capability::Morphology,
+                Capability::WordFormation,
+            ],
             Detector::RepeatedCoordinationComma { .. } => {
                 vec![
                     Capability::Tokenization,
