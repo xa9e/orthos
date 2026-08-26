@@ -41,6 +41,15 @@ fn subject_predicate_agreement_expanded_detector(
         }
 
         for (offset, predicate_index) in following_words.iter().copied().enumerate() {
+            // For an explicit personal pronoun, extending the surface fallback beyond the
+            // first following word is too ambiguous. An unknown past-tense verb such as
+            // `повторили` can otherwise be misclassified as a genitive-like intervener by
+            // its final `-и`, after which a noun like `серию` looks like a 1sg verb by
+            // suffix alone. Typed syntax handles longer reliable relations; this fallback
+            // deliberately stays adjacent for personal pronouns.
+            if offset > 0 && expanded_pronoun_signature(&lower_ru(subject.text)).is_some() {
+                break;
+            }
             let predicate = &tokens[predicate_index];
             if crate::syntax::is_coordination_conjunction(predicate.text)
                 || crate::morph::is_known_russian_preposition(predicate.text)
