@@ -96,7 +96,8 @@ impl Rule {
             | Detector::InanimateProperNominalDashBasic { .. }
             | Detector::ResultativeConnectorCommaBasic { .. }
             | Detector::ExplanatoryConnectorCommaBasic { .. }
-            | Detector::IntroductoryPhraseComma { .. } => {
+            | Detector::IntroductoryPhraseComma { .. }
+            | Detector::IntroductoryParentheticalPunctuation { .. } => {
                 vec![Capability::Tokenization, Capability::SentenceBoundaries, Capability::Morphology, Capability::Syntax]
             }
             Detector::KakTakICommaBasic { .. } => {

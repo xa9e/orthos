@@ -197,6 +197,7 @@ impl Rule {
             | Detector::MissingCommaBeforePostpositiveParticipleExpanded { message }
             | Detector::MissingCommaAfterPostpositiveParticipleExpanded { message }
             | Detector::IntroductoryPhraseComma { message, .. }
+            | Detector::IntroductoryParentheticalPunctuation { message, .. }
             | Detector::CoordinationCommaBasic { message }
             | Detector::RepeatedCoordinationComma { message, .. }
             | Detector::PhraseologicalCoordinationComma { message }

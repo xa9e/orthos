@@ -139,5 +139,6 @@ fn introductory_phrase_detector_uses_punctuation_slot_proof() {
 }
 
 include!("syntax_punctuation/language_precision.rs");
+include!("syntax_punctuation/introductory_parenthetical.rs");
 
 include!("syntax_punctuation/clause_coordination.rs");

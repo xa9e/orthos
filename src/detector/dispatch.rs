@@ -115,7 +115,20 @@ detector_runner!(
     "Morphology- and syntax-aware detector for introductory construction comma.",
     |rule, ctx| Detector::IntroductoryPhraseComma { phrases, message } => introductory_phrase_comma_detector(rule, ctx, phrases, message)
 );
-
+detector_runner!(
+    IntroductoryParentheticalPunctuationRunner,
+    "introductory_parenthetical_punctuation",
+    [
+        Capability::Tokenization,
+        Capability::SentenceBoundaries,
+        Capability::Morphology,
+        Capability::Syntax,
+    ],
+    "Position- and syntax-aware punctuation detector for introductory and parenthetical markers.",
+    |rule, ctx| Detector::IntroductoryParentheticalPunctuation { phrases, initial_phrases, message } => {
+        introductory_parenthetical_punctuation_detector(rule, ctx, phrases, initial_phrases, message)
+    }
+);
 
 include!("dispatch_coordination.rs");
 

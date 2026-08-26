@@ -57,7 +57,6 @@ impl RuleCapabilityContract {
     }
 }
 
-
 fn confidence_policy_for(
     requires: &BTreeSet<crate::corpus::Capability>,
     produces: &BTreeSet<ProofSignalKind>,
@@ -104,7 +103,8 @@ fn proof_signals_for_detector(detector: &crate::corpus::Detector) -> BTreeSet<Pr
             out.insert(ProofSignalKind::ClauseDependency);
             out.insert(ProofSignalKind::BoundarySuppression);
         }
-        crate::corpus::Detector::IntroductoryPhraseComma { .. } => {
+        crate::corpus::Detector::IntroductoryPhraseComma { .. }
+        | crate::corpus::Detector::IntroductoryParentheticalPunctuation { .. } => {
             out.insert(ProofSignalKind::IntroductoryConstruction);
             out.insert(ProofSignalKind::BoundarySuppression);
         }

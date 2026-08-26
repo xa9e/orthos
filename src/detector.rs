@@ -48,6 +48,7 @@ include!("detector/surface/repeated_word.rs");
 include!("detector/syntax/punctuation.rs");
 include!("detector/syntax/coordination_punctuation.rs");
 include!("detector/syntax/introductory_predicate.rs");
+include!("detector/punctuation/introductory_parenthetical.rs");
 include!("detector/syntax/subordinator.rs");
 include!("detector/syntax/subordinator_blockers.rs");
 include!("detector/punctuation/adversative.rs");

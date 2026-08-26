@@ -5,7 +5,9 @@ impl Detector {
             Self::RepeatedWord { .. } => "repeated_word",
             Self::MultipleSpaces { .. } => "multiple_spaces",
             Self::NoWhitespaceBeforePunctuation { .. } => "no_whitespace_before_punctuation",
-            Self::MissingWhitespaceAfterPunctuation { .. } => "missing_whitespace_after_punctuation",
+            Self::MissingWhitespaceAfterPunctuation { .. } => {
+                "missing_whitespace_after_punctuation"
+            }
             Self::MissingSentenceTerminal { .. } => "missing_sentence_terminal",
             Self::SentenceInitialLowercase { .. } => "sentence_initial_lowercase",
             Self::ParticleHyphenMissing { .. } => "particle_hyphen_missing",
@@ -37,6 +39,9 @@ impl Detector {
                 "missing_comma_after_postpositive_participle_expanded"
             }
             Self::IntroductoryPhraseComma { .. } => "introductory_phrase_comma",
+            Self::IntroductoryParentheticalPunctuation { .. } => {
+                "introductory_parenthetical_punctuation"
+            }
             Self::CoordinationCommaBasic { .. } => "coordination_comma_basic",
             Self::RepeatedCoordinationComma { .. } => "repeated_coordination_comma",
             Self::PhraseologicalCoordinationComma { .. } => "phraseological_coordination_comma",
@@ -53,7 +58,11 @@ impl Detector {
             Self::DirectSpeechColonBasic { .. } => "direct_speech_colon_basic",
             Self::InanimateProperNominalDashBasic { .. } => {
                 "inanimate_proper_nominal_dash_basic"
+            Self::InitialSubordinateInstructionCommaBasic { .. } => {
+                "initial_subordinate_instruction_comma_basic"
             }
+            Self::DirectSpeechColonBasic { .. } => "direct_speech_colon_basic",
+            Self::InanimateProperNominalDashBasic { .. } => "inanimate_proper_nominal_dash_basic",
             Self::ResultativeConnectorCommaBasic { .. } => "resultative_connector_comma_basic",
             Self::ExplanatoryConnectorCommaBasic { .. } => "explanatory_connector_comma_basic",
             Self::KakTakICommaBasic { .. } => "kak_tak_i_comma_basic",
@@ -80,6 +89,9 @@ impl Detector {
             Self::AdjNounAgreementDemo { .. } => "adj_noun_agreement_demo",
             Self::NominalGroupModifierAgreementBasic { .. } => "nominal_group_modifier_agreement_basic",
             Self::NominalModifierAgreementExpanded { .. } => "nominal_modifier_agreement_expanded",
+            Self::NominalGroupModifierAgreementBasic { .. } => {
+                "nominal_group_modifier_agreement_basic"
+            }
             Self::PostpositiveParticipleAgreementBasic { .. } => {
                 "postpositive_participle_agreement_basic"
             }
@@ -96,6 +108,7 @@ impl Detector {
             Self::RelativePronounCaseRoleExpanded { .. } => {
                 "relative_pronoun_case_role_expanded"
             }
+            Self::RelativePronounCaseRoleBasic { .. } => "relative_pronoun_case_role_basic",
             Self::SubjectPredicateAgreementBasic { .. } => "subject_predicate_agreement_basic",
             Self::SubjectPredicateAgreementExpanded { .. } => "subject_predicate_agreement_expanded",
             Self::CoordinatedSubjectPredicateAgreementPrecise { .. } => {
@@ -106,6 +119,9 @@ impl Detector {
             Self::PrepositionGovernmentExpanded { .. } => "preposition_government_expanded",
             Self::AfterEventPoCaseBasic { .. } => "after_event_po_case_basic",
             Self::PrepositionNominalGroupGovernmentBasic { .. } => "preposition_nominal_group_government_basic",
+            Self::PrepositionNominalGroupGovernmentBasic { .. } => {
+                "preposition_nominal_group_government_basic"
+            }
             Self::VerbGovernmentBasic { .. } => "verb_government_basic",
             Self::ShortAdjectiveGovernmentBasic { .. } => "short_adjective_government_basic",
             Self::AdjectiveGovernmentExpandedBasic { .. } => "adjective_government_expanded_basic",
@@ -115,7 +131,9 @@ impl Detector {
             Self::ObaObeGenderAgreementBasic { .. } => "oba_obe_gender_agreement_basic",
             Self::PoltoraAgreementBasic { .. } => "poltora_agreement_basic",
             Self::CollectiveFeminineNounBasic { .. } => "collective_feminine_noun_basic",
-            Self::NumeralNominalGroupAgreementBasic { .. } => "numeral_nominal_group_agreement_basic",
+            Self::NumeralNominalGroupAgreementBasic { .. } => {
+                "numeral_nominal_group_agreement_basic"
+            }
             Self::CompoundNumeralNominalGroupAgreementBasic { .. } => {
                 "compound_numeral_nominal_group_agreement_basic"
             }

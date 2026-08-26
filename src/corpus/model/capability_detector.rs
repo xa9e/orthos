@@ -91,6 +91,12 @@ pub enum Detector {
         phrases: Vec<String>,
         message: String,
     },
+    IntroductoryParentheticalPunctuation {
+        phrases: Vec<String>,
+        #[serde(default)]
+        initial_phrases: Vec<String>,
+        message: String,
+    },
     CoordinationCommaBasic {
         message: String,
     },

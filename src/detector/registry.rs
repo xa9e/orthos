@@ -136,6 +136,7 @@ impl Default for DetectorRegistry {
         registry.register(MissingCommaBeforePostpositiveParticipleExpandedRunner);
         registry.register(MissingCommaAfterPostpositiveParticipleExpandedRunner);
         registry.register(IntroductoryPhraseCommaRunner);
+        registry.register(IntroductoryParentheticalPunctuationRunner);
         registry.register(CoordinationCommaBasicRunner);
         registry.register(RepeatedCoordinationCommaRunner);
         registry.register(PhraseologicalCoordinationCommaRunner);
