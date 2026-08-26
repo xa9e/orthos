@@ -143,3 +143,77 @@ cargo run -- test-examples --rules rules
 - изменение времени, объяснимое намеренным изменением детектора.
 
 Плохой релиз часто показывает скачок полноты вместе со скачком ложных срабатываний на целях. Это означает, что проверяющий модуль стал громче, а не обязательно умнее.
+
+## Сравнение baseline и candidate reports
+
+Для сравнения двух JSON-отчётов используйте `scripts/eval/compare_benchmark_reports.py`. Comparator не привязан к фиксированной схеме отчёта: он рекурсивно находит числовые и `null`-метрики, распознаёт срезы `dataset`, `domain`, `label`, `task` и `rule`, если они присутствуют в mappings или list records, и отдельно показывает добавленные/удалённые срезы.
+Opaque arrays без стабильного slice identity не интерпретируются как metric series, поэтому координаты spans, команды и diagnostic payloads не засоряют diff; list-based breakdown поддерживается, когда records содержат явный `dataset/domain/label/task/rule` identity.
+
+Типовой workflow baseline -> candidate -> compare:
+
+```bash
+# 1. Сохранить отчёт на baseline revision.
+python scripts/eval/benchmark_jsonl.py \
+  --input data/eval/sample.jsonl \
+  --output reports/eval/baseline.json \
+  [те же checker/profile аргументы, что и для candidate]
+
+# 2. На candidate revision запустить тот же benchmark contract.
+python scripts/eval/benchmark_jsonl.py \
+  --input data/eval/sample.jsonl \
+  --output reports/eval/candidate.json \
+  [те же checker/profile аргументы, что и для baseline]
+
+# 3. Сравнить. Терминал получает human-readable summary, CI — JSON diff.
+python scripts/eval/compare_benchmark_reports.py \
+  reports/eval/baseline.json reports/eval/candidate.json \
+  --json-out reports/eval/diff.json \
+  --top-n 20
+```
+
+`absolute_delta` равна `candidate - baseline`. `relative_delta` считается как `(candidate - baseline) / abs(baseline)`; она равна `0`, если оба значения нулевые, и `null`, если baseline равен нулю, а candidate изменился. Missing и JSON `null` не отбрасываются: они попадают в diff со статусом `unavailable`.
+
+Направление качества выводится консервативно: precision/recall/F-score/accuracy-подобные метрики считаются higher-is-better, а FP/FPR/false-positive/error-rate/latency-подобные — lower-is-better. Для неизвестной изменившейся метрики comparator не угадывает направление и ставит `unavailable`. Расширить/переопределить правило можно glob-паттерном:
+
+```bash
+python scripts/eval/compare_benchmark_reports.py baseline.json candidate.json \
+  --direction '*custom_quality*=higher' \
+  --direction '*custom_cost*=lower'
+```
+
+Terminal summary отдельно подсвечивает tradeoff, когда recall вырос, но precision, FP или FPR ухудшились в том же scope. JSON diff детерминированно содержит `overall`, `breakdown` по измерениям, `slice_changes`, `top_regressions`, `top_improvements`, `tradeoffs` и полный упорядоченный список `comparisons`.
+
+Для CI можно задать пороги напрямую. Exit code `2` означает fail gate; JSON diff при этом всё равно записывается с точными checks/failures:
+
+```bash
+python scripts/eval/compare_benchmark_reports.py baseline.json candidate.json \
+  --json-out reports/eval/diff.json \
+  --max-absolute-regression '*precision*=0.01' \
+  --max-absolute-regression 'fp=0' \
+  --max-relative-regression '*fpr*=0.05'
+```
+
+Для постоянной CI-политики удобнее versioned gate config:
+
+```json
+{
+  "schema_version": 1,
+  "fail_on_regression": true,
+  "max_absolute_regression": {
+    "*precision*": 0.01,
+    "*recall*": 0.01,
+    "fp": 0
+  },
+  "max_relative_regression": {
+    "*fpr*": 0.05
+  }
+}
+```
+
+```bash
+python scripts/eval/compare_benchmark_reports.py baseline.json candidate.json \
+  --json-out reports/eval/diff.json \
+  --gate-config path/to/report-comparison-gate.json
+```
+
+При `fail_on_regression` любая распознанная regression должна либо отсутствовать, либо укладываться в явно заданный allowance threshold. В threshold-only режиме gate проверяет только совпавшие метрики. Если threshold не совпал ни с одной метрикой или совпавшая метрика missing/null, gate fails closed.

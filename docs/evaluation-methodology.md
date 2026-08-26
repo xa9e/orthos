@@ -148,3 +148,77 @@ A good release should usually have:
 - runtime movement explained by a deliberate detector change.
 
 A bad release often looks like a recall jump paired with a corrected-target false-positive spike. That means the checker got louder, not necessarily smarter.
+
+## Comparing baseline and candidate reports
+
+Use `scripts/eval/compare_benchmark_reports.py` to compare two JSON benchmark reports without pinning the comparator to a particular report schema. It recursively discovers numeric/null metric leaves, recognizes `dataset`, `domain`, `label`, `task`, and `rule` slices when those dimensions are present in mappings or list records, and keeps added/removed slices explicit.
+Opaque arrays without stable slice identity are not interpreted as metric series, so span coordinates, commands, and diagnostic payloads do not flood the diff; list-based breakdowns remain supported when records carry explicit `dataset/domain/label/task/rule` identity.
+
+A typical baseline -> candidate -> compare workflow is:
+
+```bash
+# 1. Produce and keep a report from the baseline revision.
+python scripts/eval/benchmark_jsonl.py \
+  --input data/eval/sample.jsonl \
+  --output reports/eval/baseline.json \
+  [the same checker/profile arguments used for the candidate]
+
+# 2. On the candidate revision, run the identical benchmark contract.
+python scripts/eval/benchmark_jsonl.py \
+  --input data/eval/sample.jsonl \
+  --output reports/eval/candidate.json \
+  [the same checker/profile arguments used for the baseline]
+
+# 3. Compare. Human-readable output goes to the terminal; JSON is for CI/artifacts.
+python scripts/eval/compare_benchmark_reports.py \
+  reports/eval/baseline.json reports/eval/candidate.json \
+  --json-out reports/eval/diff.json \
+  --top-n 20
+```
+
+`absolute_delta` is `candidate - baseline`. `relative_delta` is `(candidate - baseline) / abs(baseline)`; it is `0` when both values are zero and `null` when the baseline is zero but the candidate changed. Missing and JSON `null` values are retained as `unavailable` comparisons rather than silently dropped.
+
+The comparator infers common quality directions conservatively: precision/recall/F-scores/accuracy-style metrics are higher-is-better, while FP/FPR/false-positive/error-rate/latency-style metrics are lower-is-better. An unknown changed metric is `unavailable` rather than being guessed. Override or extend direction inference with a glob when needed:
+
+```bash
+python scripts/eval/compare_benchmark_reports.py baseline.json candidate.json \
+  --direction '*custom_quality*=higher' \
+  --direction '*custom_cost*=lower'
+```
+
+The terminal summary has an explicit tradeoff section when recall improves while precision, FP, or FPR regress in the same scope. The JSON diff also contains deterministic `overall`, per-dimension `breakdown`, `slice_changes`, `top_regressions`, `top_improvements`, `tradeoffs`, and the complete ordered `comparisons` list.
+
+For CI, thresholds can be supplied directly. Exit code `2` means the comparison gate failed; the JSON diff is still written and contains the exact checks/failures:
+
+```bash
+python scripts/eval/compare_benchmark_reports.py baseline.json candidate.json \
+  --json-out reports/eval/diff.json \
+  --max-absolute-regression '*precision*=0.01' \
+  --max-absolute-regression 'fp=0' \
+  --max-relative-regression '*fpr*=0.05'
+```
+
+A versioned gate file is more convenient for a committed CI policy:
+
+```json
+{
+  "schema_version": 1,
+  "fail_on_regression": true,
+  "max_absolute_regression": {
+    "*precision*": 0.01,
+    "*recall*": 0.01,
+    "fp": 0
+  },
+  "max_relative_regression": {
+    "*fpr*": 0.05
+  }
+}
+```
+
+```bash
+python scripts/eval/compare_benchmark_reports.py baseline.json candidate.json \
+  --json-out reports/eval/diff.json \
+  --gate-config path/to/report-comparison-gate.json
+```
+
+With `fail_on_regression`, every inferred regression must either have no regression at all or be covered by a passing allowance threshold. Threshold-only mode gates only matching metrics. A threshold that matches no metric, or a matched metric that is missing/null when the threshold needs a value, fails closed.
