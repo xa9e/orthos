@@ -234,6 +234,7 @@ impl Rule {
             | Detector::RelativePronounAntecedentAgreementBasic { message }
             | Detector::RelativePronounAntecedentAgreementExpanded { message }
             | Detector::RelativePronounCaseRoleBasic { message }
+            | Detector::RelativePronounCaseRoleExpanded { message }
             | Detector::SubjectPredicateAgreementBasic { message }
             | Detector::SubjectPredicateAgreementExpanded { message }
             | Detector::CoordinatedSubjectPredicateAgreementPrecise { message }

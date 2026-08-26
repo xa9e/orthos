@@ -80,6 +80,9 @@ impl Detector {
             Self::RelativePronounCaseRoleBasic { .. } => {
                 "relative_pronoun_case_role_basic"
             }
+            Self::RelativePronounCaseRoleExpanded { .. } => {
+                "relative_pronoun_case_role_expanded"
+            }
             Self::SubjectPredicateAgreementBasic { .. } => "subject_predicate_agreement_basic",
             Self::SubjectPredicateAgreementExpanded { .. } => "subject_predicate_agreement_expanded",
             Self::CoordinatedSubjectPredicateAgreementPrecise { .. } => {

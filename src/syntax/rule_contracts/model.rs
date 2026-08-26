@@ -136,6 +136,8 @@ fn proof_signals_for_detector(detector: &crate::corpus::Detector) -> BTreeSet<Pr
         | crate::corpus::Detector::RelativePronounAntecedentAgreementBasic { .. }
         | crate::corpus::Detector::RelativePronounAntecedentAgreementExpanded { .. }
         | crate::corpus::Detector::RelativePronounCaseRoleBasic { .. } => {
+        | crate::corpus::Detector::RelativePronounCaseRoleBasic { .. }
+        | crate::corpus::Detector::RelativePronounCaseRoleExpanded { .. } => {
             out.insert(ProofSignalKind::RelativeClauseRelation);
         }
         crate::corpus::Detector::DocumentAbbreviationExpansion { .. } => {

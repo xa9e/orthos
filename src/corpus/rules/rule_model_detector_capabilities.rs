@@ -13,6 +13,8 @@ impl Rule {
             | Detector::SubjectPredicateAgreementExpanded { .. } => {
             | Detector::CoordinatedSubjectPredicateAgreementPrecise { .. } => {
             | Detector::SubjectPredicateOrderExpanded { .. } => {
+            | Detector::RelativePronounCaseRoleExpanded { .. }
+            | Detector::SubjectPredicateAgreementBasic { .. } => {
                 vec![Capability::Tokenization, Capability::Morphology, Capability::Syntax]
             }
             Detector::TsyaHeuristic { .. }

@@ -72,6 +72,16 @@ detector_runner!(
 );
 
 detector_runner!(
+    RelativePronounCaseRoleExpandedRunner,
+    "relative_pronoun_case_role_expanded",
+    [Capability::Tokenization, Capability::Morphology, Capability::Syntax],
+    "Conservative relative-pronoun case detector for uniquely governed prepositions not resolved by the basic role model.",
+    |rule, ctx| Detector::RelativePronounCaseRoleExpanded { message } => {
+        relative_pronoun_case_role_expanded_detector(rule, ctx, message)
+    }
+);
+
+detector_runner!(
     SubjectPredicateAgreementBasicRunner,
     "subject_predicate_agreement_basic",
     [Capability::Tokenization, Capability::Morphology, Capability::Syntax],

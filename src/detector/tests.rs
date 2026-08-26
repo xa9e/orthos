@@ -86,6 +86,7 @@ mod tests {
     include!("tests/participle_coordination.rs");
     include!("tests/participle_punctuation.rs");
     include!("tests/relative_government.rs");
+    include!("tests/relative_case_expanded.rs");
     include!("tests/relative_animacy.rs");
     include!("tests/relative_coordination_agreement.rs");
     include!("tests/relative_participle.rs");

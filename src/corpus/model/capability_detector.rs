@@ -222,6 +222,9 @@ pub enum Detector {
     RelativePronounCaseRoleBasic {
         message: String,
     },
+    RelativePronounCaseRoleExpanded {
+        message: String,
+    },
     SubjectPredicateAgreementBasic {
         message: String,
     },

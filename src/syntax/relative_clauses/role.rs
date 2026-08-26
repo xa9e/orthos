@@ -158,6 +158,33 @@ fn relative_clause_pronoun_is_preposition_governed(
     })
 }
 
+pub(crate) fn relative_pronoun_unique_preposition_government_case(
+    tokens: &[Token<'_>],
+    relative_index: usize,
+) -> Option<(crate::morph::Case, Span, String)> {
+    let preposition_index = previous_non_whitespace_index(tokens, relative_index)?;
+    let preposition_token = tokens.get(preposition_index)?;
+    if preposition_token.kind != TokenKind::Word {
+        return None;
+    }
+    let entries = SYNTAX_PREPOSITION_GOVERNMENT.lookup(preposition_token.text);
+    if entries.is_empty() {
+        return None;
+    }
+    let cases = entries
+        .iter()
+        .flat_map(|entry| entry.allowed_cases.iter().copied())
+        .collect::<BTreeSet<_>>();
+    if cases.len() != 1 {
+        return None;
+    }
+    Some((
+        *cases.iter().next().unwrap(),
+        preposition_token.span,
+        lower_ru(preposition_token.text),
+    ))
+}
+
 fn relative_clause_has_explicit_subject(
     tokens: &[Token<'_>],
     ambiguity: &AmbiguityModel<'_>,
