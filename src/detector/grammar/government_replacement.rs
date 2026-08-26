@@ -2,6 +2,14 @@ fn government_frame_replacement(
     ctx: &DetectorContext<'_>,
     frame: &GovernmentFrame<'_>,
 ) -> Option<String> {
+    if matches!(
+        frame.source,
+        crate::syntax::GovernmentFrameSource::NounPrepositionMismatchSeed
+            | crate::syntax::GovernmentFrameSource::NounSurfaceValencySeed
+            | crate::syntax::GovernmentFrameSource::NounMissingPrepositionSeed
+    ) {
+        return None;
+    }
     let expected_cases = replacement_expected_cases(ctx, frame);
     if expected_cases.is_empty() {
         return None;
@@ -21,6 +29,7 @@ fn government_frame_replacement(
         GovernmentFrameKind::Preposition
             | GovernmentFrameKind::Verb
             | GovernmentFrameKind::Adjective
+            | GovernmentFrameKind::Noun
     );
     if inflect_nominal_group
         && let Some(expected_modifier) =

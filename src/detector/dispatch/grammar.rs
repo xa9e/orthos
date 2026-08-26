@@ -231,5 +231,11 @@ detector_runner!(
     "Expanded high-confidence valency detector for reliable short predicative adjectives.",
     |rule, ctx| Detector::AdjectiveGovernmentExpandedBasic { message } => {
         adjective_government_expanded_basic_detector(rule, ctx, message)
+    NounGovernmentExpandedRunner,
+    "noun_government_expanded",
+    [Capability::Tokenization, Capability::Lexicon, Capability::Morphology, Capability::Syntax],
+    "Conservative seed valency detector for noun-governed nominal complements.",
+    |rule, ctx| Detector::NounGovernmentExpanded { message } => {
+        noun_government_expanded_detector(rule, ctx, message)
     }
 );

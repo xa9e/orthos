@@ -131,6 +131,7 @@ impl Rule {
             | Detector::VerbGovernmentBasic { .. }
             | Detector::ShortAdjectiveGovernmentBasic { .. }
             | Detector::AdjectiveGovernmentExpandedBasic { .. } => {
+            | Detector::NounGovernmentExpanded { .. } => {
                 vec![Capability::Tokenization, Capability::Morphology, Capability::Syntax]
             }
             Detector::DocumentAbbreviationExpansion { .. }

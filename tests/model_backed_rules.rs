@@ -117,3 +117,5 @@ fn assert_proof_fact(proof: &DiagnosticProof, key: &str, expected: &str) {
 }
 
 include!("model_backed_rules/adjective_government.rs");
+
+include!("model_backed_rules/noun_government.rs");

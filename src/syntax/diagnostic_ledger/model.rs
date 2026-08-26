@@ -193,7 +193,8 @@ fn collect_government_entries(
             GovernmentFrameKind::Numeral => DiagnosticLedgerKind::Quantity,
             GovernmentFrameKind::Preposition
             | GovernmentFrameKind::Verb
-            | GovernmentFrameKind::Adjective => DiagnosticLedgerKind::Government,
+            | GovernmentFrameKind::Adjective
+            | GovernmentFrameKind::Noun => DiagnosticLedgerKind::Government,
         };
         push_ledger_entry(entries, kind, frame.span, government_frame_proof(frame));
     }

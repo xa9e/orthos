@@ -262,6 +262,7 @@ impl Rule {
             | Detector::VerbGovernmentBasic { message }
             | Detector::ShortAdjectiveGovernmentBasic { message }
             | Detector::AdjectiveGovernmentExpandedBasic { message } => parts.push(message),
+            | Detector::NounGovernmentExpanded { message } => parts.push(message),
         }
         parts.extend(self.tags.iter().map(String::as_str));
         parts.join(" ").to_lowercase()

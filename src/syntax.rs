@@ -20,6 +20,8 @@ static SYNTAX_VERB_GOVERNMENT: once_cell::sync::Lazy<crate::morph::VerbGovernmen
 static SYNTAX_ADJECTIVE_GOVERNMENT: once_cell::sync::Lazy<
     crate::morph::AdjectiveGovernmentRegistry,
 > = once_cell::sync::Lazy::new(crate::morph::AdjectiveGovernmentRegistry::russian_seed);
+static SYNTAX_NOUN_GOVERNMENT: once_cell::sync::Lazy<crate::morph::NounGovernmentRegistry> =
+    once_cell::sync::Lazy::new(crate::morph::NounGovernmentRegistry::russian_seed);
 
 // The implementation is split into domain-oriented source shards to keep files small
 // while preserving the original module API and private helper visibility.
@@ -113,6 +115,7 @@ include!("syntax/government_frames/verb_recipient.rs");
 include!("syntax/government_frames/verb_negation.rs");
 include!("syntax/government_frames/subject_guard.rs");
 include!("syntax/government_frames/adjective.rs");
+include!("syntax/government_frames/noun.rs");
 include!("syntax/government_frames/verb_case.rs");
 include!("syntax/proof/agreement_builders.rs");
 include!("syntax/proof/builders.rs");

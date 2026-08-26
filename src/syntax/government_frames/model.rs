@@ -4,6 +4,7 @@ pub enum GovernmentFrameKind {
     Numeral,
     Verb,
     Adjective,
+    Noun,
 }
 
 #[derive(Debug, Copy, Clone, Eq, PartialEq, Ord, PartialOrd, Hash)]
@@ -12,6 +13,10 @@ pub enum GovernmentFrameSource {
     VerbValencySeed,
     VerbPrepositionalValencySeed,
     AdjectiveValencySeed,
+    NounValencySeed,
+    NounSurfaceValencySeed,
+    NounPrepositionMismatchSeed,
+    NounMissingPrepositionSeed,
 }
 
 #[derive(Debug, Clone, Eq, PartialEq)]
@@ -58,6 +63,12 @@ pub fn government_frames_from_facts<'a>(
         clause_boundaries,
     ));
     frames.extend(adjective_government_frames_from_tokens(
+        tokens,
+        ambiguity,
+        islands,
+        clause_boundaries,
+    ));
+    frames.extend(noun_government_frames_from_tokens(
         tokens,
         ambiguity,
         islands,

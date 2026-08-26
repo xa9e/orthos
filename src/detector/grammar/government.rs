@@ -52,6 +52,20 @@ fn verb_government_basic_detector(
     )
 }
 
+fn noun_government_expanded_detector(
+    rule: &Rule,
+    ctx: &DetectorContext<'_>,
+    message: &str,
+) -> Result<Vec<Issue>> {
+    government_frame_detector(
+        rule,
+        ctx,
+        message,
+        GovernmentFrameKind::Noun,
+        GovernmentSpanShape::Any,
+    )
+}
+
 fn short_adjective_government_basic_detector(
     rule: &Rule,
     ctx: &DetectorContext<'_>,
@@ -136,7 +150,9 @@ fn government_frame_detector(
         if !government_frame_matches_span_shape(frame, ctx.tokens(), shape) {
             continue;
         }
-        if !has_nominal_analysis(&frame.dependent.analyses) {
+        if !has_nominal_analysis(&frame.dependent.analyses)
+            && !is_surface_evidence_noun_frame(frame)
+        {
             continue;
         }
         if kind == GovernmentFrameKind::Preposition
@@ -146,7 +162,8 @@ fn government_frame_detector(
         }
         if kind == GovernmentFrameKind::Preposition
             && (is_letter_range_preposition_frame(ctx, frame)
-                || is_shadowed_by_specific_verb_prepositional_frame(ctx, frame))
+                || is_shadowed_by_specific_verb_prepositional_frame(ctx, frame)
+                || is_shadowed_by_specific_noun_prepositional_frame(ctx, frame))
         {
             continue;
         }
@@ -164,6 +181,17 @@ fn government_frame_detector(
     Ok(out)
 }
 
+
+fn is_surface_evidence_noun_frame(frame: &GovernmentFrame<'_>) -> bool {
+    frame.kind == GovernmentFrameKind::Noun
+        && matches!(
+            frame.source,
+            crate::syntax::GovernmentFrameSource::NounSurfaceValencySeed
+                | crate::syntax::GovernmentFrameSource::NounPrepositionMismatchSeed
+                | crate::syntax::GovernmentFrameSource::NounMissingPrepositionSeed
+        )
+}
+
 fn is_latin_stem_with_cyrillic_case_suffix(value: &str) -> bool {
     let Some((stem, suffix)) = value.rsplit_once(['-', '‑', '–']) else {
         return false;
@@ -178,6 +206,24 @@ fn is_latin_stem_with_cyrillic_case_suffix(value: &str) -> bool {
         lower_ru(suffix).as_str(),
         "а" | "у" | "е" | "ы" | "ом" | "ем" | "ой" | "ей" | "ов" | "ам" | "ах" | "ами" | "ям" | "ях" | "ями"
     )
+}
+
+fn is_shadowed_by_specific_noun_prepositional_frame(
+    ctx: &DetectorContext<'_>,
+    generic: &GovernmentFrame<'_>,
+) -> bool {
+    ctx.fact_store().government_frames().iter().any(|specific| {
+        specific.kind == GovernmentFrameKind::Noun
+            && matches!(
+                specific.source,
+                crate::syntax::GovernmentFrameSource::NounValencySeed
+                    | crate::syntax::GovernmentFrameSource::NounSurfaceValencySeed
+                    | crate::syntax::GovernmentFrameSource::NounPrepositionMismatchSeed
+                    | crate::syntax::GovernmentFrameSource::NounMissingPrepositionSeed
+            )
+            && specific.dependent.token.span == generic.dependent.token.span
+            && specific.is_conflict()
+    })
 }
 
 fn is_shadowed_by_specific_verb_prepositional_frame(

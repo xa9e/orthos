@@ -1,0 +1,25 @@
+# lemma	complement_kind	preposition	allowed_cases	source_id	note
+доступ	prepositional_object	к	dat	project.noun_government_expanded_seed	access target
+зависимость	prepositional_object	от	gen	project.noun_government_expanded_seed	dependency source
+соответствие	direct_object		dat	project.noun_government_expanded_seed	compliance target
+управление	direct_object		ins	project.noun_government_expanded_seed	managed entity
+подключение	prepositional_object	к	dat	project.noun_government_expanded_seed	connection target
+обращение	prepositional_object	к	dat	project.noun_government_expanded_seed	request/reference target
+переход	prepositional_object	к	dat	project.noun_government_expanded_seed	transition target
+переход	prepositional_object	на	acc	project.noun_government_expanded_seed	technical transition target; guarded in syntax
+защита	prepositional_object	от	gen	project.noun_government_expanded_seed	protection source
+причина	direct_object		gen	project.noun_government_expanded_seed	cause complement
+влияние	prepositional_object	на	acc	project.noun_government_expanded_seed	affected target
+привязка	prepositional_object	к	dat	project.noun_government_expanded_seed	binding target
+интеграция	prepositional_object	с	ins	project.noun_government_expanded_seed	integration peer
+совместимость	prepositional_object	с	ins	project.noun_government_expanded_seed	compatibility peer
+обработка	direct_object		gen	project.noun_government_expanded_seed	processed entity
+использование	direct_object		gen	project.noun_government_expanded_seed	used entity
+проверка	direct_object		gen	project.noun_government_expanded_seed	checked entity
+готовность	prepositional_object	к	dat	project.noun_government_expanded_seed	readiness target
+потребность	prepositional_object	в	prep	project.noun_government_expanded_seed	need target
+устойчивость	prepositional_object	к	dat	project.noun_government_expanded_seed	resilience target
+ограничение	prepositional_object	на	acc	project.noun_government_expanded_seed	constraint target
+право	prepositional_object	на	acc	project.noun_government_expanded_seed	permission target
+способность	prepositional_object	к	dat	project.noun_government_expanded_seed	capability target
+подписка	prepositional_object	на	acc	project.noun_government_expanded_seed	subscription target

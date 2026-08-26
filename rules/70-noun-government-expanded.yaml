@@ -1,0 +1,84 @@
+version: 1
+rules:
+- id: ru.grammar.noun_government_expanded
+  title: Управление зависимой группой при существительном
+  domain: grammar
+  level: intermediate
+  status: implemented
+  severity: warning
+  source_refs:
+  - ruscorpora_morph
+  - ruscorpora_syntax
+  rationale: >-
+    Частотные существительные и отглагольные существительные задают падеж или предложно-падежную
+    форму своего дополнения. Детектор использует отдельный noun-valency seed и безопасные короткие
+    nominal groups; он не переиспользует глагольные/адъективные фреймы и не пытается выбирать
+    альтернативное значение без подтверждённого контекста.
+  explanation: >-
+    В сочетаниях вроде «доступ к сервису», «зависимость от модуля», «соответствие стандарту»,
+    «управление ресурсом», «влияние на производительность» форма дополнения определяется
+    управляющим существительным. Для неоднозначного «переход на …» проверяются только
+    явно технические/change-target дополнения.
+  suggestion: Проверить падеж зависимой именной группы при существительном.
+  detector:
+    kind: noun_government_expanded
+    message: >-
+      Возможна ошибка управления при существительном: зависимая группа стоит не в ожидаемом падеже.
+  examples:
+    valid:
+    - доступ к серверу
+    - зависимость от модуля
+    - соответствие стандарту
+    - управление проектом
+    - подключение к сервису
+    - обращение к API
+    - переход к протоколу
+    - переход на новую версию
+    - защита от атак
+    - причина сбоя
+    - влияние на производительность
+    invalid:
+    - доступ к проектом
+    - зависимость от проекту
+    - соответствие проектом
+    - управление проекта
+    - причина проектом
+    - влияние на проекте
+    - переход к проектом
+  requires:
+  - tokenization
+  - lexicon
+  - morphology
+  - syntax
+  rule_family: syntax_dependent
+  confidence: high
+  false_positive_risk: low
+  pattern:
+    kind: dependency
+    description: >-
+      Seed-однозначное существительное-губернатор и следующая короткая nominal group; допускается
+      один доказанный genitive-owner bridge. Обычный prepositional frame требует ожидаемый предлог буквально.
+    captures:
+    - noun_governor
+    - nominal_head
+  constraints:
+  - kind: government
+    features: [case]
+    description: Падеж головного слова зависимой группы должен входить в noun-valency seed.
+  - kind: token_context
+    description: >-
+      Не пересекает punctuation/clause/opaque boundaries; неоднозначный «переход на» разрешён
+      только для curated technical/change-target лемм. Ошибка выбора предлога диагностируется только после
+      однозначного genitive-owner и для одного high-confidence seed-frame; прочие альтернативные фреймы молчат.
+  evidence:
+  - kind: corpus_attestation
+    source_ref: ruscorpora_syntax
+  implementation_notes: >-
+    Реализовано через GovernmentFrameKind::Noun и data/grammar/noun_government.seed.tsv. При полностью
+    неизвестной морфологии губернатора допускается только seed-bounded surface fallback, который должен
+    однозначно восстановить ровно одну seed-лемму. Для sparse project morphology зависимая группа может
+    использовать консервативные surface-case hints; такой frame не предлагает autofix. Genitive-owner bridge
+    усиливается только рядом с известным government-preposition, а missing-preposition диагностика ограничена
+    high-confidence frame для «потребность в». Specific noun-prepositional conflict затеняет общий
+    preposition-government diagnostic на том же dependent. Safe replacement строится только существующим
+    morphology-backed government fixer; для wrong/missing-preposition и surface-evidence frames autofix отключён.

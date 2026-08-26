@@ -250,6 +250,7 @@ pub enum Detector {
         message: String,
     },
     AdjectiveGovernmentExpandedBasic {
+    NounGovernmentExpanded {
         message: String,
     },
     NumeralNounAgreementBasic {

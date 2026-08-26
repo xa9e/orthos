@@ -48,6 +48,7 @@ include!("morph/compatibility/adjective_government_model.rs");
 include!("morph/compatibility/adjective_government.rs");
 include!("morph/compatibility/adjective_government_seed.rs");
 include!("morph/compatibility/adjective_government_fixtures.rs");
+include!("morph/compatibility/noun_government.rs");
 include!("morph/compatibility/distributive_periods.rs");
 include!("morph/compatibility/partitive_quantifiers.rs");
 include!("morph/compatibility/predicate.rs");
