@@ -1,0 +1,275 @@
+version: 1
+rules:
+- id: ru.orthography.common_noun_suffix_ek_ik_surface
+  title: Частотные ошибки в суффиксах существительных -ек-/-ик-
+  domain: orthography
+  level: school
+  status: implemented
+  severity: error
+  source_refs:
+  - gramota_lopatin_full
+  rationale: >-
+    Общее правило выбора -ек-/-ик- уже описано в систематическом корпусе и требует
+    анализа производящей формы. Здесь перечислены только частотные
+    однозначные поверхностные ошибки, которых baseline не исправляет.
+  explanation: В этих словах нормативное написание суффикса закреплено словарём.
+  suggestion: Замените ошибочную форму на нормативную словарную форму.
+  detector:
+    kind: confusable_tokens
+    forms:
+    - ключек=>ключик
+    - мячек=>мячик
+    - кирпичек=>кирпичик
+    - зайчек=>зайчик
+    - пальчек=>пальчик
+    - шарек=>шарик
+    - столек=>столик
+    - пакетек=>пакетик
+    - замочик=>замочек
+    - орешик=>орешек
+    - кусочик=>кусочек
+    - мешочик=>мешочек
+    message: Проверьте выбор -ек-/-ик- в этой словарной форме.
+  examples:
+    valid:
+    - На связке висел маленький ключик.
+    - На полке стоял мешочек крупы.
+    invalid:
+    - На связке висел маленький ключек.
+    - На полке стоял мешочик крупы.
+  requires:
+  - tokenization
+  - lexicon
+  - word_formation
+  rule_family: word_formation
+  tags:
+  - spelling
+  - noun
+  - suffix
+  - lexical-family
+  confidence: high
+  false_positive_risk: low
+
+- id: ru.orthography.common_noun_suffix_chik_shchik_surface
+  title: Частотные ошибки в суффиксах -чик-/-щик-
+  domain: orthography
+  level: school
+  status: implemented
+  severity: error
+  source_refs:
+  - gramota_lopatin_full
+  rationale: >-
+    Систематическое правило -чик-/-щик- требует знать производящую основу и исключения.
+    Exact-map ограничен названиями деятелей, где ошибочное написание не является нормативным
+    уменьшительным или иным самостоятельным словом.
+  explanation: В этих названиях лиц нормативный суффикс закреплён словарём и словообразовательной моделью.
+  suggestion: Используйте нормативную форму с -чик- или -щик-.
+  detector:
+    kind: confusable_tokens
+    forms:
+    - переводщик=>переводчик
+    - грузщик=>грузчик
+    - разведщик=>разведчик
+    - рассказщик=>рассказчик
+    - переписщик=>переписчик
+    - разносщик=>разносчик
+    - сварчик=>сварщик
+    - стекольчик=>стекольщик
+    - носильчик=>носильщик
+    - дрессировчик=>дрессировщик
+    - упаковчик=>упаковщик
+    - регулировчик=>регулировщик
+    message: В этом названии лица неверно выбран суффикс -чик-/-щик-.
+  examples:
+    valid:
+    - Переводчик подготовил документ.
+    - Сварщик проверил шов.
+    invalid:
+    - Переводщик подготовил документ.
+    - Сварчик проверил шов.
+  requires:
+  - tokenization
+  - lexicon
+  - word_formation
+  rule_family: word_formation
+  tags:
+  - spelling
+  - noun
+  - suffix
+  - lexical-family
+  confidence: high
+  false_positive_risk: low
+
+- id: ru.orthography.common_diminutive_echk_ichk_surface
+  title: Частотные ошибки в уменьшительных суффиксах -ечк-/-ичк-
+  domain: orthography
+  level: school
+  status: implemented
+  severity: error
+  source_refs:
+  - gramota_lopatin_full
+  rationale: >-
+    Выбор -ечк-/-ичк- связан с производящей формой; поверхностное правило покрывает
+    только проверенные частотные слова и не пытается выводить суффикс по окончанию токена.
+  explanation: В этой уменьшительной форме используется нормативный суффикс -ечк- или -ичк-.
+  suggestion: Замените ошибочную уменьшительную форму на нормативную.
+  detector:
+    kind: confusable_tokens
+    forms:
+    - книжичка=>книжечка
+    - ложичка=>ложечка
+    - чашичка=>чашечка
+    - кошичка=>кошечка
+    - дочичка=>дочечка
+    - пуговечка=>пуговичка
+    - лестнечка=>лестничка
+    - умнечка=>умничка
+    - водечка=>водичка
+    message: Проверьте написание уменьшительного суффикса -ечк-/-ичк-.
+  examples:
+    valid:
+    - На блюдце лежала ложечка.
+    - Пуговичка держалась крепко.
+    invalid:
+    - На блюдце лежала ложичка.
+    - Пуговечка держалась крепко.
+  requires:
+  - tokenization
+  - lexicon
+  - word_formation
+  rule_family: word_formation
+  tags:
+  - spelling
+  - noun
+  - diminutive
+  - suffix
+  confidence: high
+  false_positive_risk: low
+
+- id: ru.orthography.common_nominal_insk_ensk_surface
+  title: Частотные ошибки в образованиях с -инск-/-енск-
+  domain: orthography
+  level: school
+  status: implemented
+  severity: error
+  source_refs:
+  - gramota_lopatin_full
+  rationale: >-
+    Производные на -инск-/-енск- нельзя безопасно исправлять одной регулярной заменой:
+    выбор зависит от основы. Здесь оставлены только общеупотребительные нарицательные
+    формы, чтобы не затрагивать потенциальные фамилии и топонимические образования.
+  explanation: В этой производной форме нормативная гласная перед -нск- закреплена словарём.
+  suggestion: Используйте нормативное написание производной формы.
+  detector:
+    kind: confusable_tokens
+    forms:
+    - деревинский=>деревенский
+    - нищинский=>нищенский
+    - матеренский=>материнский
+    - сестренский=>сестринский
+    message: Проверьте написание производной формы с -инск-/-енск-.
+  examples:
+    valid:
+    - Это был обычный деревенский дом.
+    - Материнский капитал оформили заранее.
+    invalid:
+    - Это был обычный деревинский дом.
+    - Матеренский капитал оформили заранее.
+  requires:
+  - tokenization
+  - lexicon
+  - word_formation
+  rule_family: word_formation
+  tags:
+  - spelling
+  - adjective
+  - suffix
+  - lexical-family
+  confidence: high
+  false_positive_risk: low
+
+- id: ru.orthography.common_noun_suffix_ets_its_surface
+  title: Частотные ошибки в уменьшительных суффиксах -ец-/-иц-
+  domain: orthography
+  level: school
+  status: implemented
+  severity: error
+  source_refs:
+  - gramota_lopatin_full
+  rationale: >-
+    Полный выбор -ец-/-иц- зависит от свойств производящей формы. Exact-map
+    намеренно ограничен несколькими уменьшительными словами среднего рода и не обобщается
+    на другие окончания.
+  explanation: В этой уменьшительной форме среднего рода нормативный суффикс определяется словарной формой.
+  suggestion: Используйте нормативную уменьшительную форму.
+  detector:
+    kind: confusable_tokens
+    forms:
+    - платьеце=>платьице
+    - креслеце=>креслице
+    - маслеце=>маслице
+    - письмицо=>письмецо
+    message: Проверьте выбор -ец-/-иц- в этой уменьшительной форме.
+  examples:
+    valid:
+    - Платьице висело в шкафу.
+    - Письмецо лежало на столе.
+    invalid:
+    - Платьеце висело в шкафу.
+    - Письмицо лежало на столе.
+  requires:
+  - tokenization
+  - lexicon
+  - word_formation
+  rule_family: word_formation
+  tags:
+  - spelling
+  - noun
+  - diminutive
+  - suffix
+  confidence: high
+  false_positive_risk: low
+
+- id: ru.orthography.common_adjective_chiv_liv_surface
+  title: Частотные ошибки в суффиксах прилагательных -чив-/-лив-
+  domain: orthography
+  level: school
+  status: implemented
+  severity: error
+  source_refs:
+  - gramota_lopatin_full
+  rationale: >-
+    Частотные замены и/е в -чив-/-лив- хорошо выражаются точным словарным map без
+    грамматического выбора формы. Перечень ограничен общеупотребительными прилагательными.
+  explanation: В суффиксах -чив- и -лив- этих прилагательных пишется и.
+  suggestion: Замените е в суффиксе на и.
+  detector:
+    kind: confusable_tokens
+    forms:
+    - доверчевый=>доверчивый
+    - заботлевый=>заботливый
+    - находчевый=>находчивый
+    - разговорчевый=>разговорчивый
+    - усидчевый=>усидчивый
+    - приветлевый=>приветливый
+    - талантлевый=>талантливый
+    - терпелевый=>терпеливый
+    message: В суффиксе -чив-/-лив- пишется и.
+  examples:
+    valid:
+    - Это находчивый ученик.
+    - Это талантливый автор.
+    invalid:
+    - Это находчевый ученик.
+    - Это талантлевый автор.
+  requires:
+  - tokenization
+  - lexicon
+  - word_formation
+  rule_family: word_formation
+  tags:
+  - spelling
+  - adjective
+  - suffix
+  confidence: high
+  false_positive_risk: low
