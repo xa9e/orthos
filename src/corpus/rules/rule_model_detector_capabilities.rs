@@ -9,6 +9,7 @@ impl Rule {
             | Detector::SubjectPredicateAgreementBasic { .. }
             | Detector::SubjectPredicateAgreementExpanded { .. } => {
             | Detector::CoordinatedSubjectPredicateAgreementPrecise { .. } => {
+            | Detector::SubjectPredicateOrderExpanded { .. } => {
                 vec![Capability::Tokenization, Capability::Morphology, Capability::Syntax]
             }
             Detector::TsyaHeuristic { .. }

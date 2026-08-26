@@ -2,6 +2,20 @@ fn postposed_modified_subject_predicate_relations<'a>(
     tokens: &[Token<'a>],
     analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
 ) -> Vec<MorphosyntacticRelation<'a>> {
+    postposed_modified_subject_predicate_relations_for_modifier_range(
+        tokens,
+        1,
+        2,
+        analyses_for_token,
+    )
+}
+
+fn postposed_modified_subject_predicate_relations_for_modifier_range<'a>(
+    tokens: &[Token<'a>],
+    min_modifiers: usize,
+    max_modifiers: usize,
+    analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
+) -> Vec<MorphosyntacticRelation<'a>> {
     let mut relations = Vec::new();
     for predicate_index in 0..tokens.len() {
         if tokens[predicate_index].kind != TokenKind::Word {
@@ -12,7 +26,7 @@ fn postposed_modified_subject_predicate_relations<'a>(
         };
         let raw_predicate_readings = analyses_for_token(predicate_index);
 
-        for modifier_count in 1..=2 {
+        for modifier_count in min_modifiers..=max_modifiers {
             let Some(structural) = nominal_group_from_start(tokens, group_start, modifier_count)
             else {
                 continue;

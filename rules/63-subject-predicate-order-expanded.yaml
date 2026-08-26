@@ -1,0 +1,45 @@
+version: 1
+rules:
+- id: ru.grammar.subject_predicate_order_expanded
+  title: Согласование подлежащего и сказуемого при осложнённом порядке слов
+  domain: grammar
+  level: advanced
+  status: implemented
+  severity: warning
+  source_refs:
+  - ruscorpora_morph
+  - ruscorpora_syntax
+  rationale: >-
+    Базовое правило надёжно работает для локальных subject-predicate связей, но намеренно
+    пропускает часть инверсий и длинных именных групп. Расширение добавляет только локально
+    доказуемые шаблоны: постпозитивное подлежащее с несколькими согласованными определениями,
+    личное местоимение после одной прозрачной частицы/наречия и именную группу с доказанным
+    родительным зависимым перед однозначно непереходным финитным сказуемым.
+  explanation: Сказуемое должно согласовываться с доказанным подлежащим в числе, а в прошедшем времени единственного числа — также в роде.
+  suggestion: Проверьте форму сказуемого с учётом подлежащего, даже если подлежащее стоит после сказуемого или отделено короткой зависимой группой.
+  detector:
+    kind: subject_predicate_order_expanded
+    message: Подлежащее и сказуемое при таком порядке слов могут быть не согласованы.
+  examples:
+    valid:
+    - Пришли вчера они.
+    invalid:
+    - Пришёл вчера они.
+  requires:
+  - tokenization
+  - morphology
+  - syntax
+  rule_family: syntax_dependent
+  tags:
+  - agreement
+  - predicate
+  - word-order
+  - precision
+  confidence: medium
+  false_positive_risk: low
+  related_rules:
+  - ru.grammar.subject_predicate_agreement_basic
+  implementation_notes: >-
+    Не выполняет общий dependency search и не анализирует coordination. Не создаёт relation
+    при морфологической/синтаксической неоднозначности; zero-copula nominal cores сами по себе
+    не считаются основанием для agreement diagnostic.

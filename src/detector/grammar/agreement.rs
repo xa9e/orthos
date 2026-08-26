@@ -38,6 +38,7 @@ fn subject_predicate_agreement_basic_detector(
 }
 
 fn coordinated_subject_predicate_agreement_precise_detector(
+fn subject_predicate_order_expanded_detector(
     rule: &Rule,
     ctx: &DetectorContext<'_>,
     message: &str,
@@ -49,6 +50,53 @@ fn coordinated_subject_predicate_agreement_precise_detector(
         AgreementGraphEdgeKind::CoordinatedSubjectPredicate,
         modified_coordinated_subject_predicate_edge_is_reportable,
     )
+    let edges = crate::syntax::subject_predicate_order_expanded_edges(
+        ctx.tokens(),
+        &|index| {
+            ctx.analysis
+                .analyses_for_token_index(crate::analysis::TokenIndex::new(index))
+                .to_vec()
+        },
+        ctx.fact_store().islands(),
+    );
+    let existing_pairs = ctx
+        .fact_store()
+        .agreement_graph()
+        .edges()
+        .iter()
+        .filter(|edge| edge.kind == AgreementGraphEdgeKind::SubjectPredicate)
+        .map(|edge| {
+            (
+                edge.left.token.span.start,
+                edge.left.token.span.end,
+                edge.right.token.span.start,
+                edge.right.token.span.end,
+            )
+        })
+        .collect::<BTreeSet<_>>();
+    let mut reported = BTreeSet::new();
+    let mut out = Vec::new();
+
+    for edge in edges.into_iter().filter(|edge| edge.is_conflict()) {
+        let pair_key = (
+            edge.left.token.span.start,
+            edge.left.token.span.end,
+            edge.right.token.span.start,
+            edge.right.token.span.end,
+        );
+        if existing_pairs.contains(&pair_key)
+            || ctx.analysis.span_overlaps_grammar_opaque(edge.span)
+            || !subject_predicate_edge_is_reportable(ctx, &edge)
+            || !reported.insert(pair_key)
+        {
+            continue;
+        }
+        let mut issue = mk_issue(rule, ctx, edge.span, message.to_owned(), None);
+        issue.proof = Some(agreement_edge_proof(&edge));
+        issue.replacement = subject_predicate_replacement(ctx, &edge);
+        out.push(issue);
+    }
+    Ok(out)
 }
 
 fn nominal_group_modifier_agreement_basic_detector(

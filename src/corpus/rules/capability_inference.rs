@@ -234,6 +234,7 @@ impl Rule {
             | Detector::SubjectPredicateAgreementBasic { message }
             | Detector::SubjectPredicateAgreementExpanded { message }
             | Detector::CoordinatedSubjectPredicateAgreementPrecise { message }
+            | Detector::SubjectPredicateOrderExpanded { message }
             | Detector::PrepositionGovernmentBasic { message }
             | Detector::PrepositionNominalGroupGovernmentBasic { message }
             | Detector::NumeralNounAgreementBasic { message }

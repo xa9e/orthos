@@ -70,6 +70,14 @@ detector_runner!(
     }
 );
 
+    SubjectPredicateOrderExpandedRunner,
+    "subject_predicate_order_expanded",
+    [Capability::Tokenization, Capability::Morphology, Capability::Syntax],
+    "Precision-first detector for proven subject-predicate agreement across noncanonical word order.",
+    |rule, ctx| Detector::SubjectPredicateOrderExpanded { message } => {
+        subject_predicate_order_expanded_detector(rule, ctx, message)
+    }
+);
 detector_runner!(
     NumeralNounAgreementBasicRunner,
     "numeral_noun_agreement_basic",

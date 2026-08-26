@@ -65,6 +65,7 @@ include!("syntax/morphosyntax/subject_predicate_postposed.rs");
 include!("syntax/morphosyntax/subject_predicate_postposed_modified.rs");
 include!("syntax/morphosyntax/subject_predicate_preposed_modified.rs");
 include!("syntax/morphosyntax/subject_predicate_genitive_dependent.rs");
+include!("syntax/morphosyntax/subject_predicate_order_expanded.rs");
 include!("syntax/morphosyntax/preposition_relations.rs");
 include!("syntax/morphosyntax/numeral_relations.rs");
 include!("syntax/agreement_graph/coordination.rs");
