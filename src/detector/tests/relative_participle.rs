@@ -280,3 +280,134 @@
         let analysis = AnalysisContext::new("в приставке, использующее модель", &morph);
         assert!(run_detector(&r, &ctx(&analysis)).unwrap().is_empty());
     }
+
+    #[test]
+    fn expanded_participle_detector_reports_gender_conflict_across_instrumental_agent() {
+        let r = rule(Detector::ParticipleAgreementExpanded { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "созданная\tсоздать\tPRTF\tPRTF|gender=fem|number=sing|case=nom|adj_form=full|tense=past|voice=pass\n\
+             созданный\tсоздать\tPRTF\tPRTF|gender=masc|number=sing|case=nom|adj_form=full|tense=past|voice=pass\n\
+             системой\tсистема\tNOUN\tgender=fem|number=sing|case=ins|animacy=inan\n\
+             файл\tфайл\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n",
+        );
+        let analysis = AnalysisContext::new("Созданная системой файл", &morph);
+        let issues = run_detector(&r, &ctx(&analysis)).unwrap();
+        assert_eq!(issues.len(), 1);
+        assert_eq!(issues[0].replacement.as_deref(), Some("Созданный системой файл"));
+        assert_eq!(
+            issues[0].proof.as_ref().map(|proof| proof.kind()),
+            Some(DiagnosticProofKind::AgreementConflict)
+        );
+    }
+
+    #[test]
+    fn expanded_participle_detector_reports_number_and_case_conflicts_with_dependents() {
+        let r = rule(Detector::ParticipleAgreementExpanded { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "созданный\tсоздать\tPRTF\tPRTF|gender=masc|number=sing|case=nom|adj_form=full|tense=past|voice=pass\n\
+             созданные\tсоздать\tPRTF\tPRTF|number=plur|case=nom|adj_form=full|tense=past|voice=pass\n\
+             созданному\tсоздать\tPRTF\tPRTF|gender=masc|number=sing|case=dat|adj_form=full|tense=past|voice=pass\n\
+             в\tв\tPREP\t\n\
+             системе\tсистема\tNOUN\tgender=fem|number=sing|case=prep|animacy=inan\n\
+             системой\tсистема\tNOUN\tgender=fem|number=sing|case=ins|animacy=inan\n\
+             файлы\tфайл\tNOUN\tnumber=plur|case=nom|animacy=inan\n\
+             файлу\tфайл\tNOUN\tgender=masc|number=sing|case=dat|animacy=inan\n",
+        );
+
+        let number = AnalysisContext::new("Созданный системой файлы", &morph);
+        let issues = run_detector(&r, &ctx(&number)).unwrap();
+        assert_eq!(issues.len(), 1);
+        assert_eq!(issues[0].replacement.as_deref(), Some("Созданные системой файлы"));
+
+        let case = AnalysisContext::new("Созданный системой файлу", &morph);
+        let issues = run_detector(&r, &ctx(&case)).unwrap();
+        assert_eq!(issues.len(), 1);
+        assert_eq!(issues[0].replacement.as_deref(), Some("Созданному системой файлу"));
+    }
+
+    #[test]
+    fn expanded_participle_detector_accepts_agreeing_technical_nominal_chain() {
+        let r = rule(Detector::ParticipleAgreementExpanded { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "созданный\tсоздать\tPRTF\tPRTF|gender=masc|number=sing|case=nom|adj_form=full|tense=past|voice=pass\n\
+             системой\tсистема\tNOUN\tgender=fem|number=sing|case=ins|animacy=inan\n\
+             файл\tфайл\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
+             проекта\tпроект\tNOUN\tgender=masc|number=sing|case=gen|animacy=inan\n",
+        );
+        let analysis = AnalysisContext::new("Созданный системой файл проекта", &morph);
+        assert!(run_detector(&r, &ctx(&analysis)).unwrap().is_empty());
+    }
+
+    #[test]
+    fn expanded_participle_detector_abstains_on_adjective_participle_homonym_and_short_form() {
+        let r = rule(Detector::ParticipleAgreementExpanded { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "сохраненная\tсохранить\tPRTF\tPRTF|gender=fem|number=sing|case=nom|adj_form=full|tense=past|voice=pass\n\
+             сохраненная\tсохраненный\tADJF\tgender=fem|number=sing|case=nom|adj_form=full\n\
+             создан\tсоздать\tPRTS\tPRTS|gender=masc|number=sing|adj_form=short|tense=past|voice=pass\n\
+             системой\tсистема\tNOUN\tgender=fem|number=sing|case=ins|animacy=inan\n\
+             файл\tфайл\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n",
+        );
+        let homonym = AnalysisContext::new("Сохраненная системой файл", &morph);
+        assert!(run_detector(&r, &ctx(&homonym)).unwrap().is_empty());
+        let short = AnalysisContext::new("Создан системой файл", &morph);
+        assert!(run_detector(&r, &ctx(&short)).unwrap().is_empty());
+    }
+
+    #[test]
+    fn expanded_participle_detector_leaves_bounded_two_modifier_group_to_nominal_rule() {
+        let expanded = rule(Detector::ParticipleAgreementExpanded { message: "x".into() });
+        let nominal = rule(Detector::NominalGroupModifierAgreementBasic { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "созданная\tсоздать\tPRTF\tPRTF|gender=fem|number=sing|case=nom|adj_form=full|tense=past|voice=pass\n\
+             новый\tновый\tADJF\tgender=masc|number=sing|case=nom|adj_form=full\n\
+             файл\tфайл\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n",
+        );
+        let analysis = AnalysisContext::new("Созданная новый файл", &morph);
+        assert!(run_detector(&expanded, &ctx(&analysis)).unwrap().is_empty());
+        assert_eq!(run_detector(&nominal, &ctx(&analysis)).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn expanded_participle_detector_abstains_on_unknown_head_and_compound_np_ambiguity() {
+        let r = rule(Detector::ParticipleAgreementExpanded { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "созданная\tсоздать\tPRTF\tPRTF|gender=fem|number=sing|case=nom|adj_form=full|tense=past|voice=pass\n\
+             созданного\tсоздать\tPRTF\tPRTF|gender=masc|number=sing|case=gen|adj_form=full|tense=past|voice=pass\n\
+             системой\tсистема\tNOUN\tgender=fem|number=sing|case=ins|animacy=inan\n\
+             ночью\tночь\tNOUN\tgender=fem|number=sing|case=ins|animacy=inan\n\
+             файл\tфайл\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
+             проекта\tпроект\tNOUN\tgender=masc|number=sing|case=gen|animacy=inan\n",
+        );
+        let unknown = AnalysisContext::new("Созданная системой qzxfile", &morph);
+        assert!(run_detector(&r, &ctx(&unknown)).unwrap().is_empty());
+
+        let ambiguous = AnalysisContext::new("Созданного ночью файл проекта", &morph);
+        assert!(run_detector(&r, &ctx(&ambiguous)).unwrap().is_empty());
+    }
+
+    #[test]
+    fn expanded_participle_detector_does_not_duplicate_adjacent_prepositive_rule() {
+        let r = rule(Detector::ParticipleAgreementExpanded { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "созданная\tсоздать\tPRTF\tPRTF|gender=fem|number=sing|case=nom|adj_form=full|tense=past|voice=pass\n\
+             файл\tфайл\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n",
+        );
+        let analysis = AnalysisContext::new("Созданная файл", &morph);
+        assert!(run_detector(&r, &ctx(&analysis)).unwrap().is_empty());
+    }
+
+    #[test]
+    fn basic_postpositive_participle_rule_still_handles_files_created_by_system_chain() {
+        let r = rule(Detector::PostpositiveParticipleAgreementBasic { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "файлы\tфайл\tNOUN\tnumber=plur|case=nom|animacy=inan\n\
+             созданный\tсоздать\tPRTF\tPRTF|gender=masc|number=sing|case=nom|adj_form=full|tense=past|voice=pass\n\
+             созданные\tсоздать\tPRTF\tPRTF|number=plur|case=nom|adj_form=full|tense=past|voice=pass\n\
+             системой\tсистема\tNOUN\tgender=fem|number=sing|case=ins|animacy=inan\n",
+        );
+        let analysis = AnalysisContext::new("Файлы, созданный системой", &morph);
+        let issues = run_detector(&r, &ctx(&analysis)).unwrap();
+        assert_eq!(issues.len(), 1);
+        assert_eq!(issues[0].replacement.as_deref(), Some("Файлы, созданные"));
+    }

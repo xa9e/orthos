@@ -70,6 +70,7 @@ impl Detector {
             Self::PostpositiveParticipleAgreementBasic { .. } => {
                 "postpositive_participle_agreement_basic"
             }
+            Self::ParticipleAgreementExpanded { .. } => "participle_agreement_expanded",
             Self::RelativePronounAntecedentAgreementBasic { .. } => {
                 "relative_pronoun_antecedent_agreement_basic"
             }

@@ -5,6 +5,7 @@ impl Rule {
             Detector::NominalGroupModifierAgreementBasic { .. }
             | Detector::NominalModifierAgreementExpanded { .. }
             | Detector::PostpositiveParticipleAgreementBasic { .. }
+            | Detector::ParticipleAgreementExpanded { .. }
             | Detector::RelativePronounAntecedentAgreementBasic { .. }
             | Detector::RelativePronounCaseRoleBasic { .. }
             | Detector::SubjectPredicateAgreementBasic { .. }

@@ -175,6 +175,7 @@ impl<'a> MorphosyntaxDocument<'a> {
         let mut relations = Vec::new();
         relations.extend(attributive);
         relations.extend(postpositive_participle_relations(tokens, &analyses_for_token));
+        relations.extend(expanded_prepositive_participle_relations(tokens, &analyses_for_token));
         relations.extend(relative_pronoun_antecedent_relations(tokens, &analyses_for_token));
         relations.extend(subject_relations);
         relations.extend(quantified_indeclinable_subject_predicate_relations(

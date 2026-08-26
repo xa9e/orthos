@@ -210,6 +210,9 @@ pub enum Detector {
     PostpositiveParticipleAgreementBasic {
         message: String,
     },
+    ParticipleAgreementExpanded {
+        message: String,
+    },
     RelativePronounAntecedentAgreementBasic {
         message: String,
     },

@@ -230,6 +230,7 @@ impl Rule {
             | Detector::NominalGroupModifierAgreementBasic { message }
             | Detector::NominalModifierAgreementExpanded { message }
             | Detector::PostpositiveParticipleAgreementBasic { message }
+            | Detector::ParticipleAgreementExpanded { message }
             | Detector::RelativePronounAntecedentAgreementBasic { message }
             | Detector::RelativePronounCaseRoleBasic { message }
             | Detector::SubjectPredicateAgreementBasic { message }

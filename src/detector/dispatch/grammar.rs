@@ -33,6 +33,15 @@ detector_runner!(
     }
 );
 detector_runner!(
+    ParticipleAgreementExpandedRunner,
+    "participle_agreement_expanded",
+    [Capability::Tokenization, Capability::Morphology, Capability::Syntax],
+    "Proof-driven agreement detector for expanded prepositive full participles with dependent words.",
+    |rule, ctx| Detector::ParticipleAgreementExpanded { message } => {
+        participle_agreement_expanded_detector(rule, ctx, message)
+    }
+);
+detector_runner!(
     RelativePronounAntecedentAgreementBasicRunner,
     "relative_pronoun_antecedent_agreement_basic",
     [Capability::Tokenization, Capability::Morphology, Capability::Syntax],
