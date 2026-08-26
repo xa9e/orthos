@@ -1,0 +1,76 @@
+version: 1
+rules:
+- id: ru.punctuation.comma_before_relative_clause_expanded
+  title: Запятая перед относительным придаточным — расширенная модель
+  domain: punctuation
+  level: school
+  status: implemented
+  severity: warning
+  source_refs:
+  - gramota_punctuation
+  - gramota_lopatin_full
+  - ruscorpora_syntax
+  detector:
+    kind: missing_comma_before_relative_clause_expanded
+    message: Перед доказанным относительным придаточным нужна запятая.
+  examples:
+    valid:
+    - Сервис, который работает стабильно, готов.
+    - Модуль, в котором хранится кэш, перезапускается автоматически.
+    - Сервер который день работает без перерыва.
+    - В документации написано `service which retries requests`.
+    invalid:
+    - Новый модуль который перезапускается.
+  requires:
+  - tokenization
+  - sentence_boundaries
+  - morphology
+  - syntax
+  confidence: high
+  false_positive_risk: low
+  rationale: Fallback расширяет только пунктуационное распознавание. Он требует морфологический разбор русского который, локальный именной антецедент и доказанный либо консервативно распознанный предикативный центр; технические/Markdown-острова, атрибутивный который внутри именной группы и ненадёжные границы подавляют диагностику.
+  explanation: Определительное придаточное с относительным который отделяется от определяемой группы запятой.
+  suggestion: Поставьте запятую перед началом относительного придаточного.
+  rule_family: syntax_dependent
+  tags:
+  - relative-clause
+  - opening-comma
+  - expanded
+  - conservative
+- id: ru.punctuation.comma_after_relative_clause_expanded
+  title: Закрывающая запятая относительного придаточного — расширенная модель
+  domain: punctuation
+  level: school
+  status: implemented
+  severity: warning
+  source_refs:
+  - gramota_punctuation
+  - gramota_lopatin_full
+  - ruscorpora_syntax
+  detector:
+    kind: missing_comma_after_relative_clause_expanded
+    message: Вставленное относительное придаточное нужно закрыть запятой перед продолжением главной части.
+  examples:
+    valid:
+    - Модуль, в котором хранится кэш, перезапускается автоматически.
+    - Образ, который используется в CI, публикуется после подписи.
+    - Сервис, который запускается потому что миграции завершены, публикует readiness.
+    invalid:
+    - Модуль, который перезапускается обновляется автоматически.
+    - Новый модуль, который обновляется перезапускается автоматически.
+  requires:
+  - tokenization
+  - sentence_boundaries
+  - morphology
+  - syntax
+  confidence: high
+  false_positive_risk: low
+  rationale: Fallback ищет закрывающую границу только в простой двухпредикатной структуре с доказанным русским относительным местоимением. При вложенном подчинении, координации относительных ветвей, code/Markdown или непрозрачной технической вставке правило abstain, если clause hierarchy не даёт надёжной границы.
+  explanation: Относительное придаточное, вставленное в главную часть, обособляется с двух сторон.
+  suggestion: Закройте относительное придаточное запятой перед продолжением главной части.
+  rule_family: syntax_dependent
+  tags:
+  - relative-clause
+  - closing-comma
+  - expanded
+  - conservative

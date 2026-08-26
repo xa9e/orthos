@@ -29,6 +29,36 @@ detector_runner!(
 );
 
 detector_runner!(
+    MissingCommaAfterRelativeClauseExpandedRunner,
+    "missing_comma_after_relative_clause_expanded",
+    [
+        Capability::Tokenization,
+        Capability::SentenceBoundaries,
+        Capability::Morphology,
+        Capability::Syntax,
+    ],
+    "Conservative fallback closing-comma detector for parse-proven Russian relative clauses with reliable simple boundaries.",
+    |rule, ctx| Detector::MissingCommaAfterRelativeClauseExpanded { message } => {
+        missing_comma_after_relative_clause_expanded_detector(rule, ctx, message)
+    }
+);
+
+detector_runner!(
+    MissingCommaBeforeRelativeClauseExpandedRunner,
+    "missing_comma_before_relative_clause_expanded",
+    [
+        Capability::Tokenization,
+        Capability::SentenceBoundaries,
+        Capability::Morphology,
+        Capability::Syntax,
+    ],
+    "Conservative fallback opening-comma detector for morphology-proven Russian relative pronouns and bounded predicates.",
+    |rule, ctx| Detector::MissingCommaBeforeRelativeClauseExpanded { message } => {
+        missing_comma_before_relative_clause_expanded_detector(rule, ctx, message)
+    }
+);
+
+detector_runner!(
     MissingCommaBeforePostpositiveParticipleBasicRunner,
     "missing_comma_before_postpositive_participle_basic",
     [

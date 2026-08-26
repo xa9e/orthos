@@ -18,6 +18,12 @@ impl Detector {
             Self::MissingCommaAfterRelativeClauseBasic { .. } => {
                 "missing_comma_after_relative_clause_basic"
             }
+            Self::MissingCommaBeforeRelativeClauseExpanded { .. } => {
+                "missing_comma_before_relative_clause_expanded"
+            }
+            Self::MissingCommaAfterRelativeClauseExpanded { .. } => {
+                "missing_comma_after_relative_clause_expanded"
+            }
             Self::MissingCommaBeforePostpositiveParticipleBasic { .. } => {
                 "missing_comma_before_postpositive_participle_basic"
             }

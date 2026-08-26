@@ -129,6 +129,8 @@ impl Default for DetectorRegistry {
         registry.register(MissingCommaBeforeSubordinatorRunner);
         registry.register(MissingCommaBeforeRelativeClauseBasicRunner);
         registry.register(MissingCommaAfterRelativeClauseBasicRunner);
+        registry.register(MissingCommaBeforeRelativeClauseExpandedRunner);
+        registry.register(MissingCommaAfterRelativeClauseExpandedRunner);
         registry.register(MissingCommaBeforePostpositiveParticipleBasicRunner);
         registry.register(MissingCommaAfterPostpositiveParticipleBasicRunner);
         registry.register(IntroductoryPhraseCommaRunner);

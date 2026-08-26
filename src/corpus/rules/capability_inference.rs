@@ -190,6 +190,8 @@ impl Rule {
             | Detector::MissingCommaBeforeSubordinator { message, .. }
             | Detector::MissingCommaBeforeRelativeClauseBasic { message }
             | Detector::MissingCommaAfterRelativeClauseBasic { message }
+            | Detector::MissingCommaBeforeRelativeClauseExpanded { message }
+            | Detector::MissingCommaAfterRelativeClauseExpanded { message }
             | Detector::MissingCommaBeforePostpositiveParticipleBasic { message }
             | Detector::MissingCommaAfterPostpositiveParticipleBasic { message }
             | Detector::IntroductoryPhraseComma { message, .. }

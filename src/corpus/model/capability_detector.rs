@@ -69,6 +69,12 @@ pub enum Detector {
     MissingCommaAfterRelativeClauseBasic {
         message: String,
     },
+    MissingCommaBeforeRelativeClauseExpanded {
+        message: String,
+    },
+    MissingCommaAfterRelativeClauseExpanded {
+        message: String,
+    },
     MissingCommaBeforePostpositiveParticipleBasic {
         message: String,
     },

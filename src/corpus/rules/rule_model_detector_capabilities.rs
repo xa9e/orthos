@@ -76,6 +76,8 @@ impl Rule {
             }
             Detector::MissingCommaBeforeRelativeClauseBasic { .. }
             | Detector::MissingCommaAfterRelativeClauseBasic { .. }
+            | Detector::MissingCommaBeforeRelativeClauseExpanded { .. }
+            | Detector::MissingCommaAfterRelativeClauseExpanded { .. }
             | Detector::MissingCommaBeforePostpositiveParticipleBasic { .. }
             | Detector::MissingCommaAfterPostpositiveParticipleBasic { .. } => {
                 vec![

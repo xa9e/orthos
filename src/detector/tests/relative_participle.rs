@@ -228,6 +228,147 @@
     }
 
     #[test]
+    fn relative_clause_expanded_opening_handles_surface_predicate_and_multi_token_antecedent() {
+        let r = rule(Detector::MissingCommaBeforeRelativeClauseExpanded { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "новый\tновый\tADJF\tgender=masc|number=sing|case=nom\n\
+             сервер\tсервер\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
+             который\tкоторый\tADJF\tgender=masc|number=sing|case=nom\n",
+        );
+        let analysis = AnalysisContext::new("Новый сервер который перезапускается", &morph);
+        let issues = run_detector(&r, &ctx(&analysis)).unwrap();
+        assert_eq!(issues.len(), 1);
+        assert_eq!(issues[0].span, Span::new(23, 23));
+        assert_eq!(issues[0].replacement.as_deref(), Some(","));
+    }
+
+    #[test]
+    fn relative_clause_expanded_closing_handles_simple_two_predicate_boundary() {
+        let r = rule(Detector::MissingCommaAfterRelativeClauseExpanded { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "модуль\tмодуль\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
+             в\tв\tPREP\t\n\
+             котором\tкоторый\tADJF\tgender=masc|number=sing|case=prep\n\
+             кэш\tкэш\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n",
+        );
+        let analysis = AnalysisContext::new(
+            "Модуль, в котором хранится кэш перезапускается автоматически",
+            &morph,
+        );
+        let issues = run_detector(&r, &ctx(&analysis)).unwrap();
+        assert_eq!(issues.len(), 1);
+        assert_eq!(issues[0].span, Span::new(55, 55));
+        assert_eq!(issues[0].replacement.as_deref(), Some(","));
+    }
+
+    #[test]
+    fn relative_clause_expanded_handles_embedded_multi_token_relative_boundaries() {
+        let opening = rule(Detector::MissingCommaBeforeRelativeClauseExpanded { message: "x".into() });
+        let closing = rule(Detector::MissingCommaAfterRelativeClauseExpanded { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "новый\tновый\tADJF\tgender=masc|number=sing|case=nom\n\
+             сервер\tсервер\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
+             который\tкоторый\tADJF\tgender=masc|number=sing|case=nom\n",
+        );
+        let text = "Когда новый сервер который отвечает стабильно перезапускается, оператор ждёт";
+        let analysis = AnalysisContext::new(text, &morph);
+        let opening_issues = run_detector(&opening, &ctx(&analysis)).unwrap();
+        assert_eq!(opening_issues.len(), 1);
+        assert_eq!(opening_issues[0].span.start, text.find(" который").unwrap());
+        let closing_issues = run_detector(&closing, &ctx(&analysis)).unwrap();
+        assert_eq!(closing_issues.len(), 1);
+        assert_eq!(closing_issues[0].span.start, text.find(" перезапускается").unwrap());
+    }
+
+    #[test]
+    fn relative_clause_expanded_closing_accepts_syntax_proven_punctuated_nested_clause() {
+        let r = rule(Detector::MissingCommaAfterRelativeClauseExpanded { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "сервис\tсервис\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
+             который\tкоторый\tADJF\tgender=masc|number=sing|case=nom\n\
+             подтверждает\tподтверждать\tVERB\ttran|number=sing|person=3|tense=pres|mood=ind|verb_form=finite\n\
+             операция\tоперация\tNOUN\tgender=fem|number=sing|case=nom|animacy=inan\n\
+             завершилась\tзавершиться\tVERB\tintr|number=sing|person=3|tense=past|mood=ind|verb_form=finite\n\
+             публикует\tпубликовать\tVERB\ttran|number=sing|person=3|tense=pres|mood=ind|verb_form=finite\n\
+             результат\tрезультат\tNOUN\tgender=masc|number=sing|case=acc|animacy=inan\n",
+        );
+        let text = "Сервис, который подтверждает, что операция завершилась публикует результат";
+        let analysis = AnalysisContext::new(text, &morph);
+        let issues = run_detector(&r, &ctx(&analysis)).unwrap();
+        assert_eq!(issues.len(), 1);
+        assert_eq!(issues[0].span.start, text.find(" публикует").unwrap());
+        assert_eq!(issues[0].replacement.as_deref(), Some(","));
+    }
+
+    #[test]
+    fn relative_clause_expanded_closing_accepts_syntax_proven_multiword_nested_clause() {
+        let r = rule(Detector::MissingCommaAfterRelativeClauseExpanded { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "сервис\tсервис\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
+             который\tкоторый\tADJF\tgender=masc|number=sing|case=nom\n\
+             запускается\tзапускаться\tVERB\tintr|number=sing|person=3|tense=pres|mood=ind|verb_form=finite\n\
+             миграции\tмиграция\tNOUN\tgender=fem|number=plur|case=nom|animacy=inan\n\
+             завершились\tзавершиться\tVERB\tintr|number=plur|person=3|tense=past|mood=ind|verb_form=finite\n\
+             публикует\tпубликовать\tVERB\ttran|number=sing|person=3|tense=pres|mood=ind|verb_form=finite\n\
+             результат\tрезультат\tNOUN\tgender=masc|number=sing|case=acc|animacy=inan\n",
+        );
+        let text = "Сервис, который запускается потому что миграции завершились публикует результат";
+        let analysis = AnalysisContext::new(text, &morph);
+        let issues = run_detector(&r, &ctx(&analysis)).unwrap();
+        assert_eq!(issues.len(), 1);
+        assert_eq!(issues[0].span.start, text.find(" публикует").unwrap());
+        assert_eq!(issues[0].replacement.as_deref(), Some(","));
+    }
+
+    #[test]
+    fn relative_clause_expanded_abstains_on_nonrelative_which_code_and_unreliable_nested_body() {
+        let opening = rule(Detector::MissingCommaBeforeRelativeClauseExpanded { message: "x".into() });
+        let closing = rule(Detector::MissingCommaAfterRelativeClauseExpanded { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "сервер\tсервер\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
+             который\tкоторый\tADJF\tgender=masc|number=sing|case=nom\n\
+             день\tдень\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
+             сервис\tсервис\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
+             после\tпосле\tPREP\t\n\
+             того\tтот\tNPRO\tgender=neut|number=sing|case=gen\n\
+             как\tкак\tCONJ\t\n",
+        );
+        let nonrelative = AnalysisContext::new("Сервер который день работает без перерыва", &morph);
+        assert!(run_detector(&opening, &ctx(&nonrelative)).unwrap().is_empty());
+        let english = AnalysisContext::new("service which retries requests", &morph);
+        assert!(run_detector(&opening, &ctx(&english)).unwrap().is_empty());
+        let code = AnalysisContext::new("Сервис `который перезапускается` описан ниже", &morph);
+        assert!(run_detector(&opening, &ctx(&code)).unwrap().is_empty());
+        let markup = AnalysisContext::new("Сервис **который перезапускается** описан ниже", &morph);
+        assert!(run_detector(&opening, &ctx(&markup)).unwrap().is_empty());
+        let nested = AnalysisContext::new(
+            "Сервис, который запускается после того как миграции завершены публикуется",
+            &morph,
+        );
+        assert!(run_detector(&closing, &ctx(&nested)).unwrap().is_empty());
+    }
+
+    #[test]
+    fn basic_relative_closing_comma_moves_before_main_clause_negation_particle() {
+        let r = rule(Detector::MissingCommaAfterRelativeClauseBasic { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "метод\tметод\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
+             который\tкоторый\tADJF\tgender=masc|number=sing|case=nom\n\
+             возвращает\tвозвращать\tVERB\tnumber=sing|person=3|tense=pres|mood=ind\n\
+             результат\tрезультат\tNOUN\tgender=masc|number=sing|case=acc|animacy=inan\n\
+             не\tне\tPRCL\t\n\
+             скрывает\tскрывать\tVERB\tnumber=sing|person=3|tense=pres|mood=ind\n",
+        );
+        let text = "Метод который возвращает результат не скрывает";
+        let analysis = AnalysisContext::new(text, &morph);
+        let issues = run_detector(&r, &ctx(&analysis)).unwrap();
+        assert_eq!(issues.len(), 1);
+        let gap_start = text.find(" не").unwrap();
+        assert_eq!(issues[0].span, Span::new(gap_start, gap_start + 1));
+        assert_eq!(issues[0].replacement.as_deref(), Some(", "));
+    }
+
+    #[test]
     fn postpositive_participle_detector_suppresses_unknown_immediate_right_head() {
         let r = rule(Detector::PostpositiveParticipleAgreementBasic { message: "x".into() });
         let morph = MorphLexicon::parse_tsv(
