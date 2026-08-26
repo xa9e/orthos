@@ -52,6 +52,11 @@ fn noun_government_frames_from_tokens<'a>(
                     ));
                 }
                 if groups.is_empty()
+                    && !noun_surface_governor_is_preposition_dependent(
+                        tokens,
+                        ambiguity,
+                        governor_index,
+                    )
                     && let Some(group) = noun_surface_nominal_group(
                         tokens,
                         ambiguity,
@@ -262,6 +267,67 @@ fn noun_government_frames_from_tokens<'a>(
         }
     }
     frames
+}
+
+fn noun_surface_governor_is_preposition_dependent(
+    tokens: &[Token<'_>],
+    ambiguity: &AmbiguityModel<'_>,
+    governor_index: usize,
+) -> bool {
+    // Surface noun-valency fallback is intentionally conservative: a noun that is
+    // itself the head of a short prepositional group (`после проверки`,
+    // `для ручной проверки`) must not be reinterpreted as governing the following
+    // finite predicate. Walk left only across a bounded chain of adjective-like
+    // modifiers separated by plain whitespace.
+    let mut cursor = governor_index;
+    for _ in 0..=3 {
+        let Some(previous_index) = previous_word_token(tokens, cursor) else {
+            return false;
+        };
+        if following_word_after_plain_gap(tokens, previous_index) != Some(cursor) {
+            return false;
+        }
+        let Some(previous) = tokens.get(previous_index) else {
+            return false;
+        };
+        if crate::morph::is_known_russian_preposition(previous.text)
+            || ambiguity
+                .analyses_for_token(crate::analysis::TokenIndex::new(previous_index))
+                .iter()
+                .any(|analysis| analysis.pos == crate::morph::PartOfSpeech::Preposition)
+        {
+            return true;
+        }
+        let analyses = ambiguity
+            .analyses_for_token(crate::analysis::TokenIndex::new(previous_index));
+        let surface = lower_ru(previous.text);
+        let surface_modifier_like = surface.ends_with("ый")
+            || surface.ends_with("ий")
+            || surface.ends_with("ой")
+            || surface.ends_with("ая")
+            || surface.ends_with("яя")
+            || surface.ends_with("ое")
+            || surface.ends_with("ее")
+            || surface.ends_with("ого")
+            || surface.ends_with("его")
+            || surface.ends_with("ому")
+            || surface.ends_with("ему")
+            || surface.ends_with("ым")
+            || surface.ends_with("им")
+            || surface.ends_with("ую")
+            || surface.ends_with("юю")
+            || surface.ends_with("ых")
+            || surface.ends_with("их")
+            || surface.ends_with("ой")
+            || surface.ends_with("ей");
+        if !analyses.iter().any(|analysis| analysis.pos.can_modify_noun())
+            && !surface_modifier_like
+        {
+            return false;
+        }
+        cursor = previous_index;
+    }
+    false
 }
 
 fn reliable_noun_government_entries<'a>(

@@ -62,6 +62,19 @@ fn subject_predicate_agreement_expanded_detector(
             if expanded_pair_has_typed_agreement_edge(ctx, subject.span, predicate.span) {
                 break;
             }
+            // The surface fallback cannot prove that a sentence-initial noun-like token is
+            // the subject of a first/second-person predicate. It may instead be a fronted
+            // object (`Воркеры вижу ...`) or an unknown adverb before an imperative
+            // (`Затем выполните ...`). Typed agreement edges and explicit personal pronouns
+            // remain eligible, but this ambiguous fallback must abstain.
+            if expanded_pronoun_signature(&lower_ru(subject.text)).is_none()
+                && matches!(
+                    predicate_signature.person,
+                    Some(crate::morph::Person::First | crate::morph::Person::Second)
+                )
+            {
+                break;
+            }
             if expanded_postposed_subject_can_agree(ctx, predicate_index, predicate_signature) {
                 break;
             }
