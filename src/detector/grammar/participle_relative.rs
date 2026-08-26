@@ -44,6 +44,16 @@ fn expanded_participle_modifier_head_edge(
     ctx: &DetectorContext<'_>,
     edge: &crate::syntax::AgreementGraphEdge<'_>,
 ) -> bool {
+    // A typed postpositive-participle relation owns attachment to the noun before
+    // the opening comma. Do not let the expanded forward-looking modifier edge
+    // reinterpret the same participle as modifying a later nominative noun; that
+    // creates a false agreement conflict and can overlap the closing-comma fix.
+    if ctx.fact_store().agreement_graph().edges().iter().any(|candidate| {
+        candidate.kind == AgreementGraphEdgeKind::PostpositiveParticipleHead
+            && candidate.left.token.span == edge.left.token.span
+    }) {
+        return false;
+    }
     let words = word_tokens_in_span(ctx.tokens(), edge.span);
     if words.len() < 3
         || words.first().is_none_or(|token| token.span != edge.left.token.span)

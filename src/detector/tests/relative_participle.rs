@@ -580,6 +580,20 @@
     }
 
     #[test]
+    fn expanded_participle_detector_yields_to_typed_postpositive_attachment() {
+        let r = rule(Detector::ParticipleAgreementExpanded { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "книгу\tкнига\tNOUN\tgender=fem|number=sing|case=acc|animacy=inan\n\
+             прочитанную\tпрочитать\tPRTF\tPRTF|gender=fem|number=sing|case=acc|adj_form=full|tense=past|voice=pass\n\
+             вчера\tвчера\tADVB\t\n\
+             студент\tстудент\tNOUN\tgender=masc|number=sing|case=nom|animacy=anim\n\
+             вернул\tвернуть\tVERB\tVERB|tran|gender=masc|number=sing|tense=past|mood=ind\n",
+        );
+        let analysis = AnalysisContext::new("Книгу, прочитанную вчера студент вернул.", &morph);
+        assert!(run_detector(&r, &ctx(&analysis)).unwrap().is_empty());
+    }
+
+    #[test]
     fn expanded_participle_detector_accepts_agreeing_technical_nominal_chain() {
         let r = rule(Detector::ParticipleAgreementExpanded { message: "x".into() });
         let morph = MorphLexicon::parse_tsv(
