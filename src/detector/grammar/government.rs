@@ -125,7 +125,9 @@ fn government_frame_detector(
         }
         let mut issue = mk_issue(rule, ctx, frame.span, message.to_owned(), None);
         issue.proof = Some(government_frame_proof(frame));
-        issue.replacement = government_frame_replacement(ctx, frame);
+        if rule.id != "ru.grammar.verb_government_expanded" {
+            issue.replacement = government_frame_replacement(ctx, frame);
+        }
         out.push(issue);
     }
 

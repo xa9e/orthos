@@ -16,3 +16,6 @@ negated_genitive_check	проверить	direct_object		не проверил �
 negated_genitive_fix	исправить	direct_object		не исправила ошибок	исправила ошибок		genitive direct object is normative under immediate verbal negation
 direct_object_before_prepositional_phrase	читать	prepositional_object	про	читать книгу про мальчику	читать книгу про мальчику		direct object followed by a noun-modifying prepositional phrase must not be reanalysed as an intervening recipient
 alternate_accusative_trebovat	требовать	direct_object		требовать проект	требовать проект		accusative direct object is a normative alternative alongside genitive
+alternate_isxodit_ot	исходить	prepositional_object	из	исходить от проекта	исходить от проекта		от + genitive is a normative source construction and must not be captured by the modeled из frame
+alternate_rabotat_v	работать	prepositional_object	над	работать в проекте	работать в проекте		в + prepositional is a normative work-location construction and must not be captured by the modeled над frame
+alternate_pereyti_v	перейти	prepositional_object	на	перейти в проект	перейти в проект		в + accusative is a normative transition-target construction and must not be captured by the modeled на frame

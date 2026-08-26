@@ -169,20 +169,32 @@ fn verb_government_seed_fixtures_are_enforced_by_checker() {
             valid_issues
         );
 
-        let invalid_issues = checker
+        let government_issues = checker
             .check_with_options(&fixture.invalid_text, &strict_options())
             .unwrap()
             .into_issues()
             .into_iter()
-            .filter(|issue| issue.rule_id == expected_rule_id)
+            .filter(|issue| {
+                issue.rule_id == "ru.grammar.verb_government_basic"
+                    || issue.rule_id == "ru.grammar.verb_government_expanded"
+            })
             .collect::<Vec<_>>();
         assert_eq!(
-            invalid_issues.len(),
+            government_issues.len(),
             1,
-            "invalid verb-government fixture should trigger once: {:?}",
-            fixture
+            "invalid verb-government fixture should trigger exactly one partitioned rule: {:?}; got {:?}",
+            fixture,
+            government_issues
         );
-        let issue = &invalid_issues[0];
+        let issue = &government_issues[0];
+        assert_eq!(issue.rule_id, expected_rule_id);
+        if expected_rule_id == "ru.grammar.verb_government_expanded" {
+            assert!(
+                issue.replacement.is_none(),
+                "expanded medium-confidence government diagnostics must not autofix: {:?}",
+                fixture
+            );
+        }
         assert!(issue.excerpt.contains(&fixture.invalid_excerpt));
         let proof = issue.proof.as_ref().expect("verb-government proof");
         assert_eq!(proof.kind(), DiagnosticProofKind::GovernmentConflict);
