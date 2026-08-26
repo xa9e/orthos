@@ -1,0 +1,61 @@
+version: 1
+rules:
+- id: ru.grammar.nominal_modifier_agreement_expanded
+  title: Расширенное согласование определений с существительным
+  domain: grammar
+  level: advanced
+  status: implemented
+  severity: warning
+  source_refs:
+  - russian_grammar_1980
+  - gramota_lopatin_full
+  - ruscorpora_morph
+  - opencorpora_dictionary
+  rationale: >-
+    Расширяет короткое nominal-group правило на доказанные цепочки из нескольких полных прилагательных,
+    на группы с одним известным латинским technical label перед русским существительным и на строго
+    обособленное постпозитивное полное прилагательное. Проверяются род, число и падеж по всем surviving
+    морфологическим чтениям. Причастия сознательно не входят в это правило.
+  explanation: Полные определения согласуются с определяемым существительным в падеже, числе и, в единственном числе, роде.
+  suggestion: Проверить форму определения; замена предлагается только при единственной словарной форме с требуемыми признаками.
+  detector:
+    kind: nominal_modifier_agreement_expanded
+    message: Определение может быть не согласовано с существительным по роду, числу или падежу.
+  examples:
+    valid:
+    - Новая важная хорошая схема опубликована.
+    - Новая API схема опубликована.
+    invalid:
+    - Новый важная хорошая схема опубликована.
+    - Новый API схема опубликована.
+  requires:
+  - tokenization
+  - morphology
+  - syntax
+  rule_family: syntax_dependent
+  confidence: high
+  false_positive_risk: low
+  pattern:
+    kind: dependency
+    description: Доказанная expanded nominal group с двумя–четырьмя обычными полными прилагательными, одним известным Latin technical label или строго обособленной постпозицией.
+    captures:
+    - modifier
+    - nominal_head
+  constraints:
+  - kind: agreement
+    features:
+    - case
+    - number
+    - gender
+    description: Конфликт должен сохраняться при всех допустимых морфологических чтениях modifier и русского склоняемого noun.
+  - kind: token_context
+    description: Исключаются причастия, несклоняемые существительные, proper-name/abbreviation ambiguity, technical identifiers, numeral attachment и непрозрачные technical/markup spans.
+  evidence:
+  - kind: normative_source
+    source_ref: russian_grammar_1980
+  - kind: corpus_attestation
+    source_ref: ruscorpora_morph
+  implementation_notes: >-
+    Detector аддитивен к nominal_group_modifier_agreement_basic: существующая actionable ModifierHead pair остаётся
+    за basic rule. Latin token допускается только как известный technical label внутри группы, когда head остаётся
+    русским существительным. Постпозиция поддерживается только в шаблоне noun, adjective, с парой запятых.

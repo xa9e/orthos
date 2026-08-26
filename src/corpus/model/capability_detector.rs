@@ -204,6 +204,9 @@ pub enum Detector {
     NominalGroupModifierAgreementBasic {
         message: String,
     },
+    NominalModifierAgreementExpanded {
+        message: String,
+    },
     PostpositiveParticipleAgreementBasic {
         message: String,
     },

@@ -228,6 +228,7 @@ impl Rule {
             | Detector::NeOppositionBasic { message, .. }
             | Detector::AdjNounAgreementDemo { message }
             | Detector::NominalGroupModifierAgreementBasic { message }
+            | Detector::NominalModifierAgreementExpanded { message }
             | Detector::PostpositiveParticipleAgreementBasic { message }
             | Detector::RelativePronounAntecedentAgreementBasic { message }
             | Detector::RelativePronounCaseRoleBasic { message }

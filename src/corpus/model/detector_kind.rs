@@ -66,6 +66,7 @@ impl Detector {
             Self::NeOppositionBasic { .. } => "ne_opposition_basic",
             Self::AdjNounAgreementDemo { .. } => "adj_noun_agreement_demo",
             Self::NominalGroupModifierAgreementBasic { .. } => "nominal_group_modifier_agreement_basic",
+            Self::NominalModifierAgreementExpanded { .. } => "nominal_modifier_agreement_expanded",
             Self::PostpositiveParticipleAgreementBasic { .. } => {
                 "postpositive_participle_agreement_basic"
             }

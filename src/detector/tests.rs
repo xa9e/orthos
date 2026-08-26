@@ -79,6 +79,7 @@ mod tests {
     include!("tests/quantity_ranges.rs");
     include!("tests/agreement.rs");
     include!("tests/subject_predicate_expanded.rs");
+    include!("tests/nominal_modifier_expanded.rs");
     include!("tests/agreement_replacement.rs");
     include!("tests/coordinated_subject.rs");
     include!("tests/participle_agreement.rs");

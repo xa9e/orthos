@@ -68,6 +68,7 @@ include!("detector/grammar/agreement_semantic_safety.rs");
 include!("detector/grammar/agreement_safety.rs");
 include!("detector/grammar/agreement.rs");
 include!("detector/grammar/agreement_expanded.rs");
+include!("detector/grammar/nominal_modifier_expanded.rs");
 include!("detector/grammar/participle_relative.rs");
 include!("detector/grammar/participle_coordination_head.rs");
 include!("detector/grammar/agreement_quantity.rs");

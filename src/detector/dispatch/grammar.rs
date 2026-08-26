@@ -15,6 +15,15 @@ detector_runner!(
     }
 );
 detector_runner!(
+    NominalModifierAgreementExpandedRunner,
+    "nominal_modifier_agreement_expanded",
+    [Capability::Tokenization, Capability::Morphology, Capability::Syntax],
+    "Expanded proof-driven adjective/noun agreement for longer, technical-bridge, and high-confidence postposed nominal groups.",
+    |rule, ctx| Detector::NominalModifierAgreementExpanded { message } => {
+        nominal_modifier_agreement_expanded_detector(rule, ctx, message)
+    }
+);
+detector_runner!(
     PostpositiveParticipleAgreementBasicRunner,
     "postpositive_participle_agreement_basic",
     [Capability::Tokenization, Capability::Morphology, Capability::Syntax],

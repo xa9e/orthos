@@ -3,6 +3,7 @@ impl Rule {
         match &self.detector {
             Detector::AdjNounAgreementDemo { .. } => vec![Capability::Morphology],
             Detector::NominalGroupModifierAgreementBasic { .. }
+            | Detector::NominalModifierAgreementExpanded { .. }
             | Detector::PostpositiveParticipleAgreementBasic { .. }
             | Detector::RelativePronounAntecedentAgreementBasic { .. }
             | Detector::RelativePronounCaseRoleBasic { .. }
