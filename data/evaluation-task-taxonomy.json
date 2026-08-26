@@ -1,0 +1,188 @@
+{
+  "schema_version": 1,
+  "taxonomy_version": "2026-08-eval25",
+  "description": "Stable high-level evaluation task families. Families are semantic slices, not a 1:1 reclassification of rule ids.",
+  "thresholds": {
+    "tiny_slice_cases": 3,
+    "near_empty_task_cases": 3,
+    "low_rule_coverage_ratio": 0.2,
+    "imbalance_ratio": 4.0
+  },
+  "known_context_label_patterns": [
+    "^(technical|technical-error|grammar|syntax|morphology)$",
+    "^(morphological ambiguity|semantic gender|semantic narrowing|adverb ambiguity|case ambiguity|number ambiguity|syncretism)$",
+    "^(case role|instrumental|dative|animate accusative|preposition|prepositional object|governed object|direct object|indirect object|subject|explicit subject|object main clause)$",
+    "^(nominal group|bounded nominal group|postposed subject|postpositive|head resolution|subject projection|object projection|object subject ambiguity|nonadjacent modifier)$",
+    "^(short adjective predicate|short adjective homonym|full participle|short participle|voice preservation|variant paradigm|compound numeral|oblique cardinal|number)$",
+    "^(detached member|opening comma|closing comma|overlap dominance|composed proof|complex fronting|technical prose)$",
+    "^(dative experiencer|locative ambiguity|temporal adjunct)$"
+  ],
+  "families": [
+    {
+      "id": "orthography_spelling",
+      "title": "Orthography / spelling",
+      "kind": "semantic",
+      "label_patterns": [
+        "spell",
+        "orthograph",
+        "word formation",
+        "prefix",
+        "е/ё"
+      ],
+      "rule_patterns": [
+        "^ru\\.orthography\\."
+      ],
+      "rule_exclude_patterns": [
+        "technical_name",
+        "mixed_alphabet"
+      ]
+    },
+    {
+      "id": "technical_orthography",
+      "title": "Technical orthography",
+      "kind": "semantic",
+      "label_patterns": [
+        "technical orthograph",
+        "technical spelling",
+        "mixed[- ]script",
+        "mixed alphabet",
+        "technical name"
+      ],
+      "rule_patterns": [
+        "^ru\\.orthography\\..*(technical_name|mixed_alphabet)"
+      ]
+    },
+    {
+      "id": "agreement",
+      "title": "Agreement",
+      "kind": "semantic",
+      "label_patterns": [
+        "agreement",
+        "modifier head",
+        "subject predicate"
+      ],
+      "rule_patterns": [
+        "^ru\\.(grammar|syntax)\\..*(agreement|subject_predicate)"
+      ]
+    },
+    {
+      "id": "government_valency",
+      "title": "Government / valency",
+      "kind": "semantic",
+      "label_patterns": [
+        "government",
+        "valency",
+        "case role",
+        "preposition disambiguation"
+      ],
+      "rule_patterns": [
+        "^ru\\.(grammar|syntax)\\..*(government|valency|case_role)"
+      ]
+    },
+    {
+      "id": "numerals",
+      "title": "Numerals",
+      "kind": "semantic",
+      "label_patterns": [
+        "numeral",
+        "quantity",
+        "cardinal"
+      ],
+      "rule_patterns": [
+        "^ru\\..*(numeral|quantity|number_unit)"
+      ]
+    },
+    {
+      "id": "punctuation",
+      "title": "Punctuation",
+      "kind": "semantic",
+      "label_patterns": [
+        "punct",
+        "comma",
+        "запят"
+      ],
+      "rule_patterns": [
+        "^ru\\.punctuation\\."
+      ]
+    },
+    {
+      "id": "relative_clauses",
+      "title": "Relative clauses",
+      "kind": "semantic",
+      "label_patterns": [
+        "relative"
+      ],
+      "rule_patterns": [
+        "^ru\\..*relative"
+      ]
+    },
+    {
+      "id": "participial_gerund_constructions",
+      "title": "Participial / gerund constructions",
+      "kind": "semantic",
+      "label_patterns": [
+        "participle",
+        "gerund",
+        "deeprich"
+      ],
+      "rule_patterns": [
+        "^ru\\..*(participle|gerund|deeprich)"
+      ]
+    },
+    {
+      "id": "technical_token_boundaries",
+      "title": "Technical-token boundaries",
+      "kind": "semantic",
+      "label_patterns": [
+        "markdown",
+        "token bound",
+        "technical[- ]token"
+      ],
+      "rule_patterns": [
+        "^ru\\.typography\\.",
+        "^ru\\.punctuation\\..*(space|spacing|boundary)"
+      ]
+    },
+    {
+      "id": "document_context",
+      "title": "Document context",
+      "kind": "semantic",
+      "label_patterns": [
+        "document context",
+        "document style",
+        "first mention"
+      ],
+      "rule_patterns": [
+        "^ru\\.style\\.document_"
+      ]
+    },
+    {
+      "id": "clean_hard_negatives",
+      "title": "Clean / hard negatives",
+      "kind": "cross_cutting",
+      "label_patterns": [
+        "clean[- ]reference",
+        "false positive",
+        "hard negative",
+        "noise class",
+        "precision"
+      ],
+      "rule_patterns": [],
+      "assign_clean_controls": true
+    },
+    {
+      "id": "correction_fix",
+      "title": "Correction / fix",
+      "kind": "cross_cutting",
+      "label_patterns": [
+        "auto[- ]fix",
+        "fix closure",
+        "correction"
+      ],
+      "rule_patterns": [],
+      "metadata_keys": [
+        "expected_auto_fix"
+      ]
+    }
+  ]
+}

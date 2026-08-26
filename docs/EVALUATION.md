@@ -206,7 +206,7 @@ The legacy `source_detection_*_proxy` fields remain proxies, not exact GEC metri
 
 `source_exact_rule_expectations` and `source_occurrence_expectations` are separate scoring layers. Exact-rule overall TP/FP/FN count record-rule pairs, but overall TN is `null` because the report does not enumerate a global universe of possible rule IDs. A concrete `by_rule` entry does have TN: every exact-contract record is one binary opportunity for that specific rule. Occurrence/span scoring never invents negative spans, so occurrence TN, specificity, FPR, balanced accuracy, ordinary accuracy, and MCC are `null`; precision, recall/sensitivity, FNR, F1, and F0.5 remain defined when their own denominators exist. Undefined denominators are always emitted as JSON `null`.
 
-The label-domain hit rate is intentionally coarse: it maps labels to domains such as `orthography`, `punctuation`, `grammar`, and `style`, then checks whether any fired rule belongs to the same broad domain. See `docs/evaluation-methodology.md` before using these numbers in public quality claims.
+The label-domain hit rate is intentionally coarse: it maps labels to domains such as `orthography`, `punctuation`, `grammar`, and `style`, then checks whether any fired rule belongs to the same broad domain. See `docs/evaluation-methodology.md` before using these numbers in public quality claims. Semantic task coverage is reported separately in [Evaluation taxonomy and coverage](EVALUATION_COVERAGE.md).
 
 ## Dataset regression fixtures
 

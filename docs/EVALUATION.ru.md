@@ -206,6 +206,8 @@ Terminal-вывод начинается с developer-oriented breakdown: overal
 
 Для `source_exact_rule_expectations` overall TP/FP/FN считаются по парам record-rule, а overall TN равен JSON `null`, потому что глобальное пространство возможных rule ID не перечислено. В `by_rule` TN содержательно определён: каждая exact-contract запись является одной бинарной возможностью для конкретного правила. На occurrence/span уровне отрицательные spans не перечислены, поэтому TN, specificity, FPR, balanced accuracy, обычная accuracy и MCC остаются `null`. Любой нулевой знаменатель даёт `null`, а не искусственный ноль. Подробнее — [`evaluation-methodology.ru.md`](evaluation-methodology.ru.md).
 
+Семантическое покрытие benchmark по типам задач описано отдельно в [Evaluation taxonomy and coverage](EVALUATION_COVERAGE.ru.md).
+
 ## Регрессионные фикстуры наборов данных
 
 Курируемые записи находятся в `testdata/fixtures/eval/gec_dataset_regressions.jsonl` и выполняются тестом `tests/dataset_regressions.rs`:
