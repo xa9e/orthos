@@ -311,3 +311,7 @@ parallel --halt now,fail=1 ::: \
 - RuSpellGold includes source-text copyright caveats despite Apache-2.0 dataset metadata.
 - The checker is detection-first. Do not report correction F-scores from this pipeline as if they were full GEC quality.
 - Benchmark reports examples with target diagnostics, but it cannot prove whether the reference is wrong or the checker is noisy without manual inspection.
+
+## Practical manifested suite
+
+For deterministic multi-fixture orchestration, structural corpus auditing, and instructions for adding a new JSONL slice, see [Practical evaluation suite and structural corpus audit](EVALUATION_SUITE.md). Structural gates are deliberately separate from detector quality gates, so real FP/FN cases may remain in the corpus.

@@ -1,0 +1,55 @@
+# Practical evaluation suite and structural corpus audit
+
+The practical suite is a manifest-driven layer above individual normalized JSONL fixtures. Its job is to make corpus composition and structural health deterministic while keeping detector quality results separate. A genuine Orthos false positive or false negative is valid evaluation data and **must not** be removed merely to make the structural audit green.
+
+The registry is `testdata/fixtures/eval/practical-suite.manifest.json`. Entries are sorted by `name` by the runner, so execution and summaries do not depend on JSON object order or on filesystem traversal order. Shared quality defaults (including the bundled demo morphology path) live in `quality_defaults`; a slice only overrides them when needed.
+
+## Commands
+
+Run only the deterministic structural audit:
+
+```bash
+python scripts/eval/run_practical_suite.py audit \
+  --output reports/eval/practical-suite/structural-summary.json
+```
+
+Run the full practical suite (structural audit first, then every enabled slice through `benchmark_jsonl.py`):
+
+```bash
+python scripts/eval/run_practical_suite.py full \
+  --checker-bin "$CARGO_TARGET_DIR/debug/orthos" \
+  --output reports/eval/practical-suite/summary.json
+```
+
+The full command is observational with respect to detector quality by default. It can therefore contain real FP/FN cases without failing because Orthos currently misses or over-detects them. To opt into a slice's existing benchmark quality gate, add `--quality-gates`; quality-gate failures then use a different suite status/exit path from structural failures.
+
+For CI logs, `--format json` prints a single stable JSON object. The suite summary has no timestamp or runtime field. Detailed per-slice benchmark reports remain separate files under `reports/eval/practical-suite/`.
+
+## What the structural audit measures
+
+The summary reports total/valid/malformed records; clean and dirty counts; counts by dataset, inferred rule domain, labels, and manifest category; duplicate IDs and duplicate input texts; dirty records without a correction; records that simultaneously declare a clean expectation and contain dirty evidence; and missing labels. Structural gates enforce per-slice minimum sizes plus manifest-level minimum corpus/category/domain/dataset coverage and maximum anomaly counts.
+
+A record is considered dirty when the corpus itself provides error evidence, such as a differing correction/target, edits, non-empty `metadata.expected_rule_ids`, `expectations.input_must_trigger`, or an explicit dirty label. This classification never consults the checker output. A clean expectation includes an empty `metadata.expected_rule_ids`, `expected_clean`/`clean` metadata, or an explicit `clean-reference`/`clean-control` label; combining that with dirty evidence is reported as a structural contradiction.
+
+Domain counts are record counts, not confusion metrics. Domains are inferred from rule IDs found in `metadata`/`expectations` and from canonical domain labels (`grammar`, `syntax`, `morphology`, `orthography`/`spelling`, `punctuation`, `typography`, `style`). Each record contributes at most once to a given domain.
+
+## How to add an evaluation slice
+
+1. Add the normalized JSONL fixture under `testdata/fixtures/eval/`. Keep the standard normalized fields (`id`, `dataset`, `source_file`, `input`, `correction`, `targets`, `edits`, `labels`, `metadata`); fixture-specific expectation data may use additional fields such as `expectations`.
+2. Add one object to `slices` in `practical-suite.manifest.json`. Usually only `name`, `path`, `categories`, and `min_records` are required. The default quality mode is `strict` + `isolated-batch` + JSONL isolation.
+3. If the slice has a separately approved quality gate, add `quality.gate_config`. This does **not** turn it into a structural gate and is used only when the suite is invoked with `--quality-gates`.
+4. Raise global structural minimums (`min_total_records`, relevant category/domain/dataset floors) when the new slice is intended to increase guaranteed corpus coverage. Do not raise anomaly ceilings just to hide accidental duplicates or malformed records.
+5. Run the structural command and `python -m pytest tests/dev_tools/test_practical_suite_audit.py`. Then run `full` with a built checker to collect detector behavior. Real quality misses belong in the benchmark result; they are not corpus-shape failures.
+
+Minimal registry entry:
+
+```json
+{
+  "name": "new-agreement-slice",
+  "path": "testdata/fixtures/eval/new_agreement_slice.jsonl",
+  "categories": ["agreement", "practical"],
+  "min_records": 40
+}
+```
+
+No Python framework change is needed for another JSONL slice with the normalized contract.
