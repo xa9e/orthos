@@ -229,10 +229,13 @@ impl Rule {
             | Detector::PostpositiveDeHyphenBasic { message }
             | Detector::NegatedVerbSpacingBasic { message }
             | Detector::NegatedParticipleDependentWordBasic { message }
+            | Detector::NegatedParticiplePreposedDependencyExpanded { message }
             | Detector::NegatedShortParticipleBasic { message }
+            | Detector::NegatedShortParticipleExpanded { message }
             | Detector::ShortParticipleSingleNBasic { message }
             | Detector::FullParticipleDoubleNBasic { message, .. }
             | Detector::NeOppositionBasic { message, .. }
+            | Detector::NeParticipleOppositionExpanded { message, .. }
             | Detector::AdjNounAgreementDemo { message }
             | Detector::NominalGroupModifierAgreementBasic { message }
             | Detector::NominalModifierAgreementExpanded { message }

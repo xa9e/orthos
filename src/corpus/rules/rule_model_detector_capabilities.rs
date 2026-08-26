@@ -22,14 +22,17 @@ impl Rule {
             | Detector::PostpositiveDeHyphenBasic { .. }
             | Detector::NegatedVerbSpacingBasic { .. }
             | Detector::NegatedShortParticipleBasic { .. }
+            | Detector::NegatedShortParticipleExpanded { .. }
             | Detector::ShortParticipleSingleNBasic { .. } => {
                 vec![Capability::Tokenization, Capability::Morphology]
             }
             Detector::NegatedParticipleDependentWordBasic { .. }
             | Detector::FullParticipleDoubleNBasic { .. } => {
+            | Detector::NegatedParticiplePreposedDependencyExpanded { .. } => {
                 vec![Capability::Tokenization, Capability::Morphology, Capability::Syntax]
             }
-            Detector::NeOppositionBasic { .. } => {
+            Detector::NeOppositionBasic { .. }
+            | Detector::NeParticipleOppositionExpanded { .. } => {
                 vec![Capability::Tokenization, Capability::Morphology, Capability::Syntax]
             }
             Detector::PhraseMap { .. } | Detector::ConfusableTokens { .. } => {

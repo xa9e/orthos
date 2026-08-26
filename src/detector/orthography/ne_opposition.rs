@@ -49,6 +49,146 @@ fn ne_opposition_basic_detector(
     Ok(out)
 }
 
+fn ne_participle_opposition_expanded_detector(
+    rule: &Rule,
+    ctx: &DetectorContext<'_>,
+    oppositions: &[String],
+    message: &str,
+) -> Result<Vec<Issue>> {
+    let pairs = parse_ne_opposition_pairs(oppositions);
+    let tokens = ctx.tokens();
+    let mut out = Vec::new();
+    for (index, token) in tokens.iter().enumerate() {
+        if token.kind != TokenKind::Word || ctx.analysis.span_overlaps_technical(token.span) {
+            continue;
+        }
+        let Some((base, left_participles)) = fused_ne_full_participle(token.text, ctx.morph) else {
+            continue;
+        };
+        let Some((comma, marker, right)) = opposition_tail(tokens, index) else {
+            continue;
+        };
+        if lower_ru(tokens[marker].text) != "а" {
+            continue;
+        }
+        let Some(head) = next_ne_opposition_token(tokens, right) else {
+            continue;
+        };
+        if tokens[head].kind != TokenKind::Word {
+            continue;
+        }
+        let right_participles =
+            crate::morph::prefer_project_analyses(ctx.morph.analyze(tokens[right].text));
+        if !analyses_prove_full_participle(&right_participles) {
+            continue;
+        }
+        let Some((left_lemma, right_lemma)) =
+            proven_participle_opposition_pair(&left_participles, &right_participles, &pairs)
+        else {
+            continue;
+        };
+        if !participle_agrees_with_proven_noun(tokens[head].text, ctx.morph, &left_participles)
+            || !participle_agrees_with_proven_noun(tokens[head].text, ctx.morph, &right_participles)
+        {
+            continue;
+        }
+        let span = Span::new(token.span.start, tokens[head].span.end);
+        if ctx.analysis.span_overlaps_technical(span)
+            || ctx.analysis.span_overlaps_grammar_opaque(span)
+        {
+            continue;
+        }
+        let replacement = match_case(token.text, &format!("не {base}"));
+        let mut issue = mk_issue(rule, ctx, token.span, message.to_owned(), Some(replacement));
+        issue.proof = Some(ne_participle_opposition_proof(
+            token,
+            &tokens[comma],
+            &tokens[marker],
+            &tokens[right],
+            &tokens[head],
+            &left_lemma,
+            &right_lemma,
+        ));
+        out.push(issue);
+    }
+    Ok(out)
+}
+
+fn analyses_prove_full_participle(analyses: &[crate::morph::MorphAnalysis]) -> bool {
+    !analyses.is_empty()
+        && analyses.iter().all(|analysis| {
+            analysis.pos == crate::morph::PartOfSpeech::Participle
+                && analysis.features.adjective_form == Some(crate::morph::AdjectiveForm::Full)
+        })
+}
+
+fn proven_participle_opposition_pair(
+    left: &[crate::morph::MorphAnalysis],
+    right: &[crate::morph::MorphAnalysis],
+    pairs: &std::collections::BTreeSet<(String, String)>,
+) -> Option<(String, String)> {
+    let mut candidates = std::collections::BTreeSet::new();
+    for left_analysis in left.iter().filter(|analysis| {
+        analysis.pos == crate::morph::PartOfSpeech::Participle
+            && analysis.features.adjective_form == Some(crate::morph::AdjectiveForm::Full)
+    }) {
+        for right_analysis in right.iter().filter(|analysis| {
+            analysis.pos == crate::morph::PartOfSpeech::Participle
+                && analysis.features.adjective_form == Some(crate::morph::AdjectiveForm::Full)
+        }) {
+            let pair = (
+                lower_ru(&left_analysis.lemma),
+                lower_ru(&right_analysis.lemma),
+            );
+            if pairs.contains(&pair) {
+                candidates.insert(pair);
+            }
+        }
+    }
+    (candidates.len() == 1).then(|| candidates.into_iter().next().unwrap())
+}
+
+fn ne_participle_opposition_proof(
+    left: &Token<'_>,
+    comma: &Token<'_>,
+    marker: &Token<'_>,
+    right: &Token<'_>,
+    head: &Token<'_>,
+    left_lemma: &str,
+    right_lemma: &str,
+) -> crate::syntax::DiagnosticProof {
+    crate::syntax::DiagnosticProof::new(
+        crate::syntax::DiagnosticProofKind::LexicalConflict,
+        crate::syntax::SyntaxConfidence::Strong,
+    )
+    .with_fact(crate::syntax::DiagnosticFact::new(
+        "negated_participle_lemma",
+        left_lemma,
+        Some(left.span),
+    ))
+    .with_fact(crate::syntax::DiagnosticFact::new(
+        "opposition_marker",
+        format!("{}{}", comma.text, marker.text),
+        Some(Span::new(comma.span.start, marker.span.end)),
+    ))
+    .with_fact(crate::syntax::DiagnosticFact::new(
+        "opposed_participle_lemma",
+        right_lemma,
+        Some(right.span),
+    ))
+    .with_fact(crate::syntax::DiagnosticFact::new(
+        "participle_head",
+        head.text,
+        Some(head.span),
+    ))
+    .with_conflict(crate::syntax::DiagnosticConflict {
+        kind: "ne_participle_opposition_with_a".to_owned(),
+        expected: vec!["separate_ne".to_owned()],
+        observed: vec!["fused_ne".to_owned()],
+        span: left.span,
+    })
+}
+
 fn parse_ne_opposition_pairs(values: &[String]) -> std::collections::BTreeSet<(String, String)> {
     values
         .iter()

@@ -18,7 +18,6 @@ detector_runner!(
     }
 );
 
-
 detector_runner!(
     NegatedParticipleDependentWordBasicRunner,
     "negated_participle_dependent_word_basic",
@@ -30,12 +29,32 @@ detector_runner!(
 );
 
 detector_runner!(
+    NegatedParticiplePreposedDependencyExpandedRunner,
+    "negated_participle_preposed_dependency_expanded",
+    [Capability::Tokenization, Capability::Morphology, Capability::Syntax],
+    "Complementary detector for fused не with a full participle whose proven dependency precedes the participle.",
+    |rule, ctx| Detector::NegatedParticiplePreposedDependencyExpanded { message } => {
+        negated_participle_preposed_dependency_expanded_detector(rule, ctx, message)
+    }
+);
+
+detector_runner!(
     NegatedShortParticipleBasicRunner,
     "negated_short_participle_basic",
     [Capability::Tokenization, Capability::Morphology],
     "Morphology-backed detector for fused не with a proven short passive participle.",
     |rule, ctx| Detector::NegatedShortParticipleBasic { message } => {
         negated_short_participle_basic_detector(rule, ctx, message)
+    }
+);
+
+detector_runner!(
+    NegatedShortParticipleExpandedRunner,
+    "negated_short_participle_expanded",
+    [Capability::Tokenization, Capability::Morphology],
+    "Complementary detector for a fused form itself proven to be a short passive participle.",
+    |rule, ctx| Detector::NegatedShortParticipleExpanded { message } => {
+        negated_short_participle_expanded_detector(rule, ctx, message)
     }
 );
 
@@ -66,6 +85,16 @@ detector_runner!(
     "Lemma- and POS-backed detector for fused не in a curated а-opposition pair.",
     |rule, ctx| Detector::NeOppositionBasic { oppositions, message } => {
         ne_opposition_basic_detector(rule, ctx, oppositions, message)
+    }
+);
+
+detector_runner!(
+    NeParticipleOppositionExpandedRunner,
+    "ne_participle_opposition_expanded",
+    [Capability::Tokenization, Capability::Morphology, Capability::Syntax],
+    "Full-participle opposition detector restricted to curated verbal lemma pairs and an agreeing noun head.",
+    |rule, ctx| Detector::NeParticipleOppositionExpanded { oppositions, message } => {
+        ne_participle_opposition_expanded_detector(rule, ctx, oppositions, message)
     }
 );
 

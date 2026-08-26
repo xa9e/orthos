@@ -132,6 +132,11 @@ fn looks_like_bare_domain(atom: &str) -> bool {
 }
 
 fn looks_like_path_or_identifier(atom: &str) -> bool {
+    // CLI flags and underscore identifiers remain technical even when their value/name
+    // contains Cyrillic. Keep broader path/operator heuristics ASCII-only.
+    if atom.starts_with("--") || atom.contains('_') {
+        return true;
+    }
     if !atom.is_ascii() {
         return false;
     }
@@ -142,8 +147,6 @@ fn looks_like_path_or_identifier(atom: &str) -> bool {
         || atom.starts_with("~/")
         || atom.contains('/')
         || atom.contains('\\')
-        || atom.starts_with("--")
-        || atom.contains('_')
         || atom.contains("::")
         || atom.contains("->")
         || atom.contains("=>")
@@ -273,5 +276,17 @@ mod detection_tests {
             classify_atom("API-шлюз"),
             Some(TechnicalSpanKind::MorphologicalCompound)
         );
+    }
+
+    #[test]
+    fn cli_flags_and_underscore_identifiers_can_contain_cyrillic() {
+        for atom in ["--state=непроверен", "непроверен_state", "--непринятый"] {
+            assert_eq!(
+                classify_atom(atom),
+                Some(TechnicalSpanKind::PathOrIdentifier),
+                "{atom}"
+            );
+        }
+        assert_eq!(classify_atom("непроверен"), None);
     }
 }

@@ -1,0 +1,129 @@
+version: 1
+rules:
+- id: ru.orthography.ne_short_participle_expanded
+  title: Раздельное не с морфологически известной краткой страдательной формой
+  domain: orthography
+  level: advanced
+  status: implemented
+  severity: warning
+  source_refs:
+  - gramota_lopatin_full
+  - russian_grammar_1980
+  detector:
+    kind: negated_short_participle_expanded
+    message: С доказанным кратким страдательным причастием частицу не следует писать слитно.
+  examples:
+    valid:
+    - Документ не проверен.
+    - Система независима.
+    - Сервис недоступен.
+    invalid:
+    - Задание несоздано.
+  requires:
+  - tokenization
+  - morphology
+  confidence: high
+  false_positive_risk: low
+  rationale: >-
+    Дополняет ru.orthography.ne_short_participle, не повторяя его spans: seed обрабатывает
+    только неизвестную морфологии слитную форму, а этот detector вступает в работу лишь
+    когда и форма без не, и сама слитная форма однозначно разобраны как краткие
+    страдательные причастия. Любой adjective-разбор, active voice, полная форма либо
+    technical/grammar-opaque span заставляет detector abstain.
+  explanation: С краткими страдательными причастиями отрицательная частица не пишется раздельно.
+  suggestion: Отделите не от краткого причастия пробелом.
+  tags:
+  - не
+  - participle
+  - short-form
+  - passive
+  - expanded
+  - conservative
+
+- id: ru.orthography.ne_participle_dependent_word_expanded
+  title: Не с полным причастием при доказанной зависимости перед ним
+  domain: orthography
+  level: advanced
+  status: implemented
+  severity: warning
+  source_refs:
+  - gramota_lopatin_full
+  - russian_grammar_1980
+  detector:
+    kind: negated_participle_preposed_dependency_expanded
+    message: При доказанном зависимом слове частицу не с полным причастием следует писать раздельно.
+  examples:
+    valid:
+    - Автором не прочитанная книга лежала на столе.
+    - До конца не прочитанная книга лежала на столе.
+    - Непрочитанная книга лежала на столе.
+    invalid:
+    - Автором непрочитанная книга лежала на столе.
+    - До конца непрочитанная книга лежала на столе.
+  requires:
+  - tokenization
+  - morphology
+  - syntax
+  confidence: high
+  false_positive_risk: low
+  rationale: >-
+    Дополняет правосторонний seed ru.orthography.ne_participle_dependent_word только
+    зеркальными доказанными зависимостями: непосредственно перед полным причастием должен
+    стоять морфологически однозначный творительный nominal либо управляемая предложная
+    группа, а сразу после причастия — согласованное существительное-head. Если старый seed
+    уже владеет тем же span, новый detector abstain. Bare joined forms не затрагиваются.
+  explanation: Доказанное зависимое слово сохраняет глагольное значение полного причастия; в этом контексте не пишется раздельно.
+  suggestion: Отделите не от полного причастия пробелом.
+  tags:
+  - не
+  - participle
+  - dependency
+  - preposed-dependent
+  - expanded
+  - conservative
+
+- id: ru.orthography.ne_participle_opposition_expanded
+  title: Раздельное не при доказанном противопоставлении полных причастий с а
+  domain: orthography
+  level: advanced
+  status: implemented
+  severity: warning
+  source_refs:
+  - gramota_lopatin_full
+  - russian_grammar_1980
+  detector:
+    kind: ne_participle_opposition_expanded
+    oppositions:
+    - принять=>отклонить
+    - утвердить=>отклонить
+    - разрешить=>запретить
+    - включить=>выключить
+    - открыть=>закрыть
+    message: При доказанном прямом противопоставлении полных причастий с а частицу не следует писать слитно.
+  examples:
+    valid:
+    - Не открытый, а закрытый проект вернули автору.
+    - Неоткрытый проект вернули автору.
+    invalid:
+    - Неоткрытый, а закрытый проект вернули автору.
+  requires:
+  - tokenization
+  - morphology
+  - syntax
+  confidence: high
+  false_positive_risk: low
+  rationale: >-
+    Общий opposition seed намеренно не рассматривает причастия. Этот detector требует
+    точную структуру неX, а Y, два морфологически доказанных полных причастия, общий
+    согласованный noun-head сразу после Y и reviewed пару глагольных лемм. Поэтому
+    additive а, lexicalized adjectives и bare joined spelling не считаются доказательством
+    раздельного написания.
+  explanation: При прямом противопоставлении двух доказанных полных причастий с союзом а отрицание оформляется раздельно.
+  suggestion: Отделите не от противопоставленного причастия пробелом.
+  tags:
+  - не
+  - participle
+  - opposition
+  - coordination
+  - expanded
+  - conservative

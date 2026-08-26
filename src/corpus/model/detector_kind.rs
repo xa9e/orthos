@@ -77,10 +77,15 @@ impl Detector {
             Self::NegatedParticipleDependentWordBasic { .. } => {
                 "negated_participle_dependent_word_basic"
             }
+            Self::NegatedParticiplePreposedDependencyExpanded { .. } => {
+                "negated_participle_preposed_dependency_expanded"
+            }
             Self::NegatedShortParticipleBasic { .. } => "negated_short_participle_basic",
+            Self::NegatedShortParticipleExpanded { .. } => "negated_short_participle_expanded",
             Self::ShortParticipleSingleNBasic { .. } => "short_participle_single_n_basic",
             Self::FullParticipleDoubleNBasic { .. } => "full_participle_double_n_basic",
             Self::NeOppositionBasic { .. } => "ne_opposition_basic",
+            Self::NeParticipleOppositionExpanded { .. } => "ne_participle_opposition_expanded",
             Self::AdjNounAgreementDemo { .. } => "adj_noun_agreement_demo",
             Self::NominalGroupModifierAgreementBasic { .. } => "nominal_group_modifier_agreement_basic",
             Self::NominalModifierAgreementExpanded { .. } => "nominal_modifier_agreement_expanded",

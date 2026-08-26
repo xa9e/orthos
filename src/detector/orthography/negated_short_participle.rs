@@ -21,6 +21,41 @@ fn negated_short_participle_basic_detector(
     Ok(out)
 }
 
+fn negated_short_participle_expanded_detector(
+    rule: &Rule,
+    ctx: &DetectorContext<'_>,
+    message: &str,
+) -> Result<Vec<Issue>> {
+    let mut out = Vec::new();
+    for token in ctx.word_tokens() {
+        if ctx.analysis.span_overlaps_technical(token.span)
+            || ctx.analysis.span_overlaps_grammar_opaque(token.span)
+        {
+            continue;
+        }
+        // The seed owns unknown fused forms; this branch is strictly complementary.
+        if fused_ne_short_passive_participle(token.text, ctx.morph).is_some() {
+            continue;
+        }
+        let normalized = lower_ru(token.text);
+        let Some(base) = normalized.strip_prefix("не") else {
+            continue;
+        };
+        if base.chars().count() < 3 || !proven_short_passive_participle(base, ctx.morph) {
+            continue;
+        }
+        let fused = crate::morph::prefer_project_analyses(ctx.morph.analyze(&normalized));
+        if !analyses_prove_short_passive_participle(&fused) {
+            continue;
+        }
+        let replacement = match_case(token.text, &format!("не {base}"));
+        let mut issue = mk_issue(rule, ctx, token.span, message.to_owned(), Some(replacement));
+        issue.proof = Some(short_participle_ne_proof(token, base));
+        out.push(issue);
+    }
+    Ok(out)
+}
+
 fn short_participle_single_n_basic_detector(
     rule: &Rule,
     ctx: &DetectorContext<'_>,
@@ -88,6 +123,10 @@ fn short_passive_participle_single_n_candidate(
 
 fn proven_short_passive_participle(surface: &str, morph: &dyn MorphAnalyzer) -> bool {
     let analyses = crate::morph::prefer_project_analyses(morph.analyze(surface));
+    analyses_prove_short_passive_participle(&analyses)
+}
+
+fn analyses_prove_short_passive_participle(analyses: &[crate::morph::MorphAnalysis]) -> bool {
     !analyses.is_empty()
         && analyses.iter().all(|analysis| {
             analysis.pos == crate::morph::PartOfSpeech::Participle

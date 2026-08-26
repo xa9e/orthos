@@ -34,6 +34,95 @@ fn negated_participle_dependent_word_basic_detector(
     Ok(out)
 }
 
+fn negated_participle_preposed_dependency_expanded_detector(
+    rule: &Rule,
+    ctx: &DetectorContext<'_>,
+    message: &str,
+) -> Result<Vec<Issue>> {
+    let tokens = ctx.tokens();
+    let mut out = Vec::new();
+    for (index, token) in tokens.iter().enumerate() {
+        if token.kind != TokenKind::Word || ctx.analysis.span_overlaps_technical(token.span) {
+            continue;
+        }
+        let Some((base, participles)) = fused_ne_full_participle(token.text, ctx.morph) else {
+            continue;
+        };
+        if proven_participle_dependency_and_head(tokens, index, ctx.morph, &participles).is_some() {
+            continue;
+        }
+        let Some(head_index) = next_plain_word_for_negated_participle(tokens, index) else {
+            continue;
+        };
+        if !participle_agrees_with_proven_noun(tokens[head_index].text, ctx.morph, &participles) {
+            continue;
+        }
+        let Some((dependent_span, dependent_kind)) =
+            proven_preposed_participle_dependency(tokens, index, ctx.morph)
+        else {
+            continue;
+        };
+        let evidence_span = Span::new(dependent_span.start, tokens[head_index].span.end);
+        if ctx.analysis.span_overlaps_technical(evidence_span)
+            || ctx.analysis.span_overlaps_grammar_opaque(evidence_span)
+        {
+            continue;
+        }
+        let replacement = match_case(token.text, &format!("не {base}"));
+        let mut issue = mk_issue(rule, ctx, token.span, message.to_owned(), Some(replacement));
+        issue.proof = Some(negated_participle_dependency_proof(
+            token,
+            &tokens[head_index],
+            dependent_span,
+            dependent_kind,
+        ));
+        out.push(issue);
+    }
+    Ok(out)
+}
+
+fn proven_preposed_participle_dependency(
+    tokens: &[Token<'_>],
+    participle_index: usize,
+    morph: &dyn MorphAnalyzer,
+) -> Option<(Span, &'static str)> {
+    let nearest = previous_plain_word_for_negated_participle(tokens, participle_index)?;
+    let nearest_analyses =
+        crate::morph::prefer_project_analyses(morph.analyze(tokens[nearest].text));
+    if analyses_prove_instrumental_nominal(&nearest_analyses) {
+        return Some((tokens[nearest].span, "preposed_instrumental_agent"));
+    }
+
+    let preposition = previous_plain_word_for_negated_participle(tokens, nearest)?;
+    let preposition_analyses =
+        crate::morph::prefer_project_analyses(morph.analyze(tokens[preposition].text));
+    if !analyses_support_preposition(&preposition_analyses)
+        || !crate::syntax::syntax_preposition_government_is_compatible(
+            tokens[preposition].text,
+            &nearest_analyses,
+        )
+    {
+        return None;
+    }
+    Some((
+        Span::new(tokens[preposition].span.start, tokens[nearest].span.end),
+        "preposed_prepositional",
+    ))
+}
+
+fn previous_plain_word_for_negated_participle(tokens: &[Token<'_>], from: usize) -> Option<usize> {
+    for index in (0..from).rev() {
+        let token = &tokens[index];
+        match token.kind {
+            TokenKind::Whitespace if token.text.contains(['\n', '\r']) => return None,
+            TokenKind::Whitespace => continue,
+            TokenKind::Word => return Some(index),
+            _ => return None,
+        }
+    }
+    None
+}
+
 fn fused_ne_full_participle(
     surface: &str,
     morph: &dyn MorphAnalyzer,

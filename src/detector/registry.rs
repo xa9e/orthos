@@ -170,10 +170,13 @@ impl Default for DetectorRegistry {
         registry.register(PostpositiveDeHyphenBasicRunner);
         registry.register(NegatedVerbSpacingBasicRunner);
         registry.register(NegatedParticipleDependentWordBasicRunner);
+        registry.register(NegatedParticiplePreposedDependencyExpandedRunner);
         registry.register(NegatedShortParticipleBasicRunner);
+        registry.register(NegatedShortParticipleExpandedRunner);
         registry.register(ShortParticipleSingleNBasicRunner);
         registry.register(FullParticipleDoubleNBasicRunner);
         registry.register(NeOppositionBasicRunner);
+        registry.register(NeParticipleOppositionExpandedRunner);
         registry.register(AdjNounAgreementDemoRunner);
         registry.register(NominalGroupModifierAgreementBasicRunner);
         registry.register(NominalModifierAgreementExpandedRunner);

@@ -209,7 +209,13 @@ pub enum Detector {
     NegatedParticipleDependentWordBasic {
         message: String,
     },
+    NegatedParticiplePreposedDependencyExpanded {
+        message: String,
+    },
     NegatedShortParticipleBasic {
+        message: String,
+    },
+    NegatedShortParticipleExpanded {
         message: String,
     },
     ShortParticipleSingleNBasic {
@@ -221,6 +227,10 @@ pub enum Detector {
         message: String,
     },
     NeOppositionBasic {
+        oppositions: Vec<String>,
+        message: String,
+    },
+    NeParticipleOppositionExpanded {
         oppositions: Vec<String>,
         message: String,
     },

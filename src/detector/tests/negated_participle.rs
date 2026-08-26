@@ -146,3 +146,62 @@
             "missing passive evidence must suppress the rule"
         );
     }
+
+    #[test]
+    fn expanded_short_participle_handles_known_fused_participle_without_seed_duplication() {
+        let seed = rule(Detector::NegatedShortParticipleBasic { message: "seed".into() });
+        let expanded = rule(Detector::NegatedShortParticipleExpanded { message: "expanded".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "проверен\tпроверить\tPRTS\tgender=masc|number=sing|adj_form=short|tense=past|voice=pass\n\
+             непроверен\tпроверить\tPRTS\tgender=masc|number=sing|adj_form=short|tense=past|voice=pass\n",
+        );
+        let analysis = AnalysisContext::new("Документ непроверен", &morph);
+        assert!(run_detector(&seed, &ctx(&analysis)).unwrap().is_empty());
+        let issues = run_detector(&expanded, &ctx(&analysis)).unwrap();
+        assert_eq!(issues.len(), 1, "{issues:?}");
+        assert_eq!(issues[0].replacement.as_deref(), Some("не проверен"));
+    }
+
+    #[test]
+    fn expanded_short_participle_preserves_lexicalized_short_adjectives() {
+        let expanded = rule(Detector::NegatedShortParticipleExpanded { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "зависим\tзависеть\tPRTS\tgender=masc|number=sing|adj_form=short|voice=pass\n\
+             независим\tнезависимый\tADJF\tgender=masc|number=sing|adj_form=short\n\
+             доступен\tдоступный\tADJF\tgender=masc|number=sing|adj_form=short\n\
+             недоступен\tнедоступный\tADJF\tgender=masc|number=sing|adj_form=short\n",
+        );
+        for text in ["Сервис независим", "Сервис недоступен"] {
+            let analysis = AnalysisContext::new(text, &morph);
+            assert!(run_detector(&expanded, &ctx(&analysis)).unwrap().is_empty(), "{text}");
+        }
+    }
+
+    #[test]
+    fn expanded_full_participle_accepts_preposed_proven_dependencies_only() {
+        let expanded = rule(Detector::NegatedParticiplePreposedDependencyExpanded {
+            message: "x".into(),
+        });
+        let morph = MorphLexicon::parse_tsv(
+            "прочитанная\tпрочитать\tPRTF\tgender=fem|number=sing|case=nom|adj_form=full|tense=past|voice=pass\n\
+             мной\tя\tNPRO\tnumber=sing|case=ins\n\
+             до\tдо\tPREP\tindecl\n\
+             конца\tконец\tNOUN\tgender=masc|number=sing|case=gen|animacy=inan\n\
+             книга\tкнига\tNOUN\tgender=fem|number=sing|case=nom|animacy=inan\n\
+             вчера\tвчера\tADVB\tindecl\n",
+        );
+        for text in ["Мной непрочитанная книга", "До конца непрочитанная книга"] {
+            let analysis = AnalysisContext::new(text, &morph);
+            let issues = run_detector(&expanded, &ctx(&analysis)).unwrap();
+            assert_eq!(issues.len(), 1, "{text}: {issues:?}");
+            assert_eq!(issues[0].replacement.as_deref(), Some("не прочитанная"));
+        }
+        for text in [
+            "Непрочитанная книга",
+            "Вчера непрочитанная книга",
+            "Мной непрочитанная до конца книга",
+        ] {
+            let analysis = AnalysisContext::new(text, &morph);
+            assert!(run_detector(&expanded, &ctx(&analysis)).unwrap().is_empty(), "{text}");
+        }
+    }
