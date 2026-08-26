@@ -1,3 +1,7 @@
+def human_metric(value: Any) -> Any:
+    return "N/A" if value is None else value
+
+
 def print_human(report: dict[str, Any]) -> None:
     print("Evaluation report")
     print("  configuration:")

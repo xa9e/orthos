@@ -15,7 +15,14 @@
     "^(nominal group|bounded nominal group|postposed subject|postpositive|head resolution|subject projection|object projection|object subject ambiguity|nonadjacent modifier)$",
     "^(short adjective predicate|short adjective homonym|full participle|short participle|voice preservation|variant paradigm|compound numeral|oblique cardinal|number)$",
     "^(detached member|opening comma|closing comma|overlap dominance|composed proof|complex fronting|technical prose)$",
-    "^(dative experiencer|locative ambiguity|temporal adjunct)$"
+    "^(dative experiencer|locative ambiguity|temporal adjunct)$",
+    "^(positive|dirty|paired|near[-_ ]miss|linguistic)$",
+    "^category:.*$",
+    "^(brand|cli|database|framework|language|library|product|protocol|runtime|technology|version)$",
+    "^(api[-_ ]doc|architecture[-_ ]note|bug[-_ ]report|incident[-_ ]report|instructions|migration[-_ ]guide|readme|release[-_ ]notes|runbook|security[-_ ]note|technical[-_ ]doc)$",
+    "^(adverbial[-_ ]phrase|enumerations|normative[-_ ]variation|parentheticals|subordinate[-_ ]clauses|ambiguous[-_ ]morphology)$",
+    "^technical[-_ ]complex$",
+    "^finite[-_ ]coordination[-_ ]clean$"
   ],
   "families": [
     {
@@ -27,7 +34,22 @@
         "orthograph",
         "word formation",
         "prefix",
-        "е/ё"
+        "е/ё",
+        "hyphen",
+        "joined[-_ ]separated",
+        "ne[-_ ]spacing",
+        "particle",
+        "tsya",
+        "zhi[-_ ]shi",
+        "suffix[-_ ]compound",
+        "temporal[-_ ]preposition",
+        "negative[-_ ]pronoun",
+        "compound[-_ ]preposition",
+        "emphatic[-_ ]to",
+        "^ka$",
+        "^koe$",
+        "^de$",
+        "^negation$"
       ],
       "rule_patterns": [
         "^ru\\.orthography\\."
@@ -46,7 +68,12 @@
         "technical spelling",
         "mixed[- ]script",
         "mixed alphabet",
-        "technical name"
+        "technical name",
+        "technical[-_ ]orthograph",
+        "technical[-_ ]name[-_ ]casing",
+        "technical[-_ ]compound[-_ ]hyphen",
+        "mixed[-_ ]alphabet",
+        "mixed[-_ ]latin[-_ ]cyrillic"
       ],
       "rule_patterns": [
         "^ru\\.orthography\\..*(technical_name|mixed_alphabet)"
@@ -59,7 +86,16 @@
       "label_patterns": [
         "agreement",
         "modifier head",
-        "subject predicate"
+        "subject predicate",
+        "coordinated[-_ ]subjects",
+        "adjective[-_ ]noun",
+        "nominal[-_ ]groups",
+        "subject[-_ ]position",
+        "subject[-_ ]predicate",
+        "semantic[-_ ]gender",
+        "relative[-_ ]pronoun",
+        "participle[-_ ]head",
+        "preposed[-_ ]postposed[-_ ]subjects"
       ],
       "rule_patterns": [
         "^ru\\.(grammar|syntax)\\..*(agreement|subject_predicate)"
@@ -73,7 +109,8 @@
         "government",
         "valency",
         "case role",
-        "preposition disambiguation"
+        "preposition disambiguation",
+        "^subtask:(adjective-government|case-role|noun-government|preposition-case|prepositional-valency|verb-government|quantitative-constructions)$"
       ],
       "rule_patterns": [
         "^ru\\.(grammar|syntax)\\..*(government|valency|case_role)"
@@ -86,7 +123,8 @@
       "label_patterns": [
         "numeral",
         "quantity",
-        "cardinal"
+        "cardinal",
+        "^subtask:(compound-numerals|numeral-government|quantitative-constructions)$"
       ],
       "rule_patterns": [
         "^ru\\..*(numeral|quantity|number_unit)"
@@ -99,7 +137,13 @@
       "label_patterns": [
         "punct",
         "comma",
-        "запят"
+        "запят",
+        "clause[-_ ]boundary",
+        "complex[-_ ]conjunction",
+        "coordinated[-_ ]clause",
+        "nested[-_ ]clauses",
+        "subordinate[-_ ]clause",
+        "^spacing$"
       ],
       "rule_patterns": [
         "^ru\\.punctuation\\."
@@ -110,7 +154,8 @@
       "title": "Relative clauses",
       "kind": "semantic",
       "label_patterns": [
-        "relative"
+        "relative",
+        "relative[-_ ]clause"
       ],
       "rule_patterns": [
         "^ru\\..*relative"
@@ -123,7 +168,11 @@
       "label_patterns": [
         "participle",
         "gerund",
-        "deeprich"
+        "deeprich",
+        "participial",
+        "participle[-_ ]",
+        "gerund[-_ ]",
+        "adverbial[-_ ]participle"
       ],
       "rule_patterns": [
         "^ru\\..*(participle|gerund|deeprich)"
@@ -136,7 +185,26 @@
       "label_patterns": [
         "markdown",
         "token bound",
-        "technical[- ]token"
+        "technical[- ]token",
+        "^markup$",
+        "inline[-_ ]code",
+        "fenced[-_ ]code",
+        "^code$",
+        "^url$",
+        "^path$",
+        "^identifier$",
+        "^cli$",
+        "^flag$",
+        "^env$",
+        "^link$",
+        "^package$",
+        "^git$",
+        "^hash$",
+        "^issue$",
+        "^pr$",
+        "^json$",
+        "english[-_ ]term",
+        "error[-_ ]near[-_ ]technical[-_ ]token"
       ],
       "rule_patterns": [
         "^ru\\.typography\\.",
@@ -150,7 +218,8 @@
       "label_patterns": [
         "document context",
         "document style",
-        "first mention"
+        "first mention",
+        "document[-_ ]context"
       ],
       "rule_patterns": [
         "^ru\\.style\\.document_"
@@ -165,7 +234,10 @@
         "false positive",
         "hard negative",
         "noise class",
-        "precision"
+        "precision",
+        "clean[-_ ]control",
+        "paired[-_ ]clean[-_ ]control",
+        "hard[-_ ]negative"
       ],
       "rule_patterns": [],
       "assign_clean_controls": true

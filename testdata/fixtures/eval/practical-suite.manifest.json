@@ -2,22 +2,38 @@
   "schema_version": 1,
   "name": "practical",
   "structural_gates": {
-    "min_total_records": 380,
-    "min_clean_records": 150,
-    "min_dirty_records": 220,
+    "min_total_records": 1511,
+    "min_clean_records": 625,
+    "min_dirty_records": 886,
     "min_category_records": {
       "gec-regression": 61,
-      "practical": 380,
-      "technical": 319
+      "practical": 1511,
+      "technical": 749,
+      "clean-hard-negative": 266,
+      "grammar": 225,
+      "orthography": 230,
+      "punctuation": 220,
+      "markup-boundaries": 150,
+      "document-context": 40
     },
     "min_dataset_records": {
       "curated-rule": 54,
-      "technical-practical": 319
+      "technical-practical": 319,
+      "document-context": 40,
+      "grammar-agreement-curated": 108,
+      "grammar-government-cases": 117,
+      "markup-code-boundary-cases": 150,
+      "orthography-spelling-cases": 120,
+      "practical-linguistic-clean-negatives": 136,
+      "practical-technical-clean-negatives": 130,
+      "punctuation-clause-cases": 100,
+      "punctuation-participle-cases": 120,
+      "technical-orthography-cases": 110
     },
     "min_domain_records": {
-      "grammar": 50,
-      "orthography": 8,
-      "punctuation": 30
+      "grammar": 400,
+      "orthography": 360,
+      "punctuation": 250
     },
     "max_malformed_records": 0,
     "max_duplicate_id_groups": 0,
@@ -28,6 +44,19 @@
   },
   "slices": [
     {
+      "name": "document-context",
+      "path": "testdata/fixtures/eval/document_context_cases.jsonl",
+      "categories": [
+        "document-context",
+        "practical",
+        "technical"
+      ],
+      "min_records": 40,
+      "quality": {
+        "enabled": true
+      }
+    },
+    {
       "name": "gec-dataset-regressions",
       "path": "testdata/fixtures/eval/gec_dataset_regressions.jsonl",
       "categories": [
@@ -35,6 +64,123 @@
         "practical"
       ],
       "min_records": 61,
+      "quality": {
+        "enabled": true
+      }
+    },
+    {
+      "name": "grammar-agreement",
+      "path": "testdata/fixtures/eval/grammar_agreement_cases.jsonl",
+      "categories": [
+        "agreement",
+        "grammar",
+        "practical"
+      ],
+      "min_records": 108,
+      "quality": {
+        "enabled": true
+      }
+    },
+    {
+      "name": "grammar-government",
+      "path": "testdata/fixtures/eval/grammar_government_cases.jsonl",
+      "categories": [
+        "government",
+        "grammar",
+        "practical"
+      ],
+      "min_records": 117,
+      "quality": {
+        "enabled": true
+      }
+    },
+    {
+      "name": "markup-code-boundaries",
+      "path": "testdata/fixtures/eval/markup_code_boundary_cases.jsonl",
+      "categories": [
+        "markup-boundaries",
+        "practical",
+        "technical"
+      ],
+      "min_records": 150,
+      "quality": {
+        "enabled": true
+      }
+    },
+    {
+      "name": "orthography-spelling",
+      "path": "testdata/fixtures/eval/orthography_spelling_cases.jsonl",
+      "categories": [
+        "orthography",
+        "practical",
+        "spelling"
+      ],
+      "min_records": 120,
+      "quality": {
+        "enabled": true
+      }
+    },
+    {
+      "name": "practical-linguistic-clean-negatives",
+      "path": "testdata/fixtures/eval/practical_linguistic_clean_negatives.jsonl",
+      "categories": [
+        "clean-hard-negative",
+        "linguistic",
+        "practical"
+      ],
+      "min_records": 136,
+      "quality": {
+        "enabled": true
+      }
+    },
+    {
+      "name": "practical-technical-clean-negatives",
+      "path": "testdata/fixtures/eval/practical_technical_clean_negatives.jsonl",
+      "categories": [
+        "clean-hard-negative",
+        "practical",
+        "technical"
+      ],
+      "min_records": 130,
+      "quality": {
+        "enabled": true
+      }
+    },
+    {
+      "name": "punctuation-clauses",
+      "path": "testdata/fixtures/eval/punctuation_clause_cases.jsonl",
+      "categories": [
+        "clauses",
+        "practical",
+        "punctuation"
+      ],
+      "min_records": 100,
+      "quality": {
+        "enabled": true
+      }
+    },
+    {
+      "name": "punctuation-participles",
+      "path": "testdata/fixtures/eval/punctuation_participle_cases.jsonl",
+      "categories": [
+        "participial-gerund",
+        "practical",
+        "punctuation"
+      ],
+      "min_records": 120,
+      "quality": {
+        "enabled": true
+      }
+    },
+    {
+      "name": "technical-orthography",
+      "path": "testdata/fixtures/eval/technical_orthography_cases.jsonl",
+      "categories": [
+        "orthography",
+        "practical",
+        "technical"
+      ],
+      "min_records": 110,
       "quality": {
         "enabled": true
       }
