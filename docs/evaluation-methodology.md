@@ -53,6 +53,12 @@ Dataset-specific data must stay in `metadata`, `labels`, or `edits`; new importe
 
 These numbers are suitable for regression tracking and for answering: “Did this rule change make the checker noisier or less responsive on known examples?”
 
+## Exact `fix` outcome evaluation
+
+Correction quality is evaluated separately by `scripts/eval/benchmark_fixability.py`; it does not reinterpret the diagnostic proxy metrics above. The fix benchmark runs the real `fix`/`fix-tree` machine interface over both dirty records and clean controls, compares final text to the primary correction by exact string equality, checks harmful clean edits, and by default runs a second pass for idempotence. Documented alternate targets are also exact string matches and are reported separately from an incorrect alternate correction.
+
+These are outcome counts/rates, not M2/ERRANT edit alignment. In particular, an arbitrary text diff is never called GEC precision or recall. The only detection-like fix metric is explicitly named a proxy because it is inferred from applied/stage/skipped-fix evidence rather than the complete raw diagnostic set. Breakdowns use explicit dataset/label/task fields and `metadata.expected_rule_ids`; no fired-rule attribution is invented.
+
 ## What the benchmark cannot measure yet
 
 The current diagnostics are not a full GEC scorer. Specifically:

@@ -232,9 +232,9 @@ python scripts/eval/run_technical_benchmark.py \
 
 Команда проверяет чистый лицензированно-манифестированный корпус, создаёт single-error варианты и отдельно требует нулевой FP-rate на clean controls и exact match на внедрённых ошибках.
 
-## Fixability gate
+## Gate качества исправлений
 
-`metadata.expected_auto_fix` задаёт отдельный контракт для dirty-records. `true` означает, что настоящий CLI `orthos fix` обязан довести source ровно до `correction`; `false` оставляет диагностику advisory. Проверка запускается так:
+`metadata.expected_auto_fix` задаёт для **dirty**-записей отдельный exact-контракт. `true` означает, что реальный результат `orthos fix` должен побайтно совпасть с основным `correction`; при `false` dirty-запись остаётся advisory. Clean controls (`input == correction`) тоже проверяются и не обязаны содержать `expected_auto_fix`.
 
 ```bash
 python scripts/eval/benchmark_fixability.py \
@@ -242,7 +242,11 @@ python scripts/eval/benchmark_fixability.py \
   --checker-bin target/debug/orthos
 ```
 
-Отчёт отдельно показывает exact fix rate по всем dirty-записям и обязательный rate по auto-fix subset.
+JSON-отчёт является machine-readable результатом для CI (`schema_version: 2`). В `metrics.exact` есть dirty total, число expected auto-fixable, exact-попадания в основной target, success rate обязательных исправлений, dirty unchanged, dirty changed to wrong target, exact-попадания в документированный alternate target, incorrect alternate correction, сохранность clean-записей/overcorrection и idempotence по второму запуску. Совпадение с другим элементом `targets` распознаётся как точный documented alternate, но запись с `expected_auto_fix: true` всё равно обязана прийти ровно к основному `correction`.
+
+`metrics.proxy.detection_but_fix_did_nothing` вынесена отдельно: это dirty-запись без изменения текста, для которой machine payload fix-процесса содержит applied/stage/skipped-fix evidence. Полный набор сырых диагностик схема `fix` не отдаёт, поэтому это proxy поведения fix workflow, **не** diagnostic recall и не GEC precision/recall. Произвольный text diff здесь не называется GEC precision/recall.
+
+`breakdowns` строятся только по явно присутствующим полям: `dataset`, каждому `label`, `metadata.expected_rule_ids` и `task`. Label/rule-группы многозначны и могут пересекаться; rule breakdown использует ожидаемые rule ids, а не угаданные или фактически сработавшие правила. `gate.passed` становится `false`, а команда завершается с кодом 2 при провале обязательного exact-контракта, любой вредной правке clean control или неидемпотентном втором запуске. `--skip-idempotence` следует использовать только при сознательном отказе от дополнительного прохода.
 
 ## Self-doc quality gate
 

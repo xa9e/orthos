@@ -50,6 +50,12 @@
 
 Эти числа подходят для регрессий и ответа на вопрос: стало ли правило шумнее или менее отзывчивым на известных примерах.
 
+## Exact-оценка результата `fix`
+
+Качество исправлений отдельно измеряет `scripts/eval/benchmark_fixability.py`; этот скрипт не переименовывает diagnostic proxy-метрики выше. Fix benchmark запускает реальный machine interface `fix`/`fix-tree` на dirty-записях и clean controls, сравнивает итоговый текст с основным `correction` точным сравнением строк, проверяет вредные изменения clean-текста и по умолчанию выполняет второй проход для idempotence. Документированные alternate targets тоже определяются только exact-сравнением и показываются отдельно от incorrect alternate correction.
+
+Это метрики исходов, а не M2/ERRANT alignment правок. Произвольный text diff здесь не называется GEC precision или recall. Единственная detection-like метрика fix benchmark явно помечена как proxy, потому что выводится из applied/stage/skipped-fix evidence, а не из полного набора сырых диагностик. Breakdown использует только явные dataset/label/task и `metadata.expected_rule_ids`; атрибуция по фактически сработавшим правилам не выдумывается.
+
 ## Что пока не измеряется
 
 Это ещё не полный GEC-scorer:

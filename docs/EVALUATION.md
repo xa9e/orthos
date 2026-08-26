@@ -237,14 +237,22 @@ python scripts/eval/run_technical_benchmark.py \
 
 The command first gates false positives on provenance-manifested clean prose, then creates deterministic single-error variants and gates exact detection on them.
 
-## Fixability gate
-`metadata.expected_auto_fix` gives dirty records a separate repair contract. `true` requires the real `orthos fix` CLI to reach `correction` exactly; `false` leaves the diagnostic advisory. Run:
+## Fix quality gate
+
+`metadata.expected_auto_fix` gives **dirty** records a separate exact repair contract. `true` means the real `orthos fix` result must equal the primary `correction` byte-for-byte; `false` keeps that dirty record advisory. Clean controls (`input == correction`) are evaluated too and do not need `expected_auto_fix`.
+
 ```bash
 python scripts/eval/benchmark_fixability.py \
   --input testdata/fixtures/eval/technical_practical.jsonl \
   --checker-bin target/debug/orthos
 ```
-The report exposes both overall exact-fix coverage and the required auto-fix subset rate.
+
+The JSON report is the machine-readable CI result (`schema_version: 2`). `metrics.exact` reports dirty total, expected auto-fixable count, exact primary-target hits, expected-fix success rate, dirty unchanged, dirty changed to the wrong target, documented alternate-target matches, incorrect alternate corrections, clean preservation/overcorrection, and second-pass idempotence. A documented alternate target is recognized by exact string equality to another entry in `targets`, but an `expected_auto_fix: true` record still requires the primary `correction` exactly.
+
+`metrics.proxy.detection_but_fix_did_nothing` is deliberately separate: it means a dirty record stayed unchanged while the fix machine payload contained applied/stage/skipped-fix evidence. The `fix` schema does not expose the complete raw diagnostic set, so this is a fix-workflow proxy, **not** diagnostic recall and not GEC precision/recall. No arbitrary text-diff score is labeled as GEC precision or recall.
+
+`breakdowns` groups the same metrics only where the record has explicit metadata: by `dataset`, each `label`, `metadata.expected_rule_ids`, and `task`. Label/rule groups are multi-valued and can overlap; rule grouping uses the expected rule ids rather than inferred/fired rules. `gate.passed` is false and the command exits 2 for a failed required exact correction, any harmful edit to a clean control, or a non-idempotent second fix pass. Use `--skip-idempotence` only when the extra pass is intentionally omitted.
+
 ## Self-documentation quality gate
 
 The repository's Russian documentation is also a real-Markdown regression corpus. This command requires zero `strict` diagnostics across `README.ru.md` and every `docs/**/*.ru.md` file:
