@@ -196,6 +196,7 @@ impl Default for DetectorRegistry {
         registry.register(NumeralNominalGroupAgreementBasicRunner);
         registry.register(CompoundNumeralNominalGroupAgreementBasicRunner);
         registry.register(TypedCompoundNumeralNominalGroupAgreementBasicRunner);
+        registry.register(CompoundNumeralNominalAgreementExpandedRunner);
         registry.register(SpaceAfterOpeningPunctuationRunner);
         registry.register(SpaceBeforeClosingQuoteRunner);
         registry.register(HyphenInsteadOfDashRunner);

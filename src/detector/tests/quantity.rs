@@ -126,6 +126,30 @@
             let issues = run_detector(&r, &ctx(&analysis)).unwrap();
             assert_eq!(issues.len(), 1, "{text}: {issues:#?}");
             assert!(issues[0].replacement.is_none(), "expanded fixes are intentionally diagnostic-only: {text}");
+    fn expanded_compound_numeral_covers_direct_two_and_three_component_heads() {
+        let r = rule(Detector::CompoundNumeralNominalAgreementExpanded {
+            message: "x".into(),
+        });
+        let morph = MorphLexicon::parse_tsv(
+            "два\tдва\tNUMR\tnum_class=paucal|gender=masc|case=nom\n\
+                 три\tтри\tNUMR\tnum_class=paucal|case=nom\n\
+                 один\tодин\tNUMR\tnum_class=one|gender=masc|number=sing|case=nom\n\
+                 файл\tфайл\tNOUN\tgender=masc|number=sing|case=nom\n\
+                 файла\tфайл\tNOUN\tgender=masc|number=sing|case=gen\n\
+                 файлов\tфайл\tNOUN\tgender=masc|number=plur|case=gen\n\
+                 запрос\tзапрос\tNOUN\tgender=masc|number=sing|case=nom\n\
+                 запроса\tзапрос\tNOUN\tgender=masc|number=sing|case=gen\n\
+                 запросов\tзапрос\tNOUN\tgender=masc|number=plur|case=gen\n\
+                 объект\tобъект\tNOUN\tgender=masc|number=sing|case=nom\n\
+                 объектов\tобъект\tNOUN\tgender=masc|number=plur|case=gen\n",
+        );
+
+        for text in ["сто три запросов", "двести пятьдесят один объектов"]
+        {
+            let analysis = AnalysisContext::new(text, &morph);
+            let issues = run_detector(&r, &ctx(&analysis)).unwrap();
+            assert_eq!(issues.len(), 1, "{text}: {issues:?}");
+            assert_eq!(issues[0].replacement, None, "{text}");
             assert_eq!(
                 issues[0].proof.as_ref().map(|proof| proof.kind()),
                 Some(DiagnosticProofKind::QuantityConflict),
@@ -165,6 +189,45 @@
         ] {
             let analysis = AnalysisContext::new(text, &morph);
             assert!(run_detector(&r, &ctx(&analysis)).unwrap().is_empty(), "{text}");
+
+        for text in [
+            "двадцать два файла",
+            "сто три запроса",
+            "двести пятьдесят один объект",
+        ] {
+            let analysis = AnalysisContext::new(text, &morph);
+            let issues = run_detector(&r, &ctx(&analysis)).unwrap();
+            assert!(issues.is_empty(), "{text}: {issues:?}");
+        }
+    }
+
+    #[test]
+    fn expanded_compound_numeral_handles_modifiers_without_claiming_simple_numerals() {
+        let r = rule(Detector::CompoundNumeralNominalAgreementExpanded {
+            message: "x".into(),
+        });
+        let morph = MorphLexicon::parse_tsv(
+            "три\tтри\tNUMR\tnum_class=paucal|case=nom\n\
+                 два\tдва\tNUMR\tnum_class=paucal|gender=masc|case=nom\n\
+                 новых\tновый\tADJ\tnumber=plur|case=gen\n\
+                 важных\tважный\tADJ\tnumber=plur|case=gen\n\
+                 запроса\tзапрос\tNOUN\tgender=masc|number=sing|case=gen\n\
+                 запросов\tзапрос\tNOUN\tgender=masc|number=plur|case=gen\n\
+                 файлов\tфайл\tNOUN\tgender=masc|number=plur|case=gen\n",
+        );
+
+        let bad = AnalysisContext::new("Все сто три новых важных запросов готовы", &morph);
+        assert_eq!(run_detector(&r, &ctx(&bad)).unwrap().len(), 1);
+
+        let good = AnalysisContext::new("Все сто три новых важных запроса готовы", &morph);
+        assert!(run_detector(&r, &ctx(&good)).unwrap().is_empty());
+
+        for a13_owned in ["два файлов", "двадцать два файлов"] {
+            let analysis = AnalysisContext::new(a13_owned, &morph);
+            assert!(
+                run_detector(&r, &ctx(&analysis)).unwrap().is_empty(),
+                "{a13_owned}"
+            );
         }
     }
 
@@ -202,6 +265,81 @@
         ] {
             let analysis = AnalysisContext::new(text, &morph);
             assert!(run_detector(&r, &ctx(&analysis)).unwrap().is_empty(), "{text}");
+    fn expanded_compound_numeral_oblique_requires_pure_common_case() {
+        let r = rule(Detector::CompoundNumeralNominalAgreementExpanded {
+            message: "x".into(),
+        });
+        let morph = MorphLexicon::parse_tsv(
+            "двухсот\tдвести\tNUMR\tcase=gen\n\
+                 тридцати\tтридцать\tNUMR\tcase=gen\n\
+                 тридцать\tтридцать\tNUMR\tcase=nom\n\
+                 запрос\tзапрос\tNOUN\tgender=masc|number=sing|case=nom\n\
+                 запросов\tзапрос\tNOUN\tgender=masc|number=plur|case=gen\n\
+                 двумстам\tдвести\tNUMR\tcase=dat\n\
+                 пятидесяти\tпятьдесят\tNUMR\tcase=dat\n\
+                 одному\tодин\tNUMR\tnum_class=one|gender=masc|number=sing|case=dat\n\
+                 объекту\tобъект\tNOUN\tgender=masc|number=sing|case=dat\n\
+                 объектов\tобъект\tNOUN\tgender=masc|number=plur|case=gen\n",
+        );
+
+        let bad_gen = AnalysisContext::new("двухсот тридцати запрос", &morph);
+        assert_eq!(run_detector(&r, &ctx(&bad_gen)).unwrap().len(), 1);
+        let good_gen = AnalysisContext::new("двухсот тридцати запросов", &morph);
+        assert!(run_detector(&r, &ctx(&good_gen)).unwrap().is_empty());
+
+        let bad_dat = AnalysisContext::new("двумстам пятидесяти одному объектов", &morph);
+        assert_eq!(run_detector(&r, &ctx(&bad_dat)).unwrap().len(), 1);
+        let good_dat = AnalysisContext::new("двумстам пятидесяти одному объекту", &morph);
+        assert!(run_detector(&r, &ctx(&good_dat)).unwrap().is_empty());
+
+        let mixed_case = AnalysisContext::new("двухсот тридцать запросов", &morph);
+        assert_eq!(run_detector(&r, &ctx(&mixed_case)).unwrap().len(), 1);
+
+        let ambiguous = MorphLexicon::parse_tsv(
+            "двухсот\tдвести\tNUMR\tcase=gen\n\
+                 тридцать\tтридцать\tNUMR\tcase=nom\n\
+                 тридцать\tтридцать\tNOUN\tgender=fem|number=sing|case=nom\n\
+                 запросов\tзапрос\tNOUN\tgender=masc|number=plur|case=gen\n",
+        );
+        let ambiguous_case = AnalysisContext::new("двухсот тридцать запросов", &ambiguous);
+        assert!(run_detector(&r, &ctx(&ambiguous_case)).unwrap().is_empty());
+    }
+
+    #[test]
+    fn expanded_compound_numeral_uses_unique_preposition_case_as_oblique_anchor() {
+        let r = rule(Detector::CompoundNumeralNominalAgreementExpanded {
+            message: "x".into(),
+        });
+        let morph = MorphLexicon::parse_tsv(
+            "тридцать\tтридцать\tNUMR\tcase=nom\n\
+                 сорок\tсорок\tNUMR\tcase=nom\n\
+                 одному\tодин\tNUMR\tnum_class=one|gender=masc|number=sing|case=dat\n\
+                 запросов\tзапрос\tNOUN\tgender=masc|number=plur|case=gen\n",
+        );
+
+        for text in [
+            "до двухсот тридцать запросов",
+            "между двумястами пятьдесят шестью узлами",
+            "к двумстам сорок одному событию",
+        ] {
+            let analysis = AnalysisContext::new(text, &morph);
+            assert_eq!(
+                run_detector(&r, &ctx(&analysis)).unwrap().len(),
+                1,
+                "{text}"
+            );
+        }
+
+        for text in [
+            "до двухсот тридцати запросов",
+            "между двумястами пятьюдесятью шестью узлами",
+            "к двумстам сорока одному событию",
+        ] {
+            let analysis = AnalysisContext::new(text, &morph);
+            assert!(
+                run_detector(&r, &ctx(&analysis)).unwrap().is_empty(),
+                "{text}"
+            );
         }
     }
 
@@ -246,5 +384,22 @@
         ] {
             let analysis = AnalysisContext::new(text, &morph);
             assert!(run_detector(&r, &ctx(&analysis)).unwrap().is_empty(), "{text}");
+    fn expanded_compound_numeral_ignores_numeric_identifiers_and_code_boundaries() {
+        let r = rule(Detector::CompoundNumeralNominalAgreementExpanded {
+            message: "x".into(),
+        });
+        let morph = MorphLexicon::parse_tsv(
+            "двадцать\tдвадцать\tNUMR\tnum_class=many|case=nom\n\
+                 два\tдва\tNUMR\tnum_class=paucal|gender=masc|case=nom\n\
+                 файлов\tфайл\tNOUN\tgender=masc|number=plur|case=gen\n",
+        );
+        for text in [
+            "Версия 2.22.3, адрес 192.168.22.3, дата 22.03.2026.",
+            "Константа `двадцать два файлов` оставлена в примере кода.",
+            "```text\nдвадцать два файлов\n```",
+        ] {
+            let analysis = AnalysisContext::new(text, &morph);
+            let issues = run_detector(&r, &ctx(&analysis)).unwrap();
+            assert!(issues.is_empty(), "{text}: {issues:?}");
         }
     }

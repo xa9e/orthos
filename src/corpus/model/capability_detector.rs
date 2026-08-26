@@ -285,6 +285,9 @@ pub enum Detector {
     TypedCompoundNumeralNominalGroupAgreementBasic {
         message: String,
     },
+    CompoundNumeralNominalAgreementExpanded {
+        message: String,
+    },
     SpaceAfterOpeningPunctuation {
         message: String,
     },

@@ -251,6 +251,7 @@ impl Rule {
             | Detector::NumeralNominalGroupAgreementBasic { message }
             | Detector::CompoundNumeralNominalGroupAgreementBasic { message }
             | Detector::TypedCompoundNumeralNominalGroupAgreementBasic { message }
+            | Detector::CompoundNumeralNominalAgreementExpanded { message }
             | Detector::SpaceAfterOpeningPunctuation { message }
             | Detector::SpaceBeforeClosingQuote { message }
             | Detector::HyphenInsteadOfDash { message }

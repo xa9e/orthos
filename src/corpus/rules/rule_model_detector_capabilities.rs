@@ -131,6 +131,7 @@ impl Rule {
             | Detector::NumeralNominalGroupAgreementBasic { .. }
             | Detector::CompoundNumeralNominalGroupAgreementBasic { .. }
             | Detector::TypedCompoundNumeralNominalGroupAgreementBasic { .. }
+            | Detector::CompoundNumeralNominalAgreementExpanded { .. }
             | Detector::VerbGovernmentBasic { .. }
             | Detector::ShortAdjectiveGovernmentBasic { .. }
             | Detector::AdjectiveGovernmentExpandedBasic { .. } => {

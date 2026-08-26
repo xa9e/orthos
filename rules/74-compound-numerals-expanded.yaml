@@ -1,0 +1,80 @@
+version: 1
+rules:
+- id: ru.grammar.compound_numeral_nominal_agreement_expanded
+  title: Расширенное согласование именной группы с составным количественным числительным
+  domain: grammar
+  level: school
+  status: implemented
+  severity: warning
+  source_refs:
+  - russian_grammar_1980
+  - gramota_lopatin_full
+  - ruscorpora_morph
+  rationale: >-
+    Базовые правила составных числительных требуют полного морфологического подтверждения каждого
+    компонента и поэтому теряют часть hundred-led typed-сочетаний вроде `сто три запроса` и
+    `двести пятьдесят один объект`, особенно рядом с определениями. Это правило заполняет только
+    такие пропуски; direct `двадцать два` и однословные числительные остаются A13/seed-логике.
+  explanation: >-
+    В составном количественном числительном форма существительного определяется последним
+    количественным компонентом; в надёжно разобранном косвенном падеже существительное следует
+    общему падежу числительной группы, а компоненты самой группы должны разделять этот падеж.
+  suggestion: Проверить падеж и число существительного при составном числительном.
+  detector:
+    kind: compound_numeral_nominal_agreement_expanded
+    message: Формы составного числительного и существительного могут быть не согласованы.
+  examples:
+    valid:
+    - Двадцать два файла готовы.
+    - Сто три запроса обработаны.
+    - Двести пятьдесят один объект доступен.
+    - Все двадцать два новых файла готовы.
+    invalid:
+    - Двести пятьдесят один объектов доступен.
+    - Пятьсот шестьдесят два файлов готовы.
+  requires:
+  - tokenization
+  - morphology
+  - syntax
+  rule_family: syntax_dependent
+  confidence: medium
+  false_positive_risk: medium
+  pattern:
+    kind: dependency
+    description: >-
+      Максимальная непрерывная typed-фраза из двух-трёх составных количественных компонентов,
+      затем ноль-три определения и nominal head. Direct-path ограничен hundred-led фразами и
+      обычно требует morphology головы; узкий genitive-plural suffix fallback описан ниже.
+      Pure decade+unit direct-path оставлен A13.
+    captures:
+    - numeral_phrase
+    - modifier
+    - nominal_head
+  constraints:
+  - kind: agreement
+    features:
+    - case
+    - number
+    description: >-
+      Последний компонент задаёт число и падеж головы. Для косвенных форм case-anchor берётся
+      из однозначной формы существительного или из однозначного управления непосредственно
+      предшествующего предлога; каждый компонент должен допускать этот падеж. POS-омонимия
+      компонента блокирует surface fallback.
+  - kind: token_context
+    description: >-
+      Цифровые версии, IP, даты и другие numeric-token конструкции не являются кандидатами;
+      пунктуационные/строчные разрывы и grammar-opaque code/markup блокируют диагностику.
+  evidence:
+  - kind: normative_source
+    source_ref: gramota_lopatin_full
+  - kind: corpus_attestation
+    source_ref: ruscorpora_morph
+  implementation_notes: >-
+    Additive A14 detector: direct forms ограничены canonical hundred-led классами; при отсутствии
+    morphology у головы допускается только узкий lowercase genitive-plural surface fallback на
+    `-ов/-ев/-ёв` для финальных `один/два/три/четыре`. Oblique mixed-case diagnostics используют
+    NUMR case sets либо A14-local словарные формы и требуют anchor от однозначного noun-case или
+    непосредственно предшествующего предлога с единственным oblique case; POS-омонимия блокирует
+    fallback. Если существующий 2/3-word GovernmentFrame уже покрывает конфликт, A14 молчит,
+    исключая дубли. Autofix сознательно не предлагается: изменение одной головы может оставить
+    несогласованными компонент `один` или определения.

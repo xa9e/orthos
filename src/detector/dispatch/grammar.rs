@@ -195,6 +195,16 @@ detector_runner!(
 );
 
 detector_runner!(
+    CompoundNumeralNominalAgreementExpandedRunner,
+    "compound_numeral_nominal_agreement_expanded",
+    [Capability::Tokenization, Capability::Morphology, Capability::Syntax],
+    "Expanded typed compound-numeral nominal agreement with conservative oblique support.",
+    |rule, ctx| Detector::CompoundNumeralNominalAgreementExpanded { message } => {
+        compound_numeral_nominal_agreement_expanded_detector(rule, ctx, message)
+    }
+);
+
+detector_runner!(
     PrepositionGovernmentBasicRunner,
     "preposition_government_basic",
     [Capability::Tokenization, Capability::Morphology, Capability::Syntax],

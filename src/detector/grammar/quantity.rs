@@ -234,6 +234,18 @@ struct ExpandedNumeralSeed {
 }
 
 fn numeral_government_expanded_detector(
+enum ExpandedCompoundMode {
+    DirectCanonical,
+    ReliableOblique(crate::morph::Case),
+}
+
+#[derive(Debug, Clone)]
+struct ExpandedCompoundSignature {
+    classes: Vec<NumeralComponentClass>,
+    mode: ExpandedCompoundMode,
+}
+
+fn compound_numeral_nominal_agreement_expanded_detector(
     rule: &Rule,
     ctx: &DetectorContext<'_>,
     message: &str,
@@ -578,6 +590,177 @@ fn expanded_modifier_conflict_after(
         let modifier_readings = analyses
             .iter()
             .filter(|analysis| {
+    let mut out = Vec::new();
+    let mut reported = BTreeSet::new();
+
+    for candidate in compound_numeral_nominal_group_candidates(ctx.tokens(), 3, 3) {
+        if !candidate.is_actionable()
+            || ctx.analysis.span_overlaps_grammar_opaque(candidate.span)
+            || candidate.numeral_phrase.components.len() < 2
+        {
+            continue;
+        }
+        let Some(signature) = expanded_compound_signature(ctx, &candidate.numeral_phrase) else {
+            if let Some(issue) =
+                reliable_oblique_internal_compound_issue(rule, ctx, message, &candidate)
+                && reported.insert((candidate.span.start, candidate.span.end))
+            {
+                out.push(issue);
+            }
+            continue;
+        };
+        if expanded_compound_has_left_extension(ctx, &candidate, &signature)
+            || expanded_compound_has_right_extension(ctx, &candidate, &signature)
+            || existing_compound_quantity_detector_reports(ctx, &candidate)
+        {
+            continue;
+        }
+        if !candidate.group.modifiers.iter().all(|modifier| {
+            ctx.morph
+                .analyze(modifier.token.text)
+                .iter()
+                .any(|analysis| {
+                    matches!(
+                        analysis.pos,
+                        PartOfSpeech::Adjective | PartOfSpeech::Participle | PartOfSpeech::Pronoun
+                    )
+                })
+        }) {
+            continue;
+        }
+
+        let governing_class = *signature
+            .classes
+            .last()
+            .expect("compound signature has components");
+        let Some((expected_cases, expected_number)) =
+            expanded_compound_nominal_expectation(governing_class, signature.mode)
+        else {
+            continue;
+        };
+        let noun_readings = ctx
+            .morph
+            .analyze(candidate.group.head.token.text)
+            .into_iter()
+            .filter(|analysis| analysis.pos == PartOfSpeech::Noun)
+            .collect::<Vec<_>>();
+        let surface_only_conflict = noun_readings.is_empty()
+            && signature.mode == ExpandedCompoundMode::DirectCanonical
+            && direct_compound_surface_head_conflict(
+                governing_class,
+                candidate.group.head.token.text,
+            );
+        if (noun_readings.is_empty() && !surface_only_conflict)
+            || noun_readings.iter().any(|analysis| {
+                analysis.features.case.is_none() || analysis.features.number.is_none()
+            })
+        {
+            continue;
+        }
+        if !surface_only_conflict
+            && noun_readings.iter().any(|analysis| {
+                analysis.features.number == Some(expected_number)
+                    && analysis
+                        .features
+                        .case
+                        .is_some_and(|case| expected_cases.contains(&case))
+            })
+        {
+            continue;
+        }
+
+        let observed_cases = noun_readings
+            .iter()
+            .filter_map(|analysis| analysis.features.case)
+            .collect::<BTreeSet<_>>();
+        let observed_numbers = noun_readings
+            .iter()
+            .filter_map(|analysis| analysis.features.number)
+            .collect::<BTreeSet<_>>();
+        if !reported.insert((candidate.span.start, candidate.span.end)) {
+            continue;
+        }
+
+        let phrase_span = candidate.numeral_phrase.span;
+        let head_span = candidate.group.head.token.span;
+        let proof = crate::syntax::DiagnosticProof::new(
+            crate::syntax::DiagnosticProofKind::QuantityConflict,
+            crate::syntax::SyntaxConfidence::Strong,
+        )
+        .with_fact(crate::syntax::DiagnosticFact::new(
+            "numeral_phrase",
+            &ctx.text[phrase_span.start..phrase_span.end],
+            Some(phrase_span),
+        ))
+        .with_fact(crate::syntax::DiagnosticFact::new(
+            "nominal_head",
+            candidate.group.head.token.text,
+            Some(head_span),
+        ))
+        .with_fact(crate::syntax::DiagnosticFact::new(
+            "compound_mode",
+            format!("{:?}", signature.mode),
+            Some(phrase_span),
+        ))
+        .with_conflict(crate::syntax::DiagnosticConflict {
+            kind: "CompoundNumeralNominalAgreementExpanded".to_owned(),
+            expected: expected_cases
+                .iter()
+                .map(|case| format!("case={case:?}"))
+                .chain(std::iter::once(format!("number={expected_number:?}")))
+                .collect(),
+            observed: if surface_only_conflict {
+                vec!["surface_shape=genitive_plural_suffix".to_owned()]
+            } else {
+                observed_cases
+                    .iter()
+                    .map(|case| format!("case={case:?}"))
+                    .chain(
+                        observed_numbers
+                            .iter()
+                            .map(|number| format!("number={number:?}")),
+                    )
+                    .collect()
+            },
+            span: candidate.span,
+        });
+        let mut issue = mk_issue(rule, ctx, candidate.span, message.to_owned(), None);
+        issue.proof = Some(proof);
+        out.push(issue);
+    }
+
+    Ok(out)
+}
+
+fn direct_compound_surface_head_conflict(
+    governing_class: NumeralComponentClass,
+    surface: &str,
+) -> bool {
+    if !matches!(
+        governing_class,
+        NumeralComponentClass::UnitOne | NumeralComponentClass::UnitPaucal
+    ) || !surface.chars().next().is_some_and(char::is_lowercase)
+    {
+        return false;
+    }
+
+    let normalized = lower_ru(surface);
+    normalized.ends_with("ов") || normalized.ends_with("ев") || normalized.ends_with("ёв")
+}
+
+fn reliable_oblique_internal_compound_issue(
+    rule: &Rule,
+    ctx: &DetectorContext<'_>,
+    message: &str,
+    candidate: &crate::syntax::QuantifiedNominalGroupCandidate<'_>,
+) -> Option<Issue> {
+    use crate::morph::Number;
+
+    if !candidate.group.modifiers.iter().all(|modifier| {
+        ctx.morph
+            .analyze(modifier.token.text)
+            .iter()
+            .any(|analysis| {
                 matches!(
                     analysis.pos,
                     PartOfSpeech::Adjective | PartOfSpeech::Participle | PartOfSpeech::Pronoun
@@ -1103,4 +1286,558 @@ fn expanded_quantity_issue(
     let mut issue = mk_issue(rule, ctx, span, message.to_owned(), None);
     issue.proof = Some(proof);
     issue
+    }) {
+        return None;
+    }
+
+    let noun_readings = ctx
+        .morph
+        .analyze(candidate.group.head.token.text)
+        .into_iter()
+        .filter(|analysis| analysis.pos == PartOfSpeech::Noun)
+        .collect::<Vec<_>>();
+    let noun_cases = noun_readings
+        .iter()
+        .filter_map(|analysis| analysis.features.case)
+        .collect::<BTreeSet<_>>();
+    let noun_numbers = noun_readings
+        .iter()
+        .filter_map(|analysis| analysis.features.number)
+        .collect::<BTreeSet<_>>();
+    let noun_case_anchor = (noun_cases.len() == 1)
+        .then(|| *noun_cases.iter().next().unwrap())
+        .filter(|case| is_oblique_compound_case(*case));
+    let preposition_case_anchor = preceding_unique_preposition_case(ctx, candidate);
+    let anchor_case = match (noun_case_anchor, preposition_case_anchor) {
+        (Some(noun_case), Some(preposition_case)) if noun_case != preposition_case => return None,
+        (Some(case), _) | (_, Some(case)) => case,
+        (None, None) => return None,
+    };
+
+    let (classes, component_cases) =
+        reliable_compound_component_profile(ctx, &candidate.numeral_phrase)?;
+    if expanded_reliable_profile_has_extension(ctx, candidate, &classes) {
+        return None;
+    }
+    let governing_class = *classes.last()?;
+    let expected_number = if governing_class == NumeralComponentClass::UnitOne {
+        Number::Singular
+    } else if governing_class.can_select_governed_nominal_form() {
+        Number::Plural
+    } else {
+        return None;
+    };
+    if noun_numbers.len() == 1 && *noun_numbers.iter().next()? != expected_number {
+        return None;
+    }
+
+    let matching_components = component_cases
+        .iter()
+        .filter(|cases| cases.contains(&anchor_case))
+        .count();
+    if matching_components == 0 || matching_components == component_cases.len() {
+        return None;
+    }
+
+    let phrase_span = candidate.numeral_phrase.span;
+    let observed = component_cases
+        .iter()
+        .enumerate()
+        .map(|(index, cases)| {
+            let values = cases
+                .iter()
+                .map(|case| format!("{case:?}"))
+                .collect::<Vec<_>>()
+                .join("|");
+            format!("component{}={values}", index + 1)
+        })
+        .collect::<Vec<_>>();
+    let anchor_span = if noun_case_anchor.is_some() {
+        candidate.group.head.token.span
+    } else {
+        candidate.numeral_phrase.span
+    };
+    let proof = crate::syntax::DiagnosticProof::new(
+        crate::syntax::DiagnosticProofKind::QuantityConflict,
+        crate::syntax::SyntaxConfidence::Strong,
+    )
+    .with_fact(crate::syntax::DiagnosticFact::new(
+        "numeral_phrase",
+        &ctx.text[phrase_span.start..phrase_span.end],
+        Some(phrase_span),
+    ))
+    .with_fact(crate::syntax::DiagnosticFact::new(
+        "nominal_head",
+        candidate.group.head.token.text,
+        Some(candidate.group.head.token.span),
+    ))
+    .with_fact(crate::syntax::DiagnosticFact::new(
+        if noun_case_anchor.is_some() {
+            "noun_case_anchor"
+        } else {
+            "preposition_case_anchor"
+        },
+        format!("{anchor_case:?}"),
+        Some(anchor_span),
+    ))
+    .with_conflict(crate::syntax::DiagnosticConflict {
+        kind: "CompoundNumeralInternalCaseAgreement".to_owned(),
+        expected: vec![format!("all_components={anchor_case:?}")],
+        observed,
+        span: phrase_span,
+    });
+    let mut issue = mk_issue(rule, ctx, candidate.span, message.to_owned(), None);
+    issue.proof = Some(proof);
+    Some(issue)
+}
+
+fn is_oblique_compound_case(case: crate::morph::Case) -> bool {
+    matches!(
+        case,
+        crate::morph::Case::Genitive
+            | crate::morph::Case::Dative
+            | crate::morph::Case::Instrumental
+            | crate::morph::Case::Prepositional
+    )
+}
+
+fn preceding_unique_preposition_case(
+    ctx: &DetectorContext<'_>,
+    candidate: &crate::syntax::QuantifiedNominalGroupCandidate<'_>,
+) -> Option<crate::morph::Case> {
+    let preposition = adjacent_word_across_plain_gap(
+        ctx.tokens(),
+        candidate.numeral_phrase.start_token(),
+        false,
+    )?;
+    let registry = crate::morph::PrepositionGovernmentRegistry::russian_seed();
+    let cases = registry
+        .lookup(preposition.text)
+        .iter()
+        .flat_map(|entry| entry.allowed_cases.iter().copied())
+        .filter(|case| is_oblique_compound_case(*case))
+        .collect::<BTreeSet<_>>();
+    (cases.len() == 1).then(|| *cases.iter().next().unwrap())
+}
+
+fn reliable_compound_component_profile(
+    ctx: &DetectorContext<'_>,
+    phrase: &crate::syntax::NumeralPhraseCandidate<'_>,
+) -> Option<(
+    Vec<NumeralComponentClass>,
+    Vec<BTreeSet<crate::morph::Case>>,
+)> {
+    let mut classes = Vec::with_capacity(phrase.components.len());
+    let mut cases = Vec::with_capacity(phrase.components.len());
+    for component in &phrase.components {
+        let (class, component_cases) = reliable_component_case_profile(ctx, &component.token)?;
+        classes.push(class);
+        cases.push(component_cases);
+    }
+    expanded_compound_classes_compose(&classes).then_some((classes, cases))
+}
+
+fn reliable_component_case_profile(
+    ctx: &DetectorContext<'_>,
+    token: &Token<'_>,
+) -> Option<(NumeralComponentClass, BTreeSet<crate::morph::Case>)> {
+    let readings = ctx.morph.analyze(token.text);
+    if !readings.is_empty() {
+        if readings
+            .iter()
+            .any(|analysis| analysis.pos != PartOfSpeech::Numeral)
+        {
+            return None;
+        }
+        let classes = readings
+            .iter()
+            .map(|analysis| numeral_component_class_for_surface(&analysis.lemma))
+            .collect::<BTreeSet<_>>();
+        let cases = readings
+            .iter()
+            .filter_map(|analysis| analysis.features.case)
+            .collect::<BTreeSet<_>>();
+        if classes.len() == 1 && !cases.is_empty() {
+            let class = *classes.iter().next()?;
+            if class != NumeralComponentClass::Unknown {
+                return Some((class, cases));
+            }
+        }
+        return None;
+    }
+
+    reliable_numeral_surface_case_profile(token.text)
+}
+
+fn reliable_numeral_surface_case_profile(
+    surface: &str,
+) -> Option<(NumeralComponentClass, BTreeSet<crate::morph::Case>)> {
+    use crate::morph::Case;
+    use NumeralComponentClass::{Decade, Hundred, Teen, UnitMany, UnitPaucal};
+
+    let direct_class = numeral_component_class_for_surface(surface);
+    if direct_class != NumeralComponentClass::Unknown {
+        return Some((
+            direct_class,
+            [Case::Nominative, Case::Accusative].into_iter().collect(),
+        ));
+    }
+
+    let normalized = lower_ru(surface);
+    let one = |case| [case].into_iter().collect::<BTreeSet<_>>();
+    let shared_oblique = || {
+        [Case::Genitive, Case::Dative, Case::Prepositional]
+            .into_iter()
+            .collect::<BTreeSet<_>>()
+    };
+    let all_oblique = || {
+        [
+            Case::Genitive,
+            Case::Dative,
+            Case::Instrumental,
+            Case::Prepositional,
+        ]
+        .into_iter()
+        .collect::<BTreeSet<_>>()
+    };
+
+    let profile = match normalized.as_str() {
+        "двухсот"
+        | "трёхсот"
+        | "трехсот"
+        | "четырёхсот"
+        | "четырехсот"
+        | "пятисот"
+        | "шестисот"
+        | "семисот"
+        | "восьмисот"
+        | "девятисот" => (Hundred, one(Case::Genitive)),
+        "двумстам"
+        | "трёмстам"
+        | "тремстам"
+        | "четырёмстам"
+        | "четыремстам"
+        | "пятистам"
+        | "шестистам"
+        | "семистам"
+        | "восьмистам"
+        | "девятистам" => (Hundred, one(Case::Dative)),
+        "двумястами"
+        | "тремястами"
+        | "четырьмястами"
+        | "пятьюстами"
+        | "шестьюстами"
+        | "семьюстами"
+        | "восемьюстами"
+        | "девятьюстами" => (Hundred, one(Case::Instrumental)),
+        "двухстах"
+        | "трёхстах"
+        | "трехстах"
+        | "четырёхстах"
+        | "четырехстах"
+        | "пятистах"
+        | "шестистах"
+        | "семистах"
+        | "восьмистах"
+        | "девятистах" => (Hundred, one(Case::Prepositional)),
+        "двадцати" | "тридцати" | "пятидесяти" | "шестидесяти" | "семидесяти" | "восьмидесяти" => {
+            (Decade, shared_oblique())
+        }
+        "двадцатью"
+        | "тридцатью"
+        | "пятьюдесятью"
+        | "шестьюдесятью"
+        | "семьюдесятью"
+        | "восемьюдесятью" => (Decade, one(Case::Instrumental)),
+        "сорока" | "девяноста" => (Decade, all_oblique()),
+        "двух" | "трёх" | "трех" | "четырёх" | "четырех" => (
+            UnitPaucal,
+            [Case::Genitive, Case::Prepositional].into_iter().collect(),
+        ),
+        "двум" | "трём" | "трем" | "четырём" | "четырем" => {
+            (UnitPaucal, one(Case::Dative))
+        }
+        "двумя" | "тремя" | "четырьмя" => (UnitPaucal, one(Case::Instrumental)),
+        "пяти" | "шести" | "семи" | "восьми" | "девяти" => {
+            (UnitMany, shared_oblique())
+        }
+        "пятью" | "шестью" | "семью" | "восемью" | "восьмью" | "девятью" => {
+            (UnitMany, one(Case::Instrumental))
+        }
+        "одиннадцати"
+        | "двенадцати"
+        | "тринадцати"
+        | "четырнадцати"
+        | "пятнадцати"
+        | "шестнадцати"
+        | "семнадцати"
+        | "восемнадцати"
+        | "девятнадцати" => (Teen, shared_oblique()),
+        "одиннадцатью"
+        | "двенадцатью"
+        | "тринадцатью"
+        | "четырнадцатью"
+        | "пятнадцатью"
+        | "шестнадцатью"
+        | "семнадцатью"
+        | "восемнадцатью"
+        | "девятнадцатью" => (Teen, one(Case::Instrumental)),
+        _ => return None,
+    };
+    Some(profile)
+}
+
+fn expanded_reliable_profile_has_extension(
+    ctx: &DetectorContext<'_>,
+    candidate: &crate::syntax::QuantifiedNominalGroupCandidate<'_>,
+    classes: &[NumeralComponentClass],
+) -> bool {
+    let left =
+        adjacent_word_across_plain_gap(ctx.tokens(), candidate.numeral_phrase.start_token(), false)
+            .and_then(|token| reliable_component_class_any_case(ctx, token))
+            .is_some_and(|class| numeral_component_classes_can_compose(class, classes[0]));
+    let right =
+        adjacent_word_across_plain_gap(ctx.tokens(), candidate.numeral_phrase.end_token(), true)
+            .and_then(|token| reliable_component_class_any_case(ctx, token))
+            .is_some_and(|class| {
+                numeral_component_classes_can_compose(*classes.last().unwrap(), class)
+            });
+    left || right
+}
+
+fn reliable_component_class_any_case(
+    ctx: &DetectorContext<'_>,
+    token: &Token<'_>,
+) -> Option<NumeralComponentClass> {
+    reliable_component_case_profile(ctx, token).map(|(class, _)| class)
+}
+
+fn expanded_compound_signature(
+    ctx: &DetectorContext<'_>,
+    phrase: &crate::syntax::NumeralPhraseCandidate<'_>,
+) -> Option<ExpandedCompoundSignature> {
+    let direct_classes = phrase
+        .components
+        .iter()
+        .map(|component| numeral_component_class_for_surface(component.token.text))
+        .collect::<Vec<_>>();
+    if direct_classes
+        .iter()
+        .all(|class| *class != NumeralComponentClass::Unknown)
+        && direct_classes.first() == Some(&NumeralComponentClass::Hundred)
+        && expanded_compound_classes_compose(&direct_classes)
+    {
+        return Some(ExpandedCompoundSignature {
+            classes: direct_classes,
+            mode: ExpandedCompoundMode::DirectCanonical,
+        });
+    }
+
+    let mut classes = Vec::with_capacity(phrase.components.len());
+    let mut common_case = None;
+    for component in &phrase.components {
+        let readings = ctx.morph.analyze(component.token.text);
+        if readings.is_empty()
+            || readings
+                .iter()
+                .any(|analysis| analysis.pos != PartOfSpeech::Numeral)
+        {
+            return None;
+        }
+        let component_classes = readings
+            .iter()
+            .map(|analysis| numeral_component_class_for_surface(&analysis.lemma))
+            .collect::<BTreeSet<_>>();
+        if component_classes.len() != 1 {
+            return None;
+        }
+        let class = *component_classes.iter().next()?;
+        if class == NumeralComponentClass::Unknown {
+            return None;
+        }
+        let cases = readings
+            .iter()
+            .filter_map(|analysis| analysis.features.case)
+            .collect::<BTreeSet<_>>();
+        if cases.len() != 1 {
+            return None;
+        }
+        let case = *cases.iter().next()?;
+        if !matches!(
+            case,
+            crate::morph::Case::Genitive
+                | crate::morph::Case::Dative
+                | crate::morph::Case::Instrumental
+                | crate::morph::Case::Prepositional
+        ) || common_case.is_some_and(|observed| observed != case)
+        {
+            return None;
+        }
+        common_case = Some(case);
+        classes.push(class);
+    }
+    expanded_compound_classes_compose(&classes).then_some(ExpandedCompoundSignature {
+        classes,
+        mode: ExpandedCompoundMode::ReliableOblique(common_case?),
+    })
+}
+
+fn expanded_compound_classes_compose(classes: &[NumeralComponentClass]) -> bool {
+    classes.len() >= 2
+        && classes
+            .windows(2)
+            .all(|pair| numeral_component_classes_can_compose(pair[0], pair[1]))
+}
+
+fn expanded_compound_nominal_expectation(
+    governing_class: NumeralComponentClass,
+    mode: ExpandedCompoundMode,
+) -> Option<(BTreeSet<crate::morph::Case>, crate::morph::Number)> {
+    use crate::morph::{Case, Number};
+    match mode {
+        ExpandedCompoundMode::DirectCanonical => match governing_class {
+            NumeralComponentClass::UnitOne => Some((
+                [Case::Nominative, Case::Accusative].into_iter().collect(),
+                Number::Singular,
+            )),
+            NumeralComponentClass::UnitPaucal => {
+                Some(([Case::Genitive].into_iter().collect(), Number::Singular))
+            }
+            NumeralComponentClass::UnitMany
+            | NumeralComponentClass::Teen
+            | NumeralComponentClass::Decade
+            | NumeralComponentClass::Hundred => {
+                Some(([Case::Genitive].into_iter().collect(), Number::Plural))
+            }
+            NumeralComponentClass::Thousand
+            | NumeralComponentClass::Collective
+            | NumeralComponentClass::Ordinal
+            | NumeralComponentClass::Unknown => None,
+        },
+        ExpandedCompoundMode::ReliableOblique(case) => {
+            let number = if governing_class == NumeralComponentClass::UnitOne {
+                Number::Singular
+            } else if governing_class.can_select_governed_nominal_form() {
+                Number::Plural
+            } else {
+                return None;
+            };
+            Some(([case].into_iter().collect(), number))
+        }
+    }
+}
+
+fn existing_compound_quantity_detector_reports(
+    ctx: &DetectorContext<'_>,
+    candidate: &crate::syntax::QuantifiedNominalGroupCandidate<'_>,
+) -> bool {
+    ctx.fact_store().government_frames().iter().any(|frame| {
+        frame.kind == GovernmentFrameKind::Numeral
+            && frame.is_conflict()
+            && frame.span == candidate.span
+            && (quantity_frame_matches_shape(
+                frame,
+                ctx.tokens(),
+                ctx.morph,
+                QuantityFrameShape::CompoundNumeral(2),
+            ) || quantity_frame_matches_shape(
+                frame,
+                ctx.tokens(),
+                ctx.morph,
+                QuantityFrameShape::CompoundNumeral(3),
+            ))
+    })
+}
+
+fn expanded_compound_has_left_extension(
+    ctx: &DetectorContext<'_>,
+    candidate: &crate::syntax::QuantifiedNominalGroupCandidate<'_>,
+    signature: &ExpandedCompoundSignature,
+) -> bool {
+    let start = candidate.numeral_phrase.start_token();
+    let Some(previous) = adjacent_word_across_plain_gap(ctx.tokens(), start, false) else {
+        return false;
+    };
+    let Some(previous_class) = expanded_extension_component_class(ctx, previous, signature.mode)
+    else {
+        return false;
+    };
+    numeral_component_classes_can_compose(previous_class, signature.classes[0])
+}
+
+fn expanded_compound_has_right_extension(
+    ctx: &DetectorContext<'_>,
+    candidate: &crate::syntax::QuantifiedNominalGroupCandidate<'_>,
+    signature: &ExpandedCompoundSignature,
+) -> bool {
+    let end = candidate.numeral_phrase.end_token();
+    let Some(next) = adjacent_word_across_plain_gap(ctx.tokens(), end, true) else {
+        return false;
+    };
+    let Some(next_class) = expanded_extension_component_class(ctx, next, signature.mode) else {
+        return false;
+    };
+    numeral_component_classes_can_compose(*signature.classes.last().unwrap(), next_class)
+}
+
+fn adjacent_word_across_plain_gap<'a>(
+    tokens: &'a [Token<'a>],
+    word_index: usize,
+    forward: bool,
+) -> Option<&'a Token<'a>> {
+    if forward {
+        for token in tokens.get(word_index + 1..)? {
+            match token.kind {
+                TokenKind::Whitespace if !token.text.contains(['\n', '\r']) => continue,
+                TokenKind::Word => return Some(token),
+                _ => return None,
+            }
+        }
+        None
+    } else {
+        for token in tokens.get(..word_index)?.iter().rev() {
+            match token.kind {
+                TokenKind::Whitespace if !token.text.contains(['\n', '\r']) => continue,
+                TokenKind::Word => return Some(token),
+                _ => return None,
+            }
+        }
+        None
+    }
+}
+
+fn expanded_extension_component_class(
+    ctx: &DetectorContext<'_>,
+    token: &Token<'_>,
+    mode: ExpandedCompoundMode,
+) -> Option<NumeralComponentClass> {
+    match mode {
+        ExpandedCompoundMode::DirectCanonical => {
+            let class = numeral_component_class_for_surface(token.text);
+            (class != NumeralComponentClass::Unknown).then_some(class)
+        }
+        ExpandedCompoundMode::ReliableOblique(expected_case) => {
+            let readings = ctx.morph.analyze(token.text);
+            if readings.is_empty()
+                || readings
+                    .iter()
+                    .any(|analysis| analysis.pos != PartOfSpeech::Numeral)
+            {
+                return None;
+            }
+            let classes = readings
+                .iter()
+                .map(|analysis| numeral_component_class_for_surface(&analysis.lemma))
+                .collect::<BTreeSet<_>>();
+            let cases = readings
+                .iter()
+                .filter_map(|analysis| analysis.features.case)
+                .collect::<BTreeSet<_>>();
+            if classes.len() != 1 || cases != [expected_case].into_iter().collect() {
+                return None;
+            }
+            let class = *classes.iter().next()?;
+            (class != NumeralComponentClass::Unknown).then_some(class)
+        }
+    }
 }

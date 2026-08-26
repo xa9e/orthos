@@ -109,6 +109,9 @@ impl Detector {
             Self::TypedCompoundNumeralNominalGroupAgreementBasic { .. } => {
                 "typed_compound_numeral_nominal_group_agreement_basic"
             }
+            Self::CompoundNumeralNominalAgreementExpanded { .. } => {
+                "compound_numeral_nominal_agreement_expanded"
+            }
             Self::SpaceAfterOpeningPunctuation { .. } => "space_after_opening_punctuation",
             Self::SpaceBeforeClosingQuote { .. } => "space_before_closing_quote",
             Self::HyphenInsteadOfDash { .. } => "hyphen_instead_of_dash",
