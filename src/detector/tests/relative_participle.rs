@@ -31,6 +31,119 @@
     }
 
     #[test]
+    fn expanded_relative_pronoun_detector_handles_nested_possessive_gender_with_modifier() {
+        let r = rule(Detector::RelativePronounAntecedentAgreementExpanded { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "крупная\tкрупный\tADJF\tgender=fem|number=sing|case=nom\n\
+             система\tсистема\tNOUN\tgender=fem|number=sing|case=nom|animacy=inan\n\
+             версия\tверсия\tNOUN\tgender=fem|number=sing|case=nom|animacy=inan\n\
+             которого\tкоторый\tADJF\tgender=masc|number=sing|case=gen\n\
+             которой\tкоторый\tADJF\tgender=fem|number=sing|case=gen\n\
+             хранится\tхраниться\tVERB\tnumber=sing|person=3|tense=pres|mood=ind\n",
+        );
+        let analysis = AnalysisContext::new("Крупная система, версия которого хранится", &morph);
+        let issues = run_detector(&r, &ctx(&analysis)).unwrap();
+
+        assert_eq!(issues.len(), 1);
+        assert_eq!(issues[0].replacement.as_deref(), Some("система, версия которой"));
+        assert_eq!(
+            issues[0].proof.as_ref().map(|proof| proof.kind()),
+            Some(DiagnosticProofKind::AgreementConflict)
+        );
+    }
+
+    #[test]
+    fn expanded_relative_pronoun_detector_handles_nested_possessive_number() {
+        let r = rule(Detector::RelativePronounAntecedentAgreementExpanded { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "сертификаты\tсертификат\tNOUN\tgender=masc|number=plur|case=nom|animacy=inan\n\
+             срок\tсрок\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
+             действия\tдействие\tNOUN\tgender=neut|number=sing|case=gen|animacy=inan\n\
+             которого\tкоторый\tADJF\tgender=masc|number=sing|case=gen\n\
+             которых\tкоторый\tADJF\tnumber=plur|case=gen\n\
+             истекает\tистекать\tVERB\tnumber=sing|person=3|tense=pres|mood=ind\n",
+        );
+        let analysis = AnalysisContext::new("Сертификаты, срок действия которого истекает", &morph);
+        let issues = run_detector(&r, &ctx(&analysis)).unwrap();
+
+        assert_eq!(issues.len(), 1);
+        assert_eq!(issues[0].replacement.as_deref(), Some("Сертификаты, срок действия которых"));
+    }
+
+    #[test]
+    fn expanded_relative_pronoun_detector_handles_sparse_nested_technical_context() {
+        let r = rule(Detector::RelativePronounAntecedentAgreementExpanded { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "которого\tкоторый\tADJF\tgender=masc|number=sing|case=gen\n",
+        );
+        let analysis = AnalysisContext::new(
+            "Сертификаты, срок действия которого истекает завтра, нужно заменить",
+            &morph,
+        );
+        let issues = run_detector(&r, &ctx(&analysis)).unwrap();
+        assert_eq!(issues.len(), 1);
+        assert!(issues[0].replacement.is_none());
+    }
+
+    #[test]
+    fn expanded_relative_pronoun_detector_recovers_soft_sign_plural_from_known_singular() {
+        let r = rule(Detector::RelativePronounAntecedentAgreementExpanded { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "модуль\tмодуль\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
+             которого\tкоторый\tADJF\tgender=masc|number=sing|case=gen\n",
+        );
+        let analysis = AnalysisContext::new(
+            "Модули, конфигурация которого хранится отдельно, загружаются",
+            &morph,
+        );
+        assert_eq!(run_detector(&r, &ctx(&analysis)).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn expanded_relative_pronoun_detector_does_not_guess_indeclinable_i_form() {
+        let r = rule(Detector::RelativePronounAntecedentAgreementExpanded { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "которого\tкоторый\tADJF\tgender=masc|number=sing|case=gen\n",
+        );
+        let analysis = AnalysisContext::new(
+            "Такси, конфигурация которого хранится отдельно, ожидает водителя",
+            &morph,
+        );
+        assert!(run_detector(&r, &ctx(&analysis)).unwrap().is_empty());
+    }
+
+    #[test]
+    fn expanded_relative_pronoun_detector_abstains_on_ambiguous_outer_antecedent() {
+        let r = rule(Detector::RelativePronounAntecedentAgreementExpanded { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "книга\tкнига\tNOUN\tgender=fem|number=sing|case=nom|animacy=inan\n\
+             автора\tавтор\tNOUN\tgender=masc|number=sing|case=gen|animacy=anim\n\
+             биография\tбиография\tNOUN\tgender=fem|number=sing|case=nom|animacy=inan\n\
+             которого\tкоторый\tADJF\tgender=masc|number=sing|case=gen\n\
+             появилась\tпоявиться\tVERB\tgender=fem|number=sing|tense=past|mood=ind\n",
+        );
+        let analysis = AnalysisContext::new("Книга автора, биография которого появилась", &morph);
+        assert!(run_detector(&r, &ctx(&analysis)).unwrap().is_empty());
+    }
+
+    #[test]
+    fn basic_relative_pronoun_detector_does_not_skip_over_unknown_technical_head() {
+        let r = rule(Detector::RelativePronounAntecedentAgreementBasic { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "документация\tдокументация\tNOUN\tgender=fem|number=sing|case=nom|animacy=inan\n\
+             описывает\tописывать\tVERB\tnumber=sing|person=3|tense=pres|mood=ind\n\
+             для\tдля\tPREP\t\n\
+             которых\tкоторый\tADJF\tnumber=plur|case=gen\n\
+             меняет\tменять\tVERB\tnumber=sing|person=3|tense=pres|mood=ind\n",
+        );
+        let analysis = AnalysisContext::new(
+            "Документация описывает параметры, для которых версия меняет значение",
+            &morph,
+        );
+        assert!(run_detector(&r, &ctx(&analysis)).unwrap().is_empty());
+    }
+
+    #[test]
     fn relative_pronoun_detector_checks_number_and_gender_but_not_case() {
         let r = rule(Detector::RelativePronounAntecedentAgreementBasic { message: "x".into() });
         let morph = MorphLexicon::parse_tsv(

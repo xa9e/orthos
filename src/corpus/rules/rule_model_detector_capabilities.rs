@@ -7,6 +7,7 @@ impl Rule {
             | Detector::PostpositiveParticipleAgreementBasic { .. }
             | Detector::ParticipleAgreementExpanded { .. }
             | Detector::RelativePronounAntecedentAgreementBasic { .. }
+            | Detector::RelativePronounAntecedentAgreementExpanded { .. }
             | Detector::RelativePronounCaseRoleBasic { .. }
             | Detector::SubjectPredicateAgreementBasic { .. }
             | Detector::SubjectPredicateAgreementExpanded { .. } => {

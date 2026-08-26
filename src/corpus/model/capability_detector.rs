@@ -216,6 +216,9 @@ pub enum Detector {
     RelativePronounAntecedentAgreementBasic {
         message: String,
     },
+    RelativePronounAntecedentAgreementExpanded {
+        message: String,
+    },
     RelativePronounCaseRoleBasic {
         message: String,
     },

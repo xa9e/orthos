@@ -232,6 +232,7 @@ impl Rule {
             | Detector::PostpositiveParticipleAgreementBasic { message }
             | Detector::ParticipleAgreementExpanded { message }
             | Detector::RelativePronounAntecedentAgreementBasic { message }
+            | Detector::RelativePronounAntecedentAgreementExpanded { message }
             | Detector::RelativePronounCaseRoleBasic { message }
             | Detector::SubjectPredicateAgreementBasic { message }
             | Detector::SubjectPredicateAgreementExpanded { message }

@@ -184,12 +184,32 @@ fn relative_candidate_is_feature_compatible(
     })
 }
 
+fn relative_head_boundary_is_safe(
+    tokens: &[Token<'_>],
+    before: usize,
+    analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
+) -> bool {
+    let Some(nearest) = previous_non_whitespace_index(tokens, before) else {
+        return false;
+    };
+    if tokens[nearest].kind != TokenKind::Word {
+        return false;
+    }
+    let analyses = analyses_for_token(nearest);
+    analyses.iter().any(|analysis| {
+        analysis.pos == crate::morph::PartOfSpeech::Noun || analysis.pos.can_modify_noun()
+    })
+}
+
 fn resolve_relative_head_before<'a>(
     tokens: &[Token<'a>],
     before: usize,
     relative: &[crate::morph::MorphAnalysis],
     analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
 ) -> Option<(usize, Vec<crate::morph::MorphAnalysis>)> {
+    if !relative_head_boundary_is_safe(tokens, before, analyses_for_token) {
+        return None;
+    }
     let candidates = nominal_candidates_before(tokens, before, 6, analyses_for_token);
     if candidates.len() == 1 {
         return candidates.into_iter().next();
@@ -199,6 +219,18 @@ fn resolve_relative_head_before<'a>(
         .filter(|(_, analyses)| relative_candidate_is_feature_compatible(analyses, relative))
         .collect::<Vec<_>>();
     (compatible.len() == 1).then(|| compatible.pop().unwrap())
+}
+
+pub(crate) fn resolve_fronted_relative_antecedent_before<'a>(
+    tokens: &[Token<'a>],
+    before: usize,
+    analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
+) -> Option<(usize, Vec<crate::morph::MorphAnalysis>)> {
+    if !relative_head_boundary_is_safe(tokens, before, analyses_for_token) {
+        return None;
+    }
+    let mut candidates = nominal_candidates_before(tokens, before, 6, analyses_for_token);
+    (candidates.len() == 1).then(|| candidates.pop().unwrap())
 }
 
 fn recent_comma_before(tokens: &[Token<'_>], before: usize, max_words: usize) -> Option<usize> {

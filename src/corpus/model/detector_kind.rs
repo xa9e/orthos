@@ -74,6 +74,9 @@ impl Detector {
             Self::RelativePronounAntecedentAgreementBasic { .. } => {
                 "relative_pronoun_antecedent_agreement_basic"
             }
+            Self::RelativePronounAntecedentAgreementExpanded { .. } => {
+                "relative_pronoun_antecedent_agreement_expanded"
+            }
             Self::RelativePronounCaseRoleBasic { .. } => {
                 "relative_pronoun_case_role_basic"
             }

@@ -134,6 +134,7 @@ fn proof_signals_for_detector(detector: &crate::corpus::Detector) -> BTreeSet<Pr
         crate::corpus::Detector::MissingCommaBeforeRelativeClauseBasic { .. }
         | crate::corpus::Detector::MissingCommaAfterRelativeClauseBasic { .. }
         | crate::corpus::Detector::RelativePronounAntecedentAgreementBasic { .. }
+        | crate::corpus::Detector::RelativePronounAntecedentAgreementExpanded { .. }
         | crate::corpus::Detector::RelativePronounCaseRoleBasic { .. } => {
             out.insert(ProofSignalKind::RelativeClauseRelation);
         }
@@ -152,6 +153,7 @@ fn proof_signals_for_detector(detector: &crate::corpus::Detector) -> BTreeSet<Pr
     if matches!(
         detector,
         crate::corpus::Detector::RelativePronounAntecedentAgreementBasic { .. }
+            | crate::corpus::Detector::RelativePronounAntecedentAgreementExpanded { .. }
     ) {
         out.insert(ProofSignalKind::AgreementConflict);
     }

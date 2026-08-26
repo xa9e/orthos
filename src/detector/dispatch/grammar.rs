@@ -52,6 +52,16 @@ detector_runner!(
 );
 
 detector_runner!(
+    RelativePronounAntecedentAgreementExpandedRunner,
+    "relative_pronoun_antecedent_agreement_expanded",
+    [Capability::Tokenization, Capability::Morphology, Capability::Syntax],
+    "Conservative number/gender agreement detector for nested fronted possessive relative clauses with a structurally unique antecedent.",
+    |rule, ctx| Detector::RelativePronounAntecedentAgreementExpanded { message } => {
+        relative_pronoun_antecedent_agreement_expanded_detector(rule, ctx, message)
+    }
+);
+
+detector_runner!(
     RelativePronounCaseRoleBasicRunner,
     "relative_pronoun_case_role_basic",
     [Capability::Tokenization, Capability::Morphology, Capability::Syntax],
