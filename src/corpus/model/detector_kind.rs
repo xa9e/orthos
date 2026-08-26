@@ -76,6 +76,7 @@ impl Detector {
                 "relative_pronoun_case_role_basic"
             }
             Self::SubjectPredicateAgreementBasic { .. } => "subject_predicate_agreement_basic",
+            Self::SubjectPredicateAgreementExpanded { .. } => "subject_predicate_agreement_expanded",
             Self::PrepositionGovernmentBasic { .. } => "preposition_government_basic",
             Self::PrepositionNominalGroupGovernmentBasic { .. } => "preposition_nominal_group_government_basic",
             Self::VerbGovernmentBasic { .. } => "verb_government_basic",

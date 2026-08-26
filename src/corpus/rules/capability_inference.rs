@@ -232,6 +232,7 @@ impl Rule {
             | Detector::RelativePronounAntecedentAgreementBasic { message }
             | Detector::RelativePronounCaseRoleBasic { message }
             | Detector::SubjectPredicateAgreementBasic { message }
+            | Detector::SubjectPredicateAgreementExpanded { message }
             | Detector::PrepositionGovernmentBasic { message }
             | Detector::PrepositionNominalGroupGovernmentBasic { message }
             | Detector::NumeralNounAgreementBasic { message }

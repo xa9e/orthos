@@ -1,0 +1,73 @@
+version: 1
+rules:
+- id: ru.grammar.subject_predicate_agreement_expanded
+  title: Расширенное согласование простого подлежащего и сказуемого
+  domain: grammar
+  level: intermediate
+  status: implemented
+  severity: warning
+  source_refs:
+  - russian_grammar_1980
+  - ruscorpora_syntax
+  explanation: >-
+    В простом предложении личное сказуемое согласуется с подлежащим в числе и лице,
+    а форма прошедшего времени единственного числа — также в роде.
+  suggestion: Проверить число, лицо и, для прошедшего времени, род сказуемого.
+  detector:
+    kind: subject_predicate_agreement_expanded
+    message: Подлежащее и сказуемое могут быть не согласованы по числу, лицу или роду.
+  examples:
+    valid:
+    - Система остановилась после обновления.
+    - Модули приложения загружаются при старте.
+    - Она работала без ошибок.
+    - Мы работаем в отдельном процессе.
+    - Запрос обработали сервисы.
+    invalid:
+    - Система остановился после обновления.
+    - Модули приложения загружается при старте.
+    - Она синхронизировались без ошибок.
+    - Мы синхронизируется в отдельном процессе.
+  requires:
+  - tokenization
+  - morphology
+  - syntax
+  rule_family: syntax_dependent
+  confidence: medium
+  false_positive_risk: medium
+  pattern:
+    kind: dependency
+    description: >-
+      Sentence-initial simple nominative subject followed by a finite predicate directly
+      or after at most two locally genitive dependents when the typed syntax graph has no relation.
+    captures:
+    - subject
+    - predicate
+  constraints:
+  - kind: agreement
+    features:
+    - number
+    - gender
+    - person
+    description: >-
+      Number must agree; present/future person is checked when known; past singular gender
+      is checked only when subject gender comes from morphology or an explicit third-person pronoun.
+  exceptions:
+  - kind: token_context
+    description: Quantity/collective heads are excluded because plural and singular agreement can both be licensed.
+  - kind: syntax
+    description: Coordinated subjects, punctuation-crossing spans, competing local nominatives and plausible postposed subjects are excluded.
+  evidence:
+  - kind: corpus_attestation
+    source_ref: ruscorpora_syntax
+  related_rules:
+  - ru.grammar.subject_predicate_agreement_basic
+  implementation_notes: >-
+    This rule is deliberately complementary to the basic typed-graph rule: if the syntax fact store already
+    contains a subject-predicate agreement edge for the same pair, this fallback does nothing. It covers a
+    narrow practical gap where a simple sentence-initial subject or finite predicate is absent from the active
+    morphology lexicon. Unknown predicate forms are recognized only by conservative Russian finite/past endings;
+    unknown nominal heads contribute number but never gender. Up to two intervening words must be morphologically
+    genitive or have a conservative genitive surface ending. The detector suppresses plausible postposed subjects,
+    collective/quantity heads, coordination and opaque technical spans. Because surface recognition cannot safely
+    reconstruct arbitrary Russian inflection, diagnostics from this expanded rule intentionally never offer autofix.

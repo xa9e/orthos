@@ -53,6 +53,15 @@ detector_runner!(
     }
 );
 detector_runner!(
+    SubjectPredicateAgreementExpandedRunner,
+    "subject_predicate_agreement_expanded",
+    [Capability::Tokenization, Capability::Morphology, Capability::Syntax],
+    "Conservative local fallback for subject-predicate agreement when the typed syntax graph cannot prove a relation.",
+    |rule, ctx| Detector::SubjectPredicateAgreementExpanded { message } => {
+        subject_predicate_agreement_expanded_detector(rule, ctx, message)
+    }
+);
+detector_runner!(
     NumeralNounAgreementBasicRunner,
     "numeral_noun_agreement_basic",
     [Capability::Tokenization, Capability::Morphology, Capability::Syntax],

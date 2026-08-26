@@ -216,6 +216,9 @@ pub enum Detector {
     SubjectPredicateAgreementBasic {
         message: String,
     },
+    SubjectPredicateAgreementExpanded {
+        message: String,
+    },
     PrepositionGovernmentBasic {
         message: String,
     },

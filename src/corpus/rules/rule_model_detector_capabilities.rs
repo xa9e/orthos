@@ -6,7 +6,8 @@ impl Rule {
             | Detector::PostpositiveParticipleAgreementBasic { .. }
             | Detector::RelativePronounAntecedentAgreementBasic { .. }
             | Detector::RelativePronounCaseRoleBasic { .. }
-            | Detector::SubjectPredicateAgreementBasic { .. } => {
+            | Detector::SubjectPredicateAgreementBasic { .. }
+            | Detector::SubjectPredicateAgreementExpanded { .. } => {
                 vec![Capability::Tokenization, Capability::Morphology, Capability::Syntax]
             }
             Detector::TsyaHeuristic { .. }
