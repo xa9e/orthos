@@ -287,6 +287,24 @@ def _pair_findings(entries: Iterable[MappingEntry]) -> tuple[list[PairFinding], 
 
 
 def analyze_rules(rules_root: Path) -> ValidationReport:
+    if not rules_root.is_dir():
+        problem = MalformedMapping(
+            "<root>",
+            "<none>",
+            str(rules_root),
+            0,
+            "",
+            "rules root does not exist or is not a directory",
+        )
+        return ValidationReport(
+            rules_root=str(rules_root),
+            files_scanned=0,
+            mappings_scanned=0,
+            conflicts=(),
+            duplicates=(),
+            malformed=(problem,),
+        )
+
     paths = sorted(path for path in rules_root.rglob("*.yaml") if path.is_file())
     entries: list[MappingEntry] = []
     malformed: list[MalformedMapping] = []

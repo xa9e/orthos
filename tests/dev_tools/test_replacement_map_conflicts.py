@@ -172,3 +172,13 @@ def test_json_cli_is_machine_readable_and_uses_bitmask_exit(tmp_path: Path, caps
         "malformed": 1,
         "exit_status": 3,
     }
+
+
+def test_missing_rules_root_is_not_silent_success(tmp_path: Path) -> None:
+    report = analyze_rules(tmp_path / "missing-rules")
+
+    assert report.files_scanned == 0
+    assert report.mappings_scanned == 0
+    assert len(report.malformed) == 1
+    assert report.malformed[0].detector_kind == "<root>"
+    assert report.exit_status == 2
