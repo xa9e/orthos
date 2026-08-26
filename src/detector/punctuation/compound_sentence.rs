@@ -11,7 +11,10 @@ fn compound_sentence_comma_basic_detector(
     let mut out = Vec::new();
 
     for link in ctx.fact_store().clause_coordination_links().iter().filter(|link| {
-        link.requires_comma() && conjunctions.contains(&lower_ru(link.conjunction.text))
+        let conjunction = lower_ru(link.conjunction.text);
+        link.requires_comma()
+            && conjunctions.contains(&conjunction)
+            && (conjunction != "и" || compound_link_has_two_finite_predicate_cores(ctx, link))
     }) {
         let candidate = link.separator_gap;
         if candidate.start >= candidate.end
@@ -39,6 +42,26 @@ fn compound_sentence_comma_basic_detector(
         out.push(issue);
     }
     Ok(out)
+}
+
+
+fn compound_link_has_two_finite_predicate_cores(
+    ctx: &DetectorContext<'_>,
+    link: &crate::syntax::ClauseCoordinationLink<'_>,
+) -> bool {
+    let cores = ctx.fact_store().predicate_cores();
+    [
+        link.left_predicate.token_index,
+        link.right_predicate.token_index,
+    ]
+    .into_iter()
+    .all(|predicate_index| {
+        cores.iter().any(|core| {
+            core.predicate.token_index == predicate_index
+                && core.is_actionable()
+                && core.is_finite_verbal()
+        })
+    })
 }
 
 fn common_element_compound_comma_detector(

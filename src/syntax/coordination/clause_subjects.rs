@@ -95,5 +95,5 @@ fn coordination_subject_predicate_pair_is_compatible(
 }
 
 fn is_clause_coordination_conjunction(value: &str) -> bool {
-    matches!(lower_ru(value).as_str(), "и" | "или" | "либо" | "а" | "но")
+    matches!(lower_ru(value).as_str(), "и" | "или" | "либо" | "а" | "но" | "зато")
 }

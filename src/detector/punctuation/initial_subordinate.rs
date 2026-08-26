@@ -18,7 +18,13 @@ fn initial_subordinate_instruction_comma_basic_detector(
             })
             .collect::<Vec<_>>();
         let Some(marker) = sentence_words.first() else { continue; };
-        if !marker_set.contains(&lower_ru(marker.text))
+        let canonical_marker = ctx
+            .fact_store()
+            .clause_dependency_graph()
+            .link_for_marker_start(marker.span.start)
+            .map(|link| lower_ru(&link.marker.canonical))
+            .unwrap_or_else(|| lower_ru(marker.text));
+        if !marker_set.contains(&canonical_marker)
             || ctx.analysis.span_overlaps_grammar_opaque(marker.span)
         {
             continue;

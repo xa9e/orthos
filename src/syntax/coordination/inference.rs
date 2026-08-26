@@ -136,5 +136,5 @@ fn member_can_be_predicate(member: &CoordinationMember<'_>) -> bool {
 }
 
 pub(crate) fn is_coordination_conjunction(value: &str) -> bool {
-    matches!(lower_ru(value).as_str(), "и" | "или" | "либо" | "ни" | "да" | "а" | "но")
+    matches!(lower_ru(value).as_str(), "и" | "или" | "либо" | "ни" | "да" | "а" | "но" | "зато")
 }

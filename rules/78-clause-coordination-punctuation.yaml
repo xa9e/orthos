@@ -1,0 +1,46 @@
+version: 1
+rules:
+- id: ru.punctuation.initial_strong_subordinate_clause_comma_expanded
+  title: Запятая после доказанной начальной придаточной с сильным союзом
+  domain: punctuation
+  level: advanced
+  status: implemented
+  severity: warning
+  source_refs:
+  - gramota_lopatin_full
+  - gramota_punctuation
+  detector:
+    kind: initial_subordinate_instruction_comma_basic
+    markers:
+    - поскольку
+    - хотя
+    - так как
+    message: После доказанной начальной придаточной части нужна запятая.
+  examples:
+    valid:
+    - Поскольку студент пришёл, учитель ушёл.
+    - Хотя студент пришёл, учитель ушёл.
+    - Так как студент пришёл, учитель ушёл.
+    invalid:
+    - Поскольку студент пришёл учитель ушёл.
+    - Хотя студент пришёл учитель ушёл.
+    - Так как студент пришёл учитель ушёл.
+  requires:
+  - tokenization
+  - sentence_boundaries
+  - morphology
+  - syntax
+  confidence: high
+  false_positive_risk: low
+  rationale: >-
+    Расширяет существующий proof-backed initial-subordinate слой только на сильные causal/concessive markers.
+    Detector требует actionable ClauseDependencyLink и доказанный ClauseCore главной части; для многословного `так как`
+    используется canonical marker из clause graph. Лексический поиск границы без predicate proof не применяется.
+  explanation: Orthos предлагает запятую только когда синтаксическая модель доказала начальную придаточную и начало главной части.
+  suggestion: Поставьте запятую перед главной частью.
+  rule_family: syntax_dependent
+  tags:
+  - subordinate-clause
+  - comma
+  - clause-graph
+  - conservative

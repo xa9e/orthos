@@ -58,13 +58,26 @@ fn adversative_conjunction_comma_basic_detector(
         {
             continue;
         }
-        out.push(mk_issue(
+        let mut issue = mk_issue(
             rule,
             ctx,
             candidate,
             message.to_owned(),
             Some(", ".to_owned()),
-        ));
+        );
+        if let Some(link) = ctx
+            .fact_store()
+            .clause_coordination_links()
+            .iter()
+            .find(|link| link.conjunction.span == token.span && link.is_actionable())
+        {
+            issue.proof = Some(compound_coordination_proof(
+                link,
+                "missing_comma_before_adversative_coordination",
+                candidate,
+            ));
+        }
+        out.push(issue);
     }
     Ok(out)
 }
