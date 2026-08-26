@@ -27,7 +27,7 @@ impl Rule {
                 vec![Capability::Tokenization, Capability::Morphology]
             }
             Detector::NegatedParticipleDependentWordBasic { .. }
-            | Detector::FullParticipleDoubleNBasic { .. } => {
+            | Detector::FullParticipleDoubleNBasic { .. }
             | Detector::NegatedParticiplePreposedDependencyExpanded { .. } => {
                 vec![Capability::Tokenization, Capability::Morphology, Capability::Syntax]
             }
