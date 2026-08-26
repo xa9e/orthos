@@ -6,6 +6,52 @@ fn coordinated_subject_predicate_edge_is_reportable(
         && !syncretic_preverbal_object_has_postposed_subject(ctx, edge)
 }
 
+fn legacy_coordinated_subject_predicate_edge_is_reportable(
+    ctx: &DetectorContext<'_>,
+    edge: &crate::syntax::AgreementGraphEdge<'_>,
+) -> bool {
+    coordinated_subject_predicate_edge_is_reportable(ctx, edge)
+        && !coordinated_subject_group_has_internal_modifier(ctx, edge)
+}
+
+fn modified_coordinated_subject_predicate_edge_is_reportable(
+    ctx: &DetectorContext<'_>,
+    edge: &crate::syntax::AgreementGraphEdge<'_>,
+) -> bool {
+    coordinated_subject_predicate_edge_is_reportable(ctx, edge)
+        && coordinated_subject_group_has_internal_modifier(ctx, edge)
+}
+
+fn coordinated_subject_group_has_internal_modifier(
+    ctx: &DetectorContext<'_>,
+    edge: &crate::syntax::AgreementGraphEdge<'_>,
+) -> bool {
+    ctx.fact_store().coordination_groups().iter().any(|group| {
+        group.kind == crate::syntax::CoordinationGroupKind::NominalSubject
+            && group.members.first().is_some_and(|member| member.token.span == edge.left.token.span)
+            && group.head_context.as_ref().is_some_and(|head| head.token.span == edge.right.token.span)
+            && {
+                let member_indices = group
+                    .members
+                    .iter()
+                    .map(|member| member.token_index.get())
+                    .collect::<BTreeSet<_>>();
+                let connector_indices = group
+                    .connectors
+                    .iter()
+                    .map(|connector| connector.token_index.get())
+                    .collect::<BTreeSet<_>>();
+                (group.start_token()..=group.end_token()).any(|index| {
+                    ctx.tokens().get(index).is_some_and(|token| {
+                        token.kind == TokenKind::Word
+                            && !member_indices.contains(&index)
+                            && !connector_indices.contains(&index)
+                    })
+                })
+            }
+    })
+}
+
 fn subject_predicate_edge_is_reportable(
     ctx: &DetectorContext<'_>,
     edge: &crate::syntax::AgreementGraphEdge<'_>,

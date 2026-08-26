@@ -1,0 +1,47 @@
+version: 1
+rules:
+- id: ru.grammar.coordinated_subject_predicate_agreement_precise
+  title: Согласование сказуемого с координированными подлежащими с определениями
+  domain: grammar
+  level: intermediate
+  status: implemented
+  severity: warning
+  source_refs:
+  - russian_grammar_1980
+  - ruscorpora_syntax
+  explanation: >-
+    При доказанной препозитивной сочинительной группе подлежащих с присоединением «и»
+    сказуемое должно иметь форму множественного числа. Это precision-расширение
+    обрабатывает случаи, где последующий компонент координации содержит определение;
+    простая координация без определений остаётся у базового правила согласования.
+  suggestion: Согласовать сказуемое с координированным подлежащим во множественном числе.
+  detector:
+    kind: coordinated_subject_predicate_agreement_precise
+    message: Сказуемое при координированных подлежащих с «и» должно быть во множественном числе.
+  examples:
+    valid:
+    - Проект и новый сотрудник работают.
+    - Проект, новый сотрудник и модуль работают.
+    invalid:
+    - Проект и новый сотрудник работает.
+    - Проект, новый сотрудник и модуль работает.
+  requires:
+  - tokenization
+  - morphology
+  - syntax
+  rule_family: syntax_dependent
+  confidence: high
+  false_positive_risk: low
+  pattern:
+    kind: dependency
+    description: >-
+      Actionable additive NominalSubject coordination with plural agreement number,
+      a proven predicate, and a resolved one-modifier nominal member after a connector.
+      Disjunction, person-ambiguous coordination, object-like order and opaque spans are excluded.
+    captures:
+    - coordinated_subject
+    - predicate
+  constraints:
+  - kind: agreement
+    features:
+    - number

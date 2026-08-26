@@ -31,13 +31,24 @@ fn collect_coordination_groups_for_island<'a>(
         let mut cursor = first_member;
 
         while let Some((connector, member_idx)) = next_coordination_link(tokens, cursor, end) {
-            let candidate = member_for_token(tokens, ambiguity, member_idx);
+            let mut candidate = member_for_token(tokens, ambiguity, member_idx);
             if !coordination_members_share_role(&members, &candidate) {
-                break;
+                let Some(modified_head_idx) = modified_nominal_head_after_connector(
+                    tokens,
+                    ambiguity,
+                    member_idx,
+                    end,
+                ) else {
+                    break;
+                };
+                candidate = member_for_token(tokens, ambiguity, modified_head_idx);
+                if !coordination_members_share_role(&members, &candidate) {
+                    break;
+                }
             }
+            cursor = candidate.token_index.get();
             connectors.push(connector);
             members.push(candidate);
-            cursor = member_idx;
         }
 
         if members.len() > 1 {
@@ -90,6 +101,24 @@ fn next_member_token(tokens: &[Token<'_>], start: usize, end: usize) -> Option<u
             .get(*idx)
             .is_some_and(|token| token.kind == TokenKind::Word && !is_coordination_conjunction(token.text))
     })
+}
+
+fn modified_nominal_head_after_connector(
+    tokens: &[Token<'_>],
+    ambiguity: &AmbiguityModel<'_>,
+    modifier_index: usize,
+    end: usize,
+) -> Option<usize> {
+    let group = nominal_group_from_start(tokens, modifier_index, 1)?;
+    if !group.is_actionable() || group.end_token() > end {
+        return None;
+    }
+    let resolved = resolve_nominal_group_roles(group, &|index| {
+        ambiguity
+            .analyses_for_token(crate::analysis::TokenIndex::new(index))
+            .to_vec()
+    })?;
+    Some(resolved.head().structural().token_index.get())
 }
 
 fn next_coordination_link<'a>(

@@ -32,9 +32,23 @@ fn subject_predicate_agreement_basic_detector(
         ctx,
         message,
         AgreementGraphEdgeKind::CoordinatedSubjectPredicate,
-        coordinated_subject_predicate_edge_is_reportable,
+        legacy_coordinated_subject_predicate_edge_is_reportable,
     )?);
     Ok(issues)
+}
+
+fn coordinated_subject_predicate_agreement_precise_detector(
+    rule: &Rule,
+    ctx: &DetectorContext<'_>,
+    message: &str,
+) -> Result<Vec<Issue>> {
+    agreement_graph_detector(
+        rule,
+        ctx,
+        message,
+        AgreementGraphEdgeKind::CoordinatedSubjectPredicate,
+        modified_coordinated_subject_predicate_edge_is_reportable,
+    )
 }
 
 fn nominal_group_modifier_agreement_basic_detector(

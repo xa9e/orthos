@@ -77,6 +77,9 @@ impl Detector {
             }
             Self::SubjectPredicateAgreementBasic { .. } => "subject_predicate_agreement_basic",
             Self::SubjectPredicateAgreementExpanded { .. } => "subject_predicate_agreement_expanded",
+            Self::CoordinatedSubjectPredicateAgreementPrecise { .. } => {
+                "coordinated_subject_predicate_agreement_precise"
+            }
             Self::PrepositionGovernmentBasic { .. } => "preposition_government_basic",
             Self::PrepositionNominalGroupGovernmentBasic { .. } => "preposition_nominal_group_government_basic",
             Self::VerbGovernmentBasic { .. } => "verb_government_basic",

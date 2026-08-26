@@ -217,3 +217,31 @@ fn sentence_boundary_prevents_coordinated_subject_predicate_projection() {
             .all(|edge| { edge.kind != AgreementGraphEdgeKind::CoordinatedSubjectPredicate })
     );
 }
+
+#[test]
+fn additive_subject_coordination_accepts_resolved_modified_later_member() {
+    let morph = MorphLexicon::parse_tsv(
+        "модуль\tмодуль\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
+         резервный\tрезервный\tADJF\tgender=masc|number=sing|case=nom\n\
+         сервис\tсервис\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
+         и\tи\tCONJ\tindecl\n\
+         работает\tработать\tVERB\tnumber=sing|person=3|tense=pres|mood=ind|verb_form=finite|aspect=impf\n",
+    );
+    let facts = LinguisticFactStore::new("Модуль и резервный сервис работает.", &morph);
+    let group = facts
+        .coordination_groups()
+        .iter()
+        .find(|group| group.kind == CoordinationGroupKind::NominalSubject)
+        .expect("modifier-aware nominal subject coordination");
+    let edge = facts
+        .agreement_graph()
+        .conflicts_by_kind(AgreementGraphEdgeKind::CoordinatedSubjectPredicate)
+        .next()
+        .expect("modifier-aware coordinated subject conflict");
+
+    assert_eq!(group.members.len(), 2);
+    assert_eq!(group.members[0].token.text, "Модуль");
+    assert_eq!(group.members[1].token.text, "сервис");
+    assert_eq!(group.agreement_number, Some(orthos::morph::Number::Plural));
+    assert_eq!(edge.right.token.text, "работает");
+}

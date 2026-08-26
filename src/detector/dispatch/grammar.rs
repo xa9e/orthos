@@ -61,6 +61,15 @@ detector_runner!(
         subject_predicate_agreement_expanded_detector(rule, ctx, message)
     }
 );
+    CoordinatedSubjectPredicateAgreementPreciseRunner,
+    "coordinated_subject_predicate_agreement_precise",
+    [Capability::Tokenization, Capability::Morphology, Capability::Syntax],
+    "Proof-driven plural agreement detector for additive coordinated subjects.",
+    |rule, ctx| Detector::CoordinatedSubjectPredicateAgreementPrecise { message } => {
+        coordinated_subject_predicate_agreement_precise_detector(rule, ctx, message)
+    }
+);
+
 detector_runner!(
     NumeralNounAgreementBasicRunner,
     "numeral_noun_agreement_basic",

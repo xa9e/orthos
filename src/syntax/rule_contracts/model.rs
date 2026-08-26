@@ -79,6 +79,7 @@ fn proof_signals_for_detector(detector: &crate::corpus::Detector) -> BTreeSet<Pr
         crate::corpus::Detector::AdjNounAgreementDemo { .. }
         | crate::corpus::Detector::NominalGroupModifierAgreementBasic { .. }
         | crate::corpus::Detector::SubjectPredicateAgreementBasic { .. }
+        | crate::corpus::Detector::CoordinatedSubjectPredicateAgreementPrecise { .. }
         | crate::corpus::Detector::ObaObeGenderAgreementBasic { .. } => {
             out.insert(ProofSignalKind::AgreementConflict);
         }
