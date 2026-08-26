@@ -90,6 +90,7 @@ impl Rule {
                 ]
             }
             Detector::InitialGerundCommaBasic { .. }
+            | Detector::GerundClauseCommaExpanded { .. }
             | Detector::InitialSubordinateInstructionCommaBasic { .. }
             | Detector::DirectSpeechColonBasic { .. }
             | Detector::InanimateProperNominalDashBasic { .. }

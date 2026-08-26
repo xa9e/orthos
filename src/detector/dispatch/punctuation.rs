@@ -199,6 +199,16 @@ detector_runner!(
 );
 
 detector_runner!(
+    GerundClauseCommaExpandedRunner,
+    "gerund_clause_comma_expanded",
+    [Capability::Tokenization, Capability::SentenceBoundaries, Capability::Morphology, Capability::Syntax],
+    "Proof-driven comma insertion for high-confidence postposed and anchored medial gerund constructions.",
+    |rule, ctx| Detector::GerundClauseCommaExpanded { message } => {
+        gerund_clause_comma_expanded_detector(rule, ctx, message)
+    }
+);
+
+detector_runner!(
     InitialSubordinateInstructionCommaBasicRunner,
     "initial_subordinate_instruction_comma_basic",
     [Capability::Tokenization, Capability::SentenceBoundaries, Capability::Morphology, Capability::Syntax],

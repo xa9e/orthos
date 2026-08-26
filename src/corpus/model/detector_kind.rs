@@ -48,6 +48,7 @@ impl Detector {
             }
             Self::ConjunctionJunctionCommaGraph { .. } => "conjunction_junction_comma_graph",
             Self::InitialGerundCommaBasic { .. } => "initial_gerund_comma_basic",
+            Self::GerundClauseCommaExpanded { .. } => "gerund_clause_comma_expanded",
             Self::InitialSubordinateInstructionCommaBasic { .. } => "initial_subordinate_instruction_comma_basic",
             Self::DirectSpeechColonBasic { .. } => "direct_speech_colon_basic",
             Self::InanimateProperNominalDashBasic { .. } => {

@@ -145,6 +145,7 @@ impl Default for DetectorRegistry {
         registry.register(HomogeneousSubordinateCoordinationCommaRunner);
         registry.register(ConjunctionJunctionCommaGraphRunner);
         registry.register(InitialGerundCommaBasicRunner);
+        registry.register(GerundClauseCommaExpandedRunner);
         registry.register(InitialSubordinateInstructionCommaBasicRunner);
         registry.register(DirectSpeechColonBasicRunner);
         registry.register(InanimateProperNominalDashBasicRunner);

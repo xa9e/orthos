@@ -1,0 +1,49 @@
+version: 1
+source_refs: []
+rules:
+- id: ru.punctuation.gerund_clause_comma_expanded
+  title: Обособление доказанного деепричастного оборота
+  domain: punctuation
+  level: advanced
+  status: implemented
+  severity: warning
+  source_refs: [gramota_punctuation, ruscorpora_morph, ruscorpora_syntax]
+  requires: [tokenization, sentence_boundaries, morphology, syntax]
+  confidence: high
+  false_positive_risk: low
+  detector:
+    kind: gerund_clause_comma_expanded
+    message: Деепричастную конструкцию нужно отделить запятой от доказанной главной части.
+  rationale: >-
+    Practical expansion для roadmap deeprichastie_clause дополняет узкий
+    initial_gerund_comma_basic: новый detector берёт только морфологически однозначное
+    деепричастие и actionable finite ClauseCore с однозначным именительным подлежащим.
+    Postposed-ветка требует доказанную главную predication до деепричастия и правую границу
+    по концу предложения; для несовершенного одиночного postposed-деепричастия без зависимых
+    слов detector abstain из-за возможного наречного значения. Medial-ветка требует, чтобы
+    subject и predicate главной части охватывали деепричастие, а одна из двух обособляющих
+    запятых уже задавала границу оборота. Clause markers, grammar-opaque spans, morphology
+    ambiguity, отрицание перед деепричастием и типичные адвербиализованные/фразеологизированные
+    употребления блокируют диагностику. Preposed-конструкции остаются у существующего
+    initial_gerund_comma_basic, чтобы не дублировать rule-id на одном исправлении.
+  explanation: >-
+    Деепричастие и деепричастный оборот обычно обособляются. Это правило сообщает только
+    о случаях, где морфология, главная предикация и граница оборота подтверждены достаточно
+    надёжно для точечной вставки запятой.
+  suggestion: Поставьте запятую на доказанной границе деепричастной конструкции.
+  examples:
+    valid:
+    - Улыбаясь, инженер вошёл в лабораторию.
+    - Закончив проверку, инженер опубликовал отчёт.
+    - Инженер опубликовал отчёт, закончив проверку.
+    - Инженер, проверив конфиг, перезапустил сервис.
+    - Агент сохранил результат, получив ответ от API.
+    - Он работал не покладая рук.
+    - Инженер работал засучив рукава.
+    invalid:
+    - Студент ушёл закончив работу.
+    - Студент работал читая документ в IDE.
+    - Студент закончив работу, ушёл.
+    - Студент, закончив работу ушёл.
+  rule_family: syntax_dependent
+  tags: [gerund, detached-member, comma, deeprichastie-clause, practical, conservative]

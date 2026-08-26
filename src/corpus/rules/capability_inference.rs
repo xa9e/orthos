@@ -206,6 +206,7 @@ impl Rule {
             | Detector::HomogeneousSubordinateCoordinationComma { message }
             | Detector::ConjunctionJunctionCommaGraph { message }
             | Detector::InitialGerundCommaBasic { message }
+            | Detector::GerundClauseCommaExpanded { message }
             | Detector::InitialSubordinateInstructionCommaBasic { message, .. }
             | Detector::DirectSpeechColonBasic { message, .. }
             | Detector::InanimateProperNominalDashBasic { message }

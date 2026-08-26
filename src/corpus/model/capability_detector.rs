@@ -122,6 +122,9 @@ pub enum Detector {
     InitialGerundCommaBasic {
         message: String,
     },
+    GerundClauseCommaExpanded {
+        message: String,
+    },
     InitialSubordinateInstructionCommaBasic {
         markers: Vec<String>,
         message: String,
