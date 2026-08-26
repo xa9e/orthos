@@ -240,6 +240,7 @@ impl Rule {
             | Detector::CoordinatedSubjectPredicateAgreementPrecise { message }
             | Detector::SubjectPredicateOrderExpanded { message }
             | Detector::PrepositionGovernmentBasic { message }
+            | Detector::PrepositionGovernmentExpanded { message, .. }
             | Detector::PrepositionNominalGroupGovernmentBasic { message }
             | Detector::NumeralNounAgreementBasic { message }
             | Detector::ObaObeGenderAgreementBasic { message }

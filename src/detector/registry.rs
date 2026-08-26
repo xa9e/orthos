@@ -181,6 +181,7 @@ impl Default for DetectorRegistry {
         registry.register(CoordinatedSubjectPredicateAgreementPreciseRunner);
         registry.register(SubjectPredicateOrderExpandedRunner);
         registry.register(PrepositionGovernmentBasicRunner);
+        registry.register(PrepositionGovernmentExpandedRunner);
         registry.register(PrepositionNominalGroupGovernmentBasicRunner);
         registry.register(VerbGovernmentBasicRunner);
         registry.register(ShortAdjectiveGovernmentBasicRunner);

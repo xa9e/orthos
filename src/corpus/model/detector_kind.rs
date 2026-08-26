@@ -90,6 +90,7 @@ impl Detector {
             }
             Self::SubjectPredicateOrderExpanded { .. } => "subject_predicate_order_expanded",
             Self::PrepositionGovernmentBasic { .. } => "preposition_government_basic",
+            Self::PrepositionGovernmentExpanded { .. } => "preposition_government_expanded",
             Self::PrepositionNominalGroupGovernmentBasic { .. } => "preposition_nominal_group_government_basic",
             Self::VerbGovernmentBasic { .. } => "verb_government_basic",
             Self::ShortAdjectiveGovernmentBasic { .. } => "short_adjective_government_basic",

@@ -240,6 +240,10 @@ pub enum Detector {
     PrepositionGovernmentBasic {
         message: String,
     },
+    PrepositionGovernmentExpanded {
+        forms: Vec<String>,
+        message: String,
+    },
     PrepositionNominalGroupGovernmentBasic {
         message: String,
     },

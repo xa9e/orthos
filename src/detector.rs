@@ -78,6 +78,7 @@ include!("detector/grammar/relative_replacement.rs");
 include!("detector/grammar/relative_case.rs");
 include!("detector/grammar/agreement_predicate_replacement.rs");
 include!("detector/grammar/government.rs");
+include!("detector/grammar/preposition_government_expanded.rs");
 include!("detector/grammar/government_replacement.rs");
 include!("detector/grammar/government_target_inference.rs");
 include!("detector/grammar/quantity.rs");

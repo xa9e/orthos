@@ -195,6 +195,16 @@ detector_runner!(
     }
 );
 detector_runner!(
+    PrepositionGovernmentExpandedRunner,
+    "preposition_government_expanded",
+    [Capability::Tokenization, Capability::Morphology, Capability::Syntax],
+    "Precision-first morphology-backed detector for unambiguous derived and compound preposition government.",
+    |rule, ctx| Detector::PrepositionGovernmentExpanded { forms, message } => {
+        preposition_government_expanded_detector(rule, ctx, forms, message)
+    }
+);
+
+detector_runner!(
     PrepositionNominalGroupGovernmentBasicRunner,
     "preposition_nominal_group_government_basic",
     [Capability::Tokenization, Capability::Morphology, Capability::Syntax],

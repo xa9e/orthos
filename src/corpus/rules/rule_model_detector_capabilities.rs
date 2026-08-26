@@ -120,6 +120,7 @@ impl Rule {
                vec![Capability::SentenceBoundaries]
            }
             Detector::PrepositionGovernmentBasic { .. }
+            | Detector::PrepositionGovernmentExpanded { .. }
             | Detector::PrepositionNominalGroupGovernmentBasic { .. }
             | Detector::NumeralNounAgreementBasic { .. }
             | Detector::ObaObeGenderAgreementBasic { .. }
