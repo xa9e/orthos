@@ -134,7 +134,7 @@ impl Rule {
             | Detector::CompoundNumeralNominalAgreementExpanded { .. }
             | Detector::VerbGovernmentBasic { .. }
             | Detector::ShortAdjectiveGovernmentBasic { .. }
-            | Detector::AdjectiveGovernmentExpandedBasic { .. } => {
+            | Detector::AdjectiveGovernmentExpandedBasic { .. }
             | Detector::NounGovernmentExpanded { .. } => {
                 vec![Capability::Tokenization, Capability::Morphology, Capability::Syntax]
             }

@@ -234,18 +234,6 @@ struct ExpandedNumeralSeed {
 }
 
 fn numeral_government_expanded_detector(
-enum ExpandedCompoundMode {
-    DirectCanonical,
-    ReliableOblique(crate::morph::Case),
-}
-
-#[derive(Debug, Clone)]
-struct ExpandedCompoundSignature {
-    classes: Vec<NumeralComponentClass>,
-    mode: ExpandedCompoundMode,
-}
-
-fn compound_numeral_nominal_agreement_expanded_detector(
     rule: &Rule,
     ctx: &DetectorContext<'_>,
     message: &str,
@@ -590,177 +578,6 @@ fn expanded_modifier_conflict_after(
         let modifier_readings = analyses
             .iter()
             .filter(|analysis| {
-    let mut out = Vec::new();
-    let mut reported = BTreeSet::new();
-
-    for candidate in compound_numeral_nominal_group_candidates(ctx.tokens(), 3, 3) {
-        if !candidate.is_actionable()
-            || ctx.analysis.span_overlaps_grammar_opaque(candidate.span)
-            || candidate.numeral_phrase.components.len() < 2
-        {
-            continue;
-        }
-        let Some(signature) = expanded_compound_signature(ctx, &candidate.numeral_phrase) else {
-            if let Some(issue) =
-                reliable_oblique_internal_compound_issue(rule, ctx, message, &candidate)
-                && reported.insert((candidate.span.start, candidate.span.end))
-            {
-                out.push(issue);
-            }
-            continue;
-        };
-        if expanded_compound_has_left_extension(ctx, &candidate, &signature)
-            || expanded_compound_has_right_extension(ctx, &candidate, &signature)
-            || existing_compound_quantity_detector_reports(ctx, &candidate)
-        {
-            continue;
-        }
-        if !candidate.group.modifiers.iter().all(|modifier| {
-            ctx.morph
-                .analyze(modifier.token.text)
-                .iter()
-                .any(|analysis| {
-                    matches!(
-                        analysis.pos,
-                        PartOfSpeech::Adjective | PartOfSpeech::Participle | PartOfSpeech::Pronoun
-                    )
-                })
-        }) {
-            continue;
-        }
-
-        let governing_class = *signature
-            .classes
-            .last()
-            .expect("compound signature has components");
-        let Some((expected_cases, expected_number)) =
-            expanded_compound_nominal_expectation(governing_class, signature.mode)
-        else {
-            continue;
-        };
-        let noun_readings = ctx
-            .morph
-            .analyze(candidate.group.head.token.text)
-            .into_iter()
-            .filter(|analysis| analysis.pos == PartOfSpeech::Noun)
-            .collect::<Vec<_>>();
-        let surface_only_conflict = noun_readings.is_empty()
-            && signature.mode == ExpandedCompoundMode::DirectCanonical
-            && direct_compound_surface_head_conflict(
-                governing_class,
-                candidate.group.head.token.text,
-            );
-        if (noun_readings.is_empty() && !surface_only_conflict)
-            || noun_readings.iter().any(|analysis| {
-                analysis.features.case.is_none() || analysis.features.number.is_none()
-            })
-        {
-            continue;
-        }
-        if !surface_only_conflict
-            && noun_readings.iter().any(|analysis| {
-                analysis.features.number == Some(expected_number)
-                    && analysis
-                        .features
-                        .case
-                        .is_some_and(|case| expected_cases.contains(&case))
-            })
-        {
-            continue;
-        }
-
-        let observed_cases = noun_readings
-            .iter()
-            .filter_map(|analysis| analysis.features.case)
-            .collect::<BTreeSet<_>>();
-        let observed_numbers = noun_readings
-            .iter()
-            .filter_map(|analysis| analysis.features.number)
-            .collect::<BTreeSet<_>>();
-        if !reported.insert((candidate.span.start, candidate.span.end)) {
-            continue;
-        }
-
-        let phrase_span = candidate.numeral_phrase.span;
-        let head_span = candidate.group.head.token.span;
-        let proof = crate::syntax::DiagnosticProof::new(
-            crate::syntax::DiagnosticProofKind::QuantityConflict,
-            crate::syntax::SyntaxConfidence::Strong,
-        )
-        .with_fact(crate::syntax::DiagnosticFact::new(
-            "numeral_phrase",
-            &ctx.text[phrase_span.start..phrase_span.end],
-            Some(phrase_span),
-        ))
-        .with_fact(crate::syntax::DiagnosticFact::new(
-            "nominal_head",
-            candidate.group.head.token.text,
-            Some(head_span),
-        ))
-        .with_fact(crate::syntax::DiagnosticFact::new(
-            "compound_mode",
-            format!("{:?}", signature.mode),
-            Some(phrase_span),
-        ))
-        .with_conflict(crate::syntax::DiagnosticConflict {
-            kind: "CompoundNumeralNominalAgreementExpanded".to_owned(),
-            expected: expected_cases
-                .iter()
-                .map(|case| format!("case={case:?}"))
-                .chain(std::iter::once(format!("number={expected_number:?}")))
-                .collect(),
-            observed: if surface_only_conflict {
-                vec!["surface_shape=genitive_plural_suffix".to_owned()]
-            } else {
-                observed_cases
-                    .iter()
-                    .map(|case| format!("case={case:?}"))
-                    .chain(
-                        observed_numbers
-                            .iter()
-                            .map(|number| format!("number={number:?}")),
-                    )
-                    .collect()
-            },
-            span: candidate.span,
-        });
-        let mut issue = mk_issue(rule, ctx, candidate.span, message.to_owned(), None);
-        issue.proof = Some(proof);
-        out.push(issue);
-    }
-
-    Ok(out)
-}
-
-fn direct_compound_surface_head_conflict(
-    governing_class: NumeralComponentClass,
-    surface: &str,
-) -> bool {
-    if !matches!(
-        governing_class,
-        NumeralComponentClass::UnitOne | NumeralComponentClass::UnitPaucal
-    ) || !surface.chars().next().is_some_and(char::is_lowercase)
-    {
-        return false;
-    }
-
-    let normalized = lower_ru(surface);
-    normalized.ends_with("ов") || normalized.ends_with("ев") || normalized.ends_with("ёв")
-}
-
-fn reliable_oblique_internal_compound_issue(
-    rule: &Rule,
-    ctx: &DetectorContext<'_>,
-    message: &str,
-    candidate: &crate::syntax::QuantifiedNominalGroupCandidate<'_>,
-) -> Option<Issue> {
-    use crate::morph::Number;
-
-    if !candidate.group.modifiers.iter().all(|modifier| {
-        ctx.morph
-            .analyze(modifier.token.text)
-            .iter()
-            .any(|analysis| {
                 matches!(
                     analysis.pos,
                     PartOfSpeech::Adjective | PartOfSpeech::Participle | PartOfSpeech::Pronoun
@@ -1286,6 +1103,201 @@ fn expanded_quantity_issue(
     let mut issue = mk_issue(rule, ctx, span, message.to_owned(), None);
     issue.proof = Some(proof);
     issue
+}
+
+#[derive(Debug, Copy, Clone, Eq, PartialEq)]
+enum ExpandedCompoundMode {
+    DirectCanonical,
+    ReliableOblique(crate::morph::Case),
+}
+
+#[derive(Debug, Clone)]
+struct ExpandedCompoundSignature {
+    classes: Vec<NumeralComponentClass>,
+    mode: ExpandedCompoundMode,
+}
+
+fn compound_numeral_nominal_agreement_expanded_detector(
+    rule: &Rule,
+    ctx: &DetectorContext<'_>,
+    message: &str,
+) -> Result<Vec<Issue>> {
+    let mut out = Vec::new();
+    let mut reported = BTreeSet::new();
+
+    for candidate in compound_numeral_nominal_group_candidates(ctx.tokens(), 3, 3) {
+        if !candidate.is_actionable()
+            || ctx.analysis.span_overlaps_grammar_opaque(candidate.span)
+            || candidate.numeral_phrase.components.len() < 2
+        {
+            continue;
+        }
+        let Some(signature) = expanded_compound_signature(ctx, &candidate.numeral_phrase) else {
+            if let Some(issue) =
+                reliable_oblique_internal_compound_issue(rule, ctx, message, &candidate)
+                && reported.insert((candidate.span.start, candidate.span.end))
+            {
+                out.push(issue);
+            }
+            continue;
+        };
+        if expanded_compound_has_left_extension(ctx, &candidate, &signature)
+            || expanded_compound_has_right_extension(ctx, &candidate, &signature)
+            || existing_compound_quantity_detector_reports(ctx, &candidate)
+        {
+            continue;
+        }
+        if !candidate.group.modifiers.iter().all(|modifier| {
+            ctx.morph
+                .analyze(modifier.token.text)
+                .iter()
+                .any(|analysis| {
+                    matches!(
+                        analysis.pos,
+                        PartOfSpeech::Adjective | PartOfSpeech::Participle | PartOfSpeech::Pronoun
+                    )
+                })
+        }) {
+            continue;
+        }
+
+        let governing_class = *signature
+            .classes
+            .last()
+            .expect("compound signature has components");
+        let Some((expected_cases, expected_number)) =
+            expanded_compound_nominal_expectation(governing_class, signature.mode)
+        else {
+            continue;
+        };
+        let noun_readings = ctx
+            .morph
+            .analyze(candidate.group.head.token.text)
+            .into_iter()
+            .filter(|analysis| analysis.pos == PartOfSpeech::Noun)
+            .collect::<Vec<_>>();
+        let surface_only_conflict = noun_readings.is_empty()
+            && signature.mode == ExpandedCompoundMode::DirectCanonical
+            && direct_compound_surface_head_conflict(
+                governing_class,
+                candidate.group.head.token.text,
+            );
+        if (noun_readings.is_empty() && !surface_only_conflict)
+            || noun_readings.iter().any(|analysis| {
+                analysis.features.case.is_none() || analysis.features.number.is_none()
+            })
+        {
+            continue;
+        }
+        if !surface_only_conflict
+            && noun_readings.iter().any(|analysis| {
+                analysis.features.number == Some(expected_number)
+                    && analysis
+                        .features
+                        .case
+                        .is_some_and(|case| expected_cases.contains(&case))
+            })
+        {
+            continue;
+        }
+
+        let observed_cases = noun_readings
+            .iter()
+            .filter_map(|analysis| analysis.features.case)
+            .collect::<BTreeSet<_>>();
+        let observed_numbers = noun_readings
+            .iter()
+            .filter_map(|analysis| analysis.features.number)
+            .collect::<BTreeSet<_>>();
+        if !reported.insert((candidate.span.start, candidate.span.end)) {
+            continue;
+        }
+
+        let phrase_span = candidate.numeral_phrase.span;
+        let head_span = candidate.group.head.token.span;
+        let proof = crate::syntax::DiagnosticProof::new(
+            crate::syntax::DiagnosticProofKind::QuantityConflict,
+            crate::syntax::SyntaxConfidence::Strong,
+        )
+        .with_fact(crate::syntax::DiagnosticFact::new(
+            "numeral_phrase",
+            &ctx.text[phrase_span.start..phrase_span.end],
+            Some(phrase_span),
+        ))
+        .with_fact(crate::syntax::DiagnosticFact::new(
+            "nominal_head",
+            candidate.group.head.token.text,
+            Some(head_span),
+        ))
+        .with_fact(crate::syntax::DiagnosticFact::new(
+            "compound_mode",
+            format!("{:?}", signature.mode),
+            Some(phrase_span),
+        ))
+        .with_conflict(crate::syntax::DiagnosticConflict {
+            kind: "CompoundNumeralNominalAgreementExpanded".to_owned(),
+            expected: expected_cases
+                .iter()
+                .map(|case| format!("case={case:?}"))
+                .chain(std::iter::once(format!("number={expected_number:?}")))
+                .collect(),
+            observed: if surface_only_conflict {
+                vec!["surface_shape=genitive_plural_suffix".to_owned()]
+            } else {
+                observed_cases
+                    .iter()
+                    .map(|case| format!("case={case:?}"))
+                    .chain(
+                        observed_numbers
+                            .iter()
+                            .map(|number| format!("number={number:?}")),
+                    )
+                    .collect()
+            },
+            span: candidate.span,
+        });
+        let mut issue = mk_issue(rule, ctx, candidate.span, message.to_owned(), None);
+        issue.proof = Some(proof);
+        out.push(issue);
+    }
+
+    Ok(out)
+}
+
+fn direct_compound_surface_head_conflict(
+    governing_class: NumeralComponentClass,
+    surface: &str,
+) -> bool {
+    if !matches!(
+        governing_class,
+        NumeralComponentClass::UnitOne | NumeralComponentClass::UnitPaucal
+    ) || !surface.chars().next().is_some_and(char::is_lowercase)
+    {
+        return false;
+    }
+
+    let normalized = lower_ru(surface);
+    normalized.ends_with("ов") || normalized.ends_with("ев") || normalized.ends_with("ёв")
+}
+
+fn reliable_oblique_internal_compound_issue(
+    rule: &Rule,
+    ctx: &DetectorContext<'_>,
+    message: &str,
+    candidate: &crate::syntax::QuantifiedNominalGroupCandidate<'_>,
+) -> Option<Issue> {
+    use crate::morph::Number;
+
+    if !candidate.group.modifiers.iter().all(|modifier| {
+        ctx.morph
+            .analyze(modifier.token.text)
+            .iter()
+            .any(|analysis| {
+                matches!(
+                    analysis.pos,
+                    PartOfSpeech::Adjective | PartOfSpeech::Participle | PartOfSpeech::Pronoun
+                )
+            })
     }) {
         return None;
     }

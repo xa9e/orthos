@@ -126,30 +126,6 @@
             let issues = run_detector(&r, &ctx(&analysis)).unwrap();
             assert_eq!(issues.len(), 1, "{text}: {issues:#?}");
             assert!(issues[0].replacement.is_none(), "expanded fixes are intentionally diagnostic-only: {text}");
-    fn expanded_compound_numeral_covers_direct_two_and_three_component_heads() {
-        let r = rule(Detector::CompoundNumeralNominalAgreementExpanded {
-            message: "x".into(),
-        });
-        let morph = MorphLexicon::parse_tsv(
-            "два\tдва\tNUMR\tnum_class=paucal|gender=masc|case=nom\n\
-                 три\tтри\tNUMR\tnum_class=paucal|case=nom\n\
-                 один\tодин\tNUMR\tnum_class=one|gender=masc|number=sing|case=nom\n\
-                 файл\tфайл\tNOUN\tgender=masc|number=sing|case=nom\n\
-                 файла\tфайл\tNOUN\tgender=masc|number=sing|case=gen\n\
-                 файлов\tфайл\tNOUN\tgender=masc|number=plur|case=gen\n\
-                 запрос\tзапрос\tNOUN\tgender=masc|number=sing|case=nom\n\
-                 запроса\tзапрос\tNOUN\tgender=masc|number=sing|case=gen\n\
-                 запросов\tзапрос\tNOUN\tgender=masc|number=plur|case=gen\n\
-                 объект\tобъект\tNOUN\tgender=masc|number=sing|case=nom\n\
-                 объектов\tобъект\tNOUN\tgender=masc|number=plur|case=gen\n",
-        );
-
-        for text in ["сто три запросов", "двести пятьдесят один объектов"]
-        {
-            let analysis = AnalysisContext::new(text, &morph);
-            let issues = run_detector(&r, &ctx(&analysis)).unwrap();
-            assert_eq!(issues.len(), 1, "{text}: {issues:?}");
-            assert_eq!(issues[0].replacement, None, "{text}");
             assert_eq!(
                 issues[0].proof.as_ref().map(|proof| proof.kind()),
                 Some(DiagnosticProofKind::QuantityConflict),
@@ -189,6 +165,121 @@
         ] {
             let analysis = AnalysisContext::new(text, &morph);
             assert!(run_detector(&r, &ctx(&analysis)).unwrap().is_empty(), "{text}");
+        }
+    }
+
+    #[test]
+    fn numeral_government_expanded_uses_modifier_evidence_when_technical_head_is_unknown() {
+        let r = rule(Detector::NumeralGovernmentExpanded { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "быстрого\tбыстрый\tADJ\tgender=masc|number=sing|case=gen\n\
+             новая\tновый\tADJ\tgender=fem|number=sing|case=nom\n\
+             новых\tновый\tADJ\tnumber=plur|case=gen\n\
+             файл\tфайл\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n",
+        );
+
+        for text in [
+            "два нового сервера",
+            "пять быстрого задания",
+            "шесть новая задача",
+            "восемь тестовых файл",
+            "десять резервного файл",
+            "до семи новая задача",
+            "двадцать пять нового сервера",
+        ] {
+            let analysis = AnalysisContext::new(text, &morph);
+            let issues = run_detector(&r, &ctx(&analysis)).unwrap();
+            assert_eq!(issues.len(), 1, "{text}: {issues:#?}");
+            assert!(issues[0].replacement.is_none(), "{text}");
+        }
+
+        for text in [
+            "два новые версии",
+            "двадцать две новых версии",
+            "пять новых миллисекунд",
+            "пять новая миллисекунда",
+            "пять нового API",
+        ] {
+            let analysis = AnalysisContext::new(text, &morph);
+            assert!(run_detector(&r, &ctx(&analysis)).unwrap().is_empty(), "{text}");
+        }
+    }
+
+    #[test]
+    fn numeral_government_expanded_does_not_duplicate_existing_quantity_conflicts() {
+        let r = rule(Detector::NumeralGovernmentExpanded { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "два\tдва\tNUMR\tnum_class=paucal|case=nom\n\
+             новых\tновый\tADJ\tnumber=plur|case=gen\n\
+             дом\tдом\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n",
+        );
+        let analysis = AnalysisContext::new("два новых дом", &morph);
+        assert!(run_detector(&r, &ctx(&analysis)).unwrap().is_empty());
+    }
+
+    #[test]
+    fn numeral_government_expanded_stays_quiet_on_technical_numeric_boundaries_and_measurements() {
+        let r = rule(Detector::NumeralGovernmentExpanded { message: "x".into() });
+        // Numeral analyses are deliberately absent here too: safety must hold even when the
+        // expanded detector is operating purely from its conservative surface vocabulary.
+        let morph = MorphLexicon::parse_tsv(
+            "новых\tновый\tADJ\tnumber=plur|case=gen\n\
+             целых\tцелый\tADJ\tnumber=plur|case=gen\n\
+             дом\tдом\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
+             дома\tдом\tNOUN\tgender=masc|number=sing|case=gen|animacy=inan\n\
+             миллисекунда\tмиллисекунда\tNOUN\tgender=fem|number=sing|case=nom|animacy=inan\n\
+             процента\tпроцент\tNOUN\tgender=masc|number=sing|case=gen|animacy=inan\n",
+        );
+
+        for text in [
+            "2.4.1 версии",
+            "127.0.0.1 адрес",
+            "2–3 дома",
+            "два-три дом",
+            "два – три дом",
+            "2,5 миллисекунда",
+            "два целых процента",
+            "пять миллисекунда",
+            "сто двадцать два новых дом",
+            "`пять новых дом`",
+            "идентификатор v2 пять",
+        ] {
+            let analysis = AnalysisContext::new(text, &morph);
+            assert!(run_detector(&r, &ctx(&analysis)).unwrap().is_empty(), "{text}");
+        }
+    }
+
+    #[test]
+    fn expanded_compound_numeral_covers_direct_two_and_three_component_heads() {
+        let r = rule(Detector::CompoundNumeralNominalAgreementExpanded {
+            message: "x".into(),
+        });
+        let morph = MorphLexicon::parse_tsv(
+            "два\tдва\tNUMR\tnum_class=paucal|gender=masc|case=nom\n\
+                 три\tтри\tNUMR\tnum_class=paucal|case=nom\n\
+                 один\tодин\tNUMR\tnum_class=one|gender=masc|number=sing|case=nom\n\
+                 файл\tфайл\tNOUN\tgender=masc|number=sing|case=nom\n\
+                 файла\tфайл\tNOUN\tgender=masc|number=sing|case=gen\n\
+                 файлов\tфайл\tNOUN\tgender=masc|number=plur|case=gen\n\
+                 запрос\tзапрос\tNOUN\tgender=masc|number=sing|case=nom\n\
+                 запроса\tзапрос\tNOUN\tgender=masc|number=sing|case=gen\n\
+                 запросов\tзапрос\tNOUN\tgender=masc|number=plur|case=gen\n\
+                 объект\tобъект\tNOUN\tgender=masc|number=sing|case=nom\n\
+                 объектов\tобъект\tNOUN\tgender=masc|number=plur|case=gen\n",
+        );
+
+        for text in ["сто три запросов", "двести пятьдесят один объектов"]
+        {
+            let analysis = AnalysisContext::new(text, &morph);
+            let issues = run_detector(&r, &ctx(&analysis)).unwrap();
+            assert_eq!(issues.len(), 1, "{text}: {issues:?}");
+            assert_eq!(issues[0].replacement, None, "{text}");
+            assert_eq!(
+                issues[0].proof.as_ref().map(|proof| proof.kind()),
+                Some(DiagnosticProofKind::QuantityConflict),
+                "{text}"
+            );
+        }
 
         for text in [
             "двадцать два файла",
@@ -232,39 +323,6 @@
     }
 
     #[test]
-    fn numeral_government_expanded_uses_modifier_evidence_when_technical_head_is_unknown() {
-        let r = rule(Detector::NumeralGovernmentExpanded { message: "x".into() });
-        let morph = MorphLexicon::parse_tsv(
-            "быстрого\tбыстрый\tADJ\tgender=masc|number=sing|case=gen\n\
-             новая\tновый\tADJ\tgender=fem|number=sing|case=nom\n\
-             новых\tновый\tADJ\tnumber=plur|case=gen\n\
-             файл\tфайл\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n",
-        );
-
-        for text in [
-            "два нового сервера",
-            "пять быстрого задания",
-            "шесть новая задача",
-            "восемь тестовых файл",
-            "десять резервного файл",
-            "до семи новая задача",
-            "двадцать пять нового сервера",
-        ] {
-            let analysis = AnalysisContext::new(text, &morph);
-            let issues = run_detector(&r, &ctx(&analysis)).unwrap();
-            assert_eq!(issues.len(), 1, "{text}: {issues:#?}");
-            assert!(issues[0].replacement.is_none(), "{text}");
-        }
-
-        for text in [
-            "два новые версии",
-            "двадцать две новых версии",
-            "пять новых миллисекунд",
-            "пять новая миллисекунда",
-            "пять нового API",
-        ] {
-            let analysis = AnalysisContext::new(text, &morph);
-            assert!(run_detector(&r, &ctx(&analysis)).unwrap().is_empty(), "{text}");
     fn expanded_compound_numeral_oblique_requires_pure_common_case() {
         let r = rule(Detector::CompoundNumeralNominalAgreementExpanded {
             message: "x".into(),
@@ -344,46 +402,6 @@
     }
 
     #[test]
-    fn numeral_government_expanded_does_not_duplicate_existing_quantity_conflicts() {
-        let r = rule(Detector::NumeralGovernmentExpanded { message: "x".into() });
-        let morph = MorphLexicon::parse_tsv(
-            "два\tдва\tNUMR\tnum_class=paucal|case=nom\n\
-             новых\tновый\tADJ\tnumber=plur|case=gen\n\
-             дом\tдом\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n",
-        );
-        let analysis = AnalysisContext::new("два новых дом", &morph);
-        assert!(run_detector(&r, &ctx(&analysis)).unwrap().is_empty());
-    }
-
-    #[test]
-    fn numeral_government_expanded_stays_quiet_on_technical_numeric_boundaries_and_measurements() {
-        let r = rule(Detector::NumeralGovernmentExpanded { message: "x".into() });
-        // Numeral analyses are deliberately absent here too: safety must hold even when the
-        // expanded detector is operating purely from its conservative surface vocabulary.
-        let morph = MorphLexicon::parse_tsv(
-            "новых\tновый\tADJ\tnumber=plur|case=gen\n\
-             целых\tцелый\tADJ\tnumber=plur|case=gen\n\
-             дом\tдом\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
-             дома\tдом\tNOUN\tgender=masc|number=sing|case=gen|animacy=inan\n\
-             миллисекунда\tмиллисекунда\tNOUN\tgender=fem|number=sing|case=nom|animacy=inan\n\
-             процента\tпроцент\tNOUN\tgender=masc|number=sing|case=gen|animacy=inan\n",
-        );
-
-        for text in [
-            "2.4.1 версии",
-            "127.0.0.1 адрес",
-            "2–3 дома",
-            "два-три дом",
-            "два – три дом",
-            "2,5 миллисекунда",
-            "два целых процента",
-            "пять миллисекунда",
-            "сто двадцать два новых дом",
-            "`пять новых дом`",
-            "идентификатор v2 пять",
-        ] {
-            let analysis = AnalysisContext::new(text, &morph);
-            assert!(run_detector(&r, &ctx(&analysis)).unwrap().is_empty(), "{text}");
     fn expanded_compound_numeral_ignores_numeric_identifiers_and_code_boundaries() {
         let r = rule(Detector::CompoundNumeralNominalAgreementExpanded {
             message: "x".into(),

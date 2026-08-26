@@ -242,6 +242,8 @@ pub enum Detector {
     },
     PrepositionGovernmentExpanded {
         forms: Vec<String>,
+        message: String,
+    },
     AfterEventPoCaseBasic {
         forms: Vec<String>,
         #[serde(default)]
@@ -258,6 +260,8 @@ pub enum Detector {
         message: String,
     },
     AdjectiveGovernmentExpandedBasic {
+        message: String,
+    },
     NounGovernmentExpanded {
         message: String,
     },

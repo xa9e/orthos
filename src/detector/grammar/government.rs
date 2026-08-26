@@ -206,7 +206,6 @@ fn verb_government_basic_detector(
         GovernmentFrameKind::Verb,
         GovernmentSpanShape::Any,
         model_source_id,
-        None,
     )
 }
 
@@ -221,6 +220,7 @@ fn noun_government_expanded_detector(
         message,
         GovernmentFrameKind::Noun,
         GovernmentSpanShape::Any,
+        None,
     )
 }
 
@@ -235,7 +235,6 @@ fn short_adjective_government_basic_detector(
         message,
         GovernmentFrameKind::Adjective,
         GovernmentSpanShape::Any,
-        None,
         Some(ADJECTIVE_GOVERNMENT_LEGACY_SOURCE_ID),
     )
 }
@@ -290,16 +289,6 @@ fn government_frame_detector(
             continue;
         }
         if ctx.analysis.span_overlaps_grammar_opaque(frame.span) {
-            continue;
-        }
-        if model_source_id.is_some_and(|expected_source_id| {
-            frame
-                .model_ref
-                .as_ref()
-                .and_then(|model_ref| model_ref.source_id())
-                .map(crate::morph::SourceId::as_str)
-                != Some(expected_source_id)
-        }) {
             continue;
         }
         if !frame.is_conflict() {

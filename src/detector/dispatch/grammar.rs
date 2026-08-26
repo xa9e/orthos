@@ -220,6 +220,10 @@ detector_runner!(
     "Precision-first morphology-backed detector for unambiguous derived and compound preposition government.",
     |rule, ctx| Detector::PrepositionGovernmentExpanded { forms, message } => {
         preposition_government_expanded_detector(rule, ctx, forms, message)
+    }
+);
+
+detector_runner!(
     AfterEventPoCaseBasicRunner,
     "after_event_po_case_basic",
     [Capability::Tokenization, Capability::Lexicon, Capability::Morphology, Capability::Syntax],
@@ -266,6 +270,10 @@ detector_runner!(
     "Expanded high-confidence valency detector for reliable short predicative adjectives.",
     |rule, ctx| Detector::AdjectiveGovernmentExpandedBasic { message } => {
         adjective_government_expanded_basic_detector(rule, ctx, message)
+    }
+);
+
+detector_runner!(
     NounGovernmentExpandedRunner,
     "noun_government_expanded",
     [Capability::Tokenization, Capability::Lexicon, Capability::Morphology, Capability::Syntax],
