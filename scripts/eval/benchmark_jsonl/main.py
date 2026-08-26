@@ -1,3 +1,7 @@
+def human_metric(value: Any) -> Any:
+    return "N/A" if value is None else value
+
+
 def print_human(report: dict[str, Any]) -> None:
     print("Evaluation report")
     print("  configuration:")
@@ -21,6 +25,26 @@ def print_human(report: dict[str, Any]) -> None:
     print(f"  source detection precision proxy: {report['source_detection_precision_proxy']}")
     print(f"  source detection recall proxy: {report['source_detection_recall_proxy']}")
     print(f"  source detection F0.5 proxy: {report['source_detection_f0_5_proxy']}")
+    record_detection = report["source_record_detection"]
+    print("  source record detection (explicit reference labels):")
+    print(
+        f"    TP/FP/FN/TN: {record_detection['tp']}/{record_detection['fp']}/"
+        f"{record_detection['fn']}/{record_detection['tn']}"
+    )
+    print(
+        f"    precision/recall(sensitivity): {human_metric(record_detection['precision'])}/"
+        f"{human_metric(record_detection['recall'])}"
+    )
+    print(
+        f"    specificity/FPR/FNR: {human_metric(record_detection['specificity'])}/"
+        f"{human_metric(record_detection['fpr'])}/{human_metric(record_detection['fnr'])}"
+    )
+    print(f"    F1/F0.5: {human_metric(record_detection['f1'])}/{human_metric(record_detection['f0_5'])}")
+    print(
+        "    balanced accuracy/accuracy/MCC: "
+        f"{human_metric(record_detection['balanced_accuracy'])}/{human_metric(record_detection['accuracy'])}/"
+        f"{human_metric(record_detection['mcc'])}"
+    )
     print(f"  label-domain hit rate: {report['label_domain_hit_rate']}")
     print(f"  mappable labeled examples: {report['target_rule_mappable_examples']}")
     exact = report.get("source_exact_rule_expectations")
@@ -29,6 +53,8 @@ def print_human(report: dict[str, Any]) -> None:
         print(f"    rule precision: {exact['rule_precision']}")
         print(f"    rule recall: {exact['rule_recall']}")
         print(f"    rule F0.5: {exact['rule_f0_5']}")
+        print(f"    TP/FP/FN/TN: {exact['tp']}/{exact['fp']}/{exact['fn']}/{human_metric(exact['tn'])}")
+        print(f"    rule F1: {human_metric(exact['f1'])}")
         print(f"    fully matched records: {exact['fully_matched_records']}/{exact['evaluated_records']}")
         print(f"    clean-control false-positive rate: {exact['clean_control_false_positive_rate']}")
         print(f"    mismatches: {len(exact['mismatches'])}")
@@ -46,7 +72,11 @@ def print_human(report: dict[str, Any]) -> None:
         print(f"    strict precision: {occurrence['precision']}")
         print(f"    strict recall: {occurrence['recall']}")
         print(f"    strict F0.5: {occurrence['f0_5']}")
-        print(f"    strict TP/FN/FP: {occurrence['tp']}/{occurrence['fn']}/{occurrence['fp']}")
+        print(f"    strict F1: {human_metric(occurrence['f1'])}")
+        print(
+            f"    strict TP/FP/FN/TN: {occurrence['tp']}/{occurrence['fp']}/"
+            f"{occurrence['fn']}/{human_metric(occurrence['tn'])}"
+        )
         print(
             f"    location precision/recall: {occurrence['location_precision']}/"
             f"{occurrence['location_recall']}"

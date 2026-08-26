@@ -138,26 +138,16 @@ def occurrence_expectation_evaluation(
     if not evaluated:
         return None, details
 
-    precision = rate(tp, tp + fp) if tp + fp else None
-    recall = rate(tp, tp + fn) if tp + fn else None
-    location_precision = rate(location_tp, location_tp + location_fp) if location_tp + location_fp else None
-    location_recall = rate(location_tp, location_tp + location_fn) if location_tp + location_fn else None
+    strict_metrics = binary_confusion_metrics(tp, fp, fn, None)
+    location_metrics = binary_confusion_metrics(location_tp, location_fp, location_fn, None)
     by_rule_report = _occurrence_by_rule_report(by_rule)
     summary = {
+        "metric_unit": "gold_occurrence",
         "evaluated_records": evaluated,
         "clean_control_records": clean_controls,
         "gold_issues": tp + fn,
-        "tp": tp,
-        "fn": fn,
-        "fp": fp,
-        "precision": rounded_or_none(precision),
-        "recall": rounded_or_none(recall),
-        "f0_5": rounded_or_none(fbeta(precision, recall, beta=0.5)),
-        "location_tp": location_tp,
-        "location_fn": location_fn,
-        "location_fp": location_fp,
-        "location_precision": rounded_or_none(location_precision),
-        "location_recall": rounded_or_none(location_recall),
+        **strict_metrics,
+        **{f"location_{key}": value for key, value in location_metrics.items()},
         "rule_evaluable_location_matches": rule_evaluable,
         "rule_correct": rule_correct,
         "rule_incorrect": rule_evaluable - rule_correct,
@@ -184,17 +174,11 @@ def _occurrence_by_rule_report(
         tp = counts["tp"]
         fp = counts["fp"]
         fn = counts["fn"]
-        precision = rate(tp, tp + fp) if tp + fp else None
-        recall = rate(tp, tp + fn) if tp + fn else None
+        metrics = binary_confusion_metrics(tp, fp, fn, None)
         replacement_evaluable = counts["replacement_evaluable"]
         replacement_correct = counts["replacement_correct"]
         out[key] = {
-            "tp": tp,
-            "fp": fp,
-            "fn": fn,
-            "precision": rounded_or_none(precision),
-            "recall": rounded_or_none(recall),
-            "f0_5": rounded_or_none(fbeta(precision, recall, beta=0.5)),
+            **metrics,
             "replacement_evaluable": replacement_evaluable,
             "replacement_correct": replacement_correct,
             "replacement_accuracy": rounded_or_none(

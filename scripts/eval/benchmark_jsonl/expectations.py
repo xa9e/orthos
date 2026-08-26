@@ -72,48 +72,59 @@ def exact_rule_expectation_report(
     if not evaluated:
         return None
 
-    recall = rate(hit_total, expected_total) if expected_total else None
-    precision_denominator = hit_total + unexpected_total
-    precision = rate(hit_total, precision_denominator) if precision_denominator else None
+    missing_total = expected_total - hit_total
+    overall_metrics = binary_confusion_metrics(hit_total, unexpected_total, missing_total, None)
+
     def exact_breakdown(
         expected_counts: Counter[str],
         hit_counts: Counter[str],
         unexpected_counts: Counter[str],
+        *,
+        per_record_tn: bool,
     ) -> dict[str, dict[str, Any]]:
         report: dict[str, dict[str, Any]] = {}
         keys = sorted(set(expected_counts) | set(hit_counts) | set(unexpected_counts))
         for key in keys:
             expected_count = expected_counts[key]
             hit_count = hit_counts[key]
+            missing_count = expected_count - hit_count
             unexpected_count = unexpected_counts[key]
-            item_recall = rate(hit_count, expected_count) if expected_count else None
-            precision_denominator = hit_count + unexpected_count
-            item_precision = (
-                rate(hit_count, precision_denominator) if precision_denominator else None
-            )
+            tn = evaluated - hit_count - missing_count - unexpected_count if per_record_tn else None
+            metrics = binary_confusion_metrics(hit_count, unexpected_count, missing_count, tn)
             report[key] = {
                 "expected_rule_occurrences": expected_count,
                 "hit_rule_occurrences": hit_count,
-                "missing_rule_occurrences": expected_count - hit_count,
+                "missing_rule_occurrences": missing_count,
                 "unexpected_rule_occurrences": unexpected_count,
-                "rule_recall": rounded_or_none(item_recall),
-                "rule_precision": rounded_or_none(item_precision),
-                "rule_f0_5": rounded_or_none(fbeta(item_precision, item_recall, beta=0.5)),
+                # Backwards-compatible aliases.
+                "rule_recall": metrics["recall"],
+                "rule_precision": metrics["precision"],
+                "rule_f0_5": metrics["f0_5"],
+                **metrics,
             }
         return report
 
-    by_domain = exact_breakdown(domain_expected, domain_hits, domain_unexpected)
-    by_rule = exact_breakdown(rule_expected, rule_hits, rule_unexpected)
+    # Domain counters aggregate record-rule pairs, so a domain TN universe is not
+    # defined here. For one concrete rule, every evaluated exact-contract record
+    # is a binary opportunity and TN is therefore meaningful.
+    by_domain = exact_breakdown(
+        domain_expected, domain_hits, domain_unexpected, per_record_tn=False
+    )
+    by_rule = exact_breakdown(rule_expected, rule_hits, rule_unexpected, per_record_tn=True)
     return {
         "evaluated_records": evaluated,
         "clean_control_records": clean_controls,
+        "metric_unit": "record_rule_pair",
         "expected_rule_occurrences": expected_total,
         "hit_rule_occurrences": hit_total,
-        "missing_rule_occurrences": expected_total - hit_total,
+        "missing_rule_occurrences": missing_total,
         "unexpected_rule_occurrences": unexpected_total,
-        "rule_recall": rounded_or_none(recall),
-        "rule_precision": rounded_or_none(precision),
-        "rule_f0_5": rounded_or_none(fbeta(precision, recall, beta=0.5)),
+        # Backwards-compatible aliases. Overall TN is undefined because the
+        # benchmark does not enumerate a global universe of possible rule IDs.
+        "rule_recall": overall_metrics["recall"],
+        "rule_precision": overall_metrics["precision"],
+        "rule_f0_5": overall_metrics["f0_5"],
+        **overall_metrics,
         "fully_matched_records": fully_matched,
         "fully_matched_record_rate": rounded_or_none(rate(fully_matched, evaluated)),
         "by_domain": by_domain,

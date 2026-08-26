@@ -53,11 +53,13 @@ Strict TP/FN/FP используют **location + rule**. Качество repla
 правильно нашёл government conflict в `Для человеком`, но не смог синтезировать `человека`, это TP
 детекции и ошибка replacement, а не искусственная пара FN+FP. Report показывает:
 
-- location precision/recall;
+- TP/FP/FN и precision, recall/sensitivity, FNR, F1, F0.5 по location;
 - rule accuracy при найденной позиции;
-- strict location+rule precision/recall/F0.5;
+- strict TP/FP/FN и precision, recall/sensitivity, FNR, F1, F0.5 для location+rule;
 - replacement accuracy для strict matches с gold replacement contract;
 - clean-control counts и breakdown по Orthos rule / external label.
+
+Occurrence-разметка перечисляет положительные gold spans, а не все возможные отрицательные spans. Поэтому `tn` и `location_tn` равны JSON `null`, а specificity, FPR, balanced accuracy, обычная accuracy и MCC на occurrence-уровне также `null`. Считать каждый неразмеченный диапазон TN нельзя: это создало бы произвольный огромный знаменатель. Метрики с нулевым собственным знаменателем тоже сериализуются как `null`.
 
 В обычном JSON report остаётся только небольшой sample FN/FP для читаемости.
 

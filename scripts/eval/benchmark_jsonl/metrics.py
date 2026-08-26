@@ -149,6 +149,56 @@ def rounded_or_none(value: float | None, ndigits: int = 6) -> float | None:
     return None if value is None else round(value, ndigits)
 
 
+def _ratio_or_none(numerator: float, denominator: float) -> float | None:
+    return None if denominator == 0 else numerator / denominator
+
+
+def binary_confusion_metrics(tp: int, fp: int, fn: int, tn: int | None) -> dict[str, Any]:
+    """Return strict binary metrics, preserving undefined denominators as null.
+
+    ``tn=None`` means the evaluation contract does not enumerate negative
+    opportunities. In that case TN-dependent metrics are intentionally null.
+    """
+    counts = (tp, fp, fn) if tn is None else (tp, fp, fn, tn)
+    if any(value < 0 for value in counts):
+        raise ValueError("confusion-matrix counts must be non-negative")
+
+    precision = _ratio_or_none(tp, tp + fp)
+    recall = _ratio_or_none(tp, tp + fn)
+    fnr = _ratio_or_none(fn, tp + fn)
+    f1 = fbeta(precision, recall, beta=1.0)
+    f0_5 = fbeta(precision, recall, beta=0.5)
+
+    specificity = fpr = balanced_accuracy = accuracy = mcc = None
+    if tn is not None:
+        specificity = _ratio_or_none(tn, tn + fp)
+        fpr = _ratio_or_none(fp, tn + fp)
+        if recall is not None and specificity is not None:
+            balanced_accuracy = (recall + specificity) / 2
+        accuracy = _ratio_or_none(tp + tn, tp + fp + fn + tn)
+        mcc_denominator_product = (tp + fp) * (tp + fn) * (tn + fp) * (tn + fn)
+        if mcc_denominator_product:
+            mcc = ((tp * tn) - (fp * fn)) / math.sqrt(mcc_denominator_product)
+
+    return {
+        "tp": tp,
+        "fp": fp,
+        "fn": fn,
+        "tn": tn,
+        "precision": rounded_or_none(precision),
+        "recall": rounded_or_none(recall),
+        "sensitivity": rounded_or_none(recall),
+        "specificity": rounded_or_none(specificity),
+        "fpr": rounded_or_none(fpr),
+        "fnr": rounded_or_none(fnr),
+        "f1": rounded_or_none(f1),
+        "f0_5": rounded_or_none(f0_5),
+        "balanced_accuracy": rounded_or_none(balanced_accuracy),
+        "accuracy": rounded_or_none(accuracy),
+        "mcc": rounded_or_none(mcc),
+    }
+
+
 def truncate_text(text: str, limit: int = MAX_EXAMPLE_TEXT) -> str:
     text = one_line(text)
     if len(text) <= limit:

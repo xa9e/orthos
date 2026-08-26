@@ -54,11 +54,13 @@ Strict TP/FN/FP use **location + rule**. Replacement quality is reported separat
 that correctly identifies `Для человеком` as government conflict but cannot synthesize `человека`
 is a detection TP and a replacement error rather than an artificial FN+FP pair. The report exposes:
 
-- location precision/recall;
+- location TP/FP/FN plus precision, recall/sensitivity, FNR, F1, and F0.5;
 - rule accuracy conditional on a location match;
-- strict location+rule precision/recall/F0.5;
+- strict location+rule TP/FP/FN plus precision, recall/sensitivity, FNR, F1, and F0.5;
 - replacement accuracy conditional on strict matches with a gold replacement contract;
 - clean-control counts and per-rule/external-label breakdowns.
+
+Occurrence annotation enumerates gold positive spans, not every possible negative span. Therefore occurrence `tn` (and `location_tn`) is `null`, not zero. Specificity, FPR, balanced accuracy, ordinary accuracy, and MCC are consequently `null` at occurrence level and in occurrence `by_rule` rows. This is intentional: treating every unannotated character range as a TN would create a meaningless, arbitrarily huge denominator. Undefined precision/recall/F-scores are also serialized as JSON `null`.
 
 The ordinary JSON report keeps only a small sample of FN/FP examples for readability.
 

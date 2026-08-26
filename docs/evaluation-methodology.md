@@ -39,9 +39,12 @@ Dataset-specific data must stay in `metadata`, `labels`, or `edits`; new importe
 - corrected-target false-positive sentence rate;
 - corrected-target false-positive diagnostics per 1,000 target tokens;
 - examples with unexpected diagnostics on corrected targets;
+- strict **record-level binary detection** when a record has an explicit correction/target: TP/FP/FN/TN plus precision, recall/sensitivity, specificity, FPR, FNR, F1, F0.5, balanced accuracy, accuracy, and MCC;
 - a **recall proxy**: dirty source examples with at least one diagnostic divided by dirty source examples;
 - a **precision proxy**: detected dirty source examples divided by detected dirty source examples plus corrected-target false-positive sentences;
-- **F0.5 proxy** over the two proxy values;
+- **F0.5 proxy** over the two legacy proxy values;
+- exact expected-rule scoring for `metadata.expected_rule_ids`, with TP/FP/FN overall and a real TN only for per-rule rows where every evaluated exact-contract record is an enumerated binary opportunity;
+- occurrence/span TP/FP/FN and positive-class metrics for `metadata.expected_issues`, without fabricated negative spans;
 - coarse label-domain hit rate for labels that can be mapped to `orthography`, `punctuation`, `grammar`, or `style`;
 - full issues by rule id;
 - issues by dataset label;
@@ -55,14 +58,16 @@ These numbers are suitable for regression tracking and for answering: “Did thi
 The current diagnostics are not a full GEC scorer. Specifically:
 
 - it does not compute exact M2/ERRANT precision, recall, or F-scores;
-- it does not align checker spans to source edit spans across all datasets;
-- it does not verify that a diagnostic’s suggested replacement equals the dataset correction;
+- it does not align checker spans to source edit spans across datasets that lack `metadata.expected_issues`;
+- it verifies replacement correctness only for occurrence contracts that provide `replacement_any_of` or a reconstructible clean target, not across all datasets;
 - it does not handle multi-reference scoring beyond choosing the first available target for corrected-target false-positive checks;
-- it does not distinguish “right sentence, wrong rule id” from “right broad domain” except through the weak label-domain hit rate;
+- outside exact-rule/occurrence contracts, it does not distinguish “right sentence, wrong rule id” from “right broad domain” except through the weak label-domain hit rate;
 - it does not estimate severity, user-visible usefulness, or explanation quality;
 - it does not resolve whether a corrected-target diagnostic indicates a noisy checker, an imperfect reference, or a valid issue outside the dataset annotation scope.
 
-The proxy metrics are intentionally named as proxies. Reporting them as canonical GEC quality would be grade-A metric laundering.
+The three legacy proxy metrics are intentionally named as proxies. They mix source-record hits with corrected-target noise and must not be presented as a canonical GEC confusion matrix.
+
+The newer confusion metrics are deliberately split by evaluation unit. `source_record_detection` is a binary record classifier against explicit reference equality/difference; it can define all four cells, but a TP does not prove the right error was found. Exact-rule overall scoring has no global TN because the set of all possible absent rule IDs is not enumerated; only a concrete per-rule row has a meaningful TN across exact-contract records. Occurrence scoring has no TN because gold data enumerates positive spans rather than negative-span opportunities. For every metric, a zero denominator produces `null`, never a cosmetically convenient zero. Accuracy is emitted only where all four binary cells belong to a meaningful enumerated universe; MCC is emitted only when its denominator is non-zero.
 
 ## Dataset-specific caveats
 

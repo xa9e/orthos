@@ -189,7 +189,8 @@ The benchmark reports:
 - diagnostics per 1,000 corrected-target sentences and per 1,000 corrected-target tokens;
 - corrected-target false-positive sentence count and rate;
 - false-positive diagnostics per 1,000 target tokens;
-- source detection precision, recall, and F0.5 proxies;
+- strict source-record confusion metrics (`TP/FP/FN/TN`, precision, recall/sensitivity, specificity, FPR, FNR, F1, F0.5, balanced accuracy, accuracy, MCC) when an explicit correction/target labels record-level error presence;
+- the existing source detection precision, recall, and F0.5 proxies (retained for backwards compatibility and still explicitly named as proxies);
 - full issues by rule id plus top rule ids;
 - issues and detected records grouped by dataset label;
 - examples with unexpected diagnostics on corrected targets;
@@ -197,7 +198,11 @@ The benchmark reports:
 - runtime summary with checker invocation count and average checker time;
 - optional source-diagnostic audit counts, unaudited diagnostics, and missing expectations.
 
-The precision/recall/F0.5 fields are proxies, not exact GEC metrics. The label-domain hit rate is intentionally coarse: it maps labels to domains such as `orthography`, `punctuation`, `grammar`, and `style`, then checks whether any fired rule belongs to the same broad domain. See `docs/evaluation-methodology.md` for the ugly caveats before using these numbers in public quality claims.
+The legacy `source_detection_*_proxy` fields remain proxies, not exact GEC metrics. `source_record_detection` is a different, strictly record-level binary task: a source is positive when it differs from an explicit primary correction/target, and any emitted source diagnostic predicts positive. Records without an explicit reference are excluded. This makes TN and TN-dependent metrics meaningful for the record task, but a TP only means “some diagnostic was emitted on a reference-dirty record”; it does **not** prove the diagnostic matched the intended edit.
+
+`source_exact_rule_expectations` and `source_occurrence_expectations` are separate scoring layers. Exact-rule overall TP/FP/FN count record-rule pairs, but overall TN is `null` because the report does not enumerate a global universe of possible rule IDs. A concrete `by_rule` entry does have TN: every exact-contract record is one binary opportunity for that specific rule. Occurrence/span scoring never invents negative spans, so occurrence TN, specificity, FPR, balanced accuracy, ordinary accuracy, and MCC are `null`; precision, recall/sensitivity, FNR, F1, and F0.5 remain defined when their own denominators exist. Undefined denominators are always emitted as JSON `null`.
+
+The label-domain hit rate is intentionally coarse: it maps labels to domains such as `orthography`, `punctuation`, `grammar`, and `style`, then checks whether any fired rule belongs to the same broad domain. See `docs/evaluation-methodology.md` before using these numbers in public quality claims.
 
 ## Dataset regression fixtures
 

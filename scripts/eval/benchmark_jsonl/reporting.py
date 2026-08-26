@@ -107,9 +107,18 @@ def write_occurrence_dumps(
                 "tp",
                 "fp",
                 "fn",
+                "tn",
                 "precision",
                 "recall",
+                "sensitivity",
+                "specificity",
+                "fpr",
+                "fnr",
+                "f1",
                 "f0_5",
+                "balanced_accuracy",
+                "accuracy",
+                "mcc",
                 "replacement_evaluable",
                 "replacement_correct",
                 "replacement_accuracy",
@@ -118,6 +127,52 @@ def write_occurrence_dumps(
         writer.writeheader()
         for rule, metrics in sorted(by_rule.items()):
             writer.writerow({"rule": rule, **{key: metrics.get(key) for key in writer.fieldnames if key != "rule"}})
+
+
+def record_detection_ground_truth(record: MappingLike, target: str) -> bool | None:
+    """Return explicit record-level error presence, or None when it is not labeled.
+
+    A primary correction/target defines only whether the record contains at least
+    one reference edit. It does not identify which diagnostic should fire.
+    """
+    if "correction" in record:
+        return document_text(record.get("input")) != target
+    targets = record.get("targets")
+    if isinstance(targets, list) and targets:
+        return document_text(record.get("input")) != target
+    return None
+
+
+def record_detection_report(
+    records: Sequence[MappingLike],
+    targets: Sequence[str],
+    results: Sequence[CheckResult],
+) -> dict[str, Any]:
+    tp = fp = fn = tn = excluded = 0
+    for record, target, result in zip(records, targets, results):
+        expected_positive = record_detection_ground_truth(record, target)
+        if expected_positive is None:
+            excluded += 1
+            continue
+        predicted_positive = result.issue_count > 0
+        if expected_positive and predicted_positive:
+            tp += 1
+        elif expected_positive:
+            fn += 1
+        elif predicted_positive:
+            fp += 1
+        else:
+            tn += 1
+
+    return {
+        "unit": "record",
+        "ground_truth": "input differs from an explicit primary correction/target",
+        "evaluated_records": tp + fp + fn + tn,
+        "excluded_records_without_reference": excluded,
+        "positive_records": tp + fn,
+        "negative_records": fp + tn,
+        **binary_confusion_metrics(tp, fp, fn, tn),
+    }
 
 
 def build_report(
@@ -163,6 +218,7 @@ def build_report(
 
     source_tokens = sum(token_count(record.get("input", "")) for record in records)
     target_tokens = sum(token_count(target) for target in targets)
+    record_detection = record_detection_report(records, targets, source_results)
     occurrence_summary, occurrence_details = occurrence_expectation_evaluation(records, source_results)
     paired_summary, paired_details = paired_differential_evaluation(
         records, source_results, target_results
@@ -191,6 +247,7 @@ def build_report(
         "false_positive_sentences_per_1000_target_tokens": round(rate(false_positive_target_sentences * 1000, target_tokens), 3),
         "source_detected_dirty_examples": source_detected_dirty_examples,
         "source_detected_clean_examples": source_detected_clean_examples,
+        "source_record_detection": record_detection,
         "source_detection_recall_proxy": rounded_or_none(recall_proxy),
         "source_detection_precision_proxy": rounded_or_none(precision_proxy),
         "source_detection_f0_5_proxy": rounded_or_none(f05_proxy),
@@ -230,14 +287,37 @@ def build_report(
         "_paired_differential_details": paired_details,
         "runtime": runtime.as_report(total_seconds),
         "metric_notes": {
+            "confusion_metrics": (
+                "Recall and sensitivity are aliases. A zero denominator is JSON null. "
+                "TN-dependent metrics are null when the evaluation contract does not enumerate "
+                "negative opportunities; accuracy is reported only when TP/FP/FN/TN form a "
+                "meaningful binary universe, and MCC additionally requires a non-zero MCC denominator."
+            ),
+            "source_record_detection": (
+                "Binary source-record detection against explicit reference equality/difference. "
+                "TP/FP/FN/TN are records; any source diagnostic predicts positive. Records "
+                "without an explicit reference are excluded. This does not prove the emitted "
+                "diagnostic matches the intended edit."
+            ),
             "precision_proxy": "Detected dirty source records divided by detected dirty source records plus diagnostics on corrected targets.",
             "recall_proxy": "Dirty source records with at least one diagnostic divided by dirty source records.",
             "f0_5_proxy": "F0.5 over the precision/recall proxies; it is not M2/ERRANT scoring.",
             "label_domain_hit_rate": "Coarse label-domain overlap between dataset labels and fired rule-id domains.",
             "unexpected_target_diagnostic_examples": "Corrected targets that still triggered diagnostics; inspect these first for false positives or imperfect references.",
             "source_diagnostic_audit": "Optional manual verdicts keyed by record_id and rule_id; unaudited diagnostics remain visible and missing expectations detect behavior drift.",
-            "source_exact_rule_expectations": "Optional metadata.expected_rule_ids gives exact per-record expected rule IDs for curated regression corpora; empty lists are clean controls.",
-            "source_occurrence_expectations": "Optional metadata.expected_issues performs one-to-one diagnostic matching by character span and optional rule/replacement constraints; full TP/FN/FP dumps are available with --diagnostic-dump-dir.",
+            "source_exact_rule_expectations": (
+                "Optional metadata.expected_rule_ids gives a complete expected rule-id set per "
+                "record. Overall TP/FP/FN are record-rule pairs; overall TN and TN-dependent "
+                "metrics are null because no global rule-id universe is enumerated. In by_rule, "
+                "TN is defined over evaluated exact-contract records for that specific rule."
+            ),
+            "source_occurrence_expectations": (
+                "Optional metadata.expected_issues performs one-to-one diagnostic matching by "
+                "character span and optional rule/replacement constraints. TP/FP/FN are "
+                "occurrence counts; TN, specificity, FPR, balanced accuracy, ordinary accuracy, "
+                "and MCC are null because negative spans are not enumerated. Full TP/FN/FP dumps "
+                "are available with --diagnostic-dump-dir."
+            ),
             "paired_differential": "For metadata.paired_differential records, compares rule-id multisets on corrupted input and clean target. A mapped pair is a hit only when an expected Orthos rule is introduced beyond the clean baseline.",
         },
     }
