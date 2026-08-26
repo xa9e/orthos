@@ -121,6 +121,7 @@ impl Rule {
            }
             Detector::PrepositionGovernmentBasic { .. }
             | Detector::PrepositionGovernmentExpanded { .. }
+            | Detector::AfterEventPoCaseBasic { .. }
             | Detector::PrepositionNominalGroupGovernmentBasic { .. }
             | Detector::NumeralNounAgreementBasic { .. }
             | Detector::ObaObeGenderAgreementBasic { .. }

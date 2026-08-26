@@ -16,6 +16,164 @@ fn preposition_government_basic_detector(
     )
 }
 
+fn after_event_po_case_basic_detector(
+    rule: &Rule,
+    ctx: &DetectorContext<'_>,
+    forms: &[String],
+    temporal_markers: &[String],
+    message: &str,
+) -> Result<Vec<Issue>> {
+    let replacements = parse_replacement_map(forms);
+    let markers = temporal_markers
+        .iter()
+        .map(|marker| lower_ru(marker.trim()))
+        .filter(|marker| !marker.is_empty())
+        .collect::<HashSet<_>>();
+    let words = ctx.word_tokens();
+    let mut out = Vec::new();
+
+    for index in 0..words.len().saturating_sub(1) {
+        let preposition = &words[index];
+        let event = &words[index + 1];
+        if normalize_word(preposition.text) != "по" {
+            continue;
+        }
+        let po_event_gap = &ctx.text[preposition.span.end..event.span.start];
+        if po_event_gap.contains(['\n', '\r']) || !po_event_gap.chars().all(char::is_whitespace) {
+            continue;
+        }
+        let event_key = normalize_word(event.text);
+        let Some(replacement) = replacements.get(&event_key) else {
+            continue;
+        };
+        if !after_event_po_has_strong_temporal_context(ctx, words, index, &markers) {
+            continue;
+        }
+        let span = Span::new(preposition.span.start, event.span.end);
+        if ctx.analysis.span_overlaps_technical(span) {
+            continue;
+        }
+        let corrected_phrase = format!(
+            "{}{}",
+            &ctx.text[preposition.span.start..event.span.start],
+            match_case(event.text, replacement)
+        );
+        out.push(mk_issue(
+            rule,
+            ctx,
+            span,
+            message.to_owned(),
+            Some(corrected_phrase),
+        ));
+    }
+
+    Ok(out)
+}
+
+fn after_event_po_has_strong_temporal_context(
+    ctx: &DetectorContext<'_>,
+    words: &[Token<'_>],
+    po_index: usize,
+    temporal_markers: &HashSet<String>,
+) -> bool {
+    if after_event_po_has_temporal_marker_before(ctx, words, po_index, temporal_markers) {
+        return true;
+    }
+    after_event_po_is_fronted_temporal_group(ctx, words, po_index)
+}
+
+fn after_event_po_has_temporal_marker_before(
+    ctx: &DetectorContext<'_>,
+    words: &[Token<'_>],
+    po_index: usize,
+    temporal_markers: &HashSet<String>,
+) -> bool {
+    let marker_index =
+        if po_index >= 1 && temporal_markers.contains(&normalize_word(words[po_index - 1].text)) {
+            Some(po_index - 1)
+        } else if po_index >= 2
+            && normalize_word(words[po_index - 1].text) == "же"
+            && temporal_markers.contains(&normalize_word(words[po_index - 2].text))
+        {
+            Some(po_index - 2)
+        } else {
+            None
+        };
+    let Some(marker_index) = marker_index else {
+        return false;
+    };
+    let gap = &ctx.text[words[marker_index].span.end..words[po_index].span.start];
+    !gap.contains(['\n', '\r', '.', '!', '?', ';', ':'])
+}
+
+fn after_event_po_is_fronted_temporal_group(
+    ctx: &DetectorContext<'_>,
+    words: &[Token<'_>],
+    po_index: usize,
+) -> bool {
+    let preposition = &words[po_index];
+    let event = &words[po_index + 1];
+    let Some(sentence) = sentence_spans(ctx.text)
+        .into_iter()
+        .find(|span| span.start <= preposition.span.start && preposition.span.end <= span.end)
+    else {
+        return false;
+    };
+    if !ctx.text[sentence.start..preposition.span.start]
+        .chars()
+        .all(|ch| ch.is_whitespace() || matches!(ch, '«' | '“' | '„' | '"' | '(' | '['))
+    {
+        return false;
+    }
+
+    let Some(predicate) = ctx
+        .fact_store()
+        .predicate_cores()
+        .iter()
+        .filter(|predicate| predicate.is_actionable() && predicate.is_finite_verbal())
+        .filter(|predicate| {
+            let span = predicate.predicate.token.span;
+            event.span.end < span.start && span.end <= sentence.end
+        })
+        .min_by_key(|predicate| predicate.predicate.token.span.start)
+    else {
+        return false;
+    };
+
+    let predicate_start = predicate.predicate.token.span.start;
+    let between = &ctx.text[event.span.end..predicate_start];
+    if between.contains(',') {
+        return true;
+    }
+
+    words
+        .iter()
+        .skip(po_index + 2)
+        .take_while(|token| token.span.start < predicate_start)
+        .any(|token| after_event_po_likely_preposed_subject(token, ctx.morph))
+}
+
+fn after_event_po_likely_preposed_subject(token: &Token<'_>, morph: &dyn MorphAnalyzer) -> bool {
+    let analyses = crate::morph::prefer_project_analyses(morph.analyze(token.text));
+    let nominal = analyses
+        .iter()
+        .filter(|analysis| matches!(analysis.pos, PartOfSpeech::Noun | PartOfSpeech::Pronoun))
+        .collect::<Vec<_>>();
+    if nominal.is_empty()
+        || !nominal
+            .iter()
+            .any(|analysis| analysis.features.case == Some(crate::morph::Case::Nominative))
+    {
+        return false;
+    }
+    nominal.iter().all(|analysis| {
+        matches!(
+            analysis.features.case,
+            Some(crate::morph::Case::Nominative | crate::morph::Case::Accusative) | None
+        )
+    })
+}
+
 fn preposition_nominal_group_government_basic_detector(
     rule: &Rule,
     ctx: &DetectorContext<'_>,
@@ -204,7 +362,20 @@ fn is_latin_stem_with_cyrillic_case_suffix(value: &str) -> bool {
     }
     matches!(
         lower_ru(suffix).as_str(),
-        "а" | "у" | "е" | "ы" | "ом" | "ем" | "ой" | "ей" | "ов" | "ам" | "ах" | "ами" | "ям" | "ях" | "ями"
+        "а" | "у"
+            | "е"
+            | "ы"
+            | "ом"
+            | "ем"
+            | "ой"
+            | "ей"
+            | "ов"
+            | "ам"
+            | "ах"
+            | "ами"
+            | "ям"
+            | "ях"
+            | "ями"
     )
 }
 

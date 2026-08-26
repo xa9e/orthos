@@ -241,6 +241,7 @@ impl Rule {
             | Detector::SubjectPredicateOrderExpanded { message }
             | Detector::PrepositionGovernmentBasic { message }
             | Detector::PrepositionGovernmentExpanded { message, .. }
+            | Detector::AfterEventPoCaseBasic { message, .. }
             | Detector::PrepositionNominalGroupGovernmentBasic { message }
             | Detector::NumeralNounAgreementBasic { message }
             | Detector::ObaObeGenderAgreementBasic { message }

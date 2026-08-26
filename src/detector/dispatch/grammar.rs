@@ -201,6 +201,12 @@ detector_runner!(
     "Precision-first morphology-backed detector for unambiguous derived and compound preposition government.",
     |rule, ctx| Detector::PrepositionGovernmentExpanded { forms, message } => {
         preposition_government_expanded_detector(rule, ctx, forms, message)
+    AfterEventPoCaseBasicRunner,
+    "after_event_po_case_basic",
+    [Capability::Tokenization, Capability::Lexicon, Capability::Morphology, Capability::Syntax],
+    "Context-sensitive detector for temporal Russian `по` + event noun case government.",
+    |rule, ctx| Detector::AfterEventPoCaseBasic { forms, temporal_markers, message } => {
+        after_event_po_case_basic_detector(rule, ctx, forms, temporal_markers, message)
     }
 );
 

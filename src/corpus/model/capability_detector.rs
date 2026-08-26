@@ -242,6 +242,10 @@ pub enum Detector {
     },
     PrepositionGovernmentExpanded {
         forms: Vec<String>,
+    AfterEventPoCaseBasic {
+        forms: Vec<String>,
+        #[serde(default)]
+        temporal_markers: Vec<String>,
         message: String,
     },
     PrepositionNominalGroupGovernmentBasic {
