@@ -93,6 +93,7 @@ impl Detector {
             Self::PrepositionNominalGroupGovernmentBasic { .. } => "preposition_nominal_group_government_basic",
             Self::VerbGovernmentBasic { .. } => "verb_government_basic",
             Self::ShortAdjectiveGovernmentBasic { .. } => "short_adjective_government_basic",
+            Self::AdjectiveGovernmentExpandedBasic { .. } => "adjective_government_expanded_basic",
             Self::NumeralNounAgreementBasic { .. } => "numeral_noun_agreement_basic",
             Self::ObaObeGenderAgreementBasic { .. } => "oba_obe_gender_agreement_basic",
             Self::PoltoraAgreementBasic { .. } => "poltora_agreement_basic",

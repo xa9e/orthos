@@ -249,6 +249,9 @@ pub enum Detector {
     ShortAdjectiveGovernmentBasic {
         message: String,
     },
+    AdjectiveGovernmentExpandedBasic {
+        message: String,
+    },
     NumeralNounAgreementBasic {
         message: String,
     },

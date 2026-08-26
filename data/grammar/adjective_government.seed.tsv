@@ -18,3 +18,16 @@
 интересный	direct_object		dat	project.adjective_government_seed	direct dative experiencer complement in short predicative use
 доступный	direct_object		dat	project.adjective_government_seed	direct dative recipient complement in short predicative use
 известный	direct_object		dat	project.adjective_government_seed	direct dative experiencer complement in short predicative use
+совместимый	prepositional_object	с	ins	project.adjective_government_expanded_seed	compatibility complement with instrumental
+зависимый	prepositional_object	от	gen	project.adjective_government_expanded_seed	dependency source complement with genitive
+характерный	prepositional_object	для	gen	project.adjective_government_expanded_seed	characteristic domain complement with genitive
+идентичный	direct_object		dat	project.adjective_government_expanded_seed	direct dative comparison complement
+близкий	prepositional_object	к	dat	project.adjective_government_expanded_seed	proximity complement with dative
+устойчивый	prepositional_object	к	dat	project.adjective_government_expanded_seed	resistance complement with dative
+чувствительный	prepositional_object	к	dat	project.adjective_government_expanded_seed	sensitivity complement with dative
+свободный	prepositional_object	от	gen	project.adjective_government_expanded_seed	freedom-from complement with genitive
+ответственный	prepositional_object	за	acc	project.adjective_government_expanded_seed	responsibility complement with accusative
+аналогичный	direct_object		dat	project.adjective_government_expanded_seed	direct dative comparison complement
+способный	prepositional_object	на	acc	project.adjective_government_expanded_seed	ability nominal complement with accusative; infinitival complement is separate
+необходимый	direct_object		dat	project.adjective_government_expanded_seed	direct dative beneficiary complement
+необходимый	prepositional_object	для	gen	project.adjective_government_expanded_seed	purpose or beneficiary complement with genitive

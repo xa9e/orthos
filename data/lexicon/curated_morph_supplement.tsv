@@ -173,3 +173,7 @@
 детерминированно	детерминированно	ADV		project:common:deterministically	project:common:deterministically	project.curated_morph_supplement
 доказанно	доказанно	ADV		project:common:provably	project:common:provably	project.curated_morph_supplement
 я	я	NPRO	number=sing|case=nom|person=1	project:pronoun:ya	project:paradigm:pronoun:ya	project.curated_morph_supplement
+аналогичен	аналогичный	ADJ	gender=masc|number=sing|adj_form=short|degree=pos	project:common:analogous	project:common:paradigm:analogous	project.curated_morph_supplement
+аналогична	аналогичный	ADJ	gender=fem|number=sing|adj_form=short|degree=pos	project:common:analogous	project:common:paradigm:analogous	project.curated_morph_supplement
+аналогично	аналогичный	ADJ	gender=neut|number=sing|adj_form=short|degree=pos	project:common:analogous	project:common:paradigm:analogous	project.curated_morph_supplement
+аналогичны	аналогичный	ADJ	number=plur|adj_form=short|degree=pos	project:common:analogous	project:common:paradigm:analogous	project.curated_morph_supplement

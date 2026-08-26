@@ -1,0 +1,67 @@
+version: 1
+rules:
+- id: ru.grammar.adjective_government_expanded
+  title: Расширенное управление кратких предикативных прилагательных
+  domain: grammar
+  level: advanced
+  status: implemented
+  severity: warning
+  source_refs:
+  - russian_grammar_1980
+  - ruscorpora_syntax
+  rationale: >-
+    Небольшой набор высоконадёжных предикативных рамок дополняет базовую модель управления
+    без поверхностного phrase-map словаря. Детектор требует морфологически однозначное краткое
+    прилагательное с единым лемматическим разбором; предложные рамки дополнительно требуют
+    точный предлог с PREP-разбором.
+  explanation: >-
+    Проверяются только подтверждённые рамки: совместим с чем, зависим от чего, характерен для чего,
+    идентичен чему, близок/устойчив/чувствителен к чему, свободен от чего, ответственен за что,
+    аналогичен чему, способен на что, необходим кому и необходим для чего. Инфинитив после
+    «способен» не относится к рамке «способен на что» и намеренно не проверяется.
+  suggestion: Проверить падеж именной группы, управляемой кратким прилагательным.
+  detector:
+    kind: adjective_government_expanded_basic
+    message: >-
+      Возможна ошибка управления краткого прилагательного: зависимая именная группа стоит не в ожидаемом падеже.
+  examples:
+    valid:
+    - Модуль совместим с протоколом.
+    - Алгоритм идентичен эталону.
+    - Он способен на поступок.
+    - Он способен выполнить задачу.
+    invalid:
+    - Вариант аналогичен проектом.
+  requires:
+  - tokenization
+  - morphology
+  - syntax
+  - lexicon
+  rule_family: syntax_dependent
+  confidence: high
+  false_positive_risk: low
+  pattern:
+    kind: dependency
+    description: Морфологически однозначное краткое ADJ и его прямая либо точно-предложная именная группа.
+    captures:
+    - adjective
+    - preposition
+    - nominal_head
+  constraints:
+  - kind: government
+    features:
+    - case
+    description: Падеж именной группы должен входить в разрешённый набор выбранной adjective-government frame.
+  - kind: token_context
+    description: Все разборы governor должны быть краткими ADJ одной леммы; для предложной frame предлог должен иметь PREP-разбор.
+  exceptions:
+  - kind: syntax
+    description: Конкурирующая роль постпозитивного подлежащего, границы синтаксического острова и неоднозначная морфология подавляют diagnostic.
+  implementation_notes: >-
+    Frames изолированы source_id project.adjective_government_expanded_seed и используют общий
+    GovernmentFrame proof/replacement pipeline. Auto-fix появляется только когда весь управляемый
+    nominal group можно детерминированно переоформить в ожидаемый падеж; иначе остаётся diagnostic без fix.
+  tags:
+  - government
+  - adjective
+  - predicative

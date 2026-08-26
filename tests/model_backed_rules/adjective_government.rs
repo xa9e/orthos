@@ -17,16 +17,34 @@ fn adjective_government_seed_fixtures_are_enforced_by_checker() {
 
     let checker = checker_with_morph(ADJECTIVE_GOVERNMENT_FIXTURE_MORPH);
     let mut options = strict_options();
+    const LEGACY_RULE_ID: &str = "ru.grammar.short_adjective_government";
+    const EXPANDED_RULE_ID: &str = "ru.grammar.adjective_government_expanded";
     options.rule_filter.include_rule_ids = std::collections::BTreeSet::from([
-        orthos::RuleId::new("ru.grammar.short_adjective_government").unwrap(),
+        orthos::RuleId::new(LEGACY_RULE_ID).unwrap(),
+        orthos::RuleId::new(EXPANDED_RULE_ID).unwrap(),
     ]);
     for fixture in fixtures.fixtures() {
+        let entry = registry
+            .lookup(fixture.key.lemma())
+            .iter()
+            .find(|entry| entry.key() == fixture.key)
+            .expect("fixture must resolve to adjective-government entry");
+        let source_id = entry
+            .source_id()
+            .expect("built-in adjective-government entry must have source id")
+            .as_str();
+        let expected_rule_id = match source_id {
+            "project.adjective_government_seed" => LEGACY_RULE_ID,
+            "project.adjective_government_expanded_seed" => EXPANDED_RULE_ID,
+            other => panic!("unexpected adjective-government source id: {other}"),
+        };
+
         let valid = checker
             .check_with_options(&fixture.valid_text, &options)
             .unwrap()
             .into_issues()
             .into_iter()
-            .filter(|issue| issue.rule_id == "ru.grammar.short_adjective_government")
+            .filter(|issue| issue.rule_id == LEGACY_RULE_ID || issue.rule_id == EXPANDED_RULE_ID)
             .collect::<Vec<_>>();
         assert!(
             valid.is_empty(),
@@ -40,7 +58,7 @@ fn adjective_government_seed_fixtures_are_enforced_by_checker() {
             .unwrap()
             .into_issues()
             .into_iter()
-            .filter(|issue| issue.rule_id == "ru.grammar.short_adjective_government")
+            .filter(|issue| issue.rule_id == LEGACY_RULE_ID || issue.rule_id == EXPANDED_RULE_ID)
             .collect::<Vec<_>>();
         assert_eq!(
             invalid.len(),
@@ -50,6 +68,7 @@ fn adjective_government_seed_fixtures_are_enforced_by_checker() {
             invalid
         );
         let issue = &invalid[0];
+        assert_eq!(issue.rule_id, expected_rule_id);
         assert!(issue.excerpt.contains(&fixture.invalid_excerpt));
         let proof = issue.proof.as_ref().expect("adjective-government proof");
         assert_eq!(proof.kind(), DiagnosticProofKind::GovernmentConflict);
@@ -67,10 +86,6 @@ fn adjective_government_seed_fixtures_are_enforced_by_checker() {
         if let Some(preposition) = fixture.key.preposition() {
             assert_proof_fact(proof, "model_preposition", preposition);
         }
-        assert_proof_fact(
-            proof,
-            "model_source_id",
-            "project.adjective_government_seed",
-        );
+        assert_proof_fact(proof, "model_source_id", source_id);
     }
 }

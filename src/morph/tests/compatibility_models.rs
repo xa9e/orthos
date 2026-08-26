@@ -64,7 +64,7 @@
     #[test]
     fn adjective_government_seed_registry_is_typed_and_validated() {
         let registry = AdjectiveGovernmentRegistry::russian_seed();
-        assert_eq!(registry.len(), 19);
+        assert_eq!(registry.len(), 32);
         let entries = registry.lookup("равноценный");
         assert_eq!(entries.len(), 1);
         assert!(entries[0].allows_case(Case::Dative));
@@ -85,6 +85,25 @@
         );
         assert_eq!(ready[0].preposition(), Some("к"));
         assert!(ready[0].allows_case(Case::Dative));
+        let compatible = registry.lookup("совместимый");
+        assert_eq!(compatible.len(), 1);
+        assert_eq!(compatible[0].preposition(), Some("с"));
+        assert!(compatible[0].allows_case(Case::Instrumental));
+        assert_eq!(
+            compatible[0].source_id().map(SourceId::as_str),
+            Some("project.adjective_government_expanded_seed")
+        );
+        let necessary = registry.lookup("необходимый");
+        assert_eq!(necessary.len(), 2);
+        assert!(necessary.iter().any(|entry| {
+            entry.complement_kind() == AdjectiveGovernmentComplementKind::DirectObject
+                && entry.allows_case(Case::Dative)
+        }));
+        assert!(necessary.iter().any(|entry| {
+            entry.complement_kind() == AdjectiveGovernmentComplementKind::PrepositionalObject
+                && entry.preposition() == Some("для")
+                && entry.allows_case(Case::Genitive)
+        }));
         assert!(registry.lookup("согласный").is_empty());
         assert!(registry.lookup("похожий").is_empty());
 

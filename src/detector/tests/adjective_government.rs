@@ -134,3 +134,70 @@
             Some("уверен в новом проекте")
         );
     }
+
+    #[test]
+    fn expanded_adjective_government_detects_prepositional_case_and_fixes_group() {
+        let r = rule(Detector::AdjectiveGovernmentExpandedBasic { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "совместим\tсовместимый\tADJ\tgender=masc|number=sing|adj_form=short|degree=pos\n\
+             с\tс\tPREP\tindecl\n\
+             проекту\tпроект\tNOUN\tgender=masc|number=sing|case=dat|animacy=inan\n\
+             проектом\tпроект\tNOUN\tgender=masc|number=sing|case=ins|animacy=inan\n",
+        );
+        let analysis = AnalysisContext::new("совместим с проекту", &morph);
+        let issues = run_detector(&r, &ctx(&analysis)).unwrap();
+
+        assert_eq!(issues.len(), 1);
+        assert_eq!(issues[0].replacement.as_deref(), Some("совместим с проектом"));
+        let proof = issues[0].proof.as_ref().expect("expanded adjective proof");
+        assert_eq!(proof.kind(), DiagnosticProofKind::GovernmentConflict);
+        assert!(proof.facts().iter().any(|fact| {
+            fact.key == "model_source_id"
+                && fact.value == "project.adjective_government_expanded_seed"
+        }));
+    }
+
+    #[test]
+    fn expanded_adjective_government_does_not_confuse_capable_infinitive_frame() {
+        let r = rule(Detector::AdjectiveGovernmentExpandedBasic { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "способен\tспособный\tADJ\tgender=masc|number=sing|adj_form=short|degree=pos\n\
+             выполнить\tвыполнить\tVERB\tverb_form=infinitive\n",
+        );
+        let analysis = AnalysisContext::new("способен выполнить", &morph);
+
+        assert!(run_detector(&r, &ctx(&analysis)).unwrap().is_empty());
+    }
+
+    #[test]
+    fn expanded_adjective_government_requires_unambiguous_short_adjective_pos() {
+        let r = rule(Detector::AdjectiveGovernmentExpandedBasic { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "совместим\tсовместимый\tADJ\tgender=masc|number=sing|adj_form=short|degree=pos\n\
+             совместим\tсовместим\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
+             с\tс\tPREP\tindecl\n\
+             проекту\tпроект\tNOUN\tgender=masc|number=sing|case=dat|animacy=inan\n",
+        );
+        let analysis = AnalysisContext::new("совместим с проекту", &morph);
+
+        assert!(run_detector(&r, &ctx(&analysis)).unwrap().is_empty());
+    }
+
+    #[test]
+    fn adjective_government_rules_are_isolated_by_model_source() {
+        let legacy = rule(Detector::ShortAdjectiveGovernmentBasic { message: "x".into() });
+        let expanded = rule(Detector::AdjectiveGovernmentExpandedBasic { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "готов\tготовый\tADJ\tgender=masc|number=sing|adj_form=short|degree=pos\n\
+             совместим\tсовместимый\tADJ\tgender=masc|number=sing|adj_form=short|degree=pos\n\
+             к\tк\tPREP\tindecl\n\
+             с\tс\tPREP\tindecl\n\
+             проекту\tпроект\tNOUN\tgender=masc|number=sing|case=dat|animacy=inan\n\
+             проектом\tпроект\tNOUN\tgender=masc|number=sing|case=ins|animacy=inan\n",
+        );
+        let expanded_analysis = AnalysisContext::new("совместим с проекту", &morph);
+        assert!(run_detector(&legacy, &ctx(&expanded_analysis)).unwrap().is_empty());
+
+        let legacy_analysis = AnalysisContext::new("готов к проектом", &morph);
+        assert!(run_detector(&expanded, &ctx(&legacy_analysis)).unwrap().is_empty());
+    }

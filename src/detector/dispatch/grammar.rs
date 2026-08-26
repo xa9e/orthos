@@ -223,3 +223,13 @@ detector_runner!(
         short_adjective_government_basic_detector(rule, ctx, message)
     }
 );
+
+detector_runner!(
+    AdjectiveGovernmentExpandedBasicRunner,
+    "adjective_government_expanded_basic",
+    [Capability::Tokenization, Capability::Lexicon, Capability::Morphology, Capability::Syntax],
+    "Expanded high-confidence valency detector for reliable short predicative adjectives.",
+    |rule, ctx| Detector::AdjectiveGovernmentExpandedBasic { message } => {
+        adjective_government_expanded_basic_detector(rule, ctx, message)
+    }
+);
