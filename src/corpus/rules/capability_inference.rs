@@ -194,6 +194,8 @@ impl Rule {
             | Detector::MissingCommaAfterRelativeClauseExpanded { message }
             | Detector::MissingCommaBeforePostpositiveParticipleBasic { message }
             | Detector::MissingCommaAfterPostpositiveParticipleBasic { message }
+            | Detector::MissingCommaBeforePostpositiveParticipleExpanded { message }
+            | Detector::MissingCommaAfterPostpositiveParticipleExpanded { message }
             | Detector::IntroductoryPhraseComma { message, .. }
             | Detector::CoordinationCommaBasic { message }
             | Detector::RepeatedCoordinationComma { message, .. }

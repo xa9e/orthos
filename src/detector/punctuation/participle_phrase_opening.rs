@@ -24,6 +24,13 @@ fn missing_comma_before_postpositive_participle_basic_detector(
         {
             continue;
         }
+        // If an unambiguous adverb immediately precedes the participle, that word is
+        // evidence for a pre-participle dependent inside the phrase. The basic detector
+        // cannot recover the phrase's left edge and would place the comma before the
+        // participle itself; leave this shape to the expanded detector instead.
+        if expanded_participle_preposed_adverb_run(ctx, participle_index).is_some() {
+            continue;
+        }
 
         let analyses_for_token = |index: usize| {
             crate::morph::prefer_project_analyses(

@@ -64,6 +64,7 @@ include!("detector/punctuation/explanatory.rs");
 include!("detector/punctuation/relative_clause.rs");
 include!("detector/punctuation/participle_phrase_opening.rs");
 include!("detector/punctuation/participle_phrase_closing.rs");
+include!("detector/punctuation/participle_phrase_expanded.rs");
 include!("detector/syntax/document.rs");
 include!("detector/grammar/agreement_semantic_safety.rs");
 include!("detector/grammar/agreement_safety.rs");

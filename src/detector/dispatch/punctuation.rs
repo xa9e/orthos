@@ -89,6 +89,36 @@ detector_runner!(
 );
 
 detector_runner!(
+    MissingCommaBeforePostpositiveParticipleExpandedRunner,
+    "missing_comma_before_postpositive_participle_expanded",
+    [
+        Capability::Tokenization,
+        Capability::SentenceBoundaries,
+        Capability::Morphology,
+        Capability::Syntax,
+    ],
+    "Expanded opening-comma detector for proof-bounded postpositive participle phrases with pre-participle adverbial dependents, coordinated modifiers, or clear nested prepositive participles.",
+    |rule, ctx| Detector::MissingCommaBeforePostpositiveParticipleExpanded { message } => {
+        missing_comma_before_postpositive_participle_expanded_detector(rule, ctx, message)
+    }
+);
+
+detector_runner!(
+    MissingCommaAfterPostpositiveParticipleExpandedRunner,
+    "missing_comma_after_postpositive_participle_expanded",
+    [
+        Capability::Tokenization,
+        Capability::SentenceBoundaries,
+        Capability::Morphology,
+        Capability::Syntax,
+    ],
+    "Expanded closing-comma detector for proof-bounded postpositive participle phrases with pre-participle adverbial dependents, coordinated modifiers, or clear nested prepositive participles.",
+    |rule, ctx| Detector::MissingCommaAfterPostpositiveParticipleExpanded { message } => {
+        missing_comma_after_postpositive_participle_expanded_detector(rule, ctx, message)
+    }
+);
+
+detector_runner!(
     AdversativeConjunctionCommaBasicRunner,
     "adversative_conjunction_comma_basic",
     [Capability::Tokenization, Capability::SentenceBoundaries, Capability::Morphology],

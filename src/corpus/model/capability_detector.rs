@@ -81,6 +81,12 @@ pub enum Detector {
     MissingCommaAfterPostpositiveParticipleBasic {
         message: String,
     },
+    MissingCommaBeforePostpositiveParticipleExpanded {
+        message: String,
+    },
+    MissingCommaAfterPostpositiveParticipleExpanded {
+        message: String,
+    },
     IntroductoryPhraseComma {
         phrases: Vec<String>,
         message: String,

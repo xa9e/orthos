@@ -30,6 +30,12 @@ impl Detector {
             Self::MissingCommaAfterPostpositiveParticipleBasic { .. } => {
                 "missing_comma_after_postpositive_participle_basic"
             }
+            Self::MissingCommaBeforePostpositiveParticipleExpanded { .. } => {
+                "missing_comma_before_postpositive_participle_expanded"
+            }
+            Self::MissingCommaAfterPostpositiveParticipleExpanded { .. } => {
+                "missing_comma_after_postpositive_participle_expanded"
+            }
             Self::IntroductoryPhraseComma { .. } => "introductory_phrase_comma",
             Self::CoordinationCommaBasic { .. } => "coordination_comma_basic",
             Self::RepeatedCoordinationComma { .. } => "repeated_coordination_comma",

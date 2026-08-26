@@ -79,7 +79,9 @@ impl Rule {
             | Detector::MissingCommaBeforeRelativeClauseExpanded { .. }
             | Detector::MissingCommaAfterRelativeClauseExpanded { .. }
             | Detector::MissingCommaBeforePostpositiveParticipleBasic { .. }
-            | Detector::MissingCommaAfterPostpositiveParticipleBasic { .. } => {
+            | Detector::MissingCommaAfterPostpositiveParticipleBasic { .. }
+            | Detector::MissingCommaBeforePostpositiveParticipleExpanded { .. }
+            | Detector::MissingCommaAfterPostpositiveParticipleExpanded { .. } => {
                 vec![
                     Capability::Tokenization,
                     Capability::SentenceBoundaries,

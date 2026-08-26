@@ -1,0 +1,77 @@
+version: 1
+rules:
+- id: ru.punctuation.comma_before_postpositive_participle_expanded
+  title: Запятая перед расширенным постпозитивным причастным оборотом
+  domain: punctuation
+  level: advanced
+  status: implemented
+  severity: warning
+  source_refs:
+  - gramota_punctuation
+  - russian_grammar_1980
+  detector:
+    kind: missing_comma_before_postpositive_participle_expanded
+    message: Распространённый постпозитивный причастный оборот нужно отделить от определяемого слова запятой.
+  examples:
+    valid:
+    - Книга, вчера прочитанная студентом, лежит на столе.
+    - Вчера прочитанная студентом книга лежит на столе.
+    - Книга, прочитанная вчера и громко прочитанная студентом, лежит на столе.
+    invalid:
+    - Книга вчера прочитанная студентом, лежит на столе.
+    - Книга прочитанная вчера и громко прочитанная студентом, лежит на столе.
+  requires:
+  - tokenization
+  - sentence_boundaries
+  - morphology
+  - syntax
+  confidence: high
+  false_positive_risk: low
+  rationale: >-
+    Дополняет basic opening rule только для структур, где его линейной границы недостаточно: доказанное наречное зависимое слово перед полным причастием, координированное полное причастие с собственным препозитивным наречным зависимым либо однозначное вложенное препозитивное полное причастие перед согласованным существительным. Используются строгая PRTF/full морфология, консервативный resolver определяемого слова, доказанное продолжение главной предикации и ClauseDependencyGraph как blocker пересечения придаточной границы. Лексикализованная adjective-like неоднозначность, краткие формы, деепричастия, препозиция и неоднозначное attachment приводят к abstain.
+  explanation: После определяемого слова распространённый причастный оборот обычно обособляется; его левая граница может начинаться с зависимого слова ещё до самого причастия.
+  suggestion: Поставьте запятую перед началом причастного оборота.
+  rule_family: syntax_dependent
+  tags:
+  - participle
+  - detached-member
+  - opening-comma
+  - expanded
+  - conservative
+
+- id: ru.punctuation.comma_after_postpositive_participle_expanded
+  title: Закрывающая запятая после расширенного постпозитивного причастного оборота
+  domain: punctuation
+  level: advanced
+  status: implemented
+  severity: warning
+  source_refs:
+  - gramota_punctuation
+  - russian_grammar_1980
+  detector:
+    kind: missing_comma_after_postpositive_participle_expanded
+    message: После распространённого постпозитивного причастного оборота нужна закрывающая запятая.
+  examples:
+    valid:
+    - Книга, вчера прочитанная студентом, лежит на столе.
+    - Книга, прочитанная вчера и громко прочитанная студентом, лежит на столе.
+    invalid:
+    - Книга, вчера прочитанная студентом лежит на столе.
+    - Книга, прочитанная вчера и громко прочитанная студентом лежит на столе.
+  requires:
+  - tokenization
+  - sentence_boundaries
+  - morphology
+  - syntax
+  confidence: high
+  false_positive_risk: low
+  rationale: Дополняет basic closing rule в тех же proof-driven расширенных структурах, в том числе когда уже присутствует только открывающая запятая. Правило требует полное однозначное причастие, совместимый head, реальный зависимый материал и доказанный predicate главной части; ClauseDependencyGraph блокирует пересечение придаточной границы. Краткие формы, деепричастия, adjective-like неоднозначность и неоднозначное attachment не исправляются.
+  explanation: Распространённый постпозитивный причастный оборот обособляется с обеих сторон, если после него продолжается главная часть предложения.
+  suggestion: Поставьте запятую после причастного оборота.
+  rule_family: syntax_dependent
+  tags:
+  - participle
+  - detached-member
+  - closing-comma
+  - expanded
+  - conservative
