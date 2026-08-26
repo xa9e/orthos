@@ -266,3 +266,53 @@ fn quantity_agreement_check_reports_confident_numeral_noun_conflict() {
     let accepted = numeral_noun_agreement_check(&lexicon.analyze("два"), &lexicon.analyze("дома"));
     assert_eq!(accepted.compatibility, MorphCompatibility::Compatible);
 }
+
+#[test]
+fn numeral_government_classifies_eleven_through_twenty_without_explicit_class_tags() {
+    let lexicon = lexicon(
+        "одиннадцать\tодиннадцать\tNUMR\tcase=nomn\n\
+         двенадцать\tдвенадцать\tNUMR\tcase=nomn\n\
+         тринадцать\tтринадцать\tNUMR\tcase=nomn\n\
+         четырнадцать\tчетырнадцать\tNUMR\tcase=nomn\n\
+         пятнадцать\tпятнадцать\tNUMR\tcase=nomn\n\
+         шестнадцать\tшестнадцать\tNUMR\tcase=nomn\n\
+         семнадцать\tсемнадцать\tNUMR\tcase=nomn\n\
+         восемнадцать\tвосемнадцать\tNUMR\tcase=nomn\n\
+         девятнадцать\tдевятнадцать\tNUMR\tcase=nomn\n\
+         двадцать\tдвадцать\tNUMR\tcase=nomn\n\
+         дома\tдом\tNOUN\tgender=masc|number=sing|case=gent|animacy=inan\n\
+         домов\tдом\tNOUN\tgender=masc|number=plur|case=gent|animacy=inan\n",
+    );
+    let gen_sg = &lexicon.analyze("дома")[0];
+    let gen_pl = &lexicon.analyze("домов")[0];
+
+    for surface in [
+        "одиннадцать",
+        "двенадцать",
+        "тринадцать",
+        "четырнадцать",
+        "пятнадцать",
+        "шестнадцать",
+        "семнадцать",
+        "восемнадцать",
+        "девятнадцать",
+        "двадцать",
+    ] {
+        let numeral = &lexicon.analyze(surface)[0];
+        assert_eq!(
+            numeral_government_class(numeral),
+            NumeralGovernmentClass::Many,
+            "{surface}"
+        );
+        assert_eq!(
+            numeral_government_compatibility(numeral, gen_pl),
+            MorphCompatibility::Compatible,
+            "{surface} + gen.pl"
+        );
+        assert_eq!(
+            numeral_government_compatibility(numeral, gen_sg),
+            MorphCompatibility::Incompatible,
+            "{surface} + gen.sg"
+        );
+    }
+}

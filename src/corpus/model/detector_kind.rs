@@ -98,6 +98,7 @@ impl Detector {
             Self::AdjectiveGovernmentExpandedBasic { .. } => "adjective_government_expanded_basic",
             Self::NounGovernmentExpanded { .. } => "noun_government_expanded",
             Self::NumeralNounAgreementBasic { .. } => "numeral_noun_agreement_basic",
+            Self::NumeralGovernmentExpanded { .. } => "numeral_government_expanded",
             Self::ObaObeGenderAgreementBasic { .. } => "oba_obe_gender_agreement_basic",
             Self::PoltoraAgreementBasic { .. } => "poltora_agreement_basic",
             Self::CollectiveFeminineNounBasic { .. } => "collective_feminine_noun_basic",

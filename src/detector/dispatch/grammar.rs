@@ -128,6 +128,15 @@ detector_runner!(
     }
 );
 detector_runner!(
+    NumeralGovernmentExpandedRunner,
+    "numeral_government_expanded",
+    [Capability::Tokenization, Capability::Morphology, Capability::Syntax],
+    "Conservative expansion for simple numeral government across short modifier groups and 21–25 endings.",
+    |rule, ctx| Detector::NumeralGovernmentExpanded { message } => {
+        numeral_government_expanded_detector(rule, ctx, message)
+    }
+);
+detector_runner!(
     ObaObeGenderAgreementBasicRunner,
     "oba_obe_gender_agreement_basic",
     [Capability::Tokenization, Capability::Morphology, Capability::Syntax],

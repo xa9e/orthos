@@ -88,3 +88,163 @@
 
         assert!(issues.is_empty());
     }
+
+    #[test]
+    fn numeral_government_expanded_covers_surface_fallback_modifiers_and_21_25_endings() {
+        let r = rule(Detector::NumeralGovernmentExpanded { message: "x".into() });
+        // No numeral analyses on purpose: this exercises the narrow citation-form fallback that
+        // complements morphology-backed GovernmentFrames without duplicating them.
+        let morph = MorphLexicon::parse_tsv(
+            "новых\tновый\tADJ\tnumber=plur|case=gen\n\
+             новый\tновый\tADJ\tgender=masc|number=sing|case=nom\n\
+             фоновых\tфоновый\tADJ\tnumber=plur|case=gen\n\
+             активных\tактивный\tADJ\tnumber=plur|case=gen\n\
+             дом\tдом\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
+             дома\tдом\tNOUN\tgender=masc|number=sing|case=gen|animacy=inan\n\
+             домов\tдом\tNOUN\tgender=masc|number=plur|case=gen|animacy=inan\n\
+             запрос\tзапрос\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
+             запроса\tзапрос\tNOUN\tgender=masc|number=sing|case=gen|animacy=inan\n\
+             запросов\tзапрос\tNOUN\tgender=masc|number=plur|case=gen|animacy=inan\n",
+        );
+
+        for text in [
+            "два новых дом",
+            "три новых дом",
+            "четыре новых дом",
+            "пять новых дома",
+            "десять фоновых дома",
+            "одиннадцать новых дома",
+            "девятнадцать активных дома",
+            "двадцать новых дома",
+            "двадцать один новый запросов",
+            "двадцать два новых запрос",
+            "двадцать три новых запрос",
+            "двадцать четыре новых запрос",
+            "двадцать пять новых запроса",
+        ] {
+            let analysis = AnalysisContext::new(text, &morph);
+            let issues = run_detector(&r, &ctx(&analysis)).unwrap();
+            assert_eq!(issues.len(), 1, "{text}: {issues:#?}");
+            assert!(issues[0].replacement.is_none(), "expanded fixes are intentionally diagnostic-only: {text}");
+            assert_eq!(
+                issues[0].proof.as_ref().map(|proof| proof.kind()),
+                Some(DiagnosticProofKind::QuantityConflict),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn numeral_government_expanded_handles_genitive_quantity_markers_without_compound_internals() {
+        let r = rule(Detector::NumeralGovernmentExpanded { message: "x".into() });
+        // Keep the numerals out of this tiny lexicon so existing numeral GovernmentFrames do not
+        // own the same conflict; the expanded detector is specifically testing its surface fallback.
+        let morph = MorphLexicon::parse_tsv(
+            "повторных\tповторный\tADJ\tnumber=plur|case=gen\n\
+             последних\tпоследний\tADJ\tnumber=plur|case=gen\n\
+             попыток\tпопытка\tNOUN\tgender=fem|number=plur|case=gen|animacy=inan\n\
+             версия\tверсия\tNOUN\tgender=fem|number=sing|case=nom|animacy=inan\n\
+             версий\tверсия\tNOUN\tgender=fem|number=plur|case=gen|animacy=inan\n\
+             запросов\tзапрос\tNOUN\tgender=masc|number=plur|case=gen|animacy=inan\n",
+        );
+
+        for text in [
+            "не более три повторных попыток",
+            "порядка десять запросов",
+            "до пяти последних версия",
+        ] {
+            let analysis = AnalysisContext::new(text, &morph);
+            let issues = run_detector(&r, &ctx(&analysis)).unwrap();
+            assert_eq!(issues.len(), 1, "{text}: {issues:#?}");
+            assert!(issues[0].replacement.is_none(), "{text}");
+        }
+
+        for text in [
+            "не более трёх повторных попыток",
+            "до пяти последних версий",
+        ] {
+            let analysis = AnalysisContext::new(text, &morph);
+            assert!(run_detector(&r, &ctx(&analysis)).unwrap().is_empty(), "{text}");
+        }
+    }
+
+    #[test]
+    fn numeral_government_expanded_uses_modifier_evidence_when_technical_head_is_unknown() {
+        let r = rule(Detector::NumeralGovernmentExpanded { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "быстрого\tбыстрый\tADJ\tgender=masc|number=sing|case=gen\n\
+             новая\tновый\tADJ\tgender=fem|number=sing|case=nom\n\
+             новых\tновый\tADJ\tnumber=plur|case=gen\n\
+             файл\tфайл\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n",
+        );
+
+        for text in [
+            "два нового сервера",
+            "пять быстрого задания",
+            "шесть новая задача",
+            "восемь тестовых файл",
+            "десять резервного файл",
+            "до семи новая задача",
+            "двадцать пять нового сервера",
+        ] {
+            let analysis = AnalysisContext::new(text, &morph);
+            let issues = run_detector(&r, &ctx(&analysis)).unwrap();
+            assert_eq!(issues.len(), 1, "{text}: {issues:#?}");
+            assert!(issues[0].replacement.is_none(), "{text}");
+        }
+
+        for text in [
+            "два новые версии",
+            "двадцать две новых версии",
+            "пять новых миллисекунд",
+            "пять новая миллисекунда",
+            "пять нового API",
+        ] {
+            let analysis = AnalysisContext::new(text, &morph);
+            assert!(run_detector(&r, &ctx(&analysis)).unwrap().is_empty(), "{text}");
+        }
+    }
+
+    #[test]
+    fn numeral_government_expanded_does_not_duplicate_existing_quantity_conflicts() {
+        let r = rule(Detector::NumeralGovernmentExpanded { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "два\tдва\tNUMR\tnum_class=paucal|case=nom\n\
+             новых\tновый\tADJ\tnumber=plur|case=gen\n\
+             дом\tдом\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n",
+        );
+        let analysis = AnalysisContext::new("два новых дом", &morph);
+        assert!(run_detector(&r, &ctx(&analysis)).unwrap().is_empty());
+    }
+
+    #[test]
+    fn numeral_government_expanded_stays_quiet_on_technical_numeric_boundaries_and_measurements() {
+        let r = rule(Detector::NumeralGovernmentExpanded { message: "x".into() });
+        // Numeral analyses are deliberately absent here too: safety must hold even when the
+        // expanded detector is operating purely from its conservative surface vocabulary.
+        let morph = MorphLexicon::parse_tsv(
+            "новых\tновый\tADJ\tnumber=plur|case=gen\n\
+             целых\tцелый\tADJ\tnumber=plur|case=gen\n\
+             дом\tдом\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
+             дома\tдом\tNOUN\tgender=masc|number=sing|case=gen|animacy=inan\n\
+             миллисекунда\tмиллисекунда\tNOUN\tgender=fem|number=sing|case=nom|animacy=inan\n\
+             процента\tпроцент\tNOUN\tgender=masc|number=sing|case=gen|animacy=inan\n",
+        );
+
+        for text in [
+            "2.4.1 версии",
+            "127.0.0.1 адрес",
+            "2–3 дома",
+            "два-три дом",
+            "два – три дом",
+            "2,5 миллисекунда",
+            "два целых процента",
+            "пять миллисекунда",
+            "сто двадцать два новых дом",
+            "`пять новых дом`",
+            "идентификатор v2 пять",
+        ] {
+            let analysis = AnalysisContext::new(text, &morph);
+            assert!(run_detector(&r, &ctx(&analysis)).unwrap().is_empty(), "{text}");
+        }
+    }

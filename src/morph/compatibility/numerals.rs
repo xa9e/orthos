@@ -28,7 +28,11 @@ pub fn numeral_government_class(numeral: &MorphAnalysis) -> NumeralGovernmentCla
     match lower_ru(&numeral.lemma).as_str() {
         "один" | "одна" | "одно" => NumeralGovernmentClass::One,
         "два" | "две" | "три" | "четыре" => NumeralGovernmentClass::Paucal,
-        "пять" | "шесть" | "семь" | "восемь" | "девять" | "десять" => NumeralGovernmentClass::Many,
+        "пять" | "шесть" | "семь" | "восемь" | "девять" | "десять" | "одиннадцать"
+        | "двенадцать" | "тринадцать" | "четырнадцать" | "пятнадцать" | "шестнадцать"
+        | "семнадцать" | "восемнадцать" | "девятнадцать" | "двадцать" => {
+            NumeralGovernmentClass::Many
+        }
         _ => NumeralGovernmentClass::Unknown,
     }
 }

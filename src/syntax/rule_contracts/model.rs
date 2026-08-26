@@ -90,6 +90,7 @@ fn proof_signals_for_detector(detector: &crate::corpus::Detector) -> BTreeSet<Pr
             out.insert(ProofSignalKind::GovernmentConflict);
         }
         crate::corpus::Detector::NumeralNounAgreementBasic { .. }
+        | crate::corpus::Detector::NumeralGovernmentExpanded { .. }
         | crate::corpus::Detector::NumeralNominalGroupAgreementBasic { .. }
         | crate::corpus::Detector::CompoundNumeralNominalGroupAgreementBasic { .. }
         | crate::corpus::Detector::TypedCompoundNumeralNominalGroupAgreementBasic { .. }

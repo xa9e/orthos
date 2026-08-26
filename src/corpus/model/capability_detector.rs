@@ -264,6 +264,9 @@ pub enum Detector {
     NumeralNounAgreementBasic {
         message: String,
     },
+    NumeralGovernmentExpanded {
+        message: String,
+    },
     ObaObeGenderAgreementBasic {
         message: String,
     },

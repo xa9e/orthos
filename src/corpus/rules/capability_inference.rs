@@ -244,6 +244,7 @@ impl Rule {
             | Detector::AfterEventPoCaseBasic { message, .. }
             | Detector::PrepositionNominalGroupGovernmentBasic { message }
             | Detector::NumeralNounAgreementBasic { message }
+            | Detector::NumeralGovernmentExpanded { message }
             | Detector::ObaObeGenderAgreementBasic { message }
             | Detector::PoltoraAgreementBasic { message }
             | Detector::CollectiveFeminineNounBasic { message }
