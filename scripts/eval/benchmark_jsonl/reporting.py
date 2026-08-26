@@ -67,6 +67,7 @@ def configuration_block(args: argparse.Namespace) -> dict[str, Any]:
         "input_path": str(args.input),
         "dataset_sha256": input_sha256(args.input),
         "output_path": str(args.output) if args.output else "",
+        "summary_markdown_path": str(getattr(args, "summary_markdown", "")) if getattr(args, "summary_markdown", None) else "",
         "diagnostic_dump_dir": str(args.diagnostic_dump_dir) if args.diagnostic_dump_dir else "",
         "mode": args.mode,
         "batch_size": args.batch_size,
@@ -220,6 +221,10 @@ def build_report(
     target_tokens = sum(token_count(target) for target in targets)
     record_detection = record_detection_report(records, targets, source_results)
     occurrence_summary, occurrence_details = occurrence_expectation_evaluation(records, source_results)
+    exact_summary = exact_rule_expectation_report(records, source_results)
+    developer_breakdown = build_developer_breakdown(
+        records, source_results, target_results, occurrence_summary, exact_summary
+    )
     paired_summary, paired_details = paired_differential_evaluation(
         records, source_results, target_results
     )
@@ -280,7 +285,8 @@ def build_report(
             source_results,
             getattr(args, "audit_expectations_map", {}),
         ),
-        "source_exact_rule_expectations": exact_rule_expectation_report(records, source_results),
+        "source_exact_rule_expectations": exact_summary,
+        "developer_breakdown": developer_breakdown,
         "source_occurrence_expectations": occurrence_summary,
         "paired_differential": paired_summary,
         "_occurrence_details": occurrence_details,

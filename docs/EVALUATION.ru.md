@@ -183,6 +183,10 @@ JSON-отчёт сохраняет `source_diagnostic_audit`: число диа�
 
 Benchmark сообщает:
 
+Terminal-вывод начинается с developer-oriented breakdown: overall detection/correction и slices по dataset, domain, task/label, rule и clean-vs-dirty. У каждой rate-метрики рядом есть support (numerator/denominator, где он определён, либо supports precision/recall для F0.5); при недоступном знаменателе печатается `N/A`. Рейтинги weak/strong/high-FP/high-FN не поднимают в top slices с менее чем тремя samples/support observations, поэтому 100% на одном примере не выглядит как сильный результат. Та же структура сохраняется в JSON в `developer_breakdown`; `--summary-markdown reports/eval/summary.md` записывает отдельную Markdown-сводку.
+
+Это single-run reporting, а не baseline comparator. Чтобы понять, стал ли change практичнее, а не просто начал чаще срабатывать, нужно смотреть dirty recall вместе с precision proxy, corrected-target false-positive rate, clean-control trigger rate и replacement accuracy, когда occurrence-аннотации позволяют её посчитать.
+
 - конфигурацию: пути, детерминированный `dataset_sha256`, режим, лимит, правила, профиль, морфологический словарь, команду проверяющего модуля и дополнительные аргументы;
 - число примеров, ожидаемо ошибочных и чистых записей, количество токенов;
 - диагностики на источниках и исправленных целях;

@@ -151,6 +151,11 @@ def parse_args() -> argparse.Namespace:
         help="Optional directory for complete occurrence-level tp.jsonl/fn.jsonl/fp.jsonl and by-rule.csv dumps.",
     )
     parser.add_argument("--output", type=Path, help="Optional JSON report path")
+    parser.add_argument(
+        "--summary-markdown",
+        type=Path,
+        help="Optional human-readable Markdown breakdown path.",
+    )
     return parser.parse_args()
 
 

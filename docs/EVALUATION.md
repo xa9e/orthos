@@ -181,6 +181,10 @@ The JSON report stores `source_diagnostic_audit` with counts by verdict, unaudit
 
 The benchmark reports:
 
+The terminal output starts with a developer-oriented breakdown. It shows overall detection and correction signals plus slices by dataset, domain, task/label, rule, and clean-vs-dirty status. Every rate carries support (numerator/denominator where defined, or precision/recall supports for F0.5); unavailable denominators render as `N/A`, and weak/strong/high-FP/high-FN rankings exclude slices with fewer than three samples/support observations so a one-example 100% slice is not promoted as a headline result. The same structure is stored under `developer_breakdown` in the JSON report. Add `--summary-markdown reports/eval/summary.md` for a standalone Markdown version.
+
+This breakdown is deliberately single-run reporting, not a baseline comparator. To judge whether a change became more practical rather than merely more trigger-happy, read dirty recall together with precision proxy, corrected-target false-positive rate, clean-control trigger rate, and replacement accuracy when occurrence annotations make it evaluable.
+
 - configuration block: input path, deterministic `dataset_sha256`, output path, mode, limit, rules path, profile, morphology lexicon, checker command, extra checker args;
 - number of examples, expected dirty examples, expected clean examples, and token counts;
 - diagnostics on source inputs;
