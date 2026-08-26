@@ -163,6 +163,7 @@ impl Default for DetectorRegistry {
         registry.register(PhraseMapRunner);
         registry.register(CaseSensitivePhraseMapRunner);
         registry.register(CyrillicLexiconTypoBasicRunner);
+        registry.register(CyrillicSingleSubstitutionRunner);
         registry.register(SibilantOYoAdjectiveFamilyRunner);
         registry.register(ZhiShiChaShchaRunner);
         registry.register(TsyaHeuristicRunner);

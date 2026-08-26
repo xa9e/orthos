@@ -184,6 +184,9 @@ pub enum Detector {
     CyrillicLexiconTypoBasic {
         message: String,
     },
+    CyrillicSingleSubstitution {
+        message: String,
+    },
     SibilantOYoAdjectiveFamily {
         families: Vec<String>,
         endings: Vec<String>,

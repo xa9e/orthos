@@ -97,6 +97,7 @@ include!("detector/grammar/collective_numerals_erykh.rs");
 include!("detector/grammar/collective_numerals_erykh_verb.rs");
 include!("detector/orthography/token_maps.rs");
 include!("detector/orthography/spelling.rs");
+include!("detector/orthography/single_edit.rs");
 include!("detector/orthography/technical_compounds.rs");
 include!("detector/orthography/clitics.rs");
 include!("detector/orthography/negated_participle.rs");

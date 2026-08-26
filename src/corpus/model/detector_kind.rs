@@ -68,6 +68,7 @@ impl Detector {
             Self::PhraseMap { .. } => "phrase_map",
             Self::CaseSensitivePhraseMap { .. } => "case_sensitive_phrase_map",
             Self::CyrillicLexiconTypoBasic { .. } => "cyrillic_lexicon_typo_basic",
+            Self::CyrillicSingleSubstitution { .. } => "cyrillic_single_substitution",
             Self::SibilantOYoAdjectiveFamily { .. } => "sibilant_o_yo_adjective_family",
             Self::ZhiShiChaShcha { .. } => "zhi_shi_cha_shcha",
             Self::TsyaHeuristic { .. } => "tsya_heuristic",

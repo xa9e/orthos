@@ -66,6 +66,7 @@ mod tests {
     }
 
     include!("tests/basics.rs");
+    include!("tests/single_edit.rs");
     include!("tests/government.rs");
     include!("tests/adjective_government.rs");
     include!("tests/numerals_core.rs");

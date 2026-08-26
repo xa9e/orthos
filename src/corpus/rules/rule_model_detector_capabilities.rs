@@ -39,7 +39,8 @@ impl Rule {
                 vec![Capability::Tokenization, Capability::Lexicon]
             }
             Detector::CaseSensitivePhraseMap { .. } => vec![Capability::Tokenization],
-            Detector::CyrillicLexiconTypoBasic { .. } => {
+            Detector::CyrillicLexiconTypoBasic { .. }
+            | Detector::CyrillicSingleSubstitution { .. } => {
                 vec![Capability::Tokenization, Capability::Morphology]
             }
             Detector::ParticleHyphenMissing { .. } => vec![Capability::Tokenization, Capability::Lexicon],

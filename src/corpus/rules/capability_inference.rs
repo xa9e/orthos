@@ -222,6 +222,7 @@ impl Rule {
             | Detector::PhraseMap { message, .. }
             | Detector::CaseSensitivePhraseMap { message, .. }
             | Detector::CyrillicLexiconTypoBasic { message }
+            | Detector::CyrillicSingleSubstitution { message }
             | Detector::ZhiShiChaShcha { message, .. }
             | Detector::TsyaHeuristic { message, .. }
             | Detector::TakiParticleHyphenBasic { message }

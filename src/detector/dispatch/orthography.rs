@@ -150,6 +150,16 @@ detector_runner!(
 
 
 detector_runner!(
+    CyrillicSingleSubstitutionRunner,
+    "cyrillic_single_substitution",
+    [Capability::Tokenization, Capability::Morphology],
+    "Bounded Cyrillic single-substitution detector backed by active morphology evidence.",
+    |rule, ctx| Detector::CyrillicSingleSubstitution { message } => {
+        cyrillic_single_substitution_detector(rule, ctx, message)
+    }
+);
+
+detector_runner!(
     SibilantOYoAdjectiveFamilyRunner,
     "sibilant_o_yo_adjective_family",
     [
