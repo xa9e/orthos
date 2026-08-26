@@ -64,6 +64,8 @@ fn expanded_participle_modifier_head_edge(
     }
     !crate::syntax::project_full_participle_analyses(ctx.morph.analyze(edge.left.token.text))
         .is_empty()
+}
+
 fn relative_pronoun_antecedent_agreement_expanded_detector(
     rule: &Rule,
     ctx: &DetectorContext<'_>,

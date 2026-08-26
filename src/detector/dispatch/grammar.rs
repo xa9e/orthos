@@ -99,6 +99,7 @@ detector_runner!(
         subject_predicate_agreement_expanded_detector(rule, ctx, message)
     }
 );
+detector_runner!(
     CoordinatedSubjectPredicateAgreementPreciseRunner,
     "coordinated_subject_predicate_agreement_precise",
     [Capability::Tokenization, Capability::Morphology, Capability::Syntax],
@@ -108,6 +109,7 @@ detector_runner!(
     }
 );
 
+detector_runner!(
     SubjectPredicateOrderExpandedRunner,
     "subject_predicate_order_expanded",
     [Capability::Tokenization, Capability::Morphology, Capability::Syntax],

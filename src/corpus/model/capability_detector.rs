@@ -229,7 +229,11 @@ pub enum Detector {
         message: String,
     },
     SubjectPredicateAgreementExpanded {
+        message: String,
+    },
     CoordinatedSubjectPredicateAgreementPrecise {
+        message: String,
+    },
     SubjectPredicateOrderExpanded {
         message: String,
     },

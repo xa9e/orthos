@@ -38,7 +38,6 @@ fn subject_predicate_agreement_basic_detector(
 }
 
 fn coordinated_subject_predicate_agreement_precise_detector(
-fn subject_predicate_order_expanded_detector(
     rule: &Rule,
     ctx: &DetectorContext<'_>,
     message: &str,
@@ -50,6 +49,13 @@ fn subject_predicate_order_expanded_detector(
         AgreementGraphEdgeKind::CoordinatedSubjectPredicate,
         modified_coordinated_subject_predicate_edge_is_reportable,
     )
+}
+
+fn subject_predicate_order_expanded_detector(
+    rule: &Rule,
+    ctx: &DetectorContext<'_>,
+    message: &str,
+) -> Result<Vec<Issue>> {
     let edges = crate::syntax::subject_predicate_order_expanded_edges(
         ctx.tokens(),
         &|index| {
