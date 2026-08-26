@@ -153,3 +153,74 @@ def test_release_gate_configs_match_their_versioned_corpora() -> None:
             assert expected_by_rule[rule_id] >= floor, (
                 f"{config_path}: exact_rules.{rule_id} coverage floor exceeds corpus coverage"
             )
+
+
+def test_practical_technical_clean_negatives_fixture_is_well_formed() -> None:
+    path = EVAL_FIXTURES / "practical_technical_clean_negatives.jsonl"
+    records = load_jsonl(path)
+    expected_categories = {
+        "api_http_json_rest_grpc",
+        "rust_python_js_cpp",
+        "linux_systemd",
+        "docker_kubernetes",
+        "cli_flags",
+        "paths_files",
+        "semver",
+        "ip_ports_urls",
+        "identifiers",
+        "packages_libraries_products",
+        "english_insertions",
+        "numbers_abbreviations",
+        "complex_technical_sentences",
+    }
+    expected_keys = {
+        "id",
+        "dataset",
+        "source_file",
+        "input",
+        "correction",
+        "targets",
+        "edits",
+        "labels",
+        "category",
+        "metadata",
+    }
+
+    assert 100 <= len(records) <= 180
+
+    ids = [record.get("id") for record in records]
+    assert all(isinstance(record_id, str) and record_id.startswith("practical-technical-clean-negative/") for record_id in ids)
+    assert len(ids) == len(set(ids)), f"{path}: duplicate record ids"
+
+    inputs = [record.get("input") for record in records]
+    assert all(isinstance(text, str) and text.strip() for text in inputs)
+    normalized_inputs = [" ".join(text.split()).casefold() for text in inputs]
+    assert len(normalized_inputs) == len(set(normalized_inputs)), f"{path}: duplicate input texts"
+
+    category_counts: Counter[str] = Counter()
+    for record in records:
+        assert set(record) == expected_keys, f"{record.get('id')}: unexpected fixture schema"
+        assert record["dataset"] == "practical-technical-clean-negatives"
+        assert record["source_file"] == "curated"
+        assert record["input"] == record["correction"], f"{record['id']}: clean negative must be identity"
+        assert record["targets"] == [record["correction"]]
+        assert record["edits"] == []
+
+        category = record["category"]
+        assert category in expected_categories, f"{record['id']}: unknown category {category!r}"
+        category_counts[category] += 1
+
+        labels = record["labels"]
+        assert isinstance(labels, list) and len(labels) == len(set(labels))
+        assert {"technical", "clean-reference", "hard-negative", f"category:{category}"} <= set(labels)
+
+        metadata = record["metadata"]
+        assert metadata == {
+            "curated": True,
+            "clean_negative": True,
+            "category": category,
+            "expected_rule_ids": [],
+        }
+
+    assert set(category_counts) == expected_categories
+    assert min(category_counts.values()) >= 8
