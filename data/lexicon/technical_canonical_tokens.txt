@@ -57,3 +57,23 @@ Rust
 Git
 Docker
 Kubernetes
+
+# Expanded high-confidence developer-text canonical tokens.
+OpenAI
+macOS
+iPadOS
+OpenSearch
+SQLite
+PyPI
+FastAPI
+NumPy
+SciPy
+PySpark
+WebAssembly
+WebGPU
+WebGL
+ECMAScript
+OpenID
+pytest
+CMake
+PowerShell

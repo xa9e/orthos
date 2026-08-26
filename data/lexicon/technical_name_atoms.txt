@@ -31,3 +31,22 @@ websocket
 opensearch
 sqlite
 pypi
+
+# Expanded high-confidence developer-text names.
+openai
+macos
+ios
+ipados
+fastapi
+numpy
+scipy
+pyspark
+webassembly
+webgpu
+webgl
+ecmascript
+oauth
+openid
+pytest
+cmake
+powershell

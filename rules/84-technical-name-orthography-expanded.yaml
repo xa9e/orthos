@@ -1,0 +1,67 @@
+version: 1
+source_refs: []
+rules:
+- id: ru.orthography.technical_name_canonical_casing_expanded
+  title: Канонический регистр дополнительных распространённых IT-названий
+  domain: orthography
+  level: basic
+  status: implemented
+  severity: warning
+  source_refs: [editorial_style_general]
+  requires: [tokenization]
+  confidence: high
+  false_positive_risk: low
+  detector:
+    kind: case_sensitive_phrase_map
+    forms:
+    - Openai=>OpenAI
+    - OpenAi=>OpenAI
+    - MacOS=>macOS
+    - MACOS=>macOS
+    - IOS-клиент=>iOS-клиент
+    - IOS-приложение=>iOS-приложение
+    - IOS-версия=>iOS-версия
+    - IOS-сборка=>iOS-сборка
+    - IpadOS=>iPadOS
+    - IPadOS=>iPadOS
+    - Opensearch=>OpenSearch
+    - Sqlite=>SQLite
+    - Pypi=>PyPI
+    - Fastapi=>FastAPI
+    - Numpy=>NumPy
+    - Scipy=>SciPy
+    - Pyspark=>PySpark
+    - Webassembly=>WebAssembly
+    - Webgpu=>WebGPU
+    - Webgl=>WebGL
+    - Ecmascript=>ECMAScript
+    - Oauth=>OAuth
+    - Openid=>OpenID
+    - Pytest=>pytest
+    - Cmake=>CMake
+    - Powershell=>PowerShell
+    message: В обычной технической прозе используйте каноническое написание названия технологии.
+  rationale: Небольшой high-confidence список устойчивых названий библиотек, протоколов, платформ и инструментов. Не исправляет произвольные бренды и не затрагивает code spans, URL, пути и идентификаторы благодаря общему technical safe-zone слою.
+  explanation: У распространённых технических названий сохраняется установленный внутренний регистр, например OpenAI, macOS, SQLite, FastAPI и OAuth.
+  suggestion: Используйте каноническое написание технического названия.
+  examples:
+    valid:
+    - OpenAI API вызывается через отдельный прокси.
+    - macOS используется на ноутбуках разработчиков.
+    - SQLite хранит локальную базу данных.
+    - FastAPI строит OpenAPI-схему.
+    - OAuth используется для авторизации клиента.
+    - Пакет `pytest` запускается из CI.
+    - Cisco IOS используется на маршрутизаторе.
+    - Путь /srv/Openai/config приведён как literal и не переписывается.
+    invalid:
+    - Openai API вызывается через отдельный прокси.
+    - MacOS используется на ноутбуках разработчиков.
+    - IOS-клиент получает push-уведомления.
+    - IpadOS поддерживается отдельной сборкой.
+    - Sqlite хранит локальную базу данных.
+    - Fastapi строит OpenAPI-схему.
+    - Oauth используется для авторизации клиента.
+    - Powershell запускает служебный скрипт.
+  rule_family: orthography
+  tags: [technical, casing, developer-text, practical]
