@@ -1,0 +1,185 @@
+version: 1
+rules:
+- id: ru.orthography.practical_noun_suffix_ek_ik_surface
+  title: Практические ошибки в суффиксах существительных -ек-/-ик-
+  domain: orthography
+  level: school
+  status: implemented
+  severity: error
+  source_refs:
+  - gramota_lopatin_full
+  rationale: >-
+    Выбор -ек-/-ик- в общем случае требует словообразовательного разбора
+    производящей формы. Для частых уменьшительных существительных безопаснее точный список
+    ошибочных словарных форм, не затрагивающий омонимичные нормативные токены.
+  explanation: В этом существительном неверно выбрана гласная суффикса -ек-/-ик-.
+  suggestion: Используйте нормативную словарную форму с -ик-.
+  detector:
+    kind: confusable_tokens
+    forms:
+    - карандашек=>карандашик
+    - билетек=>билетик
+    - вопросек=>вопросик
+    - винтек=>винтик
+    - шурупек=>шурупик
+    - хвостек=>хвостик
+    - гвоздек=>гвоздик
+    message: Проверьте выбор -ек-/-ик- в этом существительном.
+  examples:
+    valid:
+    - В пенале лежал короткий карандашик.
+    - Мастер положил рядом винтик и замочек.
+    - В доске остался маленький гвоздик.
+    invalid:
+    - В пенале лежал короткий карандашек.
+    - Мастер положил рядом винтек.
+  requires:
+  - tokenization
+  - lexicon
+  - word_formation
+  rule_family: word_formation
+  tags:
+  - spelling
+  - noun
+  - suffix
+  - practical
+  confidence: high
+  false_positive_risk: low
+
+- id: ru.orthography.practical_noun_suffix_chik_shchik_surface
+  title: Практические ошибки в суффиксах существительных -чик-/-щик-
+  domain: orthography
+  level: school
+  status: implemented
+  severity: error
+  source_refs:
+  - gramota_lopatin_full
+  rationale: >-
+    Продуктивное правило -чик-/-щик- зависит от финали производящей основы и имеет
+    исключения. Exact-map покрывает только частые названия лиц, где ошибочная форма
+    не нужна как самостоятельное нормативное слово.
+  explanation: В этом названии лица неверно выбран суффикс -чик-/-щик-.
+  suggestion: Используйте нормативную форму с -чик-.
+  detector:
+    kind: confusable_tokens
+    forms:
+    - заказщик=>заказчик
+    - подписщик=>подписчик
+    - вкладщик=>вкладчик
+    - раздатщик=>раздатчик
+    - наладщик=>наладчик
+    message: Проверьте выбор -чик-/-щик- в названии лица.
+  examples:
+    valid:
+    - Заказчик подтвердил заявку.
+    - Переводчик поговорил со сварщиком.
+    - Наладчик проверил станок.
+    invalid:
+    - Заказщик подтвердил заявку.
+    - Наладщик проверил станок.
+  requires:
+  - tokenization
+  - lexicon
+  - word_formation
+  rule_family: word_formation
+  tags:
+  - spelling
+  - noun
+  - suffix
+  - practical
+  confidence: high
+  false_positive_risk: low
+
+- id: ru.orthography.practical_noun_suffix_ets_its_inflected_surface
+  title: Практические ошибки -ец-/-иц- в формах существительных
+  domain: orthography
+  level: school
+  status: implemented
+  severity: error
+  source_refs:
+  - gramota_lopatin_full
+  rationale: >-
+    Базовый exact-map покрывает именительный падеж нескольких частых уменьшительных
+    существительных среднего рода, но та же ошибочная гласная переносится в косвенные
+    формы. Карта меняет только гласную словообразовательного суффикса и сохраняет
+    падежное окончание, поэтому не пересекается с правилами выбора окончаний.
+  explanation: В этой форме существительного неверно выбрана гласная суффикса -ец-/-иц-.
+  suggestion: Сохраните падежную форму, но исправьте гласную суффикса.
+  detector:
+    kind: confusable_tokens
+    forms:
+    - платьеца=>платьица
+    - платьецем=>платьицем
+    - креслеца=>креслица
+    - креслецу=>креслицу
+    - маслеца=>маслица
+    - маслецем=>маслицем
+    - письмица=>письмеца
+    - письмицу=>письмецу
+    message: Проверьте выбор -ец-/-иц- в этой форме существительного.
+  examples:
+    valid:
+    - У платьица был широкий пояс.
+    - Она любовалась платьицем и читала письмецо.
+    - К креслицу придвинули столик.
+    invalid:
+    - У платьеца был широкий пояс.
+    - Она обрадовалась письмицу.
+  requires:
+  - tokenization
+  - morphology
+  - lexicon
+  - word_formation
+  rule_family: word_formation
+  tags:
+  - spelling
+  - noun
+  - diminutive
+  - suffix
+  - practical
+  confidence: high
+  false_positive_risk: low
+
+- id: ru.orthography.practical_noun_suffix_echk_ichk_inflected_surface
+  title: Практические ошибки -ечк-/-ичк- в формах существительных
+  domain: orthography
+  level: school
+  status: implemented
+  severity: error
+  source_refs:
+  - gramota_lopatin_full
+  rationale: >-
+    Ошибочный выбор -ечк-/-ичк- встречается и во множественном числе или косвенных
+    формах. Точные словарные пары расширяют покрытие базового правила без попытки
+    угадывать производящую основу по одному окончанию токена.
+  explanation: В этой форме существительного неверно выбран уменьшительный суффикс -ечк-/-ичк-.
+  suggestion: Используйте нормативную форму уменьшительного существительного.
+  detector:
+    kind: confusable_tokens
+    forms:
+    - ложички=>ложечки
+    - чашички=>чашечки
+    - книжички=>книжечки
+    - пуговечки=>пуговички
+    message: Проверьте написание уменьшительного суффикса -ечк-/-ичк-.
+  examples:
+    valid:
+    - На столе лежали ложечки и стояли чашечки.
+    - На полке были тонкие книжечки.
+    - На пальто не хватало одной пуговички.
+    invalid:
+    - На столе лежали ложички.
+    - На пальто не хватало пуговечки.
+  requires:
+  - tokenization
+  - lexicon
+  - word_formation
+  rule_family: word_formation
+  tags:
+  - spelling
+  - noun
+  - diminutive
+  - suffix
+  - practical
+  confidence: high
+  false_positive_risk: low
