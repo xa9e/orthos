@@ -4,21 +4,13 @@
 
 **Русский** | [English](README.md)
 
-Orthos — быстрый rule-first корректор русского текста на Rust. Он проверяет
-орфографию, пунктуацию, морфологию, согласование, управление, типографику и
-технический текст, при этом каждое срабатывание остаётся детерминированным и
-проверяемым.
+Orthos — быстрый rule-first корректор русского текста на Rust. Он проверяет орфографию, пунктуацию, морфологию, согласование, управление, типографику и технический текст, при этом каждое срабатывание остаётся детерминированным и проверяемым.
 
-CLI уже пригоден для практической работы: можно проверить один файл или целое
-дерево документации, подать текст через STDIN, получить JSON для автоматизации
-или применить только те исправления, безопасность которых Orthos смог доказать.
+CLI уже пригоден для практической работы: можно проверить один файл или целое дерево документации, подать текст через STDIN, получить JSON для автоматизации или применить только те исправления, безопасность которых Orthos смог доказать.
 
 ## Быстрый старт
 
-Нужны Rust 1.91+, Cargo, Git и `bash` для checkout-quickstart. Production-
-морфологию Orthos скачивает, проверяет и распаковывает сам на Rust, поэтому
-`orthos morph-install` не требует `curl`, `zstd` или внешней SHA-256 утилиты.
-`jq` нужен только для JSON-примеров.
+Нужны Rust 1.91+, Cargo, Git и `bash` для checkout-quickstart. Production- морфологию Orthos скачивает, проверяет и распаковывает сам на Rust, поэтому `orthos morph-install` не требует `curl`, `zstd` или внешней SHA-256 утилиты. `jq` нужен только для JSON-примеров.
 
 ```bash
 git clone https://github.com/xa9e/orthos.git
@@ -26,28 +18,21 @@ cd orthos
 ./scripts/setup/quickstart.sh
 ```
 
-`quickstart.sh` собирает оптимизированный бинарник, при необходимости
-устанавливает и проверяет полную морфологию на базе OpenCorpora и запускает
-тестовую проверку `examples/bad.txt` с профилем `strict`. Если нужно только
-попробовать CLI без скачивания полной морфологии:
+`quickstart.sh` собирает оптимизированный бинарник, при необходимости устанавливает и проверяет полную морфологию на базе OpenCorpora и запускает тестовую проверку `examples/bad.txt` с профилем `strict`. Если нужно только попробовать CLI без скачивания полной морфологии:
 
 ```bash
 ./scripts/setup/quickstart.sh --demo
 ```
 
-В demo-режиме поверхностные проверки доступны, но грамматическое покрытие ниже;
-CI-policy из `orthos init` требует pinned production release.
+В demo-режиме поверхностные проверки доступны, но грамматическое покрытие ниже; CI-policy из `orthos init` требует pinned production release.
 
-Чтобы после настройки команда `orthos` была доступна постоянно, можно явно
-создать симлинк в `~/.local/bin` (скрипт предупредит, если каталог не входит
-в `PATH`):
+Чтобы после настройки команда `orthos` была доступна постоянно, можно явно создать симлинк в `~/.local/bin` (скрипт предупредит, если каталог не входит в `PATH`):
 
 ```bash
 ./scripts/setup/quickstart.sh --link
 ```
 
-Стандартный corpus правил встроен в бинарник, поэтому работает и отдельная
-пользовательская установка с автоматически найденной production-морфологией:
+Стандартный corpus правил встроен в бинарник, поэтому работает и отдельная пользовательская установка с автоматически найденной production-морфологией:
 
 ```bash
 cargo install --path . --locked
@@ -55,8 +40,7 @@ orthos morph-install
 orthos morph-status --require-production --require-indexes --require-release morph-cache-v2
 ```
 
-Для нестандартной раскладки есть `ORTHOS_MORPH_CACHE=/path/cache.bincache`,
-`ORTHOS_HOME=/path/to/orthos`, `--morph-lexicon` и `--rules`.
+Для нестандартной раскладки есть `ORTHOS_MORPH_CACHE=/path/cache.bincache`, `ORTHOS_HOME=/path/to/orthos`, `--morph-lexicon` и `--rules`.
 
 ## Применение в реальных задачах
 
@@ -66,8 +50,7 @@ orthos morph-status --require-production --require-indexes --require-release mor
 export PATH="$(pwd)/target/release:$PATH"
 ```
 
-После этого в примерах можно использовать обычную команду `orthos`. Симлинк на
-`target/release/orthos` также сохраняет автоматический поиск ресурсов.
+После этого в примерах можно использовать обычную команду `orthos`. Симлинк на `target/release/orthos` также сохраняет автоматический поиск ресурсов.
 
 | Задача | Команда |
 | --- | --- |
@@ -94,16 +77,11 @@ orthos check README.md
 orthos check report.txt --profile strict
 ```
 
-`default` — консервативный профиль. `strict` включает всю реализованную
-поверхность, в том числе больше эвристических, стилевых и модельных проверок.
-Для автоматической CI-проверки с минимумом шума обычно лучше начинать с
-`default`, а для интерактивной вычитки использовать `strict`.
+`default` — консервативный профиль. `strict` включает всю реализованную поверхность, в том числе больше эвристических, стилевых и модельных проверок. Для автоматической CI-проверки с минимумом шума обычно лучше начинать с `default`, а для интерактивной вычитки использовать `strict`.
 
 ### Репозиторий документации
 
-`check-tree` рекурсивно проверяет `.md` и `.txt`, пропускает обычные каталоги
-зависимостей/сборки и symlinks и параллельно проверяет документы (auto CPU,
-максимум 8) без изменения порядка результата.
+`check-tree` рекурсивно проверяет `.md` и `.txt`, пропускает обычные каталоги зависимостей/сборки и symlinks и параллельно проверяет документы (auto CPU, максимум 8) без изменения порядка результата.
 
 ```bash
 orthos check-tree docs README.md
@@ -113,8 +91,7 @@ orthos check-tree --staged --allow-empty --fail-on warning
 orthos check-tree --changed-from origin/main --allow-empty --fail-on warning
 ```
 
-Для CI параметр `--fail-on info|warning|error` возвращает код `2`, если достигнут
-заданный порог:
+Для CI параметр `--fail-on info|warning|error` возвращает код `2`, если достигнут заданный порог:
 
 ```bash
 orthos check-tree docs README.md --fail-on warning
@@ -129,16 +106,14 @@ printf 'Согласно важному приказа, встреча пере�
   orthos check --profile strict
 ```
 
-Для сервисов и пакетной обработки, где один независимый документ уже лежит на
-каждой строке, `check-lines` выдаёт один JSON-массив диагностик на строку:
+Для сервисов и пакетной обработки, где один независимый документ уже лежит на каждой строке, `check-lines` выдаёт один JSON-массив диагностик на строку:
 
 ```bash
 orthos check-lines documents.txt --profile strict --require-production --require-indexes --fail-on warning > diagnostics.jsonl
 ```
 
 
-Для editor/workers/services, которые держат Orthos запущенным и передают
-многострочные документы, есть versioned request/response protocol:
+Для editor/workers/services, которые держат Orthos запущенным и передают многострочные документы, есть versioned request/response protocol:
 
 ```bash
 printf '%s\n' '{"version":1,"id":"doc-42","text":"Первая строка.\nЯ незнаю."}' | \
@@ -163,14 +138,7 @@ orthos check-tree docs --profile strict --format jsonl > orthos.jsonl
 orthos check-tree docs --profile strict --format sarif > orthos.sarif
 ```
 
-JSON/JSONL содержит стабильный id правила, координаты, severity, сообщение и
-кандидат замены. SARIF 2.1.0 добавляет metadata правил, file regions и replacement
-candidates для систем code scanning/аннотаций. `orthos machine-info` — versioned discovery
-document для transports, schemas, stream ownership и exit codes; `orthos protocol-schema`
-содержит v1 JSON Schema для check/fix/tree/status/plan/rule-catalog и streaming responses.
-Machine payload идёт в STDOUT, operational messages — в STDERR. Exit `0` означает успех,
-`1` — setup/runtime/protocol failure, `2` — достигнут настроенный threshold findings/changes
-после выдачи machine payload.
+JSON/JSONL содержит стабильный id правила, координаты, severity, сообщение и кандидат замены. SARIF 2.1.0 добавляет metadata правил, file regions и replacement candidates для систем code scanning/аннотаций. `orthos machine-info` — versioned discovery document для transports, schemas, stream ownership и exit codes; `orthos protocol-schema` содержит v1 JSON Schema для check/fix/tree/status/plan/rule-catalog и streaming responses. Machine payload идёт в STDOUT, operational messages — в STDERR. Exit `0` означает успех, `1` — setup/runtime/protocol failure, `2` — достигнут настроенный threshold findings/changes после выдачи machine payload.
 
 Реестр правил тоже можно получить машинно:
 
@@ -180,9 +148,7 @@ orthos list-rules --format json > orthos-rules.json
 
 ### Безопасные автоматические исправления
 
-`fix` не переписывает вслепую каждую найденную проблему. Применяются только
-точные непересекающиеся замены, прошедшие политику автоисправлений и повторную
-проверку безопасности уже исправленного текста.
+`fix` не переписывает вслепую каждую найденную проблему. Применяются только точные непересекающиеся замены, прошедшие политику автоисправлений и повторную проверку безопасности уже исправленного текста.
 
 ```bash
 # Исправленный текст в STDOUT; исходный файл не меняется.
@@ -207,8 +173,7 @@ orthos fix-tree docs --profile strict --in-place
 
 ## Полная морфология OpenCorpora
 
-Полный словарь публикуется отдельно от Git-репозитория (около 90 MiB в сжатом
-виде и около 1 GiB после установки):
+Полный словарь публикуется отдельно от Git-репозитория (около 90 MiB в сжатом виде и около 1 GiB после установки):
 
 ```bash
 orthos morph-install                         # отдельная/per-user установка
@@ -225,8 +190,7 @@ checkout остаётся для release/debug workflows. Другой ката�
 
 ## Что Orthos уже умеет находить
 
-Поверхностные правила дополняются моделями морфологии, именных групп,
-валентности, количественных конструкций, синтаксических границ и техтекста.
+Поверхностные правила дополняются моделями морфологии, именных групп, валентности, количественных конструкций, синтаксических границ и техтекста.
 
 ```text
 Согласно важному приказа, встреча перенесена.
@@ -243,21 +207,33 @@ checkout остаётся для release/debug workflows. Другой ката�
 → пунктуация при границе частей предложения и вводном обороте
 Мaма сказала: я незнаю, но надо учится.
 → смешение алфавитов, частотное написание с не и -тся/-ться
+Сабака вошла в подезд. Празник закончился позно.
+→ собака, подъезд, праздник, поздно: частые орфографические ошибки
+Акуратный ученик сматрел на завот.
+→ аккуратный, смотрел, завод: удвоенные согласные, безударные гласные, парные согласные
 3D модель и API шлюз описаны в README.md.
 → технические сложные слова, при этом README.md остаётся безопасной зоной
 ```
 
-Также реализованы типографика, орфография, конструкции с числительными,
-punctuation safe zones, URL/code/identifier handling, кандидаты замен и
-структурированные debug-proofs. Regression slices LORuGEC, RLC и RuSpellGold
-защищают от очевидных false positives. Детали — в [каталоге правил](rules/) и
-[документации технического текста](docs/TECHNICAL_TEXT.ru.md).
+Новый precision-first слой частых ошибок покрывает проверяемые/словарные безударные гласные, чередующиеся корни, парные звонкие/глухие, непроизносимые и удвоенные согласные, Ъ/Ь, И/Ы/Й, приставки, ПРЕ-/ПРИ-, шипящие/Ц, суффиксы, -тся/-ться, словарные Н/НН и НЕ/НИ, слитное/раздельное написание, дефисы, разговорную/заимствованную лексику и безопасные фразовые исправления. Словарный single-substitution detector предлагает fix только при единственном безопасном кандидате после замены одной гласной или парной согласной.
+
+Также реализованы типографика, конструкции с числительными, punctuation safe zones, URL/code/identifier handling, кандидаты замен и структурированные debug-proofs. Regression slices LORuGEC, RLC и RuSpellGold защищают от очевидных false positives. Детали — в [каталоге правил](rules/) и [документации технического текста](docs/TECHNICAL_TEXT.ru.md).
+
+## Измеренное качество
+
+Последняя интеграция `common-errors24` измерялась относительно предыдущего чистого `main` (`ee7a1a7`) без изменения существующих gold fixtures; независимый common-error corpus готовился отдельно от реализаций rule packs.
+
+| Проверка | До | Сейчас | Precision / контроль FP |
+| --- | ---: | ---: | --- |
+| Orthography spelling | 77/120 (64,2%) | **91/120 (75,8%)** | precision **100% → 100%**, target diagnostics **0 → 0** |
+| Независимый common-error corpus | 5/104 (4,8%) | **40/104 (38,5%)** | precision **83,3% → 97,6%**, target diagnostics **1 → 1** |
+| Linguistic / technical clean controls | 6 / 7 source diagnostics | **6 / 7** | target diagnostics без изменений: **6 / 7** |
+
+Полный practical suite проходит: source hits в `orthography-spelling` выросли **77 → 91**, target diagnostics остальных slices не изменились. Главный известный recall-gap — ранее не встречавшиеся ошибки в безударных гласных: независимый mini-slice пока **0/8**. Интеграция также прошла `cargo test --workspace --all-targets`, `cargo clippy --workspace --all-targets --all-features -- -D warnings`, executable examples правил и 12/12 validator-тестов replacement maps/evaluation corpus.
 
 ## Профили и диагностика
 
-`default` консервативен; `strict` включает всю реализованную поверхность.
-`typography-only` и `grammar-research` нужны для более узких workflow. Фильтры и
-suppressions работают по domain, severity и стабильным rule ids.
+`default` консервативен; `strict` включает всю реализованную поверхность. `typography-only` и `grammar-research` нужны для более узких workflow. Фильтры и suppressions работают по domain, severity и стабильным rule ids.
 
 ```bash
 set -o pipefail
@@ -270,15 +246,16 @@ orthos list-rules --all
 orthos completions bash > ~/.local/share/bash-completion/completions/orthos
 ```
 
-Completion scripts также генерируются для `zsh`, `fish`, `powershell` и
-`elvish`.
+Completion scripts также генерируются для `zsh`, `fish`, `powershell` и `elvish`.
 
 Полный contract selection/suppression/JSON: [docs/CLI_USAGE.ru.md](docs/CLI_USAGE.ru.md).
 
 ## Разработка и документация
 
 ```bash
-cargo fmt --check && cargo check && cargo test
+cargo fmt --check
+cargo test --workspace --all-targets
+cargo clippy --workspace --all-targets --all-features -- -D warnings
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements-dev.txt
 .venv/bin/python scripts/dev/project_health.py
@@ -294,5 +271,4 @@ python3 -m venv .venv
 
 ## Лицензия
 
-Код Orthos — [AGPL-3.0-or-later](LICENSE). Внешние наборы данных сохраняют свои лицензии;
-морфология на базе OpenCorpora — CC BY-SA 3.0.
+Код Orthos — [AGPL-3.0-or-later](LICENSE). Внешние наборы данных сохраняют свои лицензии; морфология на базе OpenCorpora — CC BY-SA 3.0.
