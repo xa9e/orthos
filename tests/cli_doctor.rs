@@ -53,7 +53,7 @@ fn doctor_json_reports_config_rules_and_demo_morphology() {
     );
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(report["rules"]["rules"], embedded_rule_count());
-    assert_eq!(report["rules"]["sources"], 16);
+    assert_eq!(report["rules"]["sources"], 17);
     assert!(
         report["config"]["path"]
             .as_str()
