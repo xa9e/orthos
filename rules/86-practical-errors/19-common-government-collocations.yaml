@@ -1,0 +1,297 @@
+version: 1
+rules:
+- id: ru.grammar.practical_government_oplatit_za
+  title: «Оплатить что», но «заплатить за что»
+  domain: grammar
+  level: school
+  status: implemented
+  severity: warning
+  source_refs:
+  - russian_grammar_1980
+  - gramota_lopatin_full
+  rationale: >-
+    Частотное смешение рамок «оплатить что» и «заплатить за что» безопасно исправляется
+    только в коротких перечисленных сочетаниях с однозначным объектом оплаты.
+  explanation: "Глагол «оплатить» употребляется без предлога «за»: оплатить проезд, оплатить обучение."
+  suggestion: Уберите «за» после «оплатить» либо используйте глагол «заплатить».
+  detector:
+    kind: phrase_map
+    forms:
+    - оплатить за проезд=>оплатить проезд
+    - оплатить за обучение=>оплатить обучение
+    message: В этом сочетании «оплатить» требует прямого дополнения без предлога «за».
+  examples:
+    valid:
+    - Нужно оплатить проезд заранее.
+    - Компания решила оплатить обучение сотрудника.
+    - Можно заплатить за проезд картой.
+    invalid:
+    - Нужно оплатить за проезд заранее.
+    - Компания решила оплатить за обучение сотрудника.
+  requires:
+  - tokenization
+  - lexicon
+  - morphology
+  - syntax
+  tags: [practical-error, government, phrase-map]
+  confidence: high
+  false_positive_risk: low
+
+- id: ru.grammar.practical_government_obsudit_o
+  title: «Обсудить что», но «говорить о чём»
+  domain: grammar
+  level: school
+  status: implemented
+  severity: warning
+  source_refs:
+  - russian_grammar_1980
+  - gramota_lopatin_full
+  rationale: >-
+    «Обсудить/обсуждать о» возникает из контаминации с «говорить о»; фиксированные
+    сочетания с «проблемой» и «вопросом» не имеют нормативного предложного чтения.
+  explanation: Глаголы «обсудить» и «обсуждать» требуют прямого дополнения без «о».
+  suggestion: Уберите предлог «о» и поставьте зависимое слово в винительный падеж.
+  detector:
+    kind: phrase_map
+    forms:
+    - обсудить о проблеме=>обсудить проблему
+    - обсуждать о вопросе=>обсуждать вопрос
+    message: «Обсудить/обсуждать» употребляется с прямым дополнением, без предлога «о».
+  examples:
+    valid:
+    - Предлагаю обсудить проблему завтра.
+    - На встрече будем обсуждать вопрос качества.
+    - После встречи можно поговорить о проблеме отдельно.
+    invalid:
+    - Предлагаю обсудить о проблеме завтра.
+    - На встрече будем обсуждать о вопросе качества.
+  requires:
+  - tokenization
+  - lexicon
+  - morphology
+  - syntax
+  tags: [practical-error, government, phrase-map]
+  confidence: high
+  false_positive_risk: low
+
+- id: ru.grammar.practical_government_opisat_o
+  title: «Описать что», но «рассказать о чём»
+  domain: grammar
+  level: school
+  status: implemented
+  severity: warning
+  source_refs:
+  - russian_grammar_1980
+  - gramota_lopatin_full
+  rationale: >-
+    Сочетание «описать о» смешивает управление переходного «описать что» с рамками
+    «рассказать/написать о чём». Исправление ограничено частотными конкретными объектами.
+  explanation: Глагол «описать» требует прямого дополнения без предлога «о».
+  suggestion: Уберите «о» и используйте прямое дополнение.
+  detector:
+    kind: phrase_map
+    forms:
+    - описать о событии=>описать событие
+    - описать о проблеме=>описать проблему
+    message: «Описать» употребляется с прямым дополнением, без предлога «о».
+  examples:
+    valid:
+    - В отчёте нужно описать событие подробно.
+    - Автор решил описать проблему в статье.
+    - Автор решил рассказать о событии в статье.
+    invalid:
+    - В отчёте нужно описать о событии подробно.
+    - Автор решил описать о проблеме в статье.
+  requires:
+  - tokenization
+  - lexicon
+  - morphology
+  - syntax
+  tags: [practical-error, government, phrase-map]
+  confidence: high
+  false_positive_risk: low
+
+- id: ru.grammar.practical_government_prokommentirovat_o
+  title: «Прокомментировать что» без предлога «о»
+  domain: grammar
+  level: school
+  status: implemented
+  severity: warning
+  source_refs:
+  - russian_grammar_1980
+  - gramota_lopatin_full
+  rationale: >-
+    «Прокомментировать о» — частая контаминация с «высказаться/сообщить о».
+    Для решения и ситуации прямое управление однозначно и допускает точную замену.
+  explanation: Глагол «прокомментировать» требует прямого дополнения без предлога «о».
+  suggestion: Уберите «о» и используйте прямое дополнение.
+  detector:
+    kind: phrase_map
+    forms:
+    - прокомментировать о решении=>прокомментировать решение
+    - прокомментировать о ситуации=>прокомментировать ситуацию
+    message: «Прокомментировать» употребляется с прямым дополнением, без предлога «о».
+  examples:
+    valid:
+    - Пресс-служба попросила прокомментировать решение суда.
+    - Эксперт согласился прокомментировать ситуацию.
+    - Представитель согласился высказаться о решении суда.
+    invalid:
+    - Пресс-служба попросила прокомментировать о решении суда.
+    - Эксперт согласился прокомментировать о ситуации.
+  requires:
+  - tokenization
+  - lexicon
+  - morphology
+  - syntax
+  tags: [practical-error, government, phrase-map]
+  confidence: high
+  false_positive_risk: low
+
+- id: ru.grammar.practical_government_kasatsya_do
+  title: «Касаться чего» без предлога «до»
+  domain: grammar
+  level: school
+  status: implemented
+  severity: warning
+  source_refs:
+  - russian_grammar_1980
+  - gramota_lopatin_full
+  rationale: >-
+    В современном нейтральном письме «касаться» управляет родительным падежом без «до».
+    Правило ограничено двумя частотными абстрактными дополнениями.
+  explanation: Нормативно «касаться вопроса/проблемы», без предлога «до».
+  suggestion: Уберите «до», сохранив родительный падеж зависимого слова.
+  detector:
+    kind: phrase_map
+    forms:
+    - касаться до вопроса=>касаться вопроса
+    - касается до проблемы=>касается проблемы
+    message: В этом значении «касаться» требует родительного падежа без предлога «до».
+  examples:
+    valid:
+    - Доклад будет касаться вопроса безопасности.
+    - Разговор снова касается проблемы сроков.
+    - После введения можно дойти до вопроса безопасности.
+    invalid:
+    - Доклад будет касаться до вопроса безопасности.
+    - Разговор снова касается до проблемы сроков.
+  requires:
+  - tokenization
+  - lexicon
+  - morphology
+  - syntax
+  tags: [practical-error, government, phrase-map]
+  confidence: high
+  false_positive_risk: low
+
+- id: ru.grammar.practical_government_dostich_do
+  title: «Достичь чего» без предлога «до»
+  domain: grammar
+  level: school
+  status: implemented
+  severity: warning
+  source_refs:
+  - russian_grammar_1980
+  - gramota_lopatin_full
+  rationale: >-
+    «Достичь до» смешивает беспредложное управление «достичь чего» с конструкциями
+    «дойти/добраться до чего». Исправление перечисленных сочетаний однозначно.
+  explanation: Глаголы «достичь/достигнуть» требуют родительного падежа без «до».
+  suggestion: Уберите предлог «до».
+  detector:
+    kind: phrase_map
+    forms:
+    - достичь до цели=>достичь цели
+    - достигнуть до результата=>достигнуть результата
+    message: «Достичь/достигнуть» употребляется без предлога «до».
+  examples:
+    valid:
+    - Команда надеется достичь цели к июню.
+    - Нам удалось достигнуть результата вовремя.
+    - Команда надеется дойти до цели к июню.
+    invalid:
+    - Команда надеется достичь до цели к июню.
+    - Нам удалось достигнуть до результата вовремя.
+  requires:
+  - tokenization
+  - lexicon
+  - morphology
+  - syntax
+  tags: [practical-error, government, phrase-map]
+  confidence: high
+  false_positive_risk: low
+
+- id: ru.grammar.practical_government_izbezhat_ot
+  title: «Избежать чего» без предлога «от»
+  domain: grammar
+  level: school
+  status: implemented
+  severity: warning
+  source_refs:
+  - russian_grammar_1980
+  - gramota_lopatin_full
+  rationale: >-
+    Ненормативное «избежать от» возникает по аналогии с «защититься/уберечься от».
+    Для ошибок и проблем нормативная беспредложная рамка однозначна.
+  explanation: Глагол «избежать» требует родительного падежа без предлога «от».
+  suggestion: Уберите предлог «от».
+  detector:
+    kind: phrase_map
+    forms:
+    - избежать от ошибки=>избежать ошибки
+    - избежать от проблем=>избежать проблем
+    message: «Избежать» употребляется с родительным падежом без предлога «от».
+  examples:
+    valid:
+    - Это поможет избежать ошибки.
+    - Хотим избежать проблем при запуске.
+    - Это поможет уберечься от ошибки.
+    invalid:
+    - Это поможет избежать от ошибки.
+    - Хотим избежать от проблем при запуске.
+  requires:
+  - tokenization
+  - lexicon
+  - morphology
+  - syntax
+  tags: [practical-error, government, phrase-map]
+  confidence: high
+  false_positive_risk: low
+
+- id: ru.grammar.practical_government_udelit_vnimanie_na
+  title: «Уделить внимание чему», но «обратить внимание на что»
+  domain: grammar
+  level: school
+  status: implemented
+  severity: warning
+  source_refs:
+  - russian_grammar_1980
+  - gramota_lopatin_full
+  rationale: >-
+    Частая контаминация «уделить внимание чему» и «обратить внимание на что» имеет
+    однозначное исправление в коротких сочетаниях с проблемой и вопросом.
+  explanation: «Уделить/уделять внимание» требует дательного падежа без предлога «на».
+  suggestion: Уберите «на» и поставьте зависимое слово в дательный падеж.
+  detector:
+    kind: phrase_map
+    forms:
+    - уделить внимание на проблему=>уделить внимание проблеме
+    - уделять внимание на вопрос=>уделять внимание вопросу
+    message: «Уделить внимание» требует дательного падежа, а «обратить внимание» — предлога «на».
+  examples:
+    valid:
+    - Нужно уделить внимание проблеме качества.
+    - Просим уделять внимание вопросу безопасности.
+    - Нужно обратить внимание на проблему качества.
+    invalid:
+    - Нужно уделить внимание на проблему качества.
+    - Просим уделять внимание на вопрос безопасности.
+  requires:
+  - tokenization
+  - lexicon
+  - morphology
+  - syntax
+  tags: [practical-error, government, phrase-map]
+  confidence: high
+  false_positive_risk: low
