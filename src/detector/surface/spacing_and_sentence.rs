@@ -31,6 +31,9 @@ fn regex_detector(
     let re = Regex::new(pattern).with_context(|| format!("bad regex in rule `{}`", rule.id))?;
     Ok(re
         .find_iter(ctx.text)
+        .filter(|m| {
+            !is_metalinguistic_quoted_match(ctx.text, Span::new(m.start(), m.end()))
+        })
         .map(|m| {
             mk_issue(
                 rule,

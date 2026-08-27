@@ -89,6 +89,33 @@ fn confusable_tokens_detector(rule: &Rule, ctx: &DetectorContext<'_>, forms: &[S
     token_map_detector(rule, ctx, forms, message)
 }
 
+fn is_metalinguistic_quoted_match(text: &str, span: Span) -> bool {
+    let Some(quoted) = crate::syntax::direct_speech_spans(text)
+        .into_iter()
+        .find(|quoted| quoted.inner_span.start <= span.start && span.end <= quoted.inner_span.end)
+    else {
+        return false;
+    };
+
+    let context_start = sentence_spans(text)
+        .into_iter()
+        .find(|sentence| sentence.start <= quoted.quote_span.start && quoted.quote_span.start < sentence.end)
+        .map_or(0, |sentence| sentence.start);
+    let prefix = lower_ru(&text[context_start..quoted.quote_span.start]);
+
+    let source_context = ["словар", "учебник", "стать", "лингвист"]
+        .iter()
+        .any(|cue| prefix.contains(cue));
+    let mentioned_form = ["форма", "форму", "формы", "формой", "форме", "выражени", "слово", "словосочетан", "пример", "вариант"]
+        .iter()
+        .any(|cue| prefix.contains(cue));
+    let normative_evaluation = ["ошиб", "ненорматив", "простореч", "разговорн", "неправильн", "правописан", "орфограф"]
+        .iter()
+        .any(|cue| prefix.contains(cue));
+
+    usize::from(source_context) + usize::from(mentioned_form) + usize::from(normative_evaluation) >= 2
+}
+
 fn phrase_map_detector(rule: &Rule, ctx: &DetectorContext<'_>, forms: &[String], message: &str) -> Result<Vec<Issue>> {
     let replacements = parse_replacement_map(forms);
     let text_lower = lower_ru(ctx.text);
@@ -99,7 +126,10 @@ fn phrase_map_detector(rule: &Rule, ctx: &DetectorContext<'_>, forms: &[String],
             let start = search_from + local;
             let end = start + bad.len();
             if phrase_boundary(ctx.text, start, end) {
-                out.push(mk_issue(rule, ctx, Span::new(start, end), message.to_owned(), Some(good.clone())));
+                let span = Span::new(start, end);
+                if !is_metalinguistic_quoted_match(ctx.text, span) {
+                    out.push(mk_issue(rule, ctx, span, message.to_owned(), Some(good.clone())));
+                }
             }
             search_from = end;
         }
@@ -118,6 +148,9 @@ fn token_map_detector(
     for token in ctx.word_tokens() {
         let normalized = normalize_word(token.text);
         if let Some(replacement) = replacements.get(&normalized) {
+            if is_metalinguistic_quoted_match(ctx.text, token.span) {
+                continue;
+            }
             let fixed = match_case(token.text, replacement);
             out.push(mk_issue(rule, ctx, token.span, message.to_owned(), Some(fixed)));
         }
@@ -237,6 +270,10 @@ fn case_sensitive_phrase_map_detector(
             let end = start + bad.len();
             if phrase_boundary(ctx.text, start, end) {
                 let span = Span::new(start, end);
+                if is_metalinguistic_quoted_match(ctx.text, span) {
+                    search_from = end;
+                    continue;
+                }
                 let mut issue = mk_issue(rule, ctx, span, message.to_owned(), Some(good.to_owned()));
                 issue.proof = Some(
                     crate::syntax::DiagnosticProof::new(
