@@ -1,0 +1,223 @@
+version: 1
+rules:
+- id: ru.orthography.practical_adjective_suffix_iv_ev
+  title: Частотные ошибки в суффиксах прилагательных -ив-/-ев-
+  domain: orthography
+  level: school
+  status: implemented
+  severity: error
+  source_refs:
+  - gramota_lopatin_full
+  rationale: >-
+    Полный выбор -ив-/-ев- нельзя безопасно выводить только по поверхности слова. Для практической
+    проверки используется точная карта общеупотребительных ненормативных форм,
+    поэтому исправление не переносится на незнакомые слова и имена собственные по аналогии.
+  explanation: В этих прилагательных нормативная гласная суффикса закреплена правилом или словарём.
+  suggestion: Используйте нормативную форму прилагательного с -ив- или -ев-.
+  detector:
+    kind: confusable_tokens
+    forms:
+    - леневый=>ленивый
+    - правдевый=>правдивый
+    - игревый=>игривый
+    - милостевый=>милостивый
+    - юродевый=>юродивый
+    message: Проверьте выбор -ив-/-ев- в суффиксе этого прилагательного.
+  examples:
+    valid:
+    - Ленивый кот лежал на диване.
+    - На стене остался сиреневый оттенок.
+    - Милостивый государь выслушал просьбу.
+    invalid:
+    - Это был очень леневый кот.
+    - В рассказе появился юродевый странник.
+  requires:
+  - tokenization
+  - lexicon
+  - word_formation
+  rule_family: word_formation
+  tags:
+  - spelling
+  - adjective
+  - suffix
+  - lexical-family
+  confidence: high
+  false_positive_risk: low
+
+- id: ru.orthography.practical_adjective_suffix_chiv_liv
+  title: Дополнительные частотные ошибки в суффиксах -чив-/-лив-
+  domain: orthography
+  level: school
+  status: implemented
+  severity: error
+  source_refs:
+  - gramota_lopatin_full
+  rationale: >-
+    Суффиксы -чив- и -лив- пишутся с и. Карта дополняет старое правило только новыми
+    общеупотребительными прилагательными и не дублирует уже покрытые формы.
+  explanation: В суффиксах -чив- и -лив- этих прилагательных пишется и.
+  suggestion: Замените е в суффиксе на и.
+  detector:
+    kind: confusable_tokens
+    forms:
+    - обидчевый=>обидчивый
+    - вспыльчевый=>вспыльчивый
+    - уступчевый=>уступчивый
+    - забывчевый=>забывчивый
+    - счастлевый=>счастливый
+    - догадлевый=>догадливый
+    - бережлевый=>бережливый
+    - дождлевый=>дождливый
+    message: В суффиксе -чив-/-лив- пишется и.
+  examples:
+    valid:
+    - Обидчивый ребёнок быстро успокоился.
+    - Бережливый хозяин ничего не выбрасывал зря.
+    - Разговорчивый сосед поздоровался первым.
+    invalid:
+    - Он был слишком вспыльчевый для такой работы.
+    - Нам помог догадлевый сотрудник.
+  requires:
+  - tokenization
+  - lexicon
+  - word_formation
+  rule_family: word_formation
+  tags:
+  - spelling
+  - adjective
+  - suffix
+  - lexical-family
+  confidence: high
+  false_positive_risk: low
+
+- id: ru.orthography.practical_adjective_suffix_k_sk
+  title: Частотные ошибки в суффиксах прилагательных -к-/-ск-
+  domain: orthography
+  level: school
+  status: implemented
+  severity: error
+  source_refs:
+  - gramota_lopatin_full
+  rationale: >-
+    Выбор -к-/-ск- и чередования на границе основы нельзя безопасно выводить по одной
+    последней букве. Exact-map ограничен частотными нормативно однозначными образованиями.
+  explanation: В этом прилагательном нормативная форма требует -к- или -ск- с соответствующим чередованием основы.
+  suggestion: Используйте нормативную словарную форму прилагательного.
+  detector:
+    kind: confusable_tokens
+    forms:
+    - немецский=>немецкий
+    - рыбакский=>рыбацкий
+    - ткачский=>ткацкий
+    - беднякский=>бедняцкий
+    - французкий=>французский
+    - белоруский=>белорусский
+    message: Проверьте выбор -к-/-ск- и написание границы основы в этом прилагательном.
+  examples:
+    valid:
+    - Немецкий учебник лежал на столе.
+    - Французский текст оказался коротким.
+    - Узбекский плов подали горячим.
+    invalid:
+    - Он открыл немецский учебник.
+    - В письме был французкий текст.
+  requires:
+  - tokenization
+  - lexicon
+  - word_formation
+  rule_family: word_formation
+  tags:
+  - spelling
+  - adjective
+  - suffix
+  - word-formation
+  confidence: high
+  false_positive_risk: low
+
+- id: ru.orthography.practical_adjective_suffix_ovat_evat
+  title: Частотные ошибки в оценочных суффиксах -оват-/-еват-
+  domain: orthography
+  level: school
+  status: implemented
+  severity: error
+  source_refs:
+  - gramota_lopatin_full
+  rationale: >-
+    Выбор -оват-/-еват- зависит от фонетики производящей основы. Чтобы не угадывать основу,
+    правило исправляет только проверенные общеупотребительные формы с ошибочной гласной.
+  explanation: В этом оценочном прилагательном нормативно пишется -оват- или -еват-.
+  suggestion: Используйте нормативную форму оценочного суффикса.
+  detector:
+    kind: confusable_tokens
+    forms:
+    - синоватый=>синеватый
+    - рыжоватый=>рыжеватый
+    - свежоватый=>свежеватый
+    - сладкеватый=>сладковатый
+    - грубеватый=>грубоватый
+    - глянцоватый=>глянцеватый
+    message: Проверьте выбор -оват-/-еват- в оценочном суффиксе.
+  examples:
+    valid:
+    - Небо стало синеватым к вечеру.
+    - Соус получился сладковатым.
+    - У ткани был рыжеватый оттенок.
+    invalid:
+    - На рисунке был синоватый фон.
+    - Это был сладкеватый соус.
+  requires:
+  - tokenization
+  - lexicon
+  - word_formation
+  rule_family: word_formation
+  tags:
+  - spelling
+  - adjective
+  - suffix
+  - evaluative
+  confidence: high
+  false_positive_risk: low
+
+- id: ru.orthography.practical_adverb_suffix_o_a
+  title: Частотные ошибки в конечных суффиксах наречий -о/-а
+  domain: orthography
+  level: school
+  status: implemented
+  severity: error
+  source_refs:
+  - gramota_lopatin_full
+  rationale: >-
+    Общее правило -о/-а у приставочно-суффиксальных наречий требует учитывать способ
+    образования. Exact-map покрывает только частотные формы, где ошибочный токен не имеет
+    самостоятельного нормативного чтения.
+  explanation: В этой словарной форме наречия нормативно пишется конечное -а, а не -о.
+  suggestion: Используйте нормативную форму наречия на -а.
+  detector:
+    kind: confusable_tokens
+    forms:
+    - досухо=>досуха
+    - издавно=>издавна
+    - изредко=>изредка
+    - докрасно=>докрасна
+    - справо=>справа
+    message: Проверьте конечный суффикс -о/-а в этом наречии.
+  examples:
+    valid:
+    - Полотенце вытерли досуха.
+    - Он лишь изредка заходил в гости.
+    - Поверните направо, а затем снова прямо.
+    invalid:
+    - Поверхность вытерли досухо.
+    - Металл нагрели докрасно.
+  requires:
+  - tokenization
+  - lexicon
+  - word_formation
+  rule_family: word_formation
+  tags:
+  - spelling
+  - adverb
+  - suffix
+  - lexical-family
+  confidence: high
+  false_positive_risk: low
