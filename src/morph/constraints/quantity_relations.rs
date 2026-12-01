@@ -115,7 +115,18 @@ pub fn numeral_noun_agreement_check(
         return QuantityAgreementCheck::unknown(QuantityRelationKind::NumeralNoun, "ambiguous quantity relation");
     }
     if saw_incompatible {
-        if expectations.len() > 1 {
+        // Nominative/accusative syncretism of "один" does not make
+        // the singular-number requirement ambiguous. Every reading was
+        // already rejected above; keep both possible cases in the proof.
+        // Other competing expectations still need contextual resolution.
+        let one_nom_acc = conflict_class == NumeralGovernmentClass::One
+            && noun_analyses.iter().filter(|a| a.pos == PartOfSpeech::Noun).all(|a| a.features.number == Some(Number::Plural))
+            && numeral_analyses.iter().filter(|a| a.pos == PartOfSpeech::Numeral).all(|a| numeral_government_class(a) == NumeralGovernmentClass::One)
+            && expectations.iter().all(|(case, number)| {
+                matches!(case, Case::Nominative | Case::Accusative)
+                    && *number == Number::Singular
+            });
+        if expectations.len() > 1 && !one_nom_acc {
             return QuantityAgreementCheck::unknown(
                 QuantityRelationKind::NumeralNoun,
                 "ambiguous quantity expectation",

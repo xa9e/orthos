@@ -316,3 +316,20 @@ fn numeral_government_classifies_eleven_through_twenty_without_explicit_class_ta
         );
     }
 }
+
+#[test]
+fn singular_one_rejects_plural_despite_nominative_accusative_syncretism() {
+    let morph = lexicon(
+        "один\tодин\tNUMR\tgender=masc|number=sing|case=nom|num_class=one\n\
+         один\tодин\tNUMR\tgender=masc|number=sing|case=acc|animacy=inan|num_class=one\n\
+         файлов\tфайл\tNOUN\tgender=masc|number=plur|case=gen|animacy=inan\n\
+         файл\tфайл\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
+         файл\tфайл\tNOUN\tgender=masc|number=sing|case=acc|animacy=inan\n",
+    );
+    let wrong = numeral_noun_agreement_check(&morph.analyze("один"), &morph.analyze("файлов"));
+    assert!(wrong.is_confident_rejection());
+    let conflict = wrong.conflict.unwrap();
+    assert_eq!(conflict.expected_cases, [Case::Nominative, Case::Accusative].into_iter().collect());
+    assert_eq!(conflict.expected_numbers, [Number::Singular].into_iter().collect());
+    assert_eq!(numeral_noun_agreement_check(&morph.analyze("один"), &morph.analyze("файл")).compatibility, MorphCompatibility::Compatible);
+}

@@ -17,6 +17,21 @@ fn government_frame_replacement(
     let expected_numbers = replacement_expected_numbers(ctx, frame, &expected_cases)?;
     let head_replacement =
         governed_token_replacement(ctx, frame, &expected_cases, &expected_numbers)?;
+    if frame.kind == GovernmentFrameKind::Numeral && expected_cases.len() > 1 {
+        // One surface must satisfy every unresolved case alternative.
+        // Never turn a proven number conflict into a speculative case fix.
+        let replacement_readings = crate::morph::prefer_project_analyses(
+            ctx.morph.analyze(&head_replacement),
+        );
+        if !frame.governor.analyses.iter().all(|numeral| {
+            replacement_readings.iter().any(|noun| {
+                crate::morph::numeral_government_compatibility(numeral, noun)
+                    == crate::morph::MorphCompatibility::Compatible
+            })
+        }) {
+            return None;
+        }
+    }
     let mut replacements = vec![(frame.dependent.token.span, head_replacement)];
 
     // A government fix must keep the whole short nominal group grammatical.

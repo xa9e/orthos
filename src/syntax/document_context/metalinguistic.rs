@@ -111,7 +111,12 @@ pub(crate) fn metalinguistic_quote_spans(text: &str) -> Vec<Span> {
                     .iter()
                     .all(|word| matches!(word.as_str(), "и" | "или" | "либо"))
         });
-        if !speech && (coordinated_mention || mention && (source || evaluation)) {
+        // Explicit scholarly quotation is evidence of verbatim reproduction;
+        // ordinary speech or a generic quotation verb is not enough.
+        let scholarly_verbatim = has_stem(&["исследовател", "лингвист", "филолог"])
+            && has_stem(&["процитир", "цитиру"])
+            && has_stem(&["реплик", "фраз", "выражени", "слово"]);
+        if !speech && (coordinated_mention || mention && (source || evaluation) || scholarly_verbatim) {
             mentions[index] = true;
             result.push(quote.inner_span);
         }

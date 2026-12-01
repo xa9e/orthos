@@ -69,19 +69,20 @@ def test_default_practical_suite_structural_gate_passes() -> None:
     manifest = load_manifest(DEFAULT_MANIFEST, ROOT)
     report = audit_suite(manifest)
 
-    assert report["totals"]["total_records"] >= 1843
-    assert report["totals"]["valid_records"] >= 1843
+    assert report["totals"]["total_records"] >= 1855
+    assert report["totals"]["valid_records"] >= 1855
     assert report["totals"]["malformed_records"] == 0
-    assert report["totals"]["clean_records"] >= 793
-    assert report["totals"]["dirty_records"] >= 1050
+    assert report["totals"]["clean_records"] >= 800
+    assert report["totals"]["dirty_records"] >= 1055
     assert report["counts"]["categories"]["gec-regression"] >= 61
-    assert report["counts"]["categories"]["practical"] >= 1843
+    assert report["counts"]["categories"]["practical"] >= 1855
     assert report["counts"]["categories"]["technical"] >= 319
     assert report["counts"]["datasets"]["technical-practical"] >= 319
     assert report["counts"]["datasets"]["practical-common-errors-round2"] >= 120
     assert report["counts"]["datasets"]["practical-common-errors-round2-clean"] >= 144
     assert report["counts"]["datasets"]["practical-context-boundaries"] >= 24
     assert report["counts"]["datasets"]["practical-lexical-natural"] >= 44
+    assert report["counts"]["datasets"]["practical-contextual-grammar"] >= 12
     assert report["counts"]["domains"]["grammar"] >= 422
     assert report["counts"]["domains"]["orthography"] >= 440
     assert report["counts"]["domains"]["punctuation"] >= 259

@@ -50,7 +50,9 @@ fn after_event_po_case_basic_detector(
             continue;
         }
         let span = Span::new(preposition.span.start, event.span.end);
-        if ctx.analysis.span_overlaps_technical(span) {
+        if ctx.analysis.span_overlaps_technical(span)
+            || ctx.analysis.is_metalinguistic_quote(span)
+        {
             continue;
         }
         let corrected_phrase = format!(

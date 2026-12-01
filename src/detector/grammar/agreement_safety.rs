@@ -64,6 +64,9 @@ fn subject_predicate_edge_is_reportable(
         && !postposed_candidate_has_preverbal_nominative_subject(ctx, edge)
         && !semantic_gender_predicate_is_allowed(edge)
         && !syncretic_inanimate_object_order_is_plausible(ctx, edge)
+        && !plural_transitive_predicate_allows_fronted_object(
+            ctx, edge.left.token_index.get(), edge.right.token_index.get(),
+        )
         && !syncretic_preverbal_object_has_postposed_subject(ctx, edge)
         && !subject_is_quantity_group_head(ctx, edge)
 }
@@ -333,4 +336,37 @@ fn syncretic_inanimate_object_order_is_plausible(
         )
     });
     has_nominative && has_inanimate_accusative && predicate_has_first_or_second_person
+}
+
+/// In a Russian indefinite-personal clause a plural finite verb may have no
+/// overt subject: "Срок перенесли". Do not label the fronted object a subject
+/// when both accusative morphology and transitive predicate evidence exist.
+fn plural_transitive_predicate_allows_fronted_object(
+    ctx: &DetectorContext<'_>,
+    nominal_index: usize,
+    predicate_index: usize,
+) -> bool {
+    use crate::morph::{Case, Grammeme, Number, Person, Tense, VerbForm};
+    if nominal_index >= predicate_index {
+        return false;
+    }
+    let nominal = crate::morph::prefer_project_analyses(
+        ctx.morph.analyze(ctx.tokens()[nominal_index].text),
+    );
+    let predicate = crate::morph::prefer_project_analyses(
+        ctx.morph.analyze(ctx.tokens()[predicate_index].text),
+    );
+    // Require a dictionary-backed object interpretation rather than merely
+    // assuming any unknown word before a plural verb is an object.
+    nominal.iter().any(|a| {
+        a.pos == PartOfSpeech::Noun && a.features.case == Some(Case::Accusative)
+    }) && !predicate.is_empty() && predicate.iter().all(|a| {
+        a.pos == PartOfSpeech::Verb
+            && a.features.verb_form == Some(VerbForm::Finite)
+            && a.features.number == Some(Number::Plural)
+            && (a.features.tense == Some(Tense::Past)
+                || a.features.person == Some(Person::Third))
+            && a.features.grammemes.contains(&Grammeme::Transitive)
+            && !a.features.grammemes.contains(&Grammeme::Intransitive)
+    })
 }

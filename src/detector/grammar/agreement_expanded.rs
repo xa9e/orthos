@@ -84,6 +84,11 @@ fn subject_predicate_agreement_expanded_detector(
             {
                 break;
             }
+            if plural_transitive_predicate_allows_fronted_object(
+                ctx, subject_index, predicate_index,
+            ) {
+                break;
+            }
             if expanded_postposed_subject_can_agree(ctx, predicate_index, predicate_signature) {
                 break;
             }

@@ -80,3 +80,12 @@ For reproducible A/B testing, pin the checker binary, morphology TSV, rule
 tree and corpus for each run. Change only the intended component when
 isolating its contribution; do not compare aggregate scores across different
 corpus compositions.
+
+The contextual grammar slice `practical_contextual_grammar.jsonl` adds five
+error/correction pairs and seven clean controls. Its partial contracts test
+singular agreement with compound numerals ending in one, fronted accusative
+objects in indefinite-personal clauses, and verbatim scholarly quotations.
+A number conflict can be proven even when nominative and accusative remain
+ambiguous; an automatic replacement must satisfy both readings. The
+fronted-object guard requires a noun accusative reading and a finite,
+transitive plural predicate, rather than a suffix-based assumption.
