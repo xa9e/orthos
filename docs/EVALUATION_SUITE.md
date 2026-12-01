@@ -23,7 +23,7 @@ python scripts/eval/run_practical_suite.py full \
 
 The full command is observational with respect to detector quality by default. It can therefore contain real FP/FN cases without failing because Orthos currently misses or over-detects them. To opt into a slice's existing benchmark quality gate, add `--quality-gates`; quality-gate failures then use a different suite status/exit path from structural failures.
 
-For CI logs, `--format json` prints a single stable JSON object. The suite summary has no timestamp or runtime field. Detailed per-slice benchmark reports remain separate files under `reports/eval/practical-suite/`.
+For CI logs, `--format json` prints a single stable JSON object. The suite summary has no timestamp or runtime field. Detailed per-slice benchmark reports remain separate files under `reports/eval/practical-suite/`. Each run stages its report in a fresh temporary directory. Missing, malformed, or inconsistent reports are execution failures, even if the subprocess exits successfully. Only validated reports are atomically published; a failed slice does not reference a previous run’s report. Use separate report directories for concurrent suite invocations.
 
 ## What the structural audit measures
 
@@ -53,3 +53,9 @@ Minimal registry entry:
 ```
 
 No Python framework change is needed for another JSONL slice with the normalized contract.
+
+## Practical context and round-two coverage
+
+The default manifest includes the 120 round-two common-error positives, 144 independent clean controls, and 24 context-boundary examples (12 erroneous inputs with corrected counterparts and 12 clean controls). The latter cover quotation scope, reflexive verb endings, finite government frames, case preservation and Unicode offsets. Its paired differential expectations identify the intended diagnostic without pretending to know the exact set of all diagnostics produced by the strict profile.
+
+Metalinguistic quotation classification is conservative and cached once per input document. It distinguishes explicit linguistic mentions from speech introductions and supports simple coordinated lists of quoted forms. It is not a general discourse parser.

@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -89,43 +90,77 @@ def run_quality_suite(
             results.append({"name": slice_config.name, "status": "skipped"})
             continue
         report_path = reports_dir / f"{slice_config.name}.json"
-        command = benchmark_command(
-            manifest,
-            slice_config,
-            report_path,
-            checker_bin=checker_bin,
-            rules=rules,
-            morph_lexicon=morph_lexicon,
-            quality_gates=quality_gates,
-        )
-        completed = subprocess.run(
-            command,
-            cwd=manifest.root,
-            text=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            check=False,
-        )
-        result: dict[str, Any] = {
-            "name": slice_config.name,
-            "report": _display_path(report_path, manifest.root),
-            "status": "ok",
-        }
-        if report_path.is_file():
+        # A successful exit is insufficient: a previous run's report must
+        # never masquerade as evidence that this invocation succeeded.
+        result: dict[str, Any] = {"name": slice_config.name, "status": "ok"}
+        with tempfile.TemporaryDirectory(prefix=".slice-", dir=reports_dir) as staging:
+            staged_report = Path(staging) / "report.json"
+            command = benchmark_command(
+                manifest,
+                slice_config,
+                staged_report,
+                checker_bin=checker_bin,
+                rules=rules,
+                morph_lexicon=morph_lexicon,
+                quality_gates=quality_gates,
+            )
             try:
-                report = json.loads(report_path.read_text(encoding="utf-8"))
-            except (OSError, json.JSONDecodeError):
+                completed = subprocess.run(
+                    command,
+                    cwd=manifest.root,
+                    text=True,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    check=False,
+                )
+            except OSError as exc:
+                result.update(status="execution_failed", error=str(exc))
+                execution_failures.append(slice_config.name)
+                results.append(result)
+                continue
+
+            try:
+                report = json.loads(staged_report.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
                 report = None
-            if isinstance(report, dict):
+            valid_report = (
+                isinstance(report, dict)
+                and type(report.get("examples")) is int
+                and report["examples"] >= slice_config.min_records
+                and type(report.get("source_diagnostics")) is int and report["source_diagnostics"] >= 0
+                and type(report.get("target_diagnostics")) is int and report["target_diagnostics"] >= 0
+                and isinstance(report.get("gate"), dict)
+                and type(report["gate"].get("enabled")) is bool
+            )
+            expected_gate = quality_gates and bool(slice_config.quality.get("gate_config"))
+            gate_consistent = valid_report and report["gate"]["enabled"] == expected_gate
+            gate_failed = (
+                gate_consistent
+                and expected_gate
+                and report["gate"].get("passed") is False
+                and completed.returncode == 2
+            )
+            success = (
+                gate_consistent
+                and completed.returncode == 0
+                and (not expected_gate or report["gate"].get("passed") is True)
+            )
+            if success or gate_failed:
+                staged_report.replace(report_path)
+                result["report"] = _display_path(report_path, manifest.root)
                 result.update(_compact_report(report))
-        if completed.returncode == 2 and quality_gates:
-            result["status"] = "quality_gate_failed"
-            quality_gate_failures.append(slice_config.name)
-        elif completed.returncode != 0:
-            result["status"] = "execution_failed"
-            result["returncode"] = completed.returncode
-            result["stderr_tail"] = completed.stderr.strip().splitlines()[-20:]
-            execution_failures.append(slice_config.name)
+                if gate_failed:
+                    result["status"] = "quality_gate_failed"
+                    quality_gate_failures.append(slice_config.name)
+            else:
+                result["status"] = "execution_failed"
+                result["returncode"] = completed.returncode
+                result["stderr_tail"] = completed.stderr.strip().splitlines()[-20:]
+                if not valid_report:
+                    result["error"] = "missing or invalid fresh benchmark report"
+                elif not gate_consistent or completed.returncode == 0:
+                    result["error"] = "benchmark gate or exit status inconsistent with report"
+                execution_failures.append(slice_config.name)
         results.append(result)
 
     return {

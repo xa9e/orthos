@@ -69,18 +69,21 @@ def test_default_practical_suite_structural_gate_passes() -> None:
     manifest = load_manifest(DEFAULT_MANIFEST, ROOT)
     report = audit_suite(manifest)
 
-    assert report["totals"]["total_records"] >= 380
-    assert report["totals"]["valid_records"] >= 380
+    assert report["totals"]["total_records"] >= 1799
+    assert report["totals"]["valid_records"] >= 1799
     assert report["totals"]["malformed_records"] == 0
-    assert report["totals"]["clean_records"] >= 153
-    assert report["totals"]["dirty_records"] >= 227
+    assert report["totals"]["clean_records"] >= 781
+    assert report["totals"]["dirty_records"] >= 1018
     assert report["counts"]["categories"]["gec-regression"] >= 61
-    assert report["counts"]["categories"]["practical"] >= 380
+    assert report["counts"]["categories"]["practical"] >= 1799
     assert report["counts"]["categories"]["technical"] >= 319
     assert report["counts"]["datasets"]["technical-practical"] >= 319
-    assert report["counts"]["domains"]["grammar"] >= 153
-    assert report["counts"]["domains"]["orthography"] >= 49
-    assert report["counts"]["domains"]["punctuation"] >= 39
+    assert report["counts"]["datasets"]["practical-common-errors-round2"] >= 120
+    assert report["counts"]["datasets"]["practical-common-errors-round2-clean"] >= 144
+    assert report["counts"]["datasets"]["practical-context-boundaries"] >= 24
+    assert report["counts"]["domains"]["grammar"] >= 422
+    assert report["counts"]["domains"]["orthography"] >= 440
+    assert report["counts"]["domains"]["punctuation"] >= 259
     assert all(not values for values in report["findings"].values())
     assert report["structural_gate"]["passed"] is True
 
@@ -228,3 +231,59 @@ def test_manifest_rejects_duplicate_slice_paths(tmp_path: Path) -> None:
     )
     with pytest.raises(ManifestError, match="duplicate slice path"):
         load_manifest(manifest_path, tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("returncode", "payload", "gated", "expected_status"),
+    [
+        (0, None, False, "execution_failed"),
+        (0, "{bad json", False, "execution_failed"),
+        (2, None, True, "execution_failed"),
+        (0, {"examples": 1, "source_diagnostics": 1, "target_diagnostics": 0,
+             "gate": {"enabled": False, "passed": True}}, False, "ok"),
+        (2, {"examples": 1, "source_diagnostics": 0, "target_diagnostics": 1,
+             "gate": {"enabled": True, "passed": False}}, True, "quality_gate_failed"),
+        (0, {"examples": 1, "source_diagnostics": 0, "target_diagnostics": 0,
+             "gate": {"enabled": False, "passed": True}}, True, "execution_failed"),
+        (0, {"examples": 0, "source_diagnostics": 0, "target_diagnostics": 0,
+             "gate": {"enabled": False, "passed": True}}, False, "execution_failed"),
+    ],
+)
+def test_quality_runner_requires_fresh_consistent_report(
+    tmp_path: Path, monkeypatch, returncode, payload, gated, expected_status
+) -> None:
+    import subprocess
+    from scripts.eval.suite_orchestration import runner
+
+    write_jsonl(tmp_path / "fixture.jsonl", [record("one", "Текст.")])
+    (tmp_path / "gate.json").write_text("{}")
+    manifest = load_manifest(write_manifest(tmp_path, [
+        {"name": "slice", "path": "fixture.jsonl", "categories": ["practical"],
+         "min_records": 1, "quality": {"gate_config": "gate.json"}}
+    ]), tmp_path)
+    reports = tmp_path / "reports"
+    reports.mkdir()
+    old_report = reports / "slice.json"
+    old_report.write_text('{"examples":999}')
+
+    def fake_run(command, **kwargs):
+        if payload is not None:
+            output = Path(command[command.index("--output") + 1])
+            output.write_text(payload if isinstance(payload, str) else json.dumps(payload))
+        return subprocess.CompletedProcess(command, returncode, "", "")
+
+    monkeypatch.setattr(runner.subprocess, "run", fake_run)
+    result = runner.run_quality_suite(
+        manifest, reports_dir=reports, checker_bin=None, rules=tmp_path,
+        morph_lexicon=None, quality_gates=gated,
+    )
+    item = result["slices"][0]
+    assert item["status"] == expected_status
+    assert result["passed"] == (expected_status == "ok")
+    if expected_status == "execution_failed":
+        assert "report" not in item
+        assert "examples" not in item
+        assert json.loads(old_report.read_text()) == {"examples": 999}
+    else:
+        assert item["examples"] == 1
+        assert json.loads(old_report.read_text()) == payload

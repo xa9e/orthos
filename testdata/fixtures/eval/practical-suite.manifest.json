@@ -2,19 +2,21 @@
   "schema_version": 1,
   "name": "practical",
   "structural_gates": {
-    "min_total_records": 1511,
-    "min_clean_records": 625,
-    "min_dirty_records": 886,
+    "min_total_records": 1799,
+    "min_clean_records": 781,
+    "min_dirty_records": 1018,
     "min_category_records": {
       "gec-regression": 61,
-      "practical": 1511,
+      "practical": 1799,
       "technical": 749,
-      "clean-hard-negative": 266,
+      "clean-hard-negative": 410,
       "grammar": 225,
       "orthography": 230,
       "punctuation": 220,
       "markup-boundaries": 150,
-      "document-context": 40
+      "document-context": 40,
+      "common-errors": 264,
+      "context-boundaries": 24
     },
     "min_dataset_records": {
       "curated-rule": 54,
@@ -28,7 +30,10 @@
       "practical-technical-clean-negatives": 130,
       "punctuation-clause-cases": 100,
       "punctuation-participle-cases": 120,
-      "technical-orthography-cases": 110
+      "technical-orthography-cases": 110,
+      "practical-common-errors-round2": 120,
+      "practical-common-errors-round2-clean": 144,
+      "practical-context-boundaries": 24
     },
     "min_domain_records": {
       "grammar": 400,
@@ -116,6 +121,43 @@
         "spelling"
       ],
       "min_records": 120,
+      "quality": {
+        "enabled": true
+      }
+    },
+    {
+      "name": "practical-common-errors-round2",
+      "path": "testdata/fixtures/eval/practical_common_errors_round2.jsonl",
+      "categories": [
+        "practical",
+        "common-errors"
+      ],
+      "min_records": 120,
+      "quality": {
+        "enabled": true
+      }
+    },
+    {
+      "name": "practical-common-errors-round2-clean",
+      "path": "testdata/fixtures/eval/practical_common_errors_round2_clean.jsonl",
+      "categories": [
+        "practical",
+        "common-errors",
+        "clean-hard-negative"
+      ],
+      "min_records": 144,
+      "quality": {
+        "enabled": true
+      }
+    },
+    {
+      "name": "practical-context-boundaries",
+      "path": "testdata/fixtures/eval/practical_context_boundaries.jsonl",
+      "categories": [
+        "context-boundaries",
+        "practical"
+      ],
+      "min_records": 24,
       "quality": {
         "enabled": true
       }
