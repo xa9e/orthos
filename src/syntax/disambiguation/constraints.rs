@@ -92,14 +92,32 @@ fn remove_readings(
     readings[token_index] = kept;
 }
 
-/// Next word token, adjacent across whitespace only; punctuation breaks the
-/// local context.
+/// A single line break may be a soft wrap; a blank line is a hard boundary.
+fn disambiguation_whitespace_is_local(token: &Token<'_>) -> bool {
+    if token.kind != TokenKind::Whitespace {
+        return false;
+    }
+    let mut line_breaks = 0;
+    let mut previous_cr = false;
+    for ch in token.text.chars() {
+        if ch == '\r' || (ch == '\n' && !previous_cr) {
+            line_breaks += 1;
+            if line_breaks >= 2 {
+                return false;
+            }
+        }
+        previous_cr = ch == '\r';
+    }
+    true
+}
+
+/// Next word token, adjacent across local whitespace only.
 fn adjacent_word_index(tokens: &[Token<'_>], from: usize) -> Option<usize> {
     tokens
         .iter()
         .enumerate()
         .skip(from + 1)
-        .find(|(_, token)| token.kind != TokenKind::Whitespace)
+        .find(|(_, token)| !disambiguation_whitespace_is_local(token))
         .filter(|(_, token)| token.kind == TokenKind::Word)
         .map(|(idx, _)| idx)
 }
@@ -110,7 +128,7 @@ fn previous_adjacent_word_index(tokens: &[Token<'_>], from: usize) -> Option<usi
         .enumerate()
         .take(from)
         .rev()
-        .find(|(_, token)| token.kind != TokenKind::Whitespace)
+        .find(|(_, token)| !disambiguation_whitespace_is_local(token))
         .filter(|(_, token)| token.kind == TokenKind::Word)
         .map(|(idx, _)| idx)
 }

@@ -137,3 +137,69 @@ def exact_rule_expectation_report(
         else None,
         "mismatches": mismatches,
     }
+
+
+def partial_rule_contract_report(
+    records: Sequence[MappingLike],
+    sources: Sequence[CheckResult],
+    targets: Sequence[CheckResult],
+) -> dict[str, Any] | None:
+    """Evaluate only declared positive/negative obligations; other rules are unknown."""
+    if len(records) != len(sources) or len(records) != len(targets):
+        raise ValueError("partial-rule contract result counts differ from record count")
+    counts: Counter[str] = Counter()
+    by_rule: dict[str, Counter[str]] = defaultdict(Counter)
+    failures = []
+    for record, source, target in zip(records, sources, targets):
+        contract = record.get("expectations")
+        if contract is None:
+            continue
+        record_id = clean_text(record.get("id"))
+        if not isinstance(contract, Mapping):
+            raise ValueError(f"{record_id}: expectations must be an object")
+        obligations = (
+            ("input_must_trigger", set(source.rule_ids), True),
+            ("input_must_not_trigger", set(source.rule_ids), False),
+            ("correction_silent_rules", set(target.rule_ids), False),
+        )
+        declared = False
+        failed = False
+        for key, fired, expected_present in obligations:
+            if key not in contract:
+                continue
+            values = contract[key]
+            if not isinstance(values, list) or any(
+                not isinstance(value, str) or not value.strip() for value in values
+            ):
+                raise ValueError(f"{record_id}: expectations.{key} must be a list of nonempty rule IDs")
+            for rule in sorted(set(values)):
+                declared = True
+                passed = (rule in fired) == expected_present
+                outcome = key + ("_passed" if passed else "_failed")
+                counts[outcome] += 1
+                by_rule[rule][outcome] += 1
+                if not passed:
+                    failed = True
+                    failures.append({"id": record_id, "rule_id": rule, "obligation": key})
+        if declared:
+            counts["records"] += 1
+            counts["records_passed"] += int(not failed)
+    if not counts["records"]:
+        return None
+    required = counts["input_must_trigger_passed"] + counts["input_must_trigger_failed"]
+    forbidden = sum(counts[key] for key in (
+        "input_must_not_trigger_passed", "input_must_not_trigger_failed",
+        "correction_silent_rules_passed", "correction_silent_rules_failed",
+    ))
+    return {
+        "evaluated_records": counts["records"],
+        "fully_matched_records": counts["records_passed"],
+        "required_rule_pairs": required,
+        "required_rule_hits": counts["input_must_trigger_passed"],
+        "required_rule_recall": round(counts["input_must_trigger_passed"] / required, 6) if required else None,
+        "forbidden_rule_pairs": forbidden,
+        "forbidden_rule_violations": counts["input_must_not_trigger_failed"] + counts["correction_silent_rules_failed"],
+        "counts": dict(sorted(counts.items())),
+        "by_rule": {rule: dict(sorted(values.items())) for rule, values in sorted(by_rule.items())},
+        "failures": failures,
+    }

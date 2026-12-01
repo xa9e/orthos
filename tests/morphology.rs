@@ -34,3 +34,58 @@ include!("morphology/lexicon_and_agreement.rs");
 include!("morphology/agreement_and_features.rs");
 include!("morphology/project_import_and_derivation.rs");
 include!("morphology/importers_and_compatibility.rs");
+
+#[test]
+fn cardinal_and_relative_paradigms_keep_real_case_ambiguity() {
+    use orthos::Animacy;
+    let demo = MorphLexicon::demo();
+    let cases = |form: &str| {
+        demo.analyze(form)
+            .into_iter()
+            .filter_map(|analysis| analysis.features.case)
+            .collect::<std::collections::BTreeSet<_>>()
+    };
+    for form in [
+        "пять",
+        "десять",
+        "двадцать",
+        "одиннадцать",
+        "сто",
+        "которое",
+        "которые",
+    ] {
+        assert!(cases(form).contains(&Case::Nominative), "{form}");
+        assert!(cases(form).contains(&Case::Accusative), "{form}");
+    }
+    for form in ["двух", "трёх", "четырёх", "которых"] {
+        assert!(cases(form).contains(&Case::Genitive), "{form}");
+        assert!(cases(form).contains(&Case::Prepositional), "{form}");
+        assert!(
+            demo.analyze(form)
+                .iter()
+                .any(|a| a.features.case == Some(Case::Accusative)
+                    && a.features.animacy == Some(Animacy::Animate)),
+            "{form}"
+        );
+    }
+    for form in ["пяти", "десяти"] {
+        for case in [Case::Genitive, Case::Dative, Case::Prepositional] {
+            assert!(cases(form).contains(&case), "{form} {case:?}");
+        }
+    }
+    assert!(
+        demo.analyze("которые")
+            .iter()
+            .any(|a| a.features.case == Some(Case::Accusative)
+                && a.features.animacy == Some(Animacy::Inanimate))
+    );
+    let core = MorphLexicon::technical_project_supplement();
+    for form in ["пять", "десять"] {
+        assert!(
+            core.analyze(form)
+                .iter()
+                .any(|a| a.features.case == Some(Case::Accusative)),
+            "{form}"
+        );
+    }
+}

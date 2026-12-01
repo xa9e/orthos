@@ -226,17 +226,29 @@ fn expanded_dependent_evidence_end(
             .then_some(dependent_index);
     }
 
-    // The small/evaluation lexicon can miss otherwise ordinary inflected words.
-    // Do not guess a case from one unknown token.  A fallback is allowed only
-    // when two adjacent word forms independently expose compatible Russian case
-    // endings and their shared case set excludes the governed case.  This keeps
-    // the detector useful for an unknown modifier+head group such as
-    // an unknown modifier+head group without turning suffixes into a
-    // general-purpose morphology substitute.
+    // Two adjacent nouns are not necessarily one nominal group: in
+    // "вопреки прогнозу дождь закончился", the second noun is the subject.
+    // Require a plausible full adjective as the first unknown token, then
+    // corroborate its case with the following nominal head. Suffix evidence
+    // alone is deliberately weaker than a dictionary analysis.
+    let surface = lower_ru(dependent.text);
+    if !["ыми", "ими", "ую", "юю", "ому", "ему", "ого", "его", "ая", "яя",
+        "ые", "ие", "ое", "ее", "ых", "их", "ый", "ий"]
+        .iter()
+        .any(|suffix| surface.ends_with(suffix))
+    {
+        return None;
+    }
     let first_cases = expanded_surface_case_candidates(dependent.text)?;
     let next_index = dependent_index + 1;
     let next = words.get(next_index)?;
     if !only_whitespace_between(ctx.text, dependent, next) {
+        return None;
+    }
+    let next_analyses = crate::morph::prefer_project_analyses(ctx.morph.analyze(next.text));
+    if !next_analyses.is_empty()
+        && !next_analyses.iter().all(|analysis| analysis.pos == PartOfSpeech::Noun)
+    {
         return None;
     }
     let second_cases = expanded_token_case_candidates(ctx, next)?;

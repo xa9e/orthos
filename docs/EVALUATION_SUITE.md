@@ -59,3 +59,24 @@ No Python framework change is needed for another JSONL slice with the normalized
 The default manifest includes the 120 round-two common-error positives, 144 independent clean controls, and 24 context-boundary examples (12 erroneous inputs with corrected counterparts and 12 clean controls). The latter cover quotation scope, reflexive verb endings, finite government frames, case preservation and Unicode offsets. Its paired differential expectations identify the intended diagnostic without pretending to know the exact set of all diagnostics produced by the strict profile.
 
 Metalinguistic quotation classification is conservative and cached once per input document. It distinguishes explicit linguistic mentions from speech introductions and supports simple coordinated lists of quoted forms. It is not a general discourse parser.
+
+## Partial rule contracts and lexical regressions
+
+Some GEC records declare only a subset of the intended rule behavior in
+`expectations.input_must_trigger`, `expectations.input_must_not_trigger`
+and `expectations.correction_silent_rules`. The benchmark reports these as
+`partial_rule_contract`: required rule hits/recall, forbidden-rule violations,
+fully matched records, per-rule counts, and all failed obligations. Undeclared
+rules are not treated as either correct or incorrect. An unrelated diagnostic
+on an erroneous text cannot satisfy a missing required rule.
+
+The lexical expansion includes 92 exact token/replacement regression pairs
+in `practical_lexical_expansion.tsv`, with 32 natural sentence-level error
+examples and 12 clean controls in `practical_lexical_natural.jsonl`. These
+are development regressions, not a blind holdout set. The natural fixtures
+declare UTF-8 byte spans, expected rule IDs and exact replacement strings.
+
+For reproducible A/B testing, pin the checker binary, morphology TSV, rule
+tree and corpus for each run. Change only the intended component when
+isolating its contribution; do not compare aggregate scores across different
+corpus compositions.

@@ -52,6 +52,18 @@ mod disambiguation_tests {
     }
 
     #[test]
+    fn preposition_disambiguation_respects_paragraph_boundaries() {
+        for text in ["Из\n\nСтали ковать.", "Из\r\n  \r\nСтали ковать.", "Из\r\rСтали ковать."] {
+            let (readings, trace) = run(text, STEEL_TSV);
+            assert_eq!(readings[2].len(), 2, "{text:?}");
+            assert!(trace.eliminations.is_empty(), "{text:?}: {trace:?}");
+        }
+        let (readings, trace) = run("Из\nстали куют мечи.", STEEL_TSV);
+        assert_eq!(readings[2].len(), 1);
+        assert!(trace.eliminations.iter().any(|e| e.constraint == DisambiguationConstraint::PrepositionVerbExclusion));
+    }
+
+    #[test]
     fn preposition_case_government_prunes_disallowed_case() {
         let tsv = "у\tу\tPREP\tcase=genitive\n\
              дома\tдом\tNOUN\tgender=masc|number=sing|case=gen|animacy=inan\n\

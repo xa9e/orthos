@@ -197,3 +197,20 @@ fn surface_fallback_requires_consistent_multiword_evidence() {
         "expected paired surface evidence: {issues:?}"
     );
 }
+
+#[test]
+fn surface_fallback_does_not_treat_a_following_subject_as_a_modifier_head() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let checker = Checker::new(Corpus::load_dir(root.join("rules")).unwrap());
+    for text in [
+        "Вопреки прогнозу дождь закончился к полудню.",
+        "Вопреки плану поезд прибыл раньше.",
+        "Благодаря инженеру сервер работает.",
+    ] {
+        let issues = checker
+            .check_with_options(text, &options())
+            .unwrap()
+            .into_issues();
+        assert!(issues.is_empty(), "{text}: {issues:?}");
+    }
+}

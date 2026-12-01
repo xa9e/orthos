@@ -286,6 +286,7 @@ def build_report(
             getattr(args, "audit_expectations_map", {}),
         ),
         "source_exact_rule_expectations": exact_summary,
+        "partial_rule_contract": partial_rule_contract_report(records, source_results, target_results),
         "developer_breakdown": developer_breakdown,
         "source_occurrence_expectations": occurrence_summary,
         "paired_differential": paired_summary,
@@ -311,6 +312,7 @@ def build_report(
             "label_domain_hit_rate": "Coarse label-domain overlap between dataset labels and fired rule-id domains.",
             "unexpected_target_diagnostic_examples": "Corrected targets that still triggered diagnostics; inspect these first for false positives or imperfect references.",
             "source_diagnostic_audit": "Optional manual verdicts keyed by record_id and rule_id; unaudited diagnostics remain visible and missing expectations detect behavior drift.",
+            "partial_rule_contract": "Only explicit input_must_trigger, input_must_not_trigger and correction_silent_rules obligations are evaluated; unspecified diagnostics are neither credited nor penalized.",
             "source_exact_rule_expectations": (
                 "Optional metadata.expected_rule_ids gives a complete expected rule-id set per "
                 "record. Overall TP/FP/FN are record-rule pairs; overall TN and TN-dependent "
