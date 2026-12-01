@@ -96,6 +96,8 @@ pub struct AnalysisContext<'a> {
     morphosyntax_cache: OnceLock<MorphosyntaxDocument<'a>>,
     fact_store_cache: OnceLock<LinguisticFactStore<'a>>,
     technical_span_cache: OnceLock<Vec<TechnicalSpan>>,
+    metalinguistic_quote_cache: OnceLock<Vec<Span>>,
+    lowercase_cache: OnceLock<crate::text::LowercaseText>,
     morph: &'a dyn MorphAnalyzer,
 }
 
@@ -130,6 +132,8 @@ impl<'a> AnalysisContext<'a> {
             morphosyntax_cache: OnceLock::new(),
             fact_store_cache: OnceLock::new(),
             technical_span_cache: OnceLock::new(),
+            metalinguistic_quote_cache: OnceLock::new(),
+            lowercase_cache: OnceLock::new(),
             morph,
         }
     }
@@ -162,6 +166,18 @@ impl<'a> AnalysisContext<'a> {
                     .collect()
             })
             .as_slice()
+    }
+
+    pub(crate) fn lowercase_text(&self) -> &crate::text::LowercaseText {
+        self.lowercase_cache
+            .get_or_init(|| crate::text::LowercaseText::new(self.text))
+    }
+
+    pub(crate) fn is_metalinguistic_quote(&self, span: Span) -> bool {
+        self.metalinguistic_quote_cache
+            .get_or_init(|| crate::syntax::metalinguistic_quote_spans(self.text))
+            .iter()
+            .any(|quote| quote.start <= span.start && span.end <= quote.end)
     }
 
     pub fn technical_spans(&self) -> &[TechnicalSpan] {

@@ -231,3 +231,48 @@ mod tests {
         );
     }
 }
+
+/// A lowercase search view with a mapping back to original UTF-8 boundaries.
+/// Unicode lowercase can expand a character (e.g. İ) or change its byte width.
+pub(crate) struct LowercaseText {
+    text: String,
+    boundaries: Option<Vec<(usize, usize)>>,
+}
+
+impl LowercaseText {
+    pub(crate) fn new(original: &str) -> Self {
+        let text = lower_ru(original);
+        let same_width = original.chars().all(|ch| {
+            ch.to_lowercase().map(char::len_utf8).sum::<usize>() == ch.len_utf8()
+                && ch.to_lowercase().count() == 1
+        });
+        let boundaries = (!same_width).then(|| {
+            let mut offset = 0;
+            let mut map = Vec::new();
+            for (index, ch) in original.char_indices() {
+                map.push((offset, index));
+                offset += ch.to_lowercase().map(char::len_utf8).sum::<usize>();
+            }
+            map.push((offset, original.len()));
+            map
+        });
+        Self { text, boundaries }
+    }
+
+    pub(crate) fn as_str(&self) -> &str {
+        &self.text
+    }
+
+    pub(crate) fn original_span(&self, start: usize, end: usize) -> Option<crate::issue::Span> {
+        let translate = |offset| {
+            if let Some(map) = &self.boundaries {
+                map.binary_search_by_key(&offset, |(lower, _)| *lower)
+                    .ok()
+                    .map(|index| map[index].1)
+            } else {
+                self.text.is_char_boundary(offset).then_some(offset)
+            }
+        };
+        Some(crate::issue::Span::new(translate(start)?, translate(end)?))
+    }
+}

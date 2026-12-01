@@ -89,49 +89,25 @@ fn confusable_tokens_detector(rule: &Rule, ctx: &DetectorContext<'_>, forms: &[S
     token_map_detector(rule, ctx, forms, message)
 }
 
-fn is_metalinguistic_quoted_match(text: &str, span: Span) -> bool {
-    let Some(quoted) = crate::syntax::direct_speech_spans(text)
-        .into_iter()
-        .find(|quoted| quoted.inner_span.start <= span.start && span.end <= quoted.inner_span.end)
-    else {
-        return false;
-    };
-
-    let context_start = sentence_spans(text)
-        .into_iter()
-        .find(|sentence| sentence.start <= quoted.quote_span.start && quoted.quote_span.start < sentence.end)
-        .map_or(0, |sentence| sentence.start);
-    let prefix = lower_ru(&text[context_start..quoted.quote_span.start]);
-
-    let source_context = ["словар", "учебник", "стать", "лингвист"]
-        .iter()
-        .any(|cue| prefix.contains(cue));
-    let mentioned_form = ["форма", "форму", "формы", "формой", "форме", "выражени", "слово", "словосочетан", "пример", "вариант"]
-        .iter()
-        .any(|cue| prefix.contains(cue));
-    let normative_evaluation = ["ошиб", "ненорматив", "простореч", "разговорн", "неправильн", "правописан", "орфограф"]
-        .iter()
-        .any(|cue| prefix.contains(cue));
-
-    usize::from(source_context) + usize::from(mentioned_form) + usize::from(normative_evaluation) >= 2
-}
-
 fn phrase_map_detector(rule: &Rule, ctx: &DetectorContext<'_>, forms: &[String], message: &str) -> Result<Vec<Issue>> {
     let replacements = parse_replacement_map(forms);
-    let text_lower = lower_ru(ctx.text);
+    let text_lower = ctx.analysis.lowercase_text();
     let mut out = Vec::new();
     for (bad, good) in replacements {
+        if bad.is_empty() {
+            continue;
+        }
         let mut search_from = 0usize;
-        while let Some(local) = text_lower[search_from..].find(&bad) {
+        while let Some(local) = text_lower.as_str()[search_from..].find(&bad) {
             let start = search_from + local;
             let end = start + bad.len();
-            if phrase_boundary(ctx.text, start, end) {
-                let span = Span::new(start, end);
-                if !is_metalinguistic_quoted_match(ctx.text, span) {
-                    out.push(mk_issue(rule, ctx, span, message.to_owned(), Some(good.clone())));
+            search_from = end;
+            let Some(span) = text_lower.original_span(start, end) else { continue; };
+            if phrase_boundary(ctx.text, span.start, span.end) {
+                if !ctx.analysis.is_metalinguistic_quote(span) {
+                    out.push(mk_issue(rule, ctx, span, message.to_owned(), Some(match_case(&ctx.text[span.start..span.end], &good))));
                 }
             }
-            search_from = end;
         }
     }
     Ok(out)
@@ -148,7 +124,7 @@ fn token_map_detector(
     for token in ctx.word_tokens() {
         let normalized = normalize_word(token.text);
         if let Some(replacement) = replacements.get(&normalized) {
-            if is_metalinguistic_quoted_match(ctx.text, token.span) {
+            if ctx.analysis.is_metalinguistic_quote(token.span) {
                 continue;
             }
             let fixed = match_case(token.text, replacement);
@@ -197,7 +173,8 @@ fn tsya_heuristic_detector(
     let mut out = Vec::new();
 
     for pair in words.windows(2) {
-        if ctx.text[pair[0].span.end..pair[1].span.start].contains(['\n', '\r']) {
+        let gap = &ctx.text[pair[0].span.end..pair[1].span.start];
+        if gap.is_empty() || gap.contains(['\n', '\r']) || !gap.chars().all(char::is_whitespace) {
             continue;
         }
         let prev = normalize_word(pair[0].text);
@@ -270,7 +247,7 @@ fn case_sensitive_phrase_map_detector(
             let end = start + bad.len();
             if phrase_boundary(ctx.text, start, end) {
                 let span = Span::new(start, end);
-                if is_metalinguistic_quoted_match(ctx.text, span) {
+                if ctx.analysis.is_metalinguistic_quote(span) {
                     search_from = end;
                     continue;
                 }

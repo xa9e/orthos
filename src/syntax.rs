@@ -108,6 +108,7 @@ include!("syntax/document_context/terms.rs");
 include!("syntax/document_context/abbreviations.rs");
 include!("syntax/document_context/glossary.rs");
 include!("syntax/document_context/structure.rs");
+include!("syntax/document_context/metalinguistic.rs");
 include!("syntax/government_frames/model.rs");
 include!("syntax/government_frames/model_ref.rs");
 include!("syntax/government_frames/verb.rs");

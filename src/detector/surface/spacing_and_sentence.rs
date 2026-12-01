@@ -32,7 +32,7 @@ fn regex_detector(
     Ok(re
         .find_iter(ctx.text)
         .filter(|m| {
-            !is_metalinguistic_quoted_match(ctx.text, Span::new(m.start(), m.end()))
+            !ctx.analysis.is_metalinguistic_quote(Span::new(m.start(), m.end()))
         })
         .map(|m| {
             mk_issue(
