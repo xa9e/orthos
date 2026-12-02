@@ -2,17 +2,17 @@
   "schema_version": 1,
   "name": "practical",
   "structural_gates": {
-    "min_total_records": 2106,
-    "min_clean_records": 956,
-    "min_dirty_records": 1150,
+    "min_total_records": 2112,
+    "min_clean_records": 959,
+    "min_dirty_records": 1153,
     "min_category_records": {
       "gec-regression": 61,
-      "practical": 2106,
+      "practical": 2112,
       "technical": 761,
       "clean-hard-negative": 410,
       "grammar": 389,
       "orthography": 265,
-      "punctuation": 272,
+      "punctuation": 278,
       "markup-boundaries": 150,
       "document-context": 40,
       "common-errors": 264,
@@ -34,7 +34,8 @@
       "temporal-adjunct-roles": 10,
       "temporal-adjunct-complements": 10,
       "prepositional-quantity-composition": 9,
-      "concessive-clause-boundaries": 13
+      "concessive-clause-boundaries": 13,
+      "nested-initial-boundaries": 6
     },
     "min_dataset_records": {
       "curated-rule": 54,
@@ -69,7 +70,8 @@
       "practical-temporal-adjunct-roles": 10,
       "practical-temporal-adjunct-complements": 10,
       "practical-prepositional-quantity-composition": 9,
-      "practical-concessive-clause-boundaries": 13
+      "practical-concessive-clause-boundaries": 13,
+      "practical-nested-initial-boundaries": 6
     },
     "min_domain_records": {
       "grammar": 400,
@@ -297,6 +299,19 @@
         "morph-paradigms"
       ],
       "min_records": 14,
+      "quality": {
+        "enabled": true
+      }
+    },
+    {
+      "name": "practical-nested-initial-boundaries",
+      "path": "testdata/fixtures/eval/practical_nested_initial_boundaries.jsonl",
+      "categories": [
+        "practical",
+        "punctuation",
+        "nested-initial-boundaries"
+      ],
+      "min_records": 6,
       "quality": {
         "enabled": true
       }

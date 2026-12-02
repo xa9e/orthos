@@ -221,10 +221,25 @@ fn proven_initial_subordinate_finite_boundary<'a>(
     }
     let subordinate_predicate = link.dependent_predicate.as_ref()?;
     let main_predicate = link.parent_predicate.as_ref()?;
+    // A direct inner complement can make the nearest-predicate link
+    // reciprocal. Never treat that embedded predicate as the main one.
+    let nested = facts.clause_dependency_graph().links().iter().find(|inner| {
+        inner.order == crate::syntax::ClauseDependencyOrder::ParentBeforeDependent
+            && inner.parent_predicate.as_ref().is_some_and(|p| p.token_index == subordinate_predicate.token_index)
+            && inner.dependent_predicate.as_ref().is_some_and(|p| p.token_index == main_predicate.token_index)
+    });
+    if let Some(inner) = nested {
+        return proven_initial_embedded_complement_boundary(ctx, words, link, inner);
+    }
     let main_core = facts
         .clause_cores()
         .iter()
         .find(|core| core.predicate.token_index == main_predicate.token_index)?;
+    if link.marker.canonical == "если"
+        && let Some(correlative) = proven_initial_correlative(ctx, words, subordinate_predicate, main_core)
+    {
+        return Some((correlative, main_predicate.token.clone(), subordinate_predicate.token.clone()));
+    }
     let mut boundary_before = if main_core.subject.token.span.start < main_core.predicate.token.span.start {
         // ClauseCore stores the subject head for ordinary agreement. Recover
         // a proven attributive group before choosing the comma position.
@@ -391,4 +406,102 @@ fn proven_initial_indefinite_personal_boundary<'a>(
         return None;
     }
     Some((object.clone(), right.token.clone(), left.token.clone()))
+}
+
+/// Recognize "если <intransitive predicate>, то <subject group> <verb>".
+/// Substantivized adjectives can also have a nominal reading in OpenCorpora.
+/// An agreeing full adjective reading is sufficient here because the
+/// intransitive predicate and explicit correlative constrain attachment.
+fn proven_initial_correlative<'a>(
+    ctx: &DetectorContext<'a>,
+    words: &[&Token<'a>],
+    subordinate: &crate::syntax::ClauseTerm<'a>,
+    main: &crate::syntax::ClauseCore<'a>,
+) -> Option<Token<'a>> {
+    use crate::morph::{AdjectiveForm, Case, Grammeme, PartOfSpeech};
+    if !main.is_actionable() || main.subject_position != crate::syntax::ClauseSubjectPosition::Preposed {
+        return None;
+    }
+    let i = words.iter().position(|w| w.span == subordinate.token.span)?;
+    let j = words.iter().position(|w| w.span == main.subject.token.span)?;
+    if !(i + 2..=i + 5).contains(&j) {
+        return None;
+    }
+    let then = *words.get(i + 1)?;
+    if lower_ru(then.text) != "то" || !same_line_optional_comma_gap(ctx.text, subordinate.token.span.end, then.span.start) {
+        return None;
+    }
+    let readings = crate::morph::prefer_project_analyses(ctx.morph.analyze(subordinate.token.text));
+    if readings.is_empty() || !readings.iter().all(|a| a.pos == PartOfSpeech::Verb
+        && a.has_grammeme(Grammeme::Intransitive) && !a.has_grammeme(Grammeme::Transitive)) {
+        return None;
+    }
+    if !words[i+1..=j].windows(2).all(|pair| plain_same_line_gap(ctx.text, pair[0].span.end, pair[1].span.start)) {
+        return None;
+    }
+    let modifiers = &words[i+2..j];
+    if !main.subject.analyses.iter().any(|noun| {
+        noun.pos == PartOfSpeech::Noun && noun.features.case == Some(Case::Nominative)
+            && modifiers.iter().all(|word| {
+                let analyses = crate::morph::prefer_project_analyses(ctx.morph.analyze(word.text));
+                analyses.iter().all(|a| a.pos == PartOfSpeech::Noun ||
+                    (a.pos.can_modify_noun() && a.features.adjective_form == Some(AdjectiveForm::Full)))
+                    && analyses.iter().any(|a| a.pos.can_modify_noun()
+                        && a.features.adjective_form == Some(AdjectiveForm::Full)
+                        && a.features.case == Some(Case::Nominative)
+                        && crate::morph::can_agree_as_adj_noun(a, noun))
+            })
+    }) {
+        return None;
+    }
+    Some(then.clone())
+}
+
+fn same_line_optional_comma_gap(text: &str, start: usize, end: usize) -> bool {
+    let Some(gap) = text.get(start..end) else { return false; };
+    !gap.is_empty() && !gap.contains(['\r', '\n'])
+        && gap.chars().all(|c| c.is_whitespace() || c == ',')
+        && gap.chars().filter(|&c| c == ',').count() <= 1
+}
+
+/// A deliberately narrow escape from a reciprocal nearest-predicate
+/// link: "когда X замечает, что Y переполнена, он снижает ...".
+/// The embedded clause must already have its opening comma; its core
+/// must end directly before an independent preposed pronoun and verb.
+fn proven_initial_embedded_complement_boundary<'a>(
+    ctx: &DetectorContext<'a>,
+    words: &[&Token<'a>],
+    outer: &crate::syntax::ClauseDependencyLink<'a>,
+    inner: &crate::syntax::ClauseDependencyLink<'a>,
+) -> Option<(Token<'a>, Token<'a>, Token<'a>)> {
+    use crate::syntax::{ClausePredicateKind, ClauseSubjectPosition};
+    if !inner.is_actionable() || inner.marker.canonical != "что" {
+        return None;
+    }
+    let subordinate = outer.dependent_predicate.as_ref()?;
+    let embedded = inner.dependent_predicate.as_ref()?;
+    let facts = ctx.fact_store();
+    let opening = ctx.text.get(subordinate.token.span.end..inner.marker.span.start)?;
+    if !opening.contains(',') || !same_line_optional_comma_gap(ctx.text, subordinate.token.span.end, inner.marker.span.start) {
+        return None;
+    }
+    let core = facts.clause_cores().iter().find(|c| c.is_actionable()
+        && c.predicate.token_index == embedded.token_index
+        && c.subject_position == ClauseSubjectPosition::Preposed
+        && matches!(c.predicate_kind, ClausePredicateKind::ShortParticiple | ClausePredicateKind::ShortAdjective)
+        && c.subject_span.start >= inner.marker.span.end)?;
+    let end = words.last()?.span.end;
+    let candidates = facts.clause_cores().iter().filter(|c| c.is_actionable()
+        && c.predicate.token.span.start > core.span.end && c.predicate.token.span.end <= end).collect::<Vec<_>>();
+    let [main] = candidates.as_slice() else { return None; };
+    if main.island_id != core.island_id || main.subject_position != ClauseSubjectPosition::Preposed
+        || !main.is_finite_verbal()
+        || !matches!(lower_ru(main.subject.token.text).as_str(), "он" | "она" | "оно" | "они" | "мы" | "вы" | "я" | "ты")
+        || !same_line_optional_comma_gap(ctx.text, embedded.token.span.end, main.subject.token.span.start)
+        || !plain_same_line_gap(ctx.text, main.subject.token.span.end, main.predicate.token.span.start)
+        || !plain_same_line_gap(ctx.text, inner.marker.span.end, core.subject_span.start)
+    {
+        return None;
+    }
+    Some((main.subject.token.clone(), main.predicate.token.clone(), embedded.token.clone()))
 }

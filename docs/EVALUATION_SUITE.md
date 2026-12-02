@@ -282,3 +282,15 @@ subject; code, punctuation and line breaks remain barriers. Competing
 transitivity readings still block this additional inference. Native
 OpenCorpora evaluation is required alongside the synthetic integration
 fixture because the latter does not represent all dictionary homonyms.
+
+The `practical_nested_initial_boundaries.jsonl` slice covers correlative
+initial clauses whose main subject contains a substantivizable full
+adjective, and an initial clause with an embedded `что` complement.
+The correlative recovery requires an intransitive subordinate predicate
+and compatible nominative adjective readings. The embedded-complement
+recovery requires an opening comma, a proven short-predicate inner
+core, and an adjacent independent pronoun-led finite core. Reciprocal
+nearest-predicate links are not accepted as evidence of the closing
+comma position. This detector-level recovery does not yet repair the
+dependency hierarchy for other consumers. Native-cache evaluation
+and exact-edit integration tests cover both failure modes.

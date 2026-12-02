@@ -155,3 +155,84 @@ fn concessive_boundaries_require_proven_roles_and_protect_foreign_text() {
         );
     }
 }
+
+#[test]
+fn native_homonyms_and_embedded_complements_preserve_clause_boundaries() {
+    use orthos::MorphLexicon;
+    let corpus = Corpus::load_dir(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("rules")).unwrap();
+    let morph = MorphLexicon::parse_tsv(concat!(
+        "если\tесли\tCONJ\tindecl\n",
+        "когда\tкогда\tCONJ\tindecl\n",
+        "что\tчто\tCONJ\tindecl\n",
+        "то\tто\tCONJ\tindecl\n",
+        "сеть\tсеть\tNOUN\tfemn|sing|nomn|inan\n",
+        "работает\tработать\tVERB\tVERB|sing|3per|pres|intr|indc\n",
+        "новое\tновое\tNOUN\tneut|sing|nomn|inan\n",
+        "новое\tновый\tADJ\tneut|sing|nomn|adj_form=full\n",
+        "письмо\tписьмо\tNOUN\tneut|sing|nomn|inan\n",
+        "придёт\tприйти\tVERB\tVERB|sing|3per|futr|intr|indc\n",
+        "воркер\tворкер\tNOUN\tmasc|sing|nomn|anim\n",
+        "замечает\tзамечать\tVERB\tVERB|sing|3per|pres|tran|indc\n",
+        "очередь\tочередь\tNOUN\tfemn|sing|nomn|inan\n",
+        "переполнена\tпереполнить\tPRTS\tfemn|sing|PRTS|past|pssv\n",
+        "он\tон\tNPRO\tmasc|sing|nomn|3per\n",
+        "снижает\tснижать\tVERB\tVERB|sing|3per|pres|tran|indc\n",
+    ));
+    let checker = Checker::with_morph_lexicon(corpus, morph);
+    let mut options = CheckOptions::default();
+    options.rule_filter.profile = Profile::Strict;
+    for (text, expected) in [
+        (
+            "Если сеть работает то новое письмо придёт.",
+            "Если сеть работает, то новое письмо придёт.",
+        ),
+        (
+            "Когда воркер замечает, что очередь переполнена он снижает нагрузку.",
+            "Когда воркер замечает, что очередь переполнена, он снижает нагрузку.",
+        ),
+    ] {
+        let checked = checker.check_with_options(text, &options).unwrap();
+        let relevant = checked
+            .issues()
+            .iter()
+            .filter(|i| i.rule_id == INITIAL)
+            .collect::<Vec<_>>();
+        assert_eq!(relevant.len(), 1, "{text}: {:?}", checked.issues());
+        let issue = relevant[0];
+        assert_eq!(
+            format!(
+                "{}{}{}",
+                &text[..issue.span.start],
+                issue.replacement.as_deref().unwrap(),
+                &text[issue.span.end..]
+            ),
+            expected
+        );
+        let fixed = apply_verified_issue_replacements(text, checked.checked_issues());
+        assert_eq!(fixed.text(), expected);
+        assert!(
+            !checker
+                .check_with_options(expected, &options)
+                .unwrap()
+                .issues()
+                .iter()
+                .any(|i| i.rule_id == INITIAL)
+        );
+    }
+    for text in [
+        "Когда воркер замечает, что очередь переполнена.",
+        "Когда воркер замечает, что очередь переполнена и он снижает нагрузку.",
+        "Когда воркер замечает, что очередь переполнена\nон снижает нагрузку.",
+        "Если сеть работает, то новое письмо придёт.",
+    ] {
+        assert!(
+            !checker
+                .check_with_options(text, &options)
+                .unwrap()
+                .issues()
+                .iter()
+                .any(|i| i.rule_id == INITIAL),
+            "{text}"
+        );
+    }
+}
