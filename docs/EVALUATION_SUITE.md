@@ -392,3 +392,27 @@ positive records and all ten rule-specific negative controls now pass. The
 independent capitalization diagnostics on two line-break controls remain.
 The original clause-punctuation slice verifies both new compound markers
 against independently specified byte-offset expectations.
+
+The technical-reference slice includes reviewed dotted references: JavaScript
+`Promise` static members, ASCII systemd unit-name suffixes, and `.tar`
+archive names. The suffix inventory follows
+[systemd.unit(5)](https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html)
+and the member inventory follows the
+[MDN Promise reference](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise).
+These are bounded recognition patterns, not full language or filename parsers.
+A reviewed dotted reference immediately followed by punctuation and Cyrillic
+prose protects only the reference; external punctuation and sentence
+capitalization remain independently checkable. Arbitrary dotted word pairs
+are not added to this allowlist.
+
+The existing abbreviation heuristic independently suppresses a missing space
+when an uppercase letter follows a dot (e.g. `Сервис.Ошибка`). The dotted
+reference regression checks that such prose is not classified as technical;
+the surface punctuation defect remains separate and is not claimed fixed.
+
+Native OpenCorpora A/B (strict, isolated batch, 471 records per build):
+technical-reference contracts 13/22 -> 22/22, clean-record false positives
+6 -> 0; technical-clean negatives 11 -> 8 false-positive records and 13 -> 9
+diagnostics; technical-practical report unchanged except configuration and
+runtime. All 188 dirty records remain detected. Report artifacts:
+`reports/eval/iteration-49/{before,after}/`.

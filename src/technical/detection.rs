@@ -62,6 +62,13 @@ fn technical_atom_spans(text: &str) -> Vec<TechnicalSpan> {
             continue;
         }
         let atom = &text[trimmed_start..trimmed_end];
+        if let Some(prefix_end) = reviewed_dotted_prefix_before_russian_prose(atom) {
+            out.push(TechnicalSpan {
+                span: Span::new(trimmed_start, trimmed_start + prefix_end),
+                kind: TechnicalSpanKind::TechnicalAtom,
+            });
+            continue;
+        }
         let kind = if looks_like_contextual_merge_request_reference(text, trimmed_start, atom) {
             TechnicalSpanKind::TechnicalAtom
         } else {
@@ -222,6 +229,47 @@ fn looks_like_dotfile(atom: &str) -> bool {
             .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '.' | '-' | '_'))
 }
 
+/// Recognize reviewed dotted references without accepting arbitrary
+/// word.word sequences as technical syntax. Match the entire trimmed atom:
+/// sentence punctuation remains outside its protected span.
+fn looks_like_reviewed_dotted_reference(atom: &str) -> bool {
+    let Some((stem, suffix)) = atom.rsplit_once('.') else {
+        return false;
+    };
+    // Case-sensitive JavaScript static methods (MDN Promise reference).
+    if stem == "Promise"
+        && matches!(suffix, "all" | "allSettled" | "any" | "race" | "reject" | "resolve" | "try" | "withResolvers")
+    {
+        return true;
+    }
+    // Reviewed archive extension and systemd.unit(5) type suffixes.
+    // This is an ASCII filename subset, not a general unit-name validator.
+    matches!(
+        suffix,
+        "tar" | "service" | "socket" | "device" | "mount" | "automount"
+            | "swap" | "target" | "path" | "timer" | "slice" | "scope"
+    )
+        && stem.bytes().any(|b| b.is_ascii_alphabetic())
+        && stem.split('.').all(|part| {
+            !part.is_empty()
+                && part.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+        })
+}
+
+/// A missing space can join a reviewed reference to Russian prose.
+/// Protect only the reference; the delimiter is still punctuation.
+fn reviewed_dotted_prefix_before_russian_prose(atom: &str) -> Option<usize> {
+    let (boundary, first) = atom.char_indices().find(|(_, ch)| !ch.is_ascii())?;
+    if !has_cyrillic(&atom[boundary..boundary + first.len_utf8()]) {
+        return None;
+    }
+    let prefix_end = boundary.checked_sub(1)?;
+    if !matches!(atom.as_bytes()[prefix_end], b',' | b';' | b':' | b'.' | b'!' | b'?') {
+        return None;
+    }
+    looks_like_reviewed_dotted_reference(&atom[..prefix_end]).then_some(prefix_end)
+}
+
 fn looks_like_technical_atom(atom: &str) -> bool {
     if is_known_technical_name_atom(atom) {
         return true;
@@ -254,6 +302,10 @@ fn looks_like_technical_atom(atom: &str) -> bool {
     }
     if !atom.contains('.') {
         return false;
+    }
+
+    if looks_like_reviewed_dotted_reference(atom) {
+        return true;
     }
 
     let dot_count = atom.bytes().filter(|byte| *byte == b'.').count();
@@ -323,6 +375,27 @@ fn flush_foreign_run(out: &mut Vec<TechnicalSpan>, start: Option<usize>, end: us
 #[cfg(test)]
 mod detection_tests {
     use super::*;
+
+    #[test]
+    fn reviewed_dotted_references_require_recognized_ascii_shapes() {
+        for atom in [
+            "Promise.all", "Promise.resolve", "app.service",
+            "network-online.target", "backup.timer", "archive.tar",
+        ] {
+            assert_eq!(classify_atom(atom), Some(TechnicalSpanKind::TechnicalAtom), "{atom}");
+        }
+        for atom in [
+            "promise.all", "Promise.unknown", "hello.world",
+            "123.tar", "foo..service", "имя.tar", "app.service,",
+        ] {
+            assert!(!looks_like_reviewed_dotted_reference(atom), "{atom}");
+        }
+        assert_eq!(reviewed_dotted_prefix_before_russian_prose("backup.tar,затем"), Some(10));
+        assert_eq!(reviewed_dotted_prefix_before_russian_prose("app.service.Сервис"), Some(11));
+        for atom in ["word.word,затем", "backup.tarзатем", "archive.tar.gz", "archive.tar,then"] {
+            assert_eq!(reviewed_dotted_prefix_before_russian_prose(atom), None, "{atom}");
+        }
+    }
 
     #[test]
     fn bare_unicode_domain_classifier_accepts_cyrillic_host() {

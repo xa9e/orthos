@@ -2,13 +2,13 @@
   "schema_version": 1,
   "name": "practical",
   "structural_gates": {
-    "min_total_records": 2136,
-    "min_clean_records": 976,
-    "min_dirty_records": 1160,
+    "min_total_records": 2146,
+    "min_clean_records": 982,
+    "min_dirty_records": 1164,
     "min_category_records": {
       "gec-regression": 61,
-      "practical": 2136,
-      "technical": 761,
+      "practical": 2146,
+      "technical": 771,
       "clean-hard-negative": 410,
       "grammar": 389,
       "orthography": 265,
@@ -28,7 +28,7 @@
       "shared-head-coordination": 15,
       "foreign-agreement-bridges": 6,
       "prepositional-role-boundaries": 14,
-      "technical-reference-boundaries": 12,
+      "technical-reference-boundaries": 22,
       "indefinite-personal-roles": 11,
       "secondary-case-government": 11,
       "temporal-adjunct-roles": 10,
@@ -66,7 +66,7 @@
       "practical-shared-head-coordination": 15,
       "practical-foreign-agreement-bridges": 6,
       "practical-prepositional-role-boundaries": 14,
-      "practical-technical-reference-boundaries": 12,
+      "practical-technical-reference-boundaries": 22,
       "practical-indefinite-personal-roles": 11,
       "practical-secondary-case-government": 11,
       "practical-temporal-adjunct-roles": 10,
@@ -445,7 +445,7 @@
         "technical",
         "technical-reference-boundaries"
       ],
-      "min_records": 12,
+      "min_records": 22,
       "quality": {
         "enabled": true
       }
