@@ -45,6 +45,7 @@ pub fn technical_spans(text: &str, tokens: &[Token<'_>]) -> Vec<TechnicalSpan> {
     spans.extend(markdown_task_checkbox_spans(text));
     spans.extend(markdown_destination_spans(text));
     spans.extend(technical_atom_spans(text));
+    spans.extend(explicit_question_operator_mentions(tokens));
     spans.extend(foreign_phrase_spans(text, tokens));
     spans.sort_by_key(|item| (item.span.start, item.span.end, kind_rank(item.kind)));
     spans.dedup();

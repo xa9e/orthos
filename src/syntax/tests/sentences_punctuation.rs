@@ -214,3 +214,13 @@
         }), "{rendered:?}");
         assert!(!rendered.iter().any(|sentence| sentence.starts_with("42 соответствует")));
     }
+
+    #[test]
+    fn explicit_question_operator_is_not_a_sentence_boundary() {
+        let text = "В Rust пользуются оператором ?, если тип подходит.";
+        assert_eq!(sentence_spans(text), vec![SentenceSpan { start: 0, end: text.len() }]);
+        let question = "Это оператор? Затем проверим.";
+        assert_eq!(sentence_spans(question).len(), 2);
+        let spaced_question = "Это оператор ? Затем проверим.";
+        assert_eq!(sentence_spans(spaced_question).len(), 2);
+    }

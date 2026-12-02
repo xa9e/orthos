@@ -488,3 +488,13 @@ All nine clause-coordination-role-boundary contracts pass, with zero target
 diagnostics. Grammar-agreement and subject-role reports match iteration-47
 baseline content; technical-clean matches iteration-127. All 610 library
 tests passed. Reports: `reports/eval/iteration-140/`.
+
+Explicit bare question-mark operator mentions (e.g. Russian "оператором ?,")
+protect only the question-mark byte when followed immediately by a comma,
+semicolon, or colon. The detector respects the tokenizer's punctuation
+clusters and does not treat ordinary terminal question marks as notation.
+Native OpenCorpora regression (563 records): TP 219, FN 17 unchanged;
+FP 5 -> 4, TN 322 -> 323; target diagnostics 6 -> 4. Sentence-spacing,
+clause-punctuation and technical-practical reports retain their previous
+content. All 612 library tests passed after fixing punctuation-cluster
+recognition. Reports: `reports/eval/iteration-150/`.

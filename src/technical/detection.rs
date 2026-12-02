@@ -48,6 +48,29 @@ fn inline_code_spans(text: &str) -> Vec<TechnicalSpan> {
     out
 }
 
+// A bare question-mark operator followed by an actual prose separator
+// is notation, not a sentence terminal. Protect only the operator byte;
+// the descriptive noun and the following prose separator remain checkable.
+fn explicit_question_operator_mentions(tokens: &[Token<'_>]) -> Vec<TechnicalSpan> {
+    tokens.windows(3).filter_map(|window| {
+        let [noun, gap, punctuation] = window else { return None; };
+        if noun.kind != TokenKind::Word
+            || !matches!(lower_ru(noun.text).as_str(),
+                "оператор" | "оператора" | "оператору" | "оператором" | "операторе")
+            || gap.kind != TokenKind::Whitespace
+            || gap.text.contains(['\n', '\r'])
+            || punctuation.kind != TokenKind::Punctuation
+            || !matches!(punctuation.text, "?," | "?;" | "?:")
+        {
+            return None;
+        }
+        Some(TechnicalSpan {
+            span: Span::new(punctuation.span.start, punctuation.span.start + 1),
+            kind: TechnicalSpanKind::TechnicalAtom,
+        })
+    }).collect()
+}
+
 fn technical_atom_spans(text: &str) -> Vec<TechnicalSpan> {
     let mut out = Vec::new();
     let mut start = None;
@@ -375,6 +398,19 @@ fn flush_foreign_run(out: &mut Vec<TechnicalSpan>, start: Option<usize>, end: us
 #[cfg(test)]
 mod detection_tests {
     use super::*;
+
+    #[test]
+    fn explicit_question_operator_protects_only_symbol() {
+        for text in ["оператором ?, если", "оператор ?, когда", "оператору ?; далее"] {
+            let start = text.find('?').unwrap();
+            assert_eq!(explicit_question_operator_mentions(&crate::text::tokenize(text)),
+                vec![TechnicalSpan { span: Span::new(start, start + 1), kind: TechnicalSpanKind::TechnicalAtom }], "{text}");
+        }
+        for text in ["Это оператор ?", "оператор? Затем", "оператор ?! Потом",
+            "оператор\n?, далее", "пользователь ?, если"] {
+            assert!(explicit_question_operator_mentions(&crate::text::tokenize(text)).is_empty(), "{text}");
+        }
+    }
 
     #[test]
     fn reviewed_dotted_references_require_recognized_ascii_shapes() {
