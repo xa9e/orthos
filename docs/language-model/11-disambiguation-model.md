@@ -29,6 +29,12 @@ predicate is removed before agreement pruning. This prevents a real number error
 `Я пришли` from being hidden by the unrelated imperative lemma `прислать`; second-person
 `ты/вы` deliberately retain imperative ambiguity.
 
+An ambiguous nominal subject candidate must not lose oblique readings through
+subject-predicate agreement while the adjacent predicate has an imperative
+reading. For example, `Документы вышли` can be a command with a preposed
+accusative object. The contextual pruning pass defers this relation instead
+of manufacturing nominative certainty.
+
 ## Competing substantivized role after a preposition
 
 Modifier-head pruning does not force a pronominal or substantivized adjective onto the following noun when an adjacent known preposition licenses one of its non-agreeing case readings. This preserves the standalone complement analysis in constructions such as `у всех деньги`: genitive `всех` remains available for the preposition, so the fact layer can stop the group before `деньги`. Ordinary attributive phrases such as `у всех людей` still prune to the agreeing genitive reading.

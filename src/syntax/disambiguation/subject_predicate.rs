@@ -17,6 +17,17 @@ fn apply_subject_predicate_agreement(
             continue;
         };
 
+        // A preposed accusative object can belong to an imperative
+        // ("Документы вышли"). Agreement cannot prove nominative before
+        // the competing command reading has been ruled out independently.
+        if !is_reliable_subject(&readings[subject_idx])
+            && readings[predicate_idx].iter().any(|a| {
+                a.features.mood == Some(crate::morph::Mood::Imperative)
+            })
+        {
+            continue;
+        }
+
         let predicate_initially_reliable = is_reliable_predicate(&readings[predicate_idx]);
         if predicate_initially_reliable
             && can_project_sentence_final_subject(tokens, readings, subject_idx, predicate_idx)

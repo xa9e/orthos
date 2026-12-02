@@ -33,6 +33,14 @@ The current fact-store order is:
 No detector is expected to repeat nominative-case projection, imperative filtering, or
 predicate-POS classification when an appropriate core already exists.
 
+For adjacent preposed noun subjects, the morphosyntactic relation may project
+away an imperative homonym only after its attachment guards succeed, every
+subject reading is a nominative noun, and at least one indicative reading
+agrees. All predicate readings must be finite indicative/imperative verbs.
+This local projection preserves the shared ambiguity model; it does not
+extend to a potential preposed object, an incompatible indicative reading,
+or a relation across punctuation or a line break.
+
 ## PredicateCore
 
 A predicate core records:

@@ -206,3 +206,19 @@ fn first_person_pronoun_eliminates_imperative_homonym_before_agreement_pruning()
         .next()
         .is_some());
 }
+
+#[test]
+fn preposed_object_of_imperative_homonym_preserves_both_case_readings() {
+    let tsv = "документы\tдокумент\tNOUN\tmasc|plur|nomn|inan\n\
+         документы\tдокумент\tNOUN\tmasc|plur|accs|inan\n\
+         вышли\tвыйти\tVERB\tplur|past|indc|intr\n\
+         вышли\tвыслать\tVERB\tsing|2per|impr|tran\n";
+    let (readings, trace) = run("Документы вышли", tsv);
+    assert_eq!(readings[0].len(), 2);
+    assert_eq!(readings[2].len(), 2);
+    assert!(trace.eliminations.iter().all(|e| !matches!(
+        e.constraint,
+        DisambiguationConstraint::SubjectPredicateAgreement
+            | DisambiguationConstraint::SubjectPredicateRoleProjection
+    )));
+}

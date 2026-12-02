@@ -263,6 +263,7 @@ fn compound_initial_subordinators_require_proven_predicates_and_keep_split_contr
         "остановился\tостановиться\tVERB\tVERB|intr|masc|sing|past|indc\n",
         "пассажиры\tпассажир\tNOUN\tmasc|plur|nomn|anim\n",
         "вышли\tвыйти\tVERB\tVERB|intr|plur|past|indc\n",
+        "вышли\tвыслать\tVERB\tVERB|tran|sing|2per|impr\n",
         "сеть\tсеть\tNOUN\tfemn|sing|nomn|inan\n",
         "работает\tработать\tVERB\tVERB|intr|sing|3per|pres|indc\n",
         "система\tсистема\tNOUN\tfemn|sing|nomn|inan\n",

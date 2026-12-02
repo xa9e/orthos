@@ -92,6 +92,11 @@ fn forward_subject_predicate_relation<'a>(
     {
         return None;
     }
+    let predicate_readings = if candidate.blockers.is_empty() {
+        project_predicate_readings_for_explicit_nominal_subject(&subject_readings, predicate_readings)
+    } else {
+        predicate_readings
+    };
     build_subject_predicate_relation(
         candidate,
         subject_index,

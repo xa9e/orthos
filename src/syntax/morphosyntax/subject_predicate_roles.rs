@@ -190,6 +190,38 @@ fn project_predicate_readings_for_explicit_pronoun_subject(
     if narrowed.is_empty() { predicate_analyses } else { narrowed }
 }
 
+/// A bare nominative noun cannot be the object of an imperative. Require
+/// every subject reading to be nominal, and at least one agreeing indicative
+/// reading, before projecting the competing imperative out of this relation.
+/// Keep the original ambiguity model: other contexts may license the command.
+fn project_predicate_readings_for_explicit_nominal_subject(
+    subject_analyses: &[crate::morph::MorphAnalysis],
+    predicate_analyses: Vec<crate::morph::MorphAnalysis>,
+) -> Vec<crate::morph::MorphAnalysis> {
+    use crate::morph::{Case, Mood, PartOfSpeech};
+    if subject_analyses.is_empty()
+        || !subject_analyses.iter().all(|a| {
+            a.pos == PartOfSpeech::Noun && a.features.case == Some(Case::Nominative)
+        })
+        || !predicate_analyses.iter().any(|a| a.features.mood == Some(Mood::Imperative))
+        || !predicate_analyses.iter().all(|a| {
+            a.pos == PartOfSpeech::Verb && a.supports_subject_predicate_agreement()
+                && matches!(a.features.mood, Some(Mood::Indicative | Mood::Imperative))
+        })
+        || !subject_analyses.iter().any(|subject| {
+            predicate_analyses.iter().any(|predicate| {
+                predicate.features.mood == Some(Mood::Indicative)
+                    && subject_predicate_pair_is_compatible(subject, predicate)
+            })
+        })
+    {
+        return predicate_analyses;
+    }
+    predicate_analyses.into_iter()
+        .filter(|a| a.features.mood != Some(Mood::Imperative))
+        .collect()
+}
+
 fn contextual_subject_projection_is_safe(
     tokens: &[Token<'_>],
     subject_index: usize,

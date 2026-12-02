@@ -45,6 +45,31 @@ mod subject_predicate_person_tests {
             .next()
             .is_none());
     }
+
+    #[test]
+    fn nominative_noun_projects_only_compatible_indicative_homonym() {
+        let morph = MorphLexicon::parse_tsv(concat!(
+            "пассажиры\tпассажир\tNOUN\tmasc|plur|nomn|anim\n",
+            "пассажир\tпассажир\tNOUN\tmasc|sing|nomn|anim\n",
+            "документы\tдокумент\tNOUN\tmasc|plur|nomn|inan\n",
+            "документы\tдокумент\tNOUN\tmasc|plur|accs|inan\n",
+            "вышли\tвыйти\tVERB\tplur|past|indc|intr\n",
+            "вышли\tвыслать\tVERB\tsing|2per|impr|tran\n",
+        ));
+        let store = LinguisticFactStore::new("Пассажиры вышли", &morph);
+        let core = store.clause_cores().iter()
+            .find(|core| core.subject.token.text == "Пассажиры" && core.predicate.token.text == "вышли")
+            .expect("proven nominal subject resolves indicative homonym");
+        assert!(core.is_actionable());
+        assert!(core.predicate.analyses.iter().all(|a| a.lemma == "выйти"));
+        for text in ["Документы вышли", "Пассажир вышли", "Пассажиры, вышли", "Пассажиры\nвышли", "Вышли документы"] {
+            let store = LinguisticFactStore::new(text, &morph);
+            assert!(!store.clause_cores().iter().any(|core| {
+                core.is_actionable() && core.predicate.token.text.eq_ignore_ascii_case("вышли")
+            }), "{text}");
+        }
+    }
+
 }
 
     #[test]

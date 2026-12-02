@@ -387,6 +387,8 @@ It includes split conjunctions, the conditional correlative "то", incomplete
 clauses, and line breaks. The latter are rule-specific negative controls:
 the independent sentence-capitalization rule may report lowercase line starts.
 The native OpenCorpora homonym "вышли" (indicative "выйти" versus imperative
-"выслать") remains a known miss until subject-role projection resolves it.
+"выслать") is resolved by the local nominative-subject projection. All four
+positive records and all ten rule-specific negative controls now pass. The
+independent capitalization diagnostics on two line-break controls remain.
 The original clause-punctuation slice verifies both new compound markers
 against independently specified byte-offset expectations.
