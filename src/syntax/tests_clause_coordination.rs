@@ -284,4 +284,31 @@ mod clause_coordination_tests {
         assert!(link.comma_span.is_some());
         assert!(!link.forbids_comma_due_to_common_element());
     }
+
+    #[test]
+    fn preposition_initial_homonym_is_not_a_fallback_subject() {
+        let morph = MorphLexicon::parse_tsv(
+            "в\tв\tNOUN\tAbbr|Fixd|case=nom|number=sing\n\
+             работает\tработать\tVERB\tintr|number=sing|person=3|tense=pres|mood=ind|verb_form=finite\n",
+        );
+        let text = "в работает";
+        let tokens = crate::text::tokenize(text);
+        let ambiguity = AmbiguityModel::from_tokens(&tokens, &morph);
+        let facts = LinguisticFactStore::new(text, &morph);
+        let predicate = facts.predicate_cores().first().expect("finite predicate");
+        assert!(local_preposed_subject(&tokens, &ambiguity, 0, predicate).is_none());
+    }
+
+    #[test]
+    fn nominal_coordination_cannot_cross_proven_subordinate_boundary() {
+        let morph = lexicon();
+        let facts = LinguisticFactStore::new(
+            "Сервис читает очередь и очередь, если воркер работает.",
+            &morph,
+        );
+        let link = facts.clause_coordination_links().first().expect("candidate link");
+        assert!(link.blockers.contains(&ClauseCoordinationBlocker::InterveningSubordinateBoundary), "{link:?}");
+        assert!(!link.requires_comma());
+        assert!(!link.is_actionable());
+    }
 }

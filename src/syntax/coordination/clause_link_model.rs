@@ -30,6 +30,7 @@ pub struct ClauseCommonElement<'a> {
 #[derive(Debug, Copy, Clone, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub enum ClauseCoordinationBlocker {
     CrossIsland,
+    InterveningSubordinateBoundary,
     NonCommaSeparator,
     UnresolvedClauseRoles,
 }

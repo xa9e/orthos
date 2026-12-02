@@ -69,6 +69,22 @@ fn build_clause_coordination_link<'a>(
     {
         blockers.push(ClauseCoordinationBlocker::CrossIsland);
     }
+    // A conjunction inside a nominal phrase must not acquire a distant
+    // predicate across the proven start of a subordinate clause.
+    if source.clause_dependencies.links().iter().any(|dependency| {
+        dependency.is_actionable()
+            && dependency.resolution == ClauseDependencyResolution::Direct
+            && conjunction.span.end <= dependency.marker.span.start
+            && dependency.marker.span.end <= right.predicate.token.span.start
+            && dependency.parent_predicate.as_ref().is_some_and(|parent| {
+                parent.token_index == left.predicate.token_index
+            })
+            && dependency.dependent_predicate.as_ref().is_some_and(|dependent| {
+                dependent.token_index == right.predicate.token_index
+            })
+    }) {
+        blockers.push(ClauseCoordinationBlocker::InterveningSubordinateBoundary);
+    }
     let (comma_span, other_separator, separator_gap) =
         separator_before_conjunction(tokens, conjunction_index);
     if other_separator {

@@ -434,8 +434,6 @@ The resultative detector must not insert a comma inside that conjunction +
 adverb sequence. Independent-clause punctuation remains the responsibility
 of the clause-coordination detector, and missing-comma controls require that
 specific rule rather than accepting a diagnostic at the wrong position.
-See https://gramota.ru/spravka/vopros/333346 for the distinction between
-a resultative adverb and its use with a coordinating conjunction.
 
 Native OpenCorpora A/B (strict, isolated batch, 561 records per build):
 resultative-coordination FP 6 -> 0, TP 5 -> 5, contracts 4/12 -> 12/12;
@@ -444,3 +442,20 @@ reports unchanged except configuration and runtime. Across these four
 slices, TP 216 -> 216, FN 17 -> 17, FP 15 -> 8. All 653 automated tests
 passed on the final test configuration. Reports:
 `reports/eval/iteration-88/{before,after}/`.
+
+The clause-coordination-role-boundaries slice exercises nominal coordination
+before a subordinate marker and preposition/initial homonymy. A fallback
+subject must not be inferred from a single-letter Russian preposition.
+An actionable direct subordinate dependency crossing the interval from a
+coordinating conjunction to its proposed right predicate blocks that link.
+
+Native OpenCorpora A/B (strict, isolated batch, 570 records per build):
+TP 218 -> 218, FN 17 -> 17, FP 11 -> 6. Technical-clean FP 7 -> 5,
+technical-practical FP 1 -> 0, new slice contracts 6/9 -> 8/9.
+Punctuation-clause and resultative-coordination reports unchanged except
+configuration and runtime. All 655 automated tests passed.
+Known remaining failures in the new slice: homogeneous subordinate
+coordination without a repeated marker (005), and an object mistaken for
+a coordinated subject in the corrected form of 008. These are retained,
+not excluded from the evaluation. Reports:
+`reports/eval/iteration-106/{before,after}/`.

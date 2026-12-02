@@ -47,7 +47,13 @@ fn local_preposed_subject<'a>(
         if words_seen > 4 {
             break;
         }
-        if is_coordination_conjunction(token.text) {
+        if is_coordination_conjunction(token.text)
+            || (token.text.chars().count() == 1
+                && crate::morph::is_known_russian_preposition(token.text))
+        {
+            // The dictionary can represent a single-letter preposition as
+            // an indeclinable personal initial. That reading is insufficient
+            // evidence for a fallback subject in running prose.
             continue;
         }
         let analyses = ambiguity
