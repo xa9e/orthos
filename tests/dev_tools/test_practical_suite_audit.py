@@ -69,13 +69,13 @@ def test_default_practical_suite_structural_gate_passes() -> None:
     manifest = load_manifest(DEFAULT_MANIFEST, ROOT)
     report = audit_suite(manifest)
 
-    assert report["totals"]["total_records"] >= 2122
-    assert report["totals"]["valid_records"] >= 2122
+    assert report["totals"]["total_records"] >= 2136
+    assert report["totals"]["valid_records"] >= 2136
     assert report["totals"]["malformed_records"] == 0
-    assert report["totals"]["clean_records"] >= 966
-    assert report["totals"]["dirty_records"] >= 1156
+    assert report["totals"]["clean_records"] >= 976
+    assert report["totals"]["dirty_records"] >= 1160
     assert report["counts"]["categories"]["gec-regression"] >= 61
-    assert report["counts"]["categories"]["practical"] >= 2122
+    assert report["counts"]["categories"]["practical"] >= 2136
     assert report["counts"]["categories"]["technical"] >= 319
     assert report["counts"]["datasets"]["technical-practical"] >= 319
     assert report["counts"]["datasets"]["practical-common-errors-round2"] >= 120
@@ -101,6 +101,7 @@ def test_default_practical_suite_structural_gate_passes() -> None:
     assert report["counts"]["datasets"]["practical-concessive-clause-boundaries"] >= 13
     assert report["counts"]["datasets"]["practical-nested-initial-boundaries"] >= 6
     assert report["counts"]["datasets"]["practical-causal-indefinite-boundaries"] >= 10
+    assert report["counts"]["datasets"]["practical-compound-initial-boundaries"] >= 14
     assert report["counts"]["domains"]["grammar"] >= 422
     assert report["counts"]["domains"]["orthography"] >= 440
     assert report["counts"]["domains"]["punctuation"] >= 259

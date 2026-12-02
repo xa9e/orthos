@@ -250,3 +250,44 @@ fn native_homonyms_and_embedded_complements_preserve_clause_boundaries() {
         );
     }
 }
+
+#[test]
+fn compound_initial_subordinators_require_proven_predicates_and_keep_split_controls() {
+    use orthos::MorphLexicon;
+    let corpus = Corpus::load_dir(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("rules")).unwrap();
+    let morph = MorphLexicon::parse_tsv(concat!(
+        "дождь\tдождь\tNOUN\tmasc|sing|nomn|inan\n",
+        "закончится\tзакончиться\tVERB\tVERB|intr|sing|3per|futr|indc\n",
+        "поезд\tпоезд\tNOUN\tmasc|sing|nomn|inan\n",
+        "отправится\tотправиться\tVERB\tVERB|intr|sing|3per|futr|indc\n",
+        "остановился\tостановиться\tVERB\tVERB|intr|masc|sing|past|indc\n",
+        "пассажиры\tпассажир\tNOUN\tmasc|plur|nomn|anim\n",
+        "вышли\tвыйти\tVERB\tVERB|intr|plur|past|indc\n",
+        "сеть\tсеть\tNOUN\tfemn|sing|nomn|inan\n",
+        "работает\tработать\tVERB\tVERB|intr|sing|3per|pres|indc\n",
+        "система\tсистема\tNOUN\tfemn|sing|nomn|inan\n",
+        "отвечает\tотвечать\tVERB\tVERB|intr|sing|3per|pres|indc\n",
+        "схема\tсхема\tNOUN\tfemn|sing|nomn|inan\n",
+        "изменилась\tизмениться\tVERB\tVERB|intr|femn|sing|past|indc\n",
+        "то\tто\tCONJ\tindecl\n",
+    ));
+    let checker = Checker::with_morph_lexicon(corpus, morph);
+    let mut options = CheckOptions::default();
+    options.rule_filter.profile = Profile::Strict;
+    const RULE: &str = "ru.punctuation.initial_strong_subordinate_clause_comma_expanded";
+    for line in include_str!("../testdata/fixtures/eval/practical_compound_initial_boundaries.jsonl").lines() {
+        let row: Value = serde_json::from_str(line).unwrap();
+        let text = row["input"].as_str().unwrap();
+        let expected = row["correction"].as_str().unwrap();
+        let checked = checker.check_with_options(text, &options).unwrap();
+        let relevant = checked.issues().iter().filter(|i| i.rule_id == RULE).collect::<Vec<_>>();
+        if text == expected {
+            assert!(relevant.is_empty(), "{text}: {:?}", checked.issues());
+            continue;
+        }
+        assert_eq!(relevant.len(), 1, "{text}: {:?}", checked.issues());
+        let issue = relevant[0];
+        assert!(issue.proof.as_ref().is_some_and(|p| p.is_actionable()));
+        assert_eq!(apply_verified_issue_replacements(text, checked.checked_issues()).text(), expected, "{text}");
+    }
+}

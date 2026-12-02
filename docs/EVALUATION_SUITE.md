@@ -380,3 +380,13 @@ supporting directory locking, atomic rename and fsync, Python 3.11+ and
 the `zstd` executable. Do not use it for morphology caches, rules or
 fixture datasets. Restore a compressed checker before rerunning its
 historical benchmark command.
+
+The `practical_compound_initial_boundaries.jsonl` slice covers initial
+"после того как" and "в случае если" with proven finite predicate boundaries.
+It includes split conjunctions, the conditional correlative "то", incomplete
+clauses, and line breaks. The latter are rule-specific negative controls:
+the independent sentence-capitalization rule may report lowercase line starts.
+The native OpenCorpora homonym "вышли" (indicative "выйти" versus imperative
+"выслать") remains a known miss until subject-role projection resolves it.
+The original clause-punctuation slice verifies both new compound markers
+against independently specified byte-offset expectations.

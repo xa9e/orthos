@@ -19,7 +19,7 @@ fn find_multiword_clause_marker(
                 ok = false;
                 break;
             };
-            if !only_whitespace_between(tokens, end_token, next_idx) || lower_ru(tokens[next_idx].text) != *expected {
+            if !only_same_line_whitespace_between(tokens, end_token, next_idx) || lower_ru(tokens[next_idx].text) != *expected {
                 ok = false;
                 break;
             }
@@ -74,7 +74,7 @@ fn is_non_initial_part_of_multiword_clause_marker(
                 let Some(prev_idx) = previous_word_token(tokens, cursor) else {
                     return false;
                 };
-                if !only_whitespace_between(tokens, prev_idx, cursor) || lower_ru(tokens[prev_idx].text) != *expected {
+                if !only_same_line_whitespace_between(tokens, prev_idx, cursor) || lower_ru(tokens[prev_idx].text) != *expected {
                     return false;
                 }
                 cursor = prev_idx;
@@ -82,6 +82,11 @@ fn is_non_initial_part_of_multiword_clause_marker(
             true
         })
     })
+}
+
+fn only_same_line_whitespace_between(tokens: &[Token<'_>], left_idx: usize, right_idx: usize) -> bool {
+    only_whitespace_between(tokens, left_idx, right_idx)
+        && tokens[left_idx + 1..right_idx].iter().all(|token| !token.text.contains(['\n', '\r']))
 }
 
 fn only_whitespace_between(tokens: &[Token<'_>], left_idx: usize, right_idx: usize) -> bool {
@@ -98,7 +103,7 @@ fn marker_kind_for(word: &str) -> ClauseMarkerKind {
 
 fn marker_confidence_for(marker: &str) -> SyntaxConfidence {
     match marker {
-        "потому что" | "так что" | "так как" | "для того чтобы" | "несмотря на то что" => SyntaxConfidence::Strong,
+        "потому что" | "так что" | "так как" | "для того чтобы" | "несмотря на то что" | "после того как" | "в случае если" => SyntaxConfidence::Strong,
         "что" | "чтобы" | "если" | "поскольку" | "хотя" => SyntaxConfidence::Strong,
         "когда" | "пока" | "который" | "которая" | "которое" | "которые" => SyntaxConfidence::Weak,
         _ if marker.contains(' ') => SyntaxConfidence::Weak,
@@ -125,6 +130,8 @@ pub fn default_clause_marker_set() -> HashSet<String> {
         "так как",
         "для того чтобы",
         "несмотря на то что",
+        "после того как",
+        "в случае если",
     ]
     .into_iter()
     .map(str::to_owned)

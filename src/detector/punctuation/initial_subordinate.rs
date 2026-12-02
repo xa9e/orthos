@@ -30,7 +30,7 @@ fn initial_subordinate_instruction_comma_basic_detector(
             continue;
         }
 
-        let explicit_then = (canonical_marker == "если").then(|| {
+        let explicit_then = (matches!(canonical_marker.as_str(), "если" | "в случае если")).then(|| {
             sentence_words.iter().enumerate().skip(2).take(14).find_map(|(index, token)| {
                 if lower_ru(token.text) != "то" {
                     return None;
@@ -87,7 +87,7 @@ fn initial_subordinate_instruction_comma_basic_detector(
             {
                 boundary
             } else {
-                if canonical_marker == "пока"
+                if matches!(canonical_marker.as_str(), "пока" | "после того как" | "в случае если")
                     || ctx.fact_store().clause_dependency_graph()
                         .link_for_marker_start(marker.span.start)
                         .is_some_and(|link| link.is_actionable()
@@ -148,6 +148,11 @@ fn initial_subordinate_instruction_comma_basic_detector(
             continue;
         }
         let covered = Span::new(marker.span.start, main_predicate.span.end);
+        if matches!(canonical_marker.as_str(), "после того как" | "в случае если")
+            && ctx.text[covered.start..covered.end].contains(['\n', '\r'])
+        {
+            continue;
+        }
         if ctx.analysis.span_overlaps_grammar_opaque(covered) {
             // Only the bounded indefinite-personal proof may bridge a
             // plain foreign subject phrase. The punctuation edit itself
@@ -248,7 +253,7 @@ fn proven_initial_subordinate_finite_boundary<'a>(
     {
         return None;
     }
-    if link.marker.canonical == "если"
+    if matches!(link.marker.canonical.as_str(), "если" | "в случае если")
         && let Some(correlative) = proven_initial_correlative(ctx, words, subordinate_predicate, main_core)
     {
         return Some((correlative, main_predicate.token.clone(), subordinate_predicate.token.clone()));
@@ -292,7 +297,7 @@ fn proven_initial_subordinate_finite_boundary<'a>(
     // after "то" is unsafe: the token may be a demonstrative object instead.
     // Resolve the correlative only with a proven intransitive subordinate
     // verb; otherwise abstain rather than choose between two attachments.
-    if link.marker.canonical == "если" {
+    if matches!(link.marker.canonical.as_str(), "если" | "в случае если") {
         if let Some(previous) = words.iter().rev()
             .find(|token| token.span.end <= boundary_before.span.start)
             .filter(|token| lower_ru(token.text) == "то"

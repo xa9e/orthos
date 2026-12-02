@@ -2,17 +2,17 @@
   "schema_version": 1,
   "name": "practical",
   "structural_gates": {
-    "min_total_records": 2122,
-    "min_clean_records": 966,
-    "min_dirty_records": 1156,
+    "min_total_records": 2136,
+    "min_clean_records": 976,
+    "min_dirty_records": 1160,
     "min_category_records": {
       "gec-regression": 61,
-      "practical": 2122,
+      "practical": 2136,
       "technical": 761,
       "clean-hard-negative": 410,
       "grammar": 389,
       "orthography": 265,
-      "punctuation": 288,
+      "punctuation": 302,
       "markup-boundaries": 150,
       "document-context": 40,
       "common-errors": 264,
@@ -36,7 +36,8 @@
       "prepositional-quantity-composition": 9,
       "concessive-clause-boundaries": 13,
       "nested-initial-boundaries": 6,
-      "causal-indefinite-boundaries": 10
+      "causal-indefinite-boundaries": 10,
+      "compound-initial-boundaries": 14
     },
     "min_dataset_records": {
       "curated-rule": 54,
@@ -73,7 +74,8 @@
       "practical-prepositional-quantity-composition": 9,
       "practical-concessive-clause-boundaries": 13,
       "practical-nested-initial-boundaries": 6,
-      "practical-causal-indefinite-boundaries": 10
+      "practical-causal-indefinite-boundaries": 10,
+      "practical-compound-initial-boundaries": 14
     },
     "min_domain_records": {
       "grammar": 400,
@@ -212,6 +214,19 @@
         "compound-cardinal-roles"
       ],
       "min_records": 11,
+      "quality": {
+        "enabled": true
+      }
+    },
+    {
+      "name": "practical-compound-initial-boundaries",
+      "path": "testdata/fixtures/eval/practical_compound_initial_boundaries.jsonl",
+      "categories": [
+        "practical",
+        "punctuation",
+        "compound-initial-boundaries"
+      ],
+      "min_records": 14,
       "quality": {
         "enabled": true
       }
