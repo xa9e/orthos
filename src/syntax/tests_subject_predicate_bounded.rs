@@ -173,3 +173,56 @@ mod negated_genitive_subject_tests {
         }
     }
 }
+
+#[test]
+fn split_causal_marker_is_not_a_nominal_subject() {
+    let lexicon = crate::morph::MorphLexicon::parse_tsv(
+        "потому\tпотому\tADVB\tindecl\n\\
+         что\tчто\tCONJ\tindecl\n\\
+         что\tчто\tNPRO\tcase=nom|gender=neut|number=sing\n",
+    );
+    let text = "Он ушёл не потому, что устал, а потому, что его позвали.";
+    let tokens = crate::text::tokenize(text);
+    let marker_indices = tokens
+        .iter()
+        .enumerate()
+        .filter_map(|(index, token)| (token.text == "что").then_some(index))
+        .collect::<Vec<_>>();
+    assert_eq!(marker_indices.len(), 2);
+
+    for subject_index in marker_indices {
+        let readings = crate::morph::MorphAnalyzer::analyze(&lexicon, tokens[subject_index].text);
+        assert!(
+            readings
+                .iter()
+                .any(|a| a.pos == crate::morph::PartOfSpeech::Conjunction)
+        );
+        assert!(readings.iter().any(|a| {
+            a.pos == crate::morph::PartOfSpeech::Pronoun
+                && a.features.case == Some(crate::morph::Case::Nominative)
+        }));
+        assert!(subject_is_split_causal_clause_marker(
+            &tokens,
+            subject_index,
+            &|index| crate::morph::MorphAnalyzer::analyze(&lexicon, tokens[index].text),
+        ));
+    }
+
+    for text in [
+        "Что произошло?",
+        "Я знаю, что произошло.",
+        "Он ушёл потому что его позвали.",
+    ] {
+        let tokens = crate::text::tokenize(text);
+        let subject_index = tokens
+            .iter()
+            .position(|token| token.text == "что" || token.text == "Что")
+            .unwrap();
+        assert!(
+            !subject_is_split_causal_clause_marker(&tokens, subject_index, &|index| {
+                crate::morph::MorphAnalyzer::analyze(&lexicon, tokens[index].text)
+            },),
+            "{text}"
+        );
+    }
+}

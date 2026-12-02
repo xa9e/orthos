@@ -660,3 +660,25 @@ reports, not fresh runs of the adjacent binary on all records.
 The recovery is deliberately bounded to negation; it is not a general
 dependency parser. The remaining subordinate-boundary FP and known
 agreement/government misses are outside this fix.
+
+Split causal conjunction subject guard (reports/eval/iteration-272):
+"потому, что" can expose an ambiguous "что" reading as a nominative
+pronoun to the shallow subject-predicate candidate generator. The new
+bounded guard requires all of: token "что", an available conjunction
+analysis, an immediately preceding comma, and the preceding word
+"потому" separated only by whitespace. It is applied both to adjacent
+subject-predicate candidates and clause subject-context validation;
+it does not globally suppress interrogative or relative "что".
+Nine paired native examples removed the two false agreement diagnostics
+for "Он ушёл не потому, что устал, а потому, что его позвали" and
+"Он ушёл потому, что его позвали", while preserving the genuine
+mismatch in "Он ушёл потому, что друзья позвал его". Other examples
+cover ordinary causal, interrogative, indirect-question and relative
+uses. The separate "Это то, что его беспокоит" hyphen false positive
+and the missed "Что произошли?" agreement error remain unchanged.
+619 library tests pass and the CLI builds. Six SHA-256-matched control
+slices (469 records) were compared with iteration-259 reports: TP 122
+and FN 32 unchanged, FP 1 -> 0, TN 314 -> 315. The only changed slice
+was practical_subordinate_boundaries (39 records); the other five
+control reports have identical substantive fields. This is a targeted
+slice comparison, not a fresh full-corpus benchmark.

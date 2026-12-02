@@ -134,6 +134,9 @@ fn adjacent_subject_context_is_safe(
     subject_readings: &[crate::morph::MorphAnalysis],
     analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
 ) -> bool {
+    if subject_is_split_causal_clause_marker(tokens, subject_index, analyses_for_token) {
+        return false;
+    }
     if subject_is_instrumental_measurement_tail(tokens, subject_index, analyses_for_token) {
         return false;
     }
@@ -287,4 +290,39 @@ fn subject_has_unknown_capitalized_name_part(
                     && token.text.chars().next().is_some_and(char::is_uppercase)
                     && analyses_for_token(token_index).is_empty()
             })
+}
+
+// In a split causal conjunction ("потому, что"), "что" is a
+// subordinator, not the nominative interrogative pronoun. Keep the
+// restriction local: other uses of "что" can be genuine subjects.
+fn subject_is_split_causal_clause_marker(
+    tokens: &[Token<'_>],
+    subject_index: usize,
+    analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
+) -> bool {
+    if lower_ru(tokens[subject_index].text) != "что"
+        || !analyses_for_token(subject_index)
+            .iter()
+            .any(|a| a.pos == crate::morph::PartOfSpeech::Conjunction)
+    {
+        return false;
+    }
+    let Some(comma_index) = previous_non_space_token(tokens, subject_index) else {
+        return false;
+    };
+    if tokens[comma_index].kind != TokenKind::Punctuation
+        || tokens[comma_index].text != ","
+        || !tokens[comma_index + 1..subject_index]
+            .iter()
+            .all(|t| t.kind == TokenKind::Whitespace && whitespace_blockers(t.text).is_empty())
+    {
+        return false;
+    }
+    previous_non_space_token(tokens, comma_index).is_some_and(|index| {
+        tokens[index].kind == TokenKind::Word
+            && lower_ru(tokens[index].text) == "потому"
+            && tokens[index + 1..comma_index]
+                .iter()
+                .all(|t| t.kind == TokenKind::Whitespace && whitespace_blockers(t.text).is_empty())
+    })
 }

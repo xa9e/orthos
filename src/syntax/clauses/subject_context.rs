@@ -4,6 +4,13 @@ fn clause_subject_context_is_safe(
     subject_index: usize,
     predicate_index: usize,
 ) -> bool {
+    if subject_is_split_causal_clause_marker(tokens, subject_index, &|index| {
+        ambiguity
+            .analyses_for_token(crate::analysis::TokenIndex::new(index))
+            .to_vec()
+    }) {
+        return false;
+    }
     if subject_candidate_is_final_member_of_nominal_list(
         tokens,
         subject_index,
