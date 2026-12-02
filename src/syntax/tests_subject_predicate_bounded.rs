@@ -71,3 +71,36 @@ mod demonstrative_genitive_subject_tests {
         }
     }
 }
+
+#[cfg(test)]
+mod instrumental_measurement_subject_tests {
+    use super::*;
+    use crate::morph::MorphLexicon;
+
+    #[test]
+    fn instrumental_dimension_blocks_unit_as_subject_without_hiding_other_subjects() {
+        let morph = MorphLexicon::parse_tsv(
+            "объёмом\tобъём\tNOUN\tgender=masc|number=sing|case=ins|animacy=inan\n\
+             размером\tразмер\tNOUN\tgender=masc|number=sing|case=ins|animacy=inan\n\
+             тб\tтб\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan|indecl\n\
+             тб\tтб\tNOUN\tgender=masc|number=sing|case=gen|animacy=inan|indecl\n\
+             осталось\tостаться\tVERB\tgender=neut|number=sing|tense=past|verb_form=finite|mood=ind|intr\n\
+             диск\tдиск\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n",
+        );
+        for text in ["На SSD объёмом 2 ТБ осталось 18% места.", "На SSD размером 2 ТБ осталось 18% места."] {
+            let facts = LinguisticFactStore::new(text, &morph);
+            assert!(facts.morphosyntax().relations().iter().all(|r| {
+                r.kind != MorphosyntacticRelationKind::SubjectPredicateAgreement
+                    || r.governor.token.text != "ТБ"
+                    || !r.is_actionable()
+            }), "{text}");
+        }
+        let facts = LinguisticFactStore::new("Диск осталось.", &morph);
+        assert!(facts.morphosyntax().relations().iter().any(|r| {
+            r.kind == MorphosyntacticRelationKind::SubjectPredicateAgreement
+                && r.governor.token.text == "Диск" && r.is_confident_rejection()
+        }));
+        let tokens = crate::text::tokenize("2 ТБ осталось.");
+        assert!(!subject_is_instrumental_measurement_tail(&tokens, 2, &|i| crate::morph::MorphAnalyzer::analyze(&morph, tokens[i].text)));
+    }
+}

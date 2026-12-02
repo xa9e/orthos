@@ -134,6 +134,9 @@ fn adjacent_subject_context_is_safe(
     subject_readings: &[crate::morph::MorphAnalysis],
     analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
 ) -> bool {
+    if subject_is_instrumental_measurement_tail(tokens, subject_index, analyses_for_token) {
+        return false;
+    }
     if subject_candidate_has_prepositional_homonym(
         tokens, subject_index, predicate_index, subject_readings, analyses_for_token,
     ) {

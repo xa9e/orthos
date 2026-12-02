@@ -119,3 +119,40 @@ fn semantic_number_for_quantifier_readings(
     let first = numbers.next()??;
     numbers.all(|number| number == Some(first)).then_some(first)
 }
+
+// A numeric measurement can be the complement of an instrumental
+// dimension noun ("объёмом 2 ТБ"). Its unit is not a standalone subject.
+// Do not apply this exclusion to an ordinary numeric subject ("2 ТБ осталось").
+fn subject_is_instrumental_measurement_tail(
+    tokens: &[Token<'_>],
+    subject_index: usize,
+    analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
+) -> bool {
+    use crate::morph::{Case, PartOfSpeech};
+    if !matches!(lower_ru(tokens[subject_index].text).as_str(),
+        "кб" | "мб" | "гб" | "тб" | "пб" | "киб" | "миб" | "гиб" | "тиб" | "пиб")
+    {
+        return false;
+    }
+    let Some(number) = previous_non_space_token(tokens, subject_index) else {
+        return false;
+    };
+    if tokens[number].kind != TokenKind::Number
+        || !only_whitespace_between(tokens, number, subject_index)
+        || !gap_blockers_after(tokens, number).is_empty()
+    {
+        return false;
+    }
+    let Some(dimension) = previous_adjacent_word_index(tokens, number) else {
+        return false;
+    };
+    if !gap_blockers_after(tokens, dimension).is_empty() {
+        return false;
+    }
+    let readings = crate::morph::prefer_project_analyses(analyses_for_token(dimension));
+    !readings.is_empty() && readings.iter().all(|a| {
+        a.pos == PartOfSpeech::Noun
+            && a.features.case == Some(Case::Instrumental)
+            && matches!(lower_ru(&a.lemma).as_str(), "объём" | "объем" | "размер" | "ёмкость" | "емкость")
+    })
+}

@@ -509,3 +509,15 @@ control reports retain their previous content. The native paired test
 confirms correct subject recovery, a real gender mismatch correction, and
 preservation of a standalone foreign subject. All 613 library tests passed.
 Reports: `reports/eval/iteration-164/`.
+
+An instrumental dimension noun followed by a number and a recognized
+digital storage unit (e.g. "объёмом 2 ТБ") blocks the unit from being
+treated as a standalone subject. Native OpenCorpora regression (263
+records): TP 84, FN 32 unchanged; FP 3 -> 2, TN 144 -> 145. Agreement,
+subject-role and prepositional-quantity control reports retain their
+previous content. All 614 library tests passed. Native controls confirm
+both dimension variants and preservation of a genuine agreement error.
+The standalone measurement subject "2 ТБ осталось" still receives a
+pre-existing erroneous masculine agreement suggestion; this narrow
+attachment fix does not model variable agreement of measurement subjects.
+Reports: `reports/eval/iteration-174/`.
