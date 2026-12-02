@@ -150,7 +150,8 @@ fn sentence_initial_lowercase_detector(rule: &Rule, ctx: &DetectorContext<'_>, m
     let mut out = Vec::new();
     let tokens = ctx.tokens();
 
-    for sentence in sentence_spans(ctx.text) {
+    let sentences = sentence_spans(ctx.text);
+    for (sentence_index, sentence) in sentences.iter().enumerate() {
         let first = tokens.partition_point(|token| token.span.start < sentence.start);
         let Some(token) = tokens[first..].iter()
             .take_while(|token| token.span.start < sentence.end)
@@ -175,6 +176,15 @@ fn sentence_initial_lowercase_detector(rule: &Rule, ctx: &DetectorContext<'_>, m
             continue;
         }
 
+        if sentence_index > 0
+            && token.span.start == sentence.start
+            && compound_initial_clause_wrap_is_plausible(
+                ctx, sentences[sentence_index - 1].start, sentence.start,
+            )
+        {
+            continue;
+        }
+
         let replacement: String = first_char.to_uppercase().collect();
         out.push(mk_issue(
             rule,
@@ -186,6 +196,57 @@ fn sentence_initial_lowercase_detector(rule: &Rule, ctx: &DetectorContext<'_>, m
     }
 
     Ok(out)
+}
+
+
+// A line boundary is useful for conservative syntax analysis, but it
+// does not prove a new sentence when it interrupts an initial compound
+// subordinator or follows an unfinished dependent clause. Keep the
+// segmentation contract intact and abstain only from capitalization.
+fn compound_initial_clause_wrap_is_plausible(
+    ctx: &DetectorContext<'_>,
+    previous_start: usize,
+    current_start: usize,
+) -> bool {
+    let prefix = &ctx.text[previous_start..current_start];
+    if prefix.bytes().filter(|&byte| byte == b'\n').count() != 1
+        || prefix.trim_end().contains(['\r', '\n'])
+        || is_markdown_fragment_line_at(ctx.text, previous_start)
+    {
+        return false;
+    }
+
+    let tokens = ctx.tokens();
+    let start = tokens.partition_point(|token| token.span.start < previous_start);
+    let end = tokens.partition_point(|token| token.span.start < current_start);
+    let mut words = Vec::new();
+    for token in &tokens[start..end] {
+        match token.kind {
+            TokenKind::Whitespace => {}
+            TokenKind::Word if !ctx.analysis.span_overlaps_grammar_opaque(token.span) => {
+                words.push(token);
+            }
+            // Explicit punctuation or opaque markup is not this construction.
+            _ => return false,
+        }
+    }
+    let normalized = words.iter().map(|word| lower_ru(word.text)).collect::<Vec<_>>();
+    let names = normalized.iter().map(String::as_str).collect::<Vec<_>>();
+    let next = tokens.get(end).map(|token| lower_ru(token.text));
+    if matches!((names.as_slice(), next.as_deref()),
+        (["в", "случае"], Some("если")) | (["после", "того"], Some("как")))
+    {
+        return true;
+    }
+    let body = match names.as_slice() {
+        ["после", "того", "как", ..] | ["в", "случае", "если", ..] => &words[3..],
+        _ => return false,
+    };
+    // Restrict the exception to a single, locally proven predicate at
+    // the end of a dependent clause, not an arbitrary unpunctuated line.
+    body.len() >= 2
+        && body.last().is_some_and(|word| token_is_proven_nonimperative_predicate(ctx, word))
+        && body.iter().filter(|word| token_is_proven_nonimperative_predicate(ctx, word)).count() == 1
 }
 
 fn particle_hyphen_missing_detector(

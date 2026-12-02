@@ -291,6 +291,22 @@ fn compound_initial_subordinators_require_proven_predicates_and_keep_split_contr
         assert!(issue.proof.as_ref().is_some_and(|p| p.is_actionable()));
         assert_eq!(apply_verified_issue_replacements(text, checked.checked_issues()).text(), expected, "{text}");
     }
+    const CAPITAL: &str = "ru.orthography.sentence_initial_capital";
+    for (text, expected) in [
+        ("После того как дождь закончится\nпоезд отправится.", false),
+        ("В случае\nесли сеть работает, система отвечает.", false),
+        ("После того\r\nкак дождь закончится, поезд отправится.", false),
+        ("После того как дождь закончится.\nпоезд отправится.", true),
+        ("После того как дождь закончится\n\nпоезд отправится.", true),
+        ("После того как дождь закончится, поезд отправится\nсистема отвечает.", true),
+        ("Первая строка\nсистема отвечает.", true),
+        ("В случае\n\nесли сеть работает, система отвечает.", true),
+    ] {
+        let checked = checker.check_with_options(text, &options).unwrap();
+        assert_eq!(checked.issues().iter().any(|i| i.rule_id == CAPITAL),
+            expected, "{text}: {:?}", checked.issues());
+    }
+
 }
 
 #[test]

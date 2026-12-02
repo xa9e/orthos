@@ -583,3 +583,18 @@ matching subject-predicate edges before deduplication, not just to
 the edge generated from the prepositional scope. This is a conservative
 competing-role blocker, not a complete comitative subject model;
 a full-corpus rerun is still required for the new revision.
+
+Compound initial line-wrap capitalization regression (reports/eval/iteration-225):
+616 library, 6 subordinate-boundary and 66 technical-text integration
+tests passed; CLI build passed. On six SHA-256-matched native slices
+(468 records), TP 205 and FN 26 remain unchanged, FP 4 -> 2,
+TN 233 -> 235. The target slice has 4 TP and 10 TN; the other
+five reports have identical substantive fields. Ten paired native
+examples confirm three suppressed capitalization false positives,
+preserved explicit sentence/paragraph boundaries, and preservation
+of the same-line missing-comma diagnostic. Sentence segmentation is
+unchanged. The fixture with a missing comma directly before a newline
+is a rule-specific boundary control, not evidence that its punctuation
+is correct. A preexisting capitalization false positive after an
+explicit comma and newline was also reproduced; it is outside this
+patch and should receive a separate continuation-boundary regression.
