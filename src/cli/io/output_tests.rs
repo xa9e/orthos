@@ -91,6 +91,16 @@ mod cli_output_tests {
     }
 
     #[test]
+    fn selective_cache_preload_includes_reflexive_candidate_without_source_lemma() {
+        let forms = morph_forms_for_text("Он УЧИТЬСЯ. Надо обновлятся. API-тся тся.");
+        for form in ["учиться", "учится", "обновлятся", "обновляться"] {
+            assert!(forms.contains(form), "{forms:?}");
+        }
+        assert!(!forms.contains("api-ться"), "{forms:?}");
+        assert!(!forms.contains("ться"), "{forms:?}");
+    }
+
+    #[test]
     fn invalid_default_cache_falls_back_to_demo_lexicon() {
         let mut path = std::env::temp_dir();
         path.push(format!(

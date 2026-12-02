@@ -81,6 +81,20 @@ fn morph_forms_for_text(text: &str) -> BTreeSet<String> {
         if let Some(head) = technical_compound_head_for_preload(token.text) {
             forms.insert(lower_ru(head));
         }
+        // The misspelled form may have no dictionary entry, so lemma
+        // expansion alone cannot load the candidate needed by the rule.
+        // Keep this bounded to one additional spelling per reflexive word.
+        if token.kind == TokenKind::Word && normalized.chars().all(char::is_alphabetic) {
+            if let Some(stem) = normalized.strip_suffix("ться") {
+                if !stem.is_empty() {
+                    forms.insert(format!("{stem}тся"));
+                }
+            } else if let Some(stem) = normalized.strip_suffix("тся")
+                && !stem.is_empty()
+            {
+                forms.insert(format!("{stem}ться"));
+            }
+        }
         forms.insert(normalized);
     }
     forms

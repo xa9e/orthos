@@ -211,3 +211,14 @@ optional colon-separated components. An unqualified `!number` is protected
 only after a same-line MR or merge request label. Terminal punctuation is
 not part of the protected atom. Numeric sentence starts must not turn the
 first subsequent word into a capitalization target.
+
+The contextual reflexive spelling slice is also evaluated with native
+OpenCorpora morphology. A finite VERB reading with number and tense
+(or imperative mood and person) is sufficient when the separate verb
+form tag is absent. Explicit nonfinite tags are not overridden. The CLI
+preload set includes the alternative -тся/-ться spelling, including
+when the source typo has no lemma index entry. An indexed-cache
+integration test disables the project supplement and exercises both
+single-input and JSONL requests. The ambiguous modal "может" requires
+a directly preceding sentence-initial nominative singular pronoun
+when a competing conjunction reading remains.

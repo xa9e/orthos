@@ -108,9 +108,23 @@ fn tsya_licenses_infinitive(
         return true;
     }
     let readings = crate::morph::prefer_project_analyses(ctx.morph.analyze(controller.text));
+    if surface == "может" && tsya_modal_subject_prefix(ctx, controller)
+        && readings.iter().any(|analysis| {
+            analysis.lemma == "мочь" && tsya_proven_finite_verb(analysis)
+                && analysis.features.number == Some(crate::morph::Number::Singular)
+                && analysis.features.person == Some(crate::morph::Person::Third)
+        })
+        && readings.iter().all(|analysis| {
+            (analysis.lemma == "мочь" && tsya_proven_finite_verb(analysis))
+                || (analysis.lemma == "может" && analysis.pos == crate::morph::PartOfSpeech::Conjunction)
+        })
+    {
+        return true;
+    }
     !readings.is_empty() && readings.iter().all(|analysis| {
         analysis.pos == crate::morph::PartOfSpeech::Verb
-            && matches!(analysis.features.verb_form, Some(crate::morph::VerbForm::Finite | crate::morph::VerbForm::Infinitive))
+            && (tsya_proven_finite_verb(analysis)
+                || analysis.features.verb_form == Some(crate::morph::VerbForm::Infinitive))
             && matches!(analysis.lemma.as_str(),
                 "мочь" | "хотеть" | "решить" | "решать" | "начать" | "начинать"
                 | "продолжать" | "продолжить" | "пытаться" | "попытаться"
@@ -119,6 +133,28 @@ fn tsya_licenses_infinitive(
                 | "научиться" | "учиться" | "договориться" | "договариваться"
                 | "привыкнуть" | "привыкать" | "удаться" | "приходиться")
     })
+}
+
+/// A same-line sentence-initial third-person pronoun licenses the modal
+/// reading of "может" in the bounded unpunctuated prefix. A standalone
+/// or adverb-led "может" retains the conjunction/parenthetical ambiguity.
+fn tsya_modal_subject_prefix(ctx: &DetectorContext<'_>, controller: &Token<'_>) -> bool {
+    use crate::morph::{Case, Number, PartOfSpeech};
+    let tokens = ctx.tokens();
+    let controller_index = tokens.partition_point(|token| token.span.start < controller.span.start);
+    let Some(previous) = crate::syntax::previous_non_space_token(tokens, controller_index) else {
+        return false;
+    };
+    let subject = &tokens[previous];
+    subject.kind == TokenKind::Word
+        && matches!(lower_ru(subject.text).as_str(), "он" | "она" | "оно" | "это")
+        && tsya_plain_gap(ctx, subject, controller)
+        && crate::syntax::is_sentence_initial(tokens, previous)
+        && crate::morph::prefer_project_analyses(ctx.morph.analyze(subject.text)).iter().any(|a| {
+            a.pos == PartOfSpeech::Pronoun
+                && a.features.case == Some(Case::Nominative)
+                && a.features.number == Some(Number::Singular)
+        })
 }
 
 fn tsya_has_following_predicate(
@@ -209,10 +245,25 @@ fn tsya_candidate_matches_subject(
     crate::morph::prefer_project_analyses(morph.analyze(candidate))
         .iter()
         .any(|analysis| {
-            analysis.pos == crate::morph::PartOfSpeech::Verb
-                && analysis.features.verb_form == Some(crate::morph::VerbForm::Finite)
+            tsya_proven_finite_verb(analysis)
+                && analysis.features.mood != Some(crate::morph::Mood::Imperative)
                 && analysis.features.person == Some(expected.0)
                 && analysis.features.number == Some(expected.1)
         })
 }
 
+
+/// OpenCorpora VERB readings carry number and tense/mood but need not
+/// carry a separate Finite tag. Missing form alone is not proof.
+fn tsya_proven_finite_verb(analysis: &crate::morph::MorphAnalysis) -> bool {
+    use crate::morph::{Mood, PartOfSpeech, VerbForm};
+    analysis.pos == PartOfSpeech::Verb
+        && match analysis.features.verb_form {
+            Some(VerbForm::Finite) => true,
+            None => analysis.features.number.is_some()
+                && (analysis.features.tense.is_some()
+                    || (analysis.features.mood == Some(Mood::Imperative)
+                        && analysis.features.person.is_some())),
+            _ => false,
+        }
+}

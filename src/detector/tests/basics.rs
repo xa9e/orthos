@@ -138,3 +138,56 @@
             assert!(run_detector(&r, &ctx(&analysis)).unwrap().is_empty(), "{text}");
         }
     }
+
+    #[test]
+    fn tsya_accepts_native_finite_features_but_not_untyped_or_nonfinite_verbs() {
+        let r = rule(Detector::TsyaHeuristic {
+            infinitive_triggers: vec!["надо".into()],
+            finite_subjects: vec!["он".into(), "они".into()],
+            message: "x".into(),
+        });
+        let morph = MorphLexicon::parse_tsv(concat!(
+            "решил\tрешить\tVERB\tVERB|sing|past|masc|indc\n",
+            "учиться\tучиться\tVERB\tINFN|imperf\n",
+            "учится\tучиться\tVERB\tVERB|sing|3per|pres|indc\n",
+            "планирует\tпланировать\tVERB\tVERB\n",
+            "решая\tрешать\tGRND\tverb_form=gerund\n",
+        ));
+        for (text, replacement) in [
+            ("решил снова учится", "учиться"),
+            ("он снова учиться", "учится"),
+            ("надо учится", "учиться"),
+        ] {
+            let analysis = AnalysisContext::new(text, &morph);
+            let issues = run_detector(&r, &ctx(&analysis)).unwrap();
+            assert_eq!(issues.len(), 1, "{text}: {issues:?}");
+            assert_eq!(issues[0].replacement.as_deref(), Some(replacement), "{text}");
+        }
+        for text in ["планирует учится", "решая учится", "они учиться", "он учиться не решил", "решил\nучится"] {
+            let analysis = AnalysisContext::new(text, &morph);
+            assert!(run_detector(&r, &ctx(&analysis)).unwrap().is_empty(), "{text}");
+        }
+    }
+
+    #[test]
+    fn tsya_modal_conjunction_homonym_requires_local_subject() {
+        let r = rule(Detector::TsyaHeuristic {
+            infinitive_triggers: vec![],
+            finite_subjects: vec![],
+            message: "x".into(),
+        });
+        let morph = MorphLexicon::parse_tsv(concat!(
+            "это\tэто\tNPRO\tneut|sing|nomn\n",
+            "может\tмочь\tVERB\tVERB|sing|3per|pres|indc\n",
+            "может\tможет\tCONJ\tCONJ\n",
+            "случиться\tслучиться\tVERB\tINFN|perf\n",
+        ));
+        let analysis = AnalysisContext::new("Это может случится", &morph);
+        let issues = run_detector(&r, &ctx(&analysis)).unwrap();
+        assert_eq!(issues.len(), 1, "{issues:?}");
+        assert_eq!(issues[0].replacement.as_deref(), Some("случиться"));
+        for text in ["Может случится", "Завтра может случится", "Это, может, случится", "Это\nможет случится", "Это может случится ли"] {
+            let analysis = AnalysisContext::new(text, &morph);
+            assert!(run_detector(&r, &ctx(&analysis)).unwrap().is_empty(), "{text}");
+        }
+    }
