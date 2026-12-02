@@ -570,3 +570,16 @@ document context (2), compound initial boundaries (2), linguistic
 clean negatives (2), and subordinate boundaries (1).
 These are curated record-level detection metrics, not an independent
 estimate of real-world accuracy or exact correction quality.
+
+Comitative subject regression (reports/eval/iteration-214):
+616 library tests passed; CLI build passed. On five SHA-256-matched
+native slices (283 records) TP 88 and FN 32 remain unchanged,
+FP 2 -> 0, TN 161 -> 163. All 136 linguistic clean negatives
+are silent; the other four reports have identical substantive fields.
+Eleven paired native examples confirm plural and singular companion
+constructions, preservation of wrong-gender, wrong-person and
+inanimate-instrumental conflicts. The blocker is applied to all
+matching subject-predicate edges before deduplication, not just to
+the edge generated from the prepositional scope. This is a conservative
+competing-role blocker, not a complete comitative subject model;
+a full-corpus rerun is still required for the new revision.

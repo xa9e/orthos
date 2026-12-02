@@ -104,3 +104,39 @@ mod instrumental_measurement_subject_tests {
         assert!(!subject_is_instrumental_measurement_tail(&tokens, 2, &|i| crate::morph::MorphAnalyzer::analyze(&morph, tokens[i].text)));
     }
 }
+
+#[cfg(test)]
+mod comitative_subject_tests {
+    use super::*;
+    use crate::morph::MorphLexicon;
+
+    #[test]
+    fn instrumental_animate_companion_blocks_only_plural_number_conflict() {
+        let morph = MorphLexicon::parse_tsv(
+            "отец\tотец\tNOUN\tmasc|sing|nomn|anim\n\
+             сыном\tсын\tNOUN\tmasc|sing|ablt|anim\n\
+             чемоданом\tчемодан\tNOUN\tmasc|sing|ablt|inan\n\
+             отправились\tотправиться\tVERB\tVERB|past|plur|intr|indc\n\
+             отправился\tотправиться\tVERB\tVERB|past|sing|masc|intr|indc\n\
+             отправилась\tотправиться\tVERB\tVERB|past|sing|femn|intr|indc\n",
+        );
+        for (text, conflict) in [
+            ("Отец с сыном отправились.", false),
+            ("Отец с сыном отправился.", false),
+            ("Отец с сыном отправилась.", true),
+            ("Отец с чемоданом отправились.", true),
+            ("Отец отправились.", true),
+        ] {
+            let facts = LinguisticFactStore::new(text, &morph);
+            let edges = facts.agreement_graph().edges().iter()
+                .filter(|e| e.kind == AgreementGraphEdgeKind::SubjectPredicate
+                    && e.left.token.text == "Отец")
+                .collect::<Vec<_>>();
+            assert!(!edges.is_empty(), "{text}");
+            assert_eq!(edges.iter().any(|e| e.is_conflict()), conflict, "{text}: {edges:?}");
+            if text == "Отец с сыном отправились." {
+                assert!(edges.iter().any(|e| e.blockers.contains(&SuppressionReason::CompetingSubjectRole)));
+            }
+        }
+    }
+}

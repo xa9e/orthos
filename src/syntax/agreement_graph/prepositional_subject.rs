@@ -158,3 +158,83 @@ fn scope_subject_is_proven(
                     .contains(&crate::morph::Grammeme::Transitive)
         })
 }
+
+/// In "отец с сыном отправились" the instrumental companion may
+/// participate in a plural subject. Do not reject number agreement on
+/// the singular head alone, and do not manufacture a plural inflection
+/// of that head. Singular agreement remains checked normally.
+fn scope_allows_comitative_subject(
+    scope: &PrepositionalScopeGroup<'_>,
+    edge: &AgreementGraphEdge<'_>,
+) -> bool {
+    use crate::morph::{Animacy, Case, Mood, Number, PartOfSpeech, Person, Tense};
+    if lower_ru(scope.preposition.text) != "с"
+        || scope.governed_cases.as_slice() != [Case::Instrumental]
+    {
+        return false;
+    }
+    let animate_singular_noun = |readings: &[crate::morph::MorphAnalysis], case| {
+        !readings.is_empty() && readings.iter().all(|a| {
+            a.pos == PartOfSpeech::Noun
+                && a.features.animacy == Some(Animacy::Animate)
+                && a.features.number == Some(Number::Singular)
+                && a.features.case == Some(case)
+        })
+    };
+    let companion = crate::morph::prefer_project_analyses(
+        scope.nominal_group.head().analyses().to_vec(),
+    );
+    animate_singular_noun(&edge.left.analyses, Case::Nominative)
+        && animate_singular_noun(&companion, Case::Instrumental)
+        && !edge.right.analyses.is_empty()
+        && edge.right.analyses.iter().all(|a| {
+            a.pos == PartOfSpeech::Verb
+                && a.supports_subject_predicate_agreement()
+                && a.features.number == Some(Number::Plural)
+                && a.features.mood != Some(Mood::Imperative)
+                && (a.features.tense == Some(Tense::Past)
+                    || a.features.person == Some(Person::Third))
+        })
+}
+
+/// Apply the same local role evidence to all matching subject-predicate
+/// edges, including the independently generated clause-candidate edge.
+/// Deduplication must not discard a blocker just because that edge was
+/// inserted before the prepositional-scope edge.
+fn suppress_comitative_subject_conflicts(
+    edges: &mut [AgreementGraphEdge<'_>],
+    tokens: &[Token<'_>],
+    ambiguity: &AmbiguityModel<'_>,
+    scopes: &[PrepositionalScopeGroup<'_>],
+) {
+    for scope in scopes.iter().filter(|scope| scope.is_actionable()
+        && lower_ru(scope.preposition.text) == "с"
+        && scope.governed_cases.as_slice() == [crate::morph::Case::Instrumental])
+    {
+        let preposition = scope.preposition_token.get();
+        let Some(subject) = previous_word_token(tokens, preposition) else {
+            continue;
+        };
+        if !only_whitespace_between(tokens, subject, preposition)
+            || !gap_blockers_after(tokens, subject).is_empty()
+        {
+            continue;
+        }
+        let Some((predicate, _)) = predicate_after_prepositional_scope(
+            tokens, ambiguity, scope.nominal_group.structural().end_token(),
+        ) else {
+            continue;
+        };
+        for edge in edges.iter_mut().filter(|edge| {
+            edge.kind == AgreementGraphEdgeKind::SubjectPredicate
+                && edge.left.token_index.get() == subject
+                && edge.right.token_index.get() == predicate
+                && edge.is_conflict()
+        }) {
+            if scope_allows_comitative_subject(scope, edge) {
+                edge.blockers.push(SuppressionReason::CompetingSubjectRole);
+                finalize_edge_safety(edge);
+            }
+        }
+    }
+}

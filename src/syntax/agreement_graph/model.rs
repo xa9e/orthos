@@ -86,6 +86,7 @@ impl<'a> AgreementGraph<'a> {
             prepositional_scopes,
             islands,
         ));
+        suppress_comitative_subject_conflicts(&mut edges, tokens, ambiguity, prepositional_scopes);
         suppress_cross_relative_clause_subject_edges(&mut edges, relative_clauses);
         dedup_agreement_edges(&mut edges);
         Self { edges }
