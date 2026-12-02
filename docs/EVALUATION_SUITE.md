@@ -150,3 +150,23 @@ Postposed `спустя` is guarded when a preceding dictionary-backed duration
 supports that attachment. Agreement repairs may not invalidate an already
 proven compatible preposition attachment. These are bounded safety constraints,
 not general temporal or ellipsis parsing.
+
+The `practical_subject_role_boundaries.jsonl` slice tests competing
+attachments of indeclinable nouns and boundaries between relative pronouns
+and following attributive groups. The subject model rejects a speculative
+adjacent attachment when an earlier unambiguous inanimate nominative head
+already licenses the intransitive finite predicate and the adjacent noun
+has an indeclinable genitive reading. This is an ambiguity blocker, not
+a proof that the earlier head is always the syntactic subject.
+The expanded nominal modifier detector stops at a relative pronoun with
+an actionable clause role, or a bounded comma + case-licensing preposition
+cue, without suppressing conflicts inside the following nominal group.
+
+For the bounded sentence-initial subject + finite transitive verb + object
+pattern followed by a prepositional relative clause, the relative agreement
+rule can also prove a conflict across both antecedent alternatives. It
+requires a case-licensed relative pronoun and a nearby proven clause
+predicate, without crossing a line or punctuation boundary. This diagnostic
+lists both incompatible antecedents and intentionally has no replacement:
+the absence of a compatible local antecedent does not identify the intended
+referent. No artificial single-antecedent agreement edge is introduced.

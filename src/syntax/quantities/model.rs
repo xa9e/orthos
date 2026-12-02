@@ -221,20 +221,20 @@ pub(crate) fn compound_component_readings(
     surface: &str,
     readings: Vec<crate::morph::MorphAnalysis>,
 ) -> Option<(NumeralComponentClass, Vec<crate::morph::MorphAnalysis>)> {
-    use crate::morph::{AdjectiveForm, Grammeme, PartOfSpeech};
+    use crate::morph::{AdjectiveForm, PartOfSpeech};
     let mut class = None;
     let mut projected = Vec::with_capacity(readings.len());
     for mut analysis in readings {
-        // The production dictionary also contains СТО as an indeclinable
-        // abbreviation in the case-folded bucket of "сто". Within a
-        // composable cardinal sequence, accept the lexical numeral, but
-        // never discard this homonym for all-uppercase text or bare tokens.
+        // The case-folded bucket of "сто" can contain a nominal homonym
+        // with the same lemma (including the abbreviation СТО). In a
+        // composable cardinal sequence, a positive lexical numeral
+        // reading licenses the cardinal role. Do not depend on optional
+        // dictionary-specific Abbr/Fixd flags, and never discard a
+        // different-lemma noun or an all-uppercase token's homonym.
         if lower_ru(surface) == "сто"
             && surface.chars().any(char::is_lowercase)
             && analysis.pos == PartOfSpeech::Noun
             && lower_ru(&analysis.lemma) == "сто"
-            && analysis.has_grammeme(Grammeme::Abbreviation)
-            && analysis.has_grammeme(Grammeme::Indeclinable)
         {
             continue;
         }

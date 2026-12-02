@@ -31,13 +31,36 @@ fn relative_pronoun_antecedent_agreement_basic_detector(
     ctx: &DetectorContext<'_>,
     message: &str,
 ) -> Result<Vec<Issue>> {
-    agreement_graph_detector(
+    let mut issues = agreement_graph_detector(
         rule,
         ctx,
         message,
         AgreementGraphEdgeKind::RelativePronounAntecedent,
         |ctx, edge| !relative_pronoun_agrees_with_coordination_group(ctx, edge),
-    )
+    )?;
+    let owned = ctx.fact_store().agreement_graph().edges().iter()
+        .filter(|edge| edge.kind == AgreementGraphEdgeKind::RelativePronounAntecedent)
+        .map(|edge| edge.left.token_index.get())
+        .collect::<BTreeSet<_>>();
+    for index in 0..ctx.tokens().len() {
+        if owned.contains(&index) {
+            continue;
+        }
+        let Some((span, proof)) = crate::syntax::local_prepositional_relative_alternatives_conflict(
+            ctx.tokens(), ctx.fact_store().ambiguity(), index,
+        ) else {
+            continue;
+        };
+        if ctx.analysis.span_overlaps_grammar_opaque(span) {
+            continue;
+        }
+        // Every bounded antecedent conflicts, but their intended referent
+        // is not unique. Report the error without a speculative repair.
+        let mut issue = mk_issue(rule, ctx, span, message.to_owned(), None);
+        issue.proof = Some(proof);
+        issues.push(issue);
+    }
+    Ok(issues)
 }
 
 fn expanded_participle_modifier_head_edge(

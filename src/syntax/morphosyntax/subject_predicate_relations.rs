@@ -111,6 +111,14 @@ fn adjacent_subject_context_is_safe(
     subject_readings: &[crate::morph::MorphAnalysis],
     analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
 ) -> bool {
+    if subject_has_competing_indeclinable_genitive_attachment(
+        tokens,
+        subject_index,
+        predicate_index,
+        analyses_for_token,
+    ) {
+        return false;
+    }
     if subject_candidate_is_final_member_of_nominal_list(
         tokens,
         subject_index,

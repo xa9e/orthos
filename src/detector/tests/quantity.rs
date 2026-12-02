@@ -340,15 +340,28 @@
                  объектов\tобъект\tNOUN\tgender=masc|number=plur|case=gen\n",
         );
 
-        let bad_gen = AnalysisContext::new("двухсот тридцати запрос", &morph);
-        assert_eq!(run_detector(&r, &ctx(&bad_gen)).unwrap().len(), 1);
-        let good_gen = AnalysisContext::new("двухсот тридцати запросов", &morph);
-        assert!(run_detector(&r, &ctx(&good_gen)).unwrap().is_empty());
-
-        let bad_dat = AnalysisContext::new("двумстам пятидесяти одному объектов", &morph);
-        assert_eq!(run_detector(&r, &ctx(&bad_dat)).unwrap().len(), 1);
-        let good_dat = AnalysisContext::new("двумстам пятидесяти одному объекту", &morph);
-        assert!(run_detector(&r, &ctx(&good_dat)).unwrap().is_empty());
+        let typed_two = rule(Detector::CompoundNumeralNominalGroupAgreementBasic {
+            message: "x".into(),
+        });
+        let typed_three = rule(Detector::TypedCompoundNumeralNominalGroupAgreementBasic {
+            message: "x".into(),
+        });
+        // The complete cardinal class model now owns the oblique head
+        // conflicts. The expanded fallback must still detect the mixed
+        // component-case error below, but must not duplicate these fixes.
+        for (bad, good, owner) in [
+            ("двухсот тридцати запрос", "двухсот тридцати запросов", &typed_two),
+            ("двумстам пятидесяти одному объектов", "двумстам пятидесяти одному объекту", &typed_three),
+        ] {
+            let wrong = AnalysisContext::new(bad, &morph);
+            let typed = run_detector(owner, &ctx(&wrong)).unwrap();
+            assert_eq!(typed.len(), 1, "{bad}: {typed:?}");
+            assert_eq!(typed[0].replacement.as_deref(), Some(good), "{bad}");
+            assert!(run_detector(&r, &ctx(&wrong)).unwrap().is_empty(), "{bad}");
+            let correct = AnalysisContext::new(good, &morph);
+            assert!(run_detector(owner, &ctx(&correct)).unwrap().is_empty(), "{good}");
+            assert!(run_detector(&r, &ctx(&correct)).unwrap().is_empty(), "{good}");
+        }
 
         let mixed_case = AnalysisContext::new("двухсот тридцать запросов", &morph);
         assert_eq!(run_detector(&r, &ctx(&mixed_case)).unwrap().len(), 1);

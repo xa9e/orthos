@@ -2,15 +2,15 @@
   "schema_version": 1,
   "name": "practical",
   "structural_gates": {
-    "min_total_records": 1979,
-    "min_clean_records": 875,
-    "min_dirty_records": 1104,
+    "min_total_records": 1995,
+    "min_clean_records": 887,
+    "min_dirty_records": 1108,
     "min_category_records": {
       "gec-regression": 61,
-      "practical": 1979,
+      "practical": 1995,
       "technical": 749,
       "clean-hard-negative": 410,
-      "grammar": 287,
+      "grammar": 303,
       "orthography": 265,
       "punctuation": 259,
       "markup-boundaries": 150,
@@ -23,7 +23,8 @@
       "verb-valency": 25,
       "subordinate-boundaries": 39,
       "morph-paradigms": 14,
-      "compound-cardinal-roles": 11
+      "compound-cardinal-roles": 11,
+      "subject-role-boundaries": 16
     },
     "min_dataset_records": {
       "curated-rule": 54,
@@ -47,7 +48,8 @@
       "practical-verb-valency": 25,
       "practical-subordinate-boundaries": 39,
       "practical-morph-paradigms": 14,
-      "practical-compound-cardinal-roles": 11
+      "practical-compound-cardinal-roles": 11,
+      "practical-subject-role-boundaries": 16
     },
     "min_domain_records": {
       "grammar": 400,
@@ -236,6 +238,19 @@
         "morph-paradigms"
       ],
       "min_records": 14,
+      "quality": {
+        "enabled": true
+      }
+    },
+    {
+      "name": "practical-subject-role-boundaries",
+      "path": "testdata/fixtures/eval/practical_subject_role_boundaries.jsonl",
+      "categories": [
+        "practical",
+        "grammar",
+        "subject-role-boundaries"
+      ],
+      "min_records": 16,
       "quality": {
         "enabled": true
       }

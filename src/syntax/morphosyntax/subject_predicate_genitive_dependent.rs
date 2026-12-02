@@ -185,3 +185,71 @@ fn genitive_dependent_subject_context_is_safe(
     !is_coordination_conjunction(tokens[previous_index].text)
         || is_sentence_initial(tokens, previous_index)
 }
+
+/// An indeclinable noun surface can represent a genitive dependent even
+/// when its nominative reading also fits the local subject slot. Do not
+/// choose a conflicting adjacent-subject interpretation over an earlier
+/// unambiguous nominative head that agrees with the finite predicate.
+/// This is a competing-attachment blocker, not proof that every such
+/// nominal sequence has genitive syntax.
+fn subject_has_competing_indeclinable_genitive_attachment(
+    tokens: &[Token<'_>],
+    subject_index: usize,
+    predicate_index: usize,
+    analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
+) -> bool {
+    use crate::morph::{Animacy, Case, Grammeme, MorphCompatibility, PartOfSpeech};
+    if following_word_after_plain_gap(tokens, subject_index) != Some(predicate_index)
+        || !gap_blockers_after(tokens, subject_index).is_empty()
+    {
+        return false;
+    }
+    let Some(head_index) = previous_adjacent_word_index(tokens, subject_index) else {
+        return false;
+    };
+    if following_word_after_plain_gap(tokens, head_index) != Some(subject_index)
+        || !gap_blockers_after(tokens, head_index).is_empty()
+        || !tokens[subject_index].text.chars().all(char::is_lowercase)
+    {
+        return false;
+    }
+    let dependent = crate::morph::prefer_project_analyses(analyses_for_token(subject_index));
+    let Some(first) = dependent.first() else {
+        return false;
+    };
+    if !dependent.iter().any(|a| a.features.case == Some(Case::Genitive))
+        || !dependent.iter().all(|a| {
+            a.pos == PartOfSpeech::Noun
+                && a.lemma == first.lemma
+                && a.has_grammeme(Grammeme::Indeclinable)
+                && !a.has_grammeme(Grammeme::ProperName)
+        })
+    {
+        return false;
+    }
+    let heads = crate::morph::prefer_project_analyses(analyses_for_token(head_index));
+    if heads.is_empty() || !heads.iter().all(|a| {
+        a.pos == PartOfSpeech::Noun
+            && a.features.case == Some(Case::Nominative)
+            && a.features.animacy == Some(Animacy::Inanimate)
+            && !a.has_grammeme(Grammeme::ProperName)
+            && !a.has_grammeme(Grammeme::Indeclinable)
+    }) {
+        return false;
+    }
+    let predicates = proven_finite_predicate_readings(analyses_for_token(predicate_index), &heads);
+    if !intransitive_predicate_locks_postposed_subject(&predicates)
+        || predicates.iter().any(|a| a.has_grammeme(Grammeme::Impersonal))
+    {
+        return false;
+    }
+    // The recursion terminates immediately for the earlier head: the
+    // predicate is not its adjacent word (the dependent lies between).
+    adjacent_subject_context_is_safe(tokens, head_index, predicate_index, &heads, analyses_for_token)
+        && predicates.iter().all(|predicate| {
+            heads.iter().any(|head| {
+                crate::morph::subject_predicate_agreement_check(head, predicate).compatibility
+                    == MorphCompatibility::Compatible
+            })
+        })
+}

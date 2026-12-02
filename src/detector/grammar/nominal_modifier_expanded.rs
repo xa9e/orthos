@@ -39,6 +39,9 @@ fn expanded_preposed_modifier_issues(
             }
             let previous = &ctx.tokens()[previous_index];
             if let Some(analyses) = expanded_safe_modifier_analyses(ctx, previous) {
+                if expanded_relative_pronoun_owns_clause_slot(ctx, previous_index, &analyses) {
+                    break;
+                }
                 modifiers.push((previous_index, analyses));
                 cursor = previous_word_pos;
                 continue;
@@ -388,4 +391,36 @@ fn expanded_synthetic_modifier_edge<'a>(
         confidence: crate::syntax::SyntaxConfidence::Strong,
         blockers: Vec::new(),
     }
+}
+
+/// A relative pronoun already occupying a clause slot is not an
+/// attributive modifier of the noun that starts the clause body.
+fn expanded_relative_pronoun_owns_clause_slot(
+    ctx: &DetectorContext<'_>,
+    index: usize,
+    analyses: &[crate::morph::MorphAnalysis],
+) -> bool {
+    if !analyses.iter().all(|a| lower_ru(&a.lemma) == "который") {
+        return false;
+    }
+    if ctx.fact_store().relative_clauses().iter().any(|clause| {
+        clause.is_actionable() && clause.relative_pronoun.token_index.get() == index
+    }) {
+        return true;
+    }
+    // A comma plus a case-licensing preposition is also a bounded
+    // structural cue when the complete relative clause is unresolved.
+    let Some(preposition) = crate::syntax::previous_non_space_token(ctx.tokens(), index) else {
+        return false;
+    };
+    if !expanded_plain_gap(ctx.tokens(), preposition, index) {
+        return false;
+    }
+    let Some(boundary) = crate::syntax::previous_non_space_token(ctx.tokens(), preposition) else {
+        return false;
+    };
+    ctx.tokens()[boundary].kind == TokenKind::Punctuation
+        && ctx.tokens()[boundary].text == ","
+        && !ctx.text[ctx.tokens()[boundary].span.end..ctx.tokens()[preposition].span.start].contains(['\n', '\r'])
+        && crate::syntax::syntax_preposition_government_is_compatible(ctx.tokens()[preposition].text, analyses)
 }
