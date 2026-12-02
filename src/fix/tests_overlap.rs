@@ -289,3 +289,45 @@
         assert_eq!(required.get(applied[0].rule_id.as_str()), Some(&2));
         assert!(!required.contains_key("ru.test.unrelated"));
     }
+
+    #[test]
+    fn comma_spacing_dominance_requires_exact_range_and_actionable_proof() {
+        let text = "Он  ушёл";
+        let span = Span::new("Он".len(), "Он  ".len());
+        let spacing = issue("ru.typography.multiple_spaces", span, Some(" "));
+        let mut comma = issue("ru.test.comma", span, Some(", "));
+        comma.proof = Some(crate::syntax::DiagnosticProof::new(
+            crate::syntax::DiagnosticProofKind::PunctuationConflict,
+            crate::syntax::SyntaxConfidence::Strong,
+        ).with_conflict(crate::syntax::DiagnosticConflict {
+            kind: "missing_comma".into(),
+            expected: vec![",".into()],
+            observed: vec!["whitespace".into()],
+            span,
+        }));
+        let trusted = trusted_rule_ids(&[
+            policy_rule("ru.typography.multiple_spaces", "high", "low"),
+            policy_rule("ru.test.comma", "high", "low"),
+            policy_rule("ru.test.competing", "high", "low"),
+        ]);
+        let candidates = [spacing.clone(), comma.clone()];
+        let fixed = apply_verified_issue_replacements(
+            text, CheckedIssues::from_slice_for_internal_use(&candidates, &trusted),
+        );
+        assert_eq!(fixed.text(), "Он, ушёл");
+        assert_eq!(fixed.applied().len(), 1);
+        let competing = issue("ru.test.competing", span, Some(" — "));
+        let candidates = [spacing.clone(), comma.clone(), competing];
+        let fixed = apply_verified_issue_replacements(
+            text, CheckedIssues::from_slice_for_internal_use(&candidates, &trusted),
+        );
+        assert_eq!(fixed.text(), text);
+        assert!(fixed.applied().is_empty());
+        comma.proof = None;
+        let candidates = [spacing, comma];
+        let fixed = apply_verified_issue_replacements(
+            text, CheckedIssues::from_slice_for_internal_use(&candidates, &trusted),
+        );
+        assert_eq!(fixed.text(), text);
+        assert!(fixed.applied().is_empty());
+    }

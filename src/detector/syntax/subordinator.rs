@@ -18,6 +18,12 @@ fn stable_multiword_subordinator_comma_issue(
     let right_predicate = &link.boundary_evidence_predicate.as_ref()?.token;
 
     let previous = previous_word_before_span(ctx, marker.span)?;
+    // Focus/negation can require splitting the compound conjunction:
+    // "не потому, что", "именно потому, что". Do not insert a comma
+    // before the whole conjunction and thereby change the scope.
+    if matches!(lower_ru(previous.text).as_str(), "не" | "именно" | "только" | "лишь" | "как раз") {
+        return None;
+    }
     let gap = &ctx.text[previous.span.end..marker.span.start];
     if gap.is_empty() || gap.contains(['\n', '\r']) || !gap.chars().all(char::is_whitespace) {
         return None;

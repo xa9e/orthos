@@ -2,17 +2,17 @@
   "schema_version": 1,
   "name": "practical",
   "structural_gates": {
-    "min_total_records": 1915,
-    "min_clean_records": 835,
-    "min_dirty_records": 1080,
+    "min_total_records": 1954,
+    "min_clean_records": 856,
+    "min_dirty_records": 1098,
     "min_category_records": {
       "gec-regression": 61,
-      "practical": 1915,
+      "practical": 1954,
       "technical": 749,
       "clean-hard-negative": 410,
       "grammar": 262,
       "orthography": 265,
-      "punctuation": 220,
+      "punctuation": 259,
       "markup-boundaries": 150,
       "document-context": 40,
       "common-errors": 264,
@@ -20,7 +20,8 @@
       "lexical-expansion": 44,
       "contextual-grammar": 12,
       "tsya-contextual": 35,
-      "verb-valency": 25
+      "verb-valency": 25,
+      "subordinate-boundaries": 39
     },
     "min_dataset_records": {
       "curated-rule": 54,
@@ -41,7 +42,8 @@
       "practical-lexical-natural": 44,
       "practical-contextual-grammar": 12,
       "practical-tsya-contextual": 35,
-      "practical-verb-valency": 25
+      "practical-verb-valency": 25,
+      "practical-subordinate-boundaries": 39
     },
     "min_domain_records": {
       "grammar": 400,
@@ -204,6 +206,19 @@
         "practical"
       ],
       "min_records": 136,
+      "quality": {
+        "enabled": true
+      }
+    },
+    {
+      "name": "practical-subordinate-boundaries",
+      "path": "testdata/fixtures/eval/practical_subordinate_boundaries.jsonl",
+      "categories": [
+        "practical",
+        "punctuation",
+        "subordinate-boundaries"
+      ],
+      "min_records": 39,
       "quality": {
         "enabled": true
       }

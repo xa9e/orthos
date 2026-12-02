@@ -112,3 +112,19 @@ conditions. Morphological disambiguation and government frames share the
 negated-accusative case policy. A competing lexical governor interpretation
 cannot independently prove a conflict. For `читать`, a dative recipient
 followed by a plausible accusative content group is not an erroneous object.
+
+The subordinate-boundaries slice `practical_subordinate_boundaries.jsonl`
+adds eighteen error/correction pairs and twenty-one controls. Integration tests
+apply the exact byte-range edits to the input and compare the entire result,
+including whitespace. Temporal `когда/пока` openings require independently
+proven finite subject-predicate cores and an explicit right-side subject.
+Conditional `то` must not be confused with the demonstrative in `то письмо`;
+compound conjunctions with focus/negation remain conservative. The proven main
+subject boundary includes its agreeing attributive group. A potentially
+ambiguous correlative before that group requires intransitivity evidence.
+
+The verified fix planner recognizes a narrowly proven same-span overlap:
+a missing-comma correction to comma plus one space subsumes normalization
+of the same run of ASCII spaces. It requires actionable punctuation proof
+and exactly one competing multiple-spaces correction. Other overlap
+components remain subject to the existing conservative rejection policy.

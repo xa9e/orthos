@@ -136,8 +136,8 @@
     #[test]
     fn verb_government_crosses_only_reviewed_adverbs_not_arbitrary_words() {
         let tsv = "проверяет\tпроверять\tVERB\tnumber=sing|person=3|tense=pres|verb_form=finite\n\
-             быстро\tбыстро\tADVB\t\n\
-             обычно\tобычно\tADVB\t\n\
+             быстро\tбыстро\tADVB\tindecl\n\
+             обычно\tобычно\tADVB\tindecl\n\
              задачи\tзадача\tNOUN\tgender=fem|number=sing|case=gen|animacy=inan\n\
              задачи\tзадача\tNOUN\tgender=fem|number=plur|case=acc|animacy=inan\n";
         let (readings, trace) = run("проверяет быстро задачи", tsv);

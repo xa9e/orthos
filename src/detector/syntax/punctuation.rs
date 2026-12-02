@@ -9,14 +9,22 @@ fn missing_comma_before_subordinator_detector(
     let mut out = Vec::new();
 
     for boundary in document.clause_boundaries() {
-        if boundary.kind != ClauseBoundaryKind::BeforeMarker {
-            continue;
-        }
-        if !boundary.confidence.is_actionable() {
+        let temporal_candidate = boundary.kind == ClauseBoundaryKind::Ambiguous
+            && matches!(boundary.marker.canonical.as_str(), "когда" | "пока");
+        if !temporal_candidate && (boundary.kind != ClauseBoundaryKind::BeforeMarker
+            || !boundary.confidence.is_actionable())
+        {
             continue;
         }
 
         let token = &document.tokens()[boundary.marker.start_token()];
+        // A separable nested conjunction has its own stronger, more specific
+        // rule. Do not issue the same separator repair under the generic ID.
+        if ctx.fact_store().clause_dependency_graph().junctions().iter().any(|junction| {
+            junction.inner_marker.span == boundary.marker.span && junction.requires_opening_comma()
+        }) {
+            continue;
+        }
         if subordinator_is_first_word_of_sentence(ctx, token.span) {
             continue;
         }
@@ -52,7 +60,13 @@ fn missing_comma_before_subordinator_detector(
             .fact_store()
             .clause_dependency_graph()
             .link_for_marker_start(boundary.marker.span.start)
-            .filter(|link| link.proves_subordinate_boundary())
+            .filter(|link| {
+                if temporal_candidate {
+                    link.proves_explicit_temporal_boundary(ctx.text, ctx.fact_store().clause_cores())
+                } else {
+                    link.proves_subordinate_boundary()
+                }
+            })
         else {
             continue;
         };
@@ -62,12 +76,24 @@ fn missing_comma_before_subordinator_detector(
             .as_ref()
             .expect("proven dependent-side predicate")
             .token;
+        // Replace the actual separator, not the conjunction: otherwise
+        // "знаю что" would become "знаю , что".
+        let Some(previous) = previous_word_before_span(ctx, token.span) else {
+            continue;
+        };
+        let gap = Span::new(previous.span.end, token.span.start);
+        if gap.start == gap.end
+            || !plain_same_line_gap(ctx.text, gap.start, gap.end)
+            || ctx.analysis.span_overlaps_grammar_opaque(Span::new(previous.span.start, token.span.end))
+        {
+            continue;
+        }
         let mut issue = mk_issue(
             rule,
             ctx,
-            Span::new(token.span.start, token.span.end),
+            gap,
             message.to_owned(),
-            Some(format!(", {}", token.text)),
+            Some(", ".to_owned()),
         );
         issue.proof = Some(
             crate::syntax::DiagnosticProof::new(
@@ -93,7 +119,7 @@ fn missing_comma_before_subordinator_detector(
                 kind: "missing_comma_before_proven_subordinate_clause".to_owned(),
                 expected: vec!["comma before subordinate clause".to_owned()],
                 observed: vec!["no separator".to_owned()],
-                span: Span::new(token.span.start, token.span.start),
+                span: gap,
             }),
         );
         out.push(issue);

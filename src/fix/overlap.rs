@@ -21,7 +21,9 @@ fn remove_duplicate_candidates<'text>(
 
 /// Resolve overlap components conservatively.
 ///
-/// Two dominance relations are modeled explicitly:
+/// Dominance relations are modeled explicitly:
+/// - a proven comma-plus-space edit may subsume normalization of the exact
+///   same run of ASCII spaces; no other competing edit is allowed;
 ///
 /// - a whole-group government correction may dominate nested agreement fixes
 ///   that it already repairs;
@@ -55,7 +57,8 @@ fn resolve_overlap_components<'text>(
         let component = &candidates[component_start..component_end];
         if component.len() == 1 {
             accepted.push(component[0].clone());
-        } else if let Some(dominant_index) = dominant_government_fix(component)
+        } else if let Some(dominant_index) = dominant_punctuation_spacing_fix(component)
+            .or_else(|| dominant_government_fix(component))
             .or_else(|| dominant_prepositional_verb_government_fix(component))
             .or_else(|| dominant_nested_modifier_agreement_fix(component))
             .or_else(|| dominant_prefix_preserving_outer_fix(component))
@@ -83,6 +86,32 @@ fn resolve_overlap_components<'text>(
     }
 
     accepted
+}
+
+/// Both edits establish exactly one following space. The punctuation proof
+/// additionally establishes the missing comma, so its replacement subsumes
+/// the whitespace-only edit without changing either edit's intended scope.
+fn dominant_punctuation_spacing_fix(component: &[CandidateFix<'_>]) -> Option<usize> {
+    if component.len() != 2 {
+        return None;
+    }
+    for (index, punctuation) in component.iter().enumerate() {
+        let spacing = &component[1 - index];
+        let source = punctuation.range.slice();
+        if punctuation.authority == FixAuthority::ActionableProof(
+            crate::syntax::DiagnosticProofKind::PunctuationConflict,
+        )
+            && punctuation.replacement == ", "
+            && spacing.rule_id.as_str() == "ru.typography.multiple_spaces"
+            && spacing.replacement == " "
+            && spacing.range.span() == punctuation.range.span()
+            && source.len() >= 2
+            && source.bytes().all(|byte| byte == b' ')
+        {
+            return Some(index);
+        }
+    }
+    None
 }
 
 fn dominant_government_fix(component: &[CandidateFix<'_>]) -> Option<usize> {

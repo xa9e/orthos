@@ -51,7 +51,7 @@ fn subordinator_detector_blocks_complex_conjunction_and_optional_question_juncti
         if text.starts_with("Он сказал") {
             assert_eq!(issues.len(), 1, "{text}: {issues:?}");
             assert_eq!(issues[0].excerpt, text);
-            assert_eq!(issues[0].replacement.as_deref(), Some(", что"));
+            assert_eq!(issues[0].replacement.as_deref(), Some(", "));
         } else {
             assert!(issues.is_empty(), "{text}: {issues:?}");
         }

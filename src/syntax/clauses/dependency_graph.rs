@@ -70,6 +70,45 @@ impl<'a> ClauseDependencyLink<'a> {
                 .iter()
                 .all(|blocker| matches!(blocker, ClauseDependencyBlocker::NestedMarkerBeforeDependent))
     }
+
+    /// Weak temporal markers are also adverbs or particles. Require two
+    /// separately proven finite subject-predicate cores, with the second
+    /// subject immediately following the marker, before licensing a comma.
+    pub fn proves_explicit_temporal_boundary(
+        &self,
+        text: &str,
+        cores: &[ClauseCore<'_>],
+    ) -> bool {
+        if !matches!(self.marker.canonical.as_str(), "когда" | "пока")
+            || self.order != ClauseDependencyOrder::ParentBeforeDependent
+            || self.resolution != ClauseDependencyResolution::Direct
+            || self.coordination_conjunction.is_some()
+            || self.blockers.iter().any(|b| *b != ClauseDependencyBlocker::AmbiguousMarker)
+        {
+            return false;
+        }
+        let (Some(parent), Some(dependent)) = (&self.parent_predicate, &self.dependent_predicate) else {
+            return false;
+        };
+        let find_core = |index| cores.iter().find(|core| {
+            core.predicate.token_index == index && core.is_actionable() && core.is_finite_verbal()
+        });
+        let (Some(left), Some(right)) = (
+            find_core(parent.token_index), find_core(dependent.token_index),
+        ) else {
+            return false;
+        };
+        if left.island_id != right.island_id
+            || left.span.end > self.marker.span.start
+            || right.subject_position != ClauseSubjectPosition::Preposed
+            || right.subject_span.start < self.marker.span.end
+        {
+            return false;
+        }
+        let gap = &text[self.marker.span.end..right.subject_span.start];
+        !gap.is_empty() && !gap.contains(['\n', '\r']) && gap.chars().all(char::is_whitespace)
+    }
+
 }
 
 #[derive(Debug, Clone, Eq, PartialEq, Default)]
