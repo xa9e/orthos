@@ -56,6 +56,33 @@ fn expand_russian_adjective_case_syncretism(
 fn push_case_variant(out: &mut Vec<MorphAnalysis>, analysis: &MorphAnalysis, case: Case) {
     let mut variant = analysis.clone();
     replace_analysis_case(&mut variant, case);
+    if case == Case::Accusative
+        && (analysis.features.number == Some(Number::Plural)
+            || (analysis.features.number == Some(Number::Singular)
+                && analysis.features.gender == Some(Gender::Masculine)))
+    {
+        // In masculine singular and plural full adjectives the nominative
+        // surface licenses inanimate accusative; the genitive surface
+        // licenses animate accusative. An untyped shadow reading would
+        // otherwise undermine the explicit animacy agreement constraint.
+        let animacy = match analysis.features.case {
+            Some(Case::Nominative) => Animacy::Inanimate,
+            Some(Case::Genitive) => Animacy::Animate,
+            _ => return,
+        };
+        if analysis.features.animacy.is_some_and(|existing| existing != animacy) {
+            return;
+        }
+        variant.features.animacy = Some(animacy);
+        variant.features.raw_tags.retain(|tag| !tag_encodes_animacy(tag));
+        variant.features.normalized_tags.retain(|tag| !tag_encodes_animacy(tag));
+        let canonical = match animacy {
+            Animacy::Animate => "animacy=anim",
+            Animacy::Inanimate => "animacy=inan",
+        }.to_owned();
+        variant.features.raw_tags.insert(canonical.clone());
+        variant.features.normalized_tags.insert(canonical);
+    }
     if !out.contains(&variant) {
         out.push(variant);
     }
@@ -122,4 +149,12 @@ fn gender_tag(gender: Gender) -> &'static str {
         Gender::Neuter => "neut",
         Gender::Common => "common",
     }
+}
+
+
+fn tag_encodes_animacy(tag: &str) -> bool {
+    if let Some((key, value)) = tag.split_once('=') {
+        return key.eq_ignore_ascii_case("animacy") && Animacy::parse(value).is_some();
+    }
+    Animacy::parse(tag).is_some()
 }

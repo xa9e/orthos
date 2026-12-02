@@ -11,6 +11,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from scripts.morph.validate_demo_adjective_paradigms import validate as validate_demo_adjectives
 from scripts.morph.validate_curated_morph_supplement import validate as validate_curated_morph_supplement
 from scripts.morph.validate_adjective_government_seed import validate as validate_adjective_seed
 from scripts.morph.validate_adjective_government_fixtures import validate as validate_adjective_fixtures
@@ -31,6 +32,7 @@ def validate_all(root: Path) -> list[str]:
     fixtures = root / "data/grammar/verb_government.fixtures.tsv"
     false_positives = root / "data/grammar/verb_government.false_positive.tsv"
     errors: list[str] = []
+    errors.extend(validate_demo_adjectives(root / "data/lexicon/demo_morph.tsv", root / "testdata/fixtures/morph/demo_adjective_paradigms.tsv"))
     errors.extend(validate_curated_morph_supplement(curated_morph_supplement))
     errors.extend(validate_adjective_seed(adjective_seed))
     errors.extend(validate_adjective_fixtures(adjective_seed, adjective_fixtures))

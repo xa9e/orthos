@@ -127,3 +127,35 @@ first use, but production build/release workflows create and verify all three
 components eagerly. The cache is derived from the OpenCorpora
 morphological dictionary. OpenCorpora data is distributed under CC BY-SA 3.0;
 the project code is licensed under AGPL-3.0-or-later.
+
+## Reviewed demo adjective paradigms
+
+The demo dictionary contains 40 reviewed full paradigms, totaling 1,080
+explicit readings. The inventory in
+`testdata/fixtures/morph/demo_adjective_paradigms.tsv` is checked by
+`scripts/morph/validate_demo_adjective_paradigms.py`, also invoked by the
+aggregate language-model-data validator. Masculine singular and plural
+accusatives distinguish animate from inanimate referents. Incomplete sources
+may supply case-syncretic readings, but the inferred accusative retains this
+animacy distinction.
+
+To compare the parsed readings against an independently installed native cache:
+
+```bash
+ORTHOS_TEST_PRODUCTION_CACHE=/path/to/opencorpora.bincache cargo test --locked --test practical_morph_paradigms reviewed_adjective_readings_crosscheck_production_cache -- --ignored --nocapture
+```
+
+This audit checks normalized form/lemma, POS, case, number, gender and
+noncontradictory animacy. It is a comparison of runtime readings (including
+case-syncretism expansion), not a claim that every raw source record matches.
+Three exact feminine singular instrumental forms absent from the tested
+OpenCorpora release remain in the demo inventory as literary variants:
+`нашею`, `вашею`, `всею`. The independent grammatical basis is A. A.
+Kamynina, *Современный русский язык. Морфология* (Moscow, 1999), § 77,
+including the paradigm of `весь` and the declension of `наш/ваш` like
+adjectives with sibilant stems; see
+https://djvu.online/file/bhv9wC2O55th6 .
+The Institute of Philological Studies, St Petersburg State University,
+also describes both feminine instrumental endings -ой/-ей and -ою/-ею:
+https://iphil.ru/imya-prilagatelnoe-imya-chislitelnoe-mestoimenie-13/ .
+The test allows only these exact reviewed omissions, not other mismatches.

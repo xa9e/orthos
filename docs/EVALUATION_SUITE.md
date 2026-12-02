@@ -128,3 +128,10 @@ a missing-comma correction to comma plus one space subsumes normalization
 of the same run of ASCII spaces. It requires actionable punctuation proof
 and exactly one competing multiple-spaces correction. Other overlap
 components remain subject to the existing conservative rejection policy.
+
+The `practical_morph_paradigms.jsonl` slice tests adjective case repairs
+and the separation of prepositional government from the government of a
+cardinal quantifier. The outer preposition must not force its own case on
+the counted noun in `через пять минут`. Both demo and production morphology
+should be evaluated explicitly because the demo can hide missing readings
+and the full dictionary can expose previously untested ambiguity.

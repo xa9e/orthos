@@ -121,6 +121,21 @@ fn preposition_candidate_has_safe_roles(
             return false;
         }
         let analyses = analyses_for_token(modifier.token_index.get());
+        // A cardinal quantifier governs its own nominal complement. The
+        // outer preposition constrains the quantifier's case, not the
+        // case of the counted noun ("через пять минут", not "минуты").
+        // Leave the inner agreement/government to the quantity model.
+        if analyses.iter().any(|analysis| {
+            analysis.pos == crate::morph::PartOfSpeech::Numeral
+                && analysis.features.case.is_some()
+                && !matches!(
+                    crate::morph::numeral_government_class(analysis),
+                    crate::morph::NumeralGovernmentClass::One
+                        | crate::morph::NumeralGovernmentClass::Ordinal
+                )
+        }) {
+            return false;
+        }
         let has_modifier = analyses.iter().any(|analysis| {
             matches!(
                 analysis.pos,
