@@ -69,6 +69,24 @@ fn forward_subject_predicate_relation<'a>(
             analyses_for_token(predicate_index),
         ),
     );
+    if candidate.blockers.is_empty()
+        && let Some((head, readings)) = demonstrative_genitive_subject_head(
+            tokens, subject_index, predicate_index, &predicate_readings, analyses_for_token,
+        )
+    {
+        let recovered = SyntaxRelationCandidate {
+            kind: SyntaxRelationKind::SubjectPredicate,
+            left: tokens[head].clone(),
+            right: candidate.right.clone(),
+            span: Span::new(tokens[head].span.start, candidate.right.span.end),
+            confidence: candidate.confidence,
+            blockers: candidate.blockers.clone(),
+        };
+        return build_subject_predicate_relation(
+            &recovered, head, tokens[head].clone(), readings,
+            predicate_index, candidate.right.clone(), predicate_readings,
+        );
+    }
     let subject_readings = if readings_prove_predicate_role(&predicate_readings)
         && predicate_allows_contextual_subject_projection(&predicate_readings)
         && contextual_subject_projection_is_safe(

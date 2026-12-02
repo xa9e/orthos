@@ -253,3 +253,67 @@ fn subject_has_competing_indeclinable_genitive_attachment(
             })
         })
 }
+
+// The inanimate indeclinable tail in "отправка того же JSON" has
+// an explicitly genitive modifier: its animate accusative homonym cannot
+// modify that tail. Recover the earlier nominative head, not the closest noun.
+fn demonstrative_genitive_subject_head(
+    tokens: &[Token<'_>],
+    dependent_index: usize,
+    predicate_index: usize,
+    predicates: &[crate::morph::MorphAnalysis],
+    analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
+) -> Option<(usize, Vec<crate::morph::MorphAnalysis>)> {
+    use crate::morph::{Animacy, Case, Grammeme, MorphCompatibility, PartOfSpeech};
+    let particle = previous_adjacent_word_index(tokens, dependent_index)?;
+    let modifier = previous_adjacent_word_index(tokens, particle)?;
+    let head = previous_adjacent_word_index(tokens, modifier)?;
+    if lower_ru(tokens[particle].text) != "же"
+        || lower_ru(tokens[modifier].text) != "того"
+        || ![(head, modifier), (modifier, particle), (particle, dependent_index),
+            (dependent_index, predicate_index)].iter().all(|&(left, right)| {
+            following_word_after_plain_gap(tokens, left) == Some(right)
+                && gap_blockers_after(tokens, left).is_empty()
+        })
+    {
+        return None;
+    }
+    let tail = crate::morph::prefer_project_analyses(analyses_for_token(dependent_index));
+    let first = tail.first()?;
+    if !tail.iter().all(|a| {
+        a.pos == PartOfSpeech::Noun
+            && a.lemma == first.lemma
+            && a.features.animacy == Some(Animacy::Inanimate)
+            && a.has_grammeme(Grammeme::Indeclinable)
+            && !a.has_grammeme(Grammeme::ProperName)
+    }) {
+        return None;
+    }
+    let modifiers = crate::morph::prefer_project_analyses(analyses_for_token(modifier));
+    if !modifiers.iter().any(|a| {
+        a.pos == PartOfSpeech::Adjective && a.lemma == "тот"
+            && a.features.case == Some(Case::Genitive)
+            && tail.iter().any(|noun| {
+                noun.features.case == Some(Case::Genitive)
+                    && crate::morph::adj_noun_agreement_check(a, noun).compatibility
+                        == MorphCompatibility::Compatible
+            })
+    }) {
+        return None;
+    }
+    let heads = crate::morph::prefer_project_analyses(analyses_for_token(head));
+    if heads.is_empty() || !heads.iter().all(|a| {
+        a.pos == PartOfSpeech::Noun
+            && a.features.case == Some(Case::Nominative)
+            && a.features.animacy == Some(Animacy::Inanimate)
+            && !a.has_grammeme(Grammeme::ProperName)
+            && !a.has_grammeme(Grammeme::Indeclinable)
+    }) || !readings_prove_predicate_role(predicates)
+        || !genitive_dependent_subject_context_is_safe(
+            tokens, head, predicate_index, &heads, analyses_for_token,
+        )
+    {
+        return None;
+    }
+    Some((head, heads))
+}

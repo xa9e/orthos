@@ -498,3 +498,14 @@ FP 5 -> 4, TN 322 -> 323; target diagnostics 6 -> 4. Sentence-spacing,
 clause-punctuation and technical-practical reports retain their previous
 content. All 612 library tests passed after fixing punctuation-cluster
 recognition. Reports: `reports/eval/iteration-150/`.
+
+For an unambiguous nominative head followed by "того же" and a reviewed
+indeclinable inanimate noun, compatible genitive modifier evidence permits
+recovery of the earlier subject instead of the adjacent foreign noun.
+This is a bounded construction, not general nested nominal attachment.
+Native OpenCorpora regression (260 records): TP 83, FN 32 unchanged;
+FP 4 -> 3, TN 141 -> 142. Agreement, subject-role and foreign-agreement
+control reports retain their previous content. The native paired test
+confirms correct subject recovery, a real gender mismatch correction, and
+preservation of a standalone foreign subject. All 613 library tests passed.
+Reports: `reports/eval/iteration-164/`.

@@ -39,3 +39,35 @@ mod subject_predicate_bounded_tests {
         }));
     }
 }
+
+#[cfg(test)]
+mod demonstrative_genitive_subject_tests {
+    use super::*;
+    use crate::morph::MorphLexicon;
+
+    #[test]
+    fn demonstrative_genitive_tail_does_not_replace_nominative_head() {
+        let morph = MorphLexicon::parse_tsv(
+            "отправка\tотправка\tNOUN\tgender=fem|number=sing|case=nom|animacy=inan\n\
+             того\tтот\tADJF\tgender=masc|number=sing|case=gen|adj_form=full\n\
+             того\tтот\tADJF\tgender=masc|number=sing|case=acc|animacy=anim|adj_form=full\n\
+             же\tже\tPRCL\tindecl\n\
+             JSON\tJSON\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan|indecl\n\
+             JSON\tJSON\tNOUN\tgender=masc|number=sing|case=gen|animacy=inan|indecl\n\
+             должна\tдолжный\tADJS\tgender=fem|number=sing|adj_form=short\n\
+             должен\tдолжный\tADJS\tgender=masc|number=sing|adj_form=short\n",
+        );
+        for (text, conflict) in [
+            ("Отправка того же JSON должна.", false),
+            ("Отправка того же JSON должен.", true),
+        ] {
+            let facts = LinguisticFactStore::new(text, &morph);
+            let relations = facts.morphosyntax().relations().iter().filter(|r| {
+                r.kind == MorphosyntacticRelationKind::SubjectPredicateAgreement && r.is_actionable()
+            }).collect::<Vec<_>>();
+            assert!(relations.iter().any(|r| r.governor.token.text == "Отправка"
+                && r.is_confident_rejection() == conflict), "{text}: {relations:?}");
+            assert!(relations.iter().all(|r| r.governor.token.text != "JSON"), "{text}");
+        }
+    }
+}
