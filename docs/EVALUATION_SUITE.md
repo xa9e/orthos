@@ -271,3 +271,14 @@ actionable with native morphology. Equivalent nested quantity and
 verb-government edits may coalesce only when both have actionable
 proofs and produce byte-identical resulting outer text; differing
 targets remain rejected.
+
+The `practical_concessive_clause_boundaries.jsonl` slice covers the
+compound conjunction "несмотря на то что" in initial and medial
+position. An initial subordinate may precede an indefinite-personal
+main clause when the first finite verb is proven intransitive and the
+following accusative nominal has a proven plural transitive predicate.
+A reviewed plain Latin nominal phrase may supply the subordinate
+subject; code, punctuation and line breaks remain barriers. Competing
+transitivity readings still block this additional inference. Native
+OpenCorpora evaluation is required alongside the synthetic integration
+fixture because the latter does not represent all dictionary homonyms.

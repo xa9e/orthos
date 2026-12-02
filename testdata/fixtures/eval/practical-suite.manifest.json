@@ -2,17 +2,17 @@
   "schema_version": 1,
   "name": "practical",
   "structural_gates": {
-    "min_total_records": 2093,
-    "min_clean_records": 948,
-    "min_dirty_records": 1145,
+    "min_total_records": 2106,
+    "min_clean_records": 956,
+    "min_dirty_records": 1150,
     "min_category_records": {
       "gec-regression": 61,
-      "practical": 2093,
+      "practical": 2106,
       "technical": 761,
       "clean-hard-negative": 410,
       "grammar": 389,
       "orthography": 265,
-      "punctuation": 259,
+      "punctuation": 272,
       "markup-boundaries": 150,
       "document-context": 40,
       "common-errors": 264,
@@ -33,7 +33,8 @@
       "secondary-case-government": 11,
       "temporal-adjunct-roles": 10,
       "temporal-adjunct-complements": 10,
-      "prepositional-quantity-composition": 9
+      "prepositional-quantity-composition": 9,
+      "concessive-clause-boundaries": 13
     },
     "min_dataset_records": {
       "curated-rule": 54,
@@ -67,7 +68,8 @@
       "practical-secondary-case-government": 11,
       "practical-temporal-adjunct-roles": 10,
       "practical-temporal-adjunct-complements": 10,
-      "practical-prepositional-quantity-composition": 9
+      "practical-prepositional-quantity-composition": 9,
+      "practical-concessive-clause-boundaries": 13
     },
     "min_domain_records": {
       "grammar": 400,
@@ -193,6 +195,19 @@
         "compound-cardinal-roles"
       ],
       "min_records": 11,
+      "quality": {
+        "enabled": true
+      }
+    },
+    {
+      "name": "practical-concessive-clause-boundaries",
+      "path": "testdata/fixtures/eval/practical_concessive_clause_boundaries.jsonl",
+      "categories": [
+        "practical",
+        "punctuation",
+        "concessive-clause-boundaries"
+      ],
+      "min_records": 13,
       "quality": {
         "enabled": true
       }

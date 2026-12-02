@@ -98,7 +98,7 @@ fn marker_kind_for(word: &str) -> ClauseMarkerKind {
 
 fn marker_confidence_for(marker: &str) -> SyntaxConfidence {
     match marker {
-        "потому что" | "так что" | "так как" | "для того чтобы" => SyntaxConfidence::Strong,
+        "потому что" | "так что" | "так как" | "для того чтобы" | "несмотря на то что" => SyntaxConfidence::Strong,
         "что" | "чтобы" | "если" | "поскольку" | "хотя" => SyntaxConfidence::Strong,
         "когда" | "пока" | "который" | "которая" | "которое" | "которые" => SyntaxConfidence::Weak,
         _ if marker.contains(' ') => SyntaxConfidence::Weak,
@@ -124,6 +124,7 @@ pub fn default_clause_marker_set() -> HashSet<String> {
         "так что",
         "так как",
         "для того чтобы",
+        "несмотря на то что",
     ]
     .into_iter()
     .map(str::to_owned)

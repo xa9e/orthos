@@ -88,3 +88,70 @@ fn punctuation_repair_subsumes_spacing_normalization_and_is_idempotent() {
         assert!(second.applied().is_empty());
     }
 }
+
+#[test]
+fn concessive_boundaries_require_proven_roles_and_protect_foreign_text() {
+    use orthos::MorphLexicon;
+    let corpus = Corpus::load_dir(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("rules")).unwrap();
+    let lexicon = MorphLexicon::parse_tsv(concat!(
+        "сервер\tсервер\tNOUN\tmasc|sing|nomn|inan\n",
+        "сервер\tсервер\tNOUN\tmasc|sing|accs|inan\n",
+        "узел\tузел\tNOUN\tmasc|sing|nomn|inan\n",
+        "узел\tузел\tNOUN\tmasc|sing|accs|inan\n",
+        "работает\tработать\tVERB\tVERB|intr|sing|3per|pres|indc\n",
+        "проходит\tпроходить\tVERB\tVERB|intr|sing|3per|pres|indc\n",
+        "проходит\tпроходить\tVERB\tVERB|tran|sing|3per|pres|indc\n",
+        "исключают\tисключать\tVERB\tVERB|tran|plur|3per|pres|indc\n",
+    ));
+    let checker = Checker::with_morph_lexicon(corpus, lexicon);
+    let mut options = CheckOptions::default();
+    options.rule_filter.profile = Profile::Strict;
+    const RULE: &str = "ru.punctuation.initial_strong_subordinate_clause_comma_expanded";
+    for subject in ["сервер", "health check", "load balancer"] {
+        let text = format!("Несмотря на то что {subject} работает узел исключают.");
+        let expected = format!("Несмотря на то что {subject} работает, узел исключают.");
+        let checked = checker.check_with_options(&text, &options).unwrap();
+        let issues = checked
+            .issues()
+            .iter()
+            .filter(|i| i.rule_id == RULE)
+            .collect::<Vec<_>>();
+        assert_eq!(issues.len(), 1, "{text}: {:?}", checked.issues());
+        let issue = issues[0];
+        assert_eq!(
+            format!(
+                "{}{}{}",
+                &text[..issue.span.start],
+                issue.replacement.as_deref().unwrap(),
+                &text[issue.span.end..]
+            ),
+            expected
+        );
+        assert!(issue.proof.as_ref().is_some_and(|p| p.is_actionable()));
+        let fixed = apply_verified_issue_replacements(&text, checked.checked_issues());
+        assert_eq!(fixed.text(), expected);
+        assert!(
+            !checker
+                .check_with_options(&expected, &options)
+                .unwrap()
+                .issues()
+                .iter()
+                .any(|i| i.rule_id == RULE)
+        );
+    }
+    for text in [
+        "Несмотря на то что health check проходит узел исключают.",
+        "Несмотря на то что of course работает узел исключают.",
+        "Несмотря на то что `health check` работает узел исключают.",
+        "Несмотря на то что health\ncheck работает узел исключают.",
+        "Несмотря на то что сервер работает, узел исключают.",
+        "Несмотря на то что сервер работает узел, исключают.",
+    ] {
+        let checked = checker.check_with_options(text, &options).unwrap();
+        assert!(
+            !checked.issues().iter().any(|i| i.rule_id == RULE),
+            "{text}: {:?}",
+            checked.issues()
+        );
+    }
+}

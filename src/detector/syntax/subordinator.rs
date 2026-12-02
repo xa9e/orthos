@@ -1,6 +1,6 @@
 
 fn is_stable_predicative_multiword_subordinator(value: &str) -> bool {
-    matches!(lower_ru(value).as_str(), "потому что" | "так что" | "так как")
+    matches!(lower_ru(value).as_str(), "потому что" | "так что" | "так как" | "несмотря на то что")
 }
 
 fn stable_multiword_subordinator_comma_issue(

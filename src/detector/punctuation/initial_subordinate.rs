@@ -83,6 +83,7 @@ fn initial_subordinate_instruction_comma_basic_detector(
                 )
             } else if let Some(boundary) =
                 proven_initial_subordinate_finite_boundary(ctx, &sentence_words)
+                    .or_else(|| proven_initial_indefinite_personal_boundary(ctx, &sentence_words))
             {
                 boundary
             } else {
@@ -148,7 +149,25 @@ fn initial_subordinate_instruction_comma_basic_detector(
         }
         let covered = Span::new(marker.span.start, main_predicate.span.end);
         if ctx.analysis.span_overlaps_grammar_opaque(covered) {
-            continue;
+            // Only the bounded indefinite-personal proof may bridge a
+            // plain foreign subject phrase. The punctuation edit itself
+            // remains outside every protected range.
+            let foreign_subject_proven = proven_initial_indefinite_personal_boundary(ctx, &sentence_words)
+                .is_some_and(|(boundary, main, subordinate)| {
+                    boundary.span == boundary_before.span
+                        && main.span == main_predicate.span
+                        && subordinate.span == subordinate_predicate.span
+                });
+            let Some(link) = ctx.fact_store().clause_dependency_graph()
+                .link_for_marker_start(marker.span.start) else { continue; };
+            if !foreign_subject_proven
+                || !crate::technical::only_plain_foreign_overlaps(
+                    ctx.text, ctx.analysis.technical_spans(), covered,
+                    Span::new(link.marker.span.end, subordinate_predicate.span.start),
+                )
+            {
+                continue;
+            }
         }
         let candidate = Span::new(previous.span.end, boundary_before.span.start);
         let mut issue = mk_issue(rule, ctx, candidate, message.to_owned(), Some(", ".to_owned()));
@@ -268,4 +287,108 @@ fn proven_initial_subordinate_finite_boundary<'a>(
         main_predicate.token.clone(),
         subordinate_predicate.token.clone(),
     ))
+}
+
+/// A bounded initial subordinate followed by an overt accusative object
+/// and a plural transitive predicate may introduce an indefinite-personal
+/// main clause without a subject core. Do not guess across a possible
+/// object of the first verb, an unknown phrase, or another clause marker.
+fn proven_initial_indefinite_personal_boundary<'a>(
+    ctx: &DetectorContext<'a>,
+    words: &[&Token<'a>],
+) -> Option<(Token<'a>, Token<'a>, Token<'a>)> {
+    use crate::morph::{Case, Grammeme, Mood, Number, PartOfSpeech, Person, Tense};
+    let facts = ctx.fact_store();
+    let link = facts.clause_dependency_graph().link_for_marker_start(words.first()?.span.start)?;
+    if !link.is_actionable()
+        || link.marker.canonical != "несмотря на то что"
+        || link.order != crate::syntax::ClauseDependencyOrder::DependentBeforeParent
+    {
+        return None;
+    }
+    let left = link.dependent_predicate.as_ref()?;
+    let right = link.parent_predicate.as_ref()?;
+    let left_index = words.iter().position(|w| w.span == left.token.span)?;
+    let right_index = words.iter().position(|w| w.span == right.token.span)?;
+    if right_index != left_index + 2 {
+        return None;
+    }
+    let object = *words.get(left_index + 1)?;
+    let prefix = words.iter().copied().filter(|word| {
+        word.span.start >= link.marker.span.end && word.span.end <= left.token.span.start
+    }).collect::<Vec<_>>();
+    let readings = |token: &Token<'_>| crate::morph::prefer_project_analyses(ctx.morph.analyze(token.text));
+    let left_readings = readings(&left.token);
+    let right_readings = readings(&right.token);
+    if left_readings.is_empty() || !left_readings.iter().all(|a| {
+        a.pos == PartOfSpeech::Verb
+            && a.supports_subject_predicate_agreement()
+            && a.features.mood != Some(Mood::Imperative)
+            && a.has_grammeme(Grammeme::Intransitive)
+            && !a.has_grammeme(Grammeme::Transitive)
+    }) || right_readings.is_empty() || !right_readings.iter().all(|a| {
+        a.pos == PartOfSpeech::Verb
+            && a.supports_subject_predicate_agreement()
+            && a.features.number == Some(Number::Plural)
+            && a.features.mood != Some(Mood::Imperative)
+            && (a.features.tense == Some(Tense::Past) || a.features.person == Some(Person::Third))
+            && a.has_grammeme(Grammeme::Transitive)
+            && !a.has_grammeme(Grammeme::Intransitive)
+    }) {
+        return None;
+    }
+    // Accept a proven Russian preposed subject, or a short unknown
+    // alphabetic Latin term directly before a singular finite predicate.
+    let russian_subject = facts.clause_cores().iter().any(|core| {
+        core.is_actionable()
+            && core.predicate.token_index == left.token_index
+            && core.subject.token.span.start >= link.marker.span.end
+            && core.subject.token.span.end <= left.token.span.start
+            && prefix.iter().all(|word| {
+                (core.subject_span.start <= word.span.start && word.span.end <= core.subject_span.end)
+                    || lower_ru(word.text) == "не"
+            })
+    });
+    // An arbitrary Latin phrase can be an adverbial or discourse marker,
+    // not a subject ("of course"). Use a reviewed nominal vocabulary.
+    let latin_subject = prefix.len() == 2
+        && prefix.iter().all(|word| readings(word).is_empty())
+        && matches!((
+            prefix[0].text.to_ascii_lowercase().as_str(),
+            prefix[1].text.to_ascii_lowercase().as_str(),
+        ), ("health", "check") | ("load", "balancer") | ("worker", "pool")
+            | ("message", "broker") | ("rate", "limiter"))
+        && left_readings.iter().all(|a| a.features.number == Some(Number::Singular));
+    if !russian_subject && !latin_subject {
+        return None;
+    }
+    let object_readings = readings(object);
+    // Restrict to singular nouns with an unambiguous accusative reading.
+    // Nominative/accusative syncretism is permitted only for inanimate nouns.
+    if object_readings.is_empty()
+        || !object_readings.iter().any(|a| a.pos == PartOfSpeech::Noun && a.features.case == Some(Case::Accusative))
+        || !object_readings.iter().all(|a| {
+            a.pos == PartOfSpeech::Noun && a.features.number == Some(Number::Singular)
+                && matches!(a.features.case, Some(Case::Accusative | Case::Nominative))
+                && (a.features.case != Some(Case::Nominative) || a.features.animacy == Some(crate::morph::Animacy::Inanimate))
+        })
+    {
+        return None;
+    }
+    let sentence_end = words.last()?.span.end;
+    if facts.predicate_cores().iter().any(|core| {
+        core.is_actionable()
+            && core.predicate.token.span.start > right.token.span.start
+            && core.predicate.token.span.start < sentence_end
+    }) {
+        return None;
+    }
+    let covered = &ctx.text[link.marker.span.end..right.token.span.start];
+    if covered.contains(['\r', '\n']) || !covered.chars().all(|c| c.is_alphabetic() || c.is_whitespace())
+        || !plain_same_line_gap(ctx.text, left.token.span.end, object.span.start)
+        || !plain_same_line_gap(ctx.text, object.span.end, right.token.span.start)
+    {
+        return None;
+    }
+    Some((object.clone(), right.token.clone(), left.token.clone()))
 }
