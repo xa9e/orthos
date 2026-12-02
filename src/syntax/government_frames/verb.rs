@@ -210,7 +210,7 @@ fn prepositional_verb_government_frames<'a>(
             }
             let expected_cases = sorted_cases(entry.allowed_cases.iter().copied());
             for group in &groups {
-                frames.push(case_government_frame(
+                let mut frame = case_government_frame(
                     tokens,
                     islands,
                     clause_boundaries,
@@ -221,7 +221,14 @@ fn prepositional_verb_government_frames<'a>(
                     GovernmentFrameKind::Verb,
                     GovernmentFrameSource::VerbPrepositionalValencySeed,
                     Some(GovernmentFrameModelRef::from_verb_government(entry)),
-                ));
+                );
+                if frame.compatibility == crate::morph::MorphCompatibility::Incompatible
+                    && prepositional_group_can_be_temporal_adjunct(tokens, preposition_index, group)
+                {
+                    frame.blockers.push(SuppressionReason::CompetingAdjunctRole);
+                    finalize_government_frame_safety(&mut frame);
+                }
+                frames.push(frame);
             }
         }
     }

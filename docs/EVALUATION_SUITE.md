@@ -240,3 +240,12 @@ but neither implication is reversed. The same predicate is used by
 the government registries, disambiguation and nominal government frames.
 This is not a lexical license to generate locative forms for every noun;
 the dictionary must supply the observed secondary-case reading.
+
+The `practical_temporal_adjunct_roles.jsonl` slice distinguishes source-time
+prepositional groups from modeled instrumental complements. A reviewed
+singular time noun in genitive after `с/со`, with compatible modifiers,
+can block an otherwise conflicting prepositional verb frame using
+`CompetingAdjunctRole`. The original frame and its modeled case remain
+intact; no unrestricted genitive alternative is added to the valency
+registry. Other temporal constructions and competing adjunct roles
+remain unresolved by this narrow guard.

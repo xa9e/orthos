@@ -135,3 +135,41 @@ fn secondary_cases_are_preserved_through_preposition_and_verb_government() {
         }
     }
 }
+
+#[test]
+fn temporal_adjunct_does_not_inherit_instrumental_valency() {
+    let morph = MorphLexicon::parse_tsv(concat!(
+        "работала\tработать\tVERB\tVERB|femn|sing|past|intr\n",
+        "с\tс\tPREP\tindecl\n",
+        "утра\tутро\tNOUN\tneut|sing|gent|inan\n",
+        "утром\tутро\tNOUN\tneut|sing|ablt|inan\n",
+        "раннего\tранний\tADJ\tneut|sing|gent|adj_form=full\n",
+        "раннему\tранний\tADJ\tneut|sing|datv|adj_form=full\n",
+        "утру\tутро\tNOUN\tneut|sing|datv|inan\n",
+        "коллегу\tколлега\tNOUN\tfemn|sing|accs|anim\n",
+        "коллегой\tколлега\tNOUN\tfemn|sing|ablt|anim\n",
+        "коллеги\tколлега\tNOUN\tfemn|sing|gent|anim\n",
+    ));
+    let checker = Checker::with_morph_lexicon(corpus(), morph);
+    for (text, conflict) in [
+        ("Работала с утра.", false),
+        ("Работала с раннего утра.", false),
+        ("Работала с коллегой.", false),
+        ("Работала с коллегу.", true),
+        ("Работала с коллеги.", true),
+        ("Работала с утру.", true),
+        ("Работала с раннему утра.", true),
+    ] {
+        let issues = checker
+            .check_with_options(text, &options())
+            .unwrap()
+            .into_issues();
+        assert_eq!(
+            issues
+                .iter()
+                .any(|i| i.rule_id == "ru.grammar.verb_government_basic"),
+            conflict,
+            "{text}: {issues:?}"
+        );
+    }
+}

@@ -35,6 +35,7 @@ pub enum SuppressionReason {
     ConflictNotProven,
     CompetingSubjectRole,
     CompetingRecipientRole,
+    CompetingAdjunctRole,
     NonActionableConfidence,
     PunctuationBetween,
     NewlineBetween,
