@@ -253,15 +253,49 @@ fn maximal_plausible_nominal_groups<'a>(
         .filter_map(|modifier_count| nominal_group_from_start(tokens, group_start, modifier_count))
         .filter_map(|group| resolve_nominal_group_roles(group, &analyses_for_token))
         .collect::<Vec<_>>();
-    groups
+    // A short adjective homonym cannot introduce an attributive group.
+    // Preserve the noun head in e.g. "права доступа" instead of
+    // replacing it with its genitive dependent through maximality.
+    let plausible = groups.iter().filter(|group| {
+        !group_is_short_adjective_genitive_misattachment(group, &groups)
+    }).collect::<Vec<_>>();
+    plausible
         .iter()
+        .copied()
         .filter(|group| {
-            !groups.iter().any(|other| {
+            !plausible.iter().any(|other| {
                 other.structural().end_token() > group.structural().end_token()
             })
         })
         .cloned()
         .collect()
+}
+
+fn group_is_short_adjective_genitive_misattachment(
+    group: &ResolvedNominalGroupCandidate<'_>,
+    alternatives: &[ResolvedNominalGroupCandidate<'_>],
+) -> bool {
+    use crate::morph::{AdjectiveForm, Case, PartOfSpeech};
+    let [modifier] = group.modifiers() else {
+        return false;
+    };
+    if !group.structural().blockers.is_empty()
+        || modifier.analyses().is_empty()
+        || !modifier.analyses().iter().all(|a| {
+            a.pos == PartOfSpeech::Adjective
+                && a.features.adjective_form == Some(AdjectiveForm::Short)
+        })
+        || !group.head().analyses().iter().all(|a| {
+            a.pos == PartOfSpeech::Noun && a.features.case == Some(Case::Genitive)
+        })
+    {
+        return false;
+    }
+    alternatives.iter().any(|alternative| {
+        alternative.modifiers().is_empty()
+            && alternative.head().structural().token_index == modifier.structural().token_index
+            && alternative.head().analyses().iter().any(|a| a.pos == PartOfSpeech::Noun)
+    })
 }
 
 // Only a closed set of lexical adverbs can be transparent. A short-neuter

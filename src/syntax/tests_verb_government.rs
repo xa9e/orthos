@@ -235,3 +235,35 @@ mod verb_government_syntax_tests {
         assert!(!frame.confidence.is_actionable(), "{frame:?}");
     }
 }
+
+#[cfg(test)]
+mod short_adjective_genitive_attachment_tests {
+    use super::*;
+    use crate::morph::MorphLexicon;
+
+    #[test]
+    fn short_adjective_homonym_does_not_hide_direct_object_head() {
+        let lexicon = MorphLexicon::parse_tsv(
+            "проверить\tпроверить\tVERB\tverb_form=infinitive|aspect=perf\n\
+             права\tправо\tNOUN\tgender=neut|number=plur|case=acc|animacy=inan\n\
+             права\tправый\tADJS\tgender=fem|number=sing|adj_form=short\n\
+             доступа\tдоступ\tNOUN\tgender=masc|number=sing|case=gen|animacy=inan\n\
+             доступ\tдоступ\tNOUN\tgender=masc|number=sing|case=acc|animacy=inan\n\
+             нового\tновый\tADJF\tgender=masc|number=sing|case=gen|adj_form=full\n",
+        );
+        for (text, dependent, conflict) in [
+            ("проверить права доступа", "права", false),
+            ("проверить доступа", "доступа", true),
+            ("проверить нового доступа", "доступа", true),
+        ] {
+            let facts = LinguisticFactStore::new(text, &lexicon);
+            let frames = facts.government_frames().iter().filter(|frame| {
+                frame.kind == GovernmentFrameKind::Verb
+                    && frame.source == GovernmentFrameSource::VerbValencySeed
+            }).collect::<Vec<_>>();
+            assert_eq!(frames.len(), 1, "{text}: {frames:?}");
+            assert_eq!(frames[0].dependent.token.text, dependent, "{text}");
+            assert_eq!(frames[0].is_conflict(), conflict, "{text}");
+        }
+    }
+}

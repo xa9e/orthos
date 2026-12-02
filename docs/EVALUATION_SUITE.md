@@ -618,3 +618,23 @@ test log is retained. CLI build and structural audit passed.
 This change does not establish a general multiline syntax model,
 does not correct erroneous commas, and does not address colon or
 semicolon continuations.
+
+Short-adjective homonym and genitive attachment (reports/eval/iteration-248):
+the maximal nominal-group selector now rejects a two-word candidate
+whose sole modifier has only short-adjective readings, whose proposed
+head has only genitive noun readings, and whose first token also has
+a standalone nominal-head alternative. This preserves "права" as the
+object head in "проверьте права доступа". No lexical exception is used.
+617 library tests and CLI build passed. Seven SHA-256-matched native
+slices (473 records) compared with the most recent available reports
+from iterations 204, 214 and 237 show TP 121, FN 38 unchanged,
+FP 2 -> 1, TN 312 -> 313. All six control reports have identical
+substantive fields. This is a comparison to historical reports, not
+a fresh execution of the immediately preceding binary on every slice.
+Eight paired examples executed with both adjacent binary versions
+confirm removal of the false government warning in the full document
+033 and its isolated sentence, while preserving the genuine control
+warning "Проверьте доступа". The malformed phrase "Проверьте права
+доступ" remains undetected. Document 027's competing genitive subject
+attachment remains unresolved. This narrow selection change does not
+establish a general model of genitive noun dependencies.
