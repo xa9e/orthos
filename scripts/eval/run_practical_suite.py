@@ -38,6 +38,11 @@ def parse_args() -> argparse.Namespace:
         help="Override the manifest/default morphology lexicon for every quality slice",
     )
     parser.add_argument(
+        "--no-deduplicate-documents",
+        action="store_true",
+        help="Disable exact document reuse in isolated JSONL quality slices.",
+    )
+    parser.add_argument(
         "--quality-gates",
         action="store_true",
         help="Opt into manifest quality gate configs. Without this, genuine FP/FN remain observational corpus results.",
@@ -101,6 +106,7 @@ def main() -> int:
             rules=args.rules,
             morph_lexicon=args.morph_lexicon,
             quality_gates=args.quality_gates,
+            no_deduplicate_documents=args.no_deduplicate_documents,
         )
     _write_summary(report, args.output)
     if args.format == "json":

@@ -25,7 +25,7 @@ def write_fixture(tmp: Path) -> tuple[Path, Path]:
     fixture.write_text(json.dumps(record) + "\n", encoding="utf-8")
     checker = tmp / "checker.py"
     checker.write_text(
-        "#!/usr/bin/env python3\n"
+        f"#!{sys.executable}\n"
         "import json, pathlib, sys\n"
         "text = pathlib.Path(sys.argv[2]).read_text(encoding='utf-8')\n"
         "issues = [{'rule_id': 'ru.grammar.test_gate'}] if text == 'bad-hit text' else []\n"

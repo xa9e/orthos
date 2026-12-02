@@ -232,8 +232,11 @@ def test_quality_gate_is_explicit_opt_in(tmp_path: Path) -> None:
         rules=tmp_path / "rules",
         morph_lexicon=None,
         quality_gates=True,
+        no_deduplicate_documents=True,
     )
 
+    assert "--no-deduplicate-documents" not in observational
+    assert "--no-deduplicate-documents" in gated
     assert "--gate-config" not in observational
     assert "--gate-config" in gated
     assert observational[:2] == gated[:2]

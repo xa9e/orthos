@@ -76,6 +76,8 @@ def configuration_block(args: argparse.Namespace) -> dict[str, Any]:
         "audit_expectations": str(args.audit_expectations) if args.audit_expectations else "",
         "enforce_exact_expectations": bool(args.enforce_exact_expectations),
         "reused_identical_targets": bool(getattr(args, "reused_identical_targets", False)),
+        "deduplicated_documents": bool(getattr(args, "deduplicated_documents", False)),
+        "checked_documents": getattr(args, "checked_documents", None),
         "limit": args.limit,
         "rules_path": str(args.rules),
         "morph_lexicon": str(args.morph_lexicon) if args.morph_lexicon else "",

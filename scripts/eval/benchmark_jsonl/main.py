@@ -119,9 +119,19 @@ def main() -> int:
         "isolated-batch": isolated_batch_results,
     }[args.mode]
     sources = [record["input"] for record in records]
-    source_results = runner(sources, args, runtime)
     args.reused_identical_targets = sources == targets
-    target_results = source_results if args.reused_identical_targets else runner(targets, args, runtime)
+    args.deduplicated_documents = (
+        args.mode == "isolated-batch"
+        and args.isolated_protocol == "jsonl"
+        and not args.no_deduplicate_documents
+    )
+    if args.deduplicated_documents:
+        source_results, target_results = deduplicated_isolated_results(sources, targets, args, runtime)
+        args.checked_documents = len(set(sources) | set(targets))
+    else:
+        source_results = runner(sources, args, runtime)
+        target_results = source_results if args.reused_identical_targets else runner(targets, args, runtime)
+        args.checked_documents = len(sources) + (0 if args.reused_identical_targets else len(targets))
     report = build_report(records, source_results, target_results, args, runtime, time.perf_counter() - started)
     occurrence_details = report.pop("_occurrence_details", {"tp": [], "fn": [], "fp": []})
     paired_details = report.pop("_paired_differential_details", [])

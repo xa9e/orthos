@@ -42,6 +42,19 @@ def isolated_batch_results(
     return isolated_batch_legacy_lines(texts, args, runtime)
 
 
+def deduplicated_isolated_results(
+    sources: Sequence[str], targets: Sequence[str], args: argparse.Namespace, runtime: RuntimeStats
+) -> tuple[list[CheckResult], list[CheckResult]]:
+    # JSONL v1 requests are independent documents. Reuse only byte-identical
+    # surfaces under the same checker configuration, never normalized text.
+    unique = list(dict.fromkeys([*sources, *targets]))
+    checked = isolated_batch_results(unique, args, runtime)
+    if len(checked) != len(unique):
+        raise RuntimeError("checker result count does not match unique document count")
+    by_text = dict(zip(unique, checked))
+    return [by_text[text] for text in sources], [by_text[text] for text in targets]
+
+
 def isolated_batch_legacy_lines(
     texts: Sequence[str], args: argparse.Namespace, runtime: RuntimeStats
 ) -> list[CheckResult]:

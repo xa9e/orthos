@@ -73,6 +73,11 @@ def parse_args() -> argparse.Namespace:
         help="Transport for isolated-batch: check-jsonl v1 (default, multiline-safe) or legacy check-lines fallback.",
     )
     parser.add_argument(
+        "--no-deduplicate-documents",
+        action="store_true",
+        help="Evaluate source and target passes separately in isolated JSONL mode, including repeated documents.",
+    )
+    parser.add_argument(
         "--checker-bin",
         type=Path,
         help="Path to compiled orthos-compatible binary. If omitted, uses `cargo run --quiet -- check`.",

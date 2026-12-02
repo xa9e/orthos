@@ -166,7 +166,7 @@ class ConfusionMetricTests(unittest.TestCase):
             )
             checker = tmp / "checker.py"
             checker.write_text(
-                "#!/usr/bin/env python3\n"
+                f"#!{PYTHON}\n"
                 "import json, pathlib, sys\n"
                 "text = pathlib.Path(sys.argv[2]).read_text(encoding='utf-8')\n"
                 "issues = [{'rule_id': 'rule.fixture'}] if text in {'bad-hit', 'clean-fp'} else []\n"

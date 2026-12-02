@@ -32,7 +32,7 @@ class BenchmarkAuditTest(unittest.TestCase):
             )
             checker = tmp / "checker.py"
             checker.write_text(
-                "#!/usr/bin/env python3\n"
+                f"#!{sys.executable}\n"
                 "import json\n"
                 "print(json.dumps([{'rule_id': 'ru.grammar.subject_predicate_agreement_basic', "
                 "'start': {'line': 1, 'column': 1}, 'end': {'line': 1, 'column': 9}, "

@@ -13,7 +13,7 @@ class BenchmarkGateTest(unittest.TestCase):
     def make_checker(self, tmp: Path) -> Path:
         checker = tmp / "checker.py"
         checker.write_text(
-            "#!/usr/bin/env python3\n"
+            f"#!{sys.executable}\n"
             "import json, sys\n"
             "text = open(sys.argv[2], encoding='utf-8').read()\n"
             "issues = []\n"

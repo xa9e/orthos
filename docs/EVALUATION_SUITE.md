@@ -308,3 +308,25 @@ that boundary to the stricter role proof and abstain if the subordinate
 verb has competing transitivity readings. Corrected counterparts and
 independent clean controls are included; these are development
 regressions, not a blind holdout.
+
+### Exact document reuse in isolated JSONL benchmarks
+
+In `isolated-batch` mode with the JSONL protocol, the benchmark now checks each
+distinct document surface once per slice, across both original and corrected
+texts. Equality is exact: whitespace, line endings, case, and Unicode
+normalization are not modified. Results are projected back to every original
+record in its original order, so duplicate documents still contribute all
+their individual expected labels and occurrences to quality metrics. This
+optimization assumes the checker's documented independent-document semantics
+and a fixed checker configuration for the whole invocation.
+
+The `configuration.checked_documents` counter reports submitted record
+surfaces (before joining in `batch` mode), and
+`configuration.deduplicated_documents` indicates whether the optimization
+was active. Runtime counters continue to count checker process invocations.
+Use `--no-deduplicate-documents` on either `benchmark_jsonl.py` or
+`run_practical_suite.py full` for the previous source/target execution pattern,
+for example to test independence or compare execution overhead. Joined
+`batch` mode, `per-record` mode, and the legacy-lines protocol retain their
+previous execution semantics. Existing report metrics are unchanged; only
+runtime and execution configuration should differ for equivalent runs.

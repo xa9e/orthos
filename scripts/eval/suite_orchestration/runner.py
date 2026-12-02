@@ -26,6 +26,7 @@ def benchmark_command(
     rules: Path,
     morph_lexicon: Path | None,
     quality_gates: bool,
+    no_deduplicate_documents: bool = False,
 ) -> list[str]:
     quality = slice_config.quality
     command = [
@@ -44,6 +45,8 @@ def benchmark_command(
     ]
     if quality["mode"] == "isolated-batch":
         command += ["--isolated-protocol", quality["isolated_protocol"]]
+    if no_deduplicate_documents:
+        command.append("--no-deduplicate-documents")
     if "batch_size" in quality:
         command += ["--batch-size", str(quality["batch_size"])]
     if checker_bin is not None:
@@ -79,6 +82,7 @@ def run_quality_suite(
     rules: Path,
     morph_lexicon: Path | None,
     quality_gates: bool,
+    no_deduplicate_documents: bool = False,
 ) -> dict[str, Any]:
     reports_dir.mkdir(parents=True, exist_ok=True)
     results: list[dict[str, Any]] = []
@@ -103,6 +107,7 @@ def run_quality_suite(
                 rules=rules,
                 morph_lexicon=morph_lexicon,
                 quality_gates=quality_gates,
+                no_deduplicate_documents=no_deduplicate_documents,
             )
             try:
                 completed = subprocess.run(
