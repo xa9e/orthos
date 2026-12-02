@@ -179,6 +179,13 @@ fn build_clause_coordination_link<'a>(
         blockers.push(ClauseCoordinationBlocker::UnresolvedClauseRoles);
         ClauseCoordinationKind::Unresolved
     };
+    if kind == ClauseCoordinationKind::IndependentClauses
+        && comma_span.is_none()
+        && !other_separator
+        && possible_homogeneous_conditional(source, left, right, conjunction)
+    {
+        blockers.push(ClauseCoordinationBlocker::PossibleHomogeneousSubordinate);
+    }
     blockers.sort_unstable();
     blockers.dedup();
     let confidence = if kind == ClauseCoordinationKind::Unresolved {
@@ -212,4 +219,36 @@ fn clause_core_for_predicate<'b, 'a>(
     cores
         .iter()
         .find(|core| core.predicate.token_index == predicate_index && core.is_actionable())
+}
+
+// Without a repeated marker, the second clause may continue the condition
+// rather than coordinate with the main clause. This is a reason to abstain
+// from inserting a comma, not proof of a dependency or an unnecessary comma.
+fn possible_homogeneous_conditional(
+    source: &ClauseCoordinationSource<'_, '_>,
+    left: &PredicateCore<'_>,
+    right: &PredicateCore<'_>,
+    conjunction: &Token<'_>,
+) -> bool {
+    if !matches!(lower_ru(conjunction.text).as_str(), "и" | "или" | "либо")
+        || !predicates_have_parallel_finite_profile(left, right)
+        || source.tokens[left.predicate.token_index.get() + 1..right.predicate.token_index.get()]
+            .iter()
+            .any(|token| token.kind == TokenKind::Punctuation && matches!(token.text, "," | ";" | ":" | "—" | "–"))
+    {
+        return false;
+    }
+    let dependencies = source.clause_dependencies.links();
+    dependencies.iter().any(|dependency| {
+        dependency.is_actionable()
+            && dependency.order == ClauseDependencyOrder::ParentBeforeDependent
+            && dependency.resolution == ClauseDependencyResolution::Direct
+            && dependency.marker.canonical == "если"
+            && dependency.dependent_predicate.as_ref().is_some_and(|dependent| {
+                dependent.token_index == left.predicate.token_index
+            })
+    }) && !dependencies.iter().any(|dependency| {
+        left.predicate.token.span.end <= dependency.marker.span.start
+            && dependency.marker.span.end <= right.predicate.token.span.start
+    })
 }

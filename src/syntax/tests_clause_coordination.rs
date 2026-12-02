@@ -311,4 +311,39 @@ mod clause_coordination_tests {
         assert!(!link.requires_comma());
         assert!(!link.is_actionable());
     }
+
+    #[test]
+    fn unmarked_homogeneous_condition_blocks_unproven_independence() {
+        let morph = lexicon();
+        let facts = LinguisticFactStore::new(
+            "Сервис отвечает, если воркер работает и сеть отвечает.",
+            &morph,
+        );
+        let link = facts.clause_coordination_links().first().expect("candidate link");
+        assert!(link.blockers.contains(&ClauseCoordinationBlocker::PossibleHomogeneousSubordinate), "{link:?}");
+        assert!(!link.requires_comma());
+    }
+
+    #[test]
+    fn explicit_comma_after_condition_is_not_a_homogeneous_scope_proof() {
+        let morph = lexicon();
+        let facts = LinguisticFactStore::new(
+            "Сервис отвечает, если воркер работает, и сеть отвечает.",
+            &morph,
+        );
+        let link = facts.clause_coordination_links().first().expect("candidate link");
+        assert!(!link.blockers.contains(&ClauseCoordinationBlocker::PossibleHomogeneousSubordinate), "{link:?}");
+        assert!(!link.forbids_comma_due_to_common_element());
+    }
+
+    #[test]
+    fn initial_condition_does_not_block_independent_main_clauses() {
+        let morph = lexicon();
+        let facts = LinguisticFactStore::new(
+            "Если сеть работает, сервис отвечал и воркер читает очередь.",
+            &morph,
+        );
+        let link = facts.clause_coordination_links().first().expect("candidate link");
+        assert!(link.requires_comma(), "{link:?}");
+    }
 }

@@ -31,6 +31,7 @@ pub struct ClauseCommonElement<'a> {
 pub enum ClauseCoordinationBlocker {
     CrossIsland,
     InterveningSubordinateBoundary,
+    PossibleHomogeneousSubordinate,
     NonCommaSeparator,
     UnresolvedClauseRoles,
 }

@@ -459,3 +459,18 @@ coordination without a repeated marker (005), and an object mistaken for
 a coordinated subject in the corrected form of 008. These are retained,
 not excluded from the evaluation. Reports:
 `reports/eval/iteration-106/{before,after}/`.
+
+Conditional coordination without a repeated subordinate marker now retains
+scope ambiguity explicitly. The PossibleHomogeneousSubordinate blocker
+prevents an unsupported missing-comma diagnosis for a parallel finite clause
+after an actionable direct conditional dependency (если), when no separator
+or intervening subordinate marker proves a boundary. It does not establish
+a new dependency or authorize removal of an existing comma.
+
+Native OpenCorpora A/B (strict, isolated batch, 251 records per build):
+TP 40 -> 40, FN 17 -> 17, FP 6 -> 5, target contracts 8/9 -> 9/9.
+The other three reports are unchanged except configuration and runtime.
+All 608 library tests passed. One unrelated agreement diagnostic in the
+corrected form of record 008 remains. Before reports:
+`reports/eval/iteration-106/after/`; after:
+`reports/eval/iteration-127/`.
