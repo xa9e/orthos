@@ -35,3 +35,48 @@ fn prepositional_group_can_be_temporal_adjunct(
             })
     })
 }
+
+/// Walk only whole, locally proven source-time phrases. Ambiguous group
+/// lengths, incomplete evidence and any structural boundary stop the walk.
+fn verb_prepositions_after_temporal_adjuncts(
+    tokens: &[Token<'_>],
+    ambiguity: &AmbiguityModel<'_>,
+    islands: &SyntacticIslandMap,
+    clause_boundaries: &ClauseBoundaryMap,
+    governor: usize,
+    first: usize,
+) -> Vec<usize> {
+    if tokens[governor + 1..first].iter().any(|token| {
+        token.kind == TokenKind::Whitespace && token.text.contains(['\r', '\n'])
+    }) {
+        return Vec::new();
+    }
+    let mut result = Vec::new();
+    let mut current = first;
+    for _ in 0..2 {
+        if !matches!(lower_ru(tokens[current].text).as_str(), "с" | "со")
+            || !government_boundary_blockers_for_link(governor, current, islands, clause_boundaries).is_empty()
+        {
+            break;
+        }
+        let Some(start) = following_word_after_plain_gap(tokens, current) else { break; };
+        let groups = maximal_plausible_nominal_groups(tokens, ambiguity, start);
+        let [group] = groups.as_slice() else { break; };
+        if !prepositional_group_can_be_temporal_adjunct(tokens, current, group) {
+            break;
+        }
+        let end = group.structural().end_token();
+        if !gap_blockers_after(tokens, end).is_empty() {
+            break;
+        }
+        let Some(next) = following_word_after_plain_gap(tokens, end) else { break; };
+        if !crate::morph::is_known_russian_preposition(tokens[next].text)
+            || !government_boundary_blockers_for_link(governor, next, islands, clause_boundaries).is_empty()
+        {
+            break;
+        }
+        result.push(next);
+        current = next;
+    }
+    result
+}

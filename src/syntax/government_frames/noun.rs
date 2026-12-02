@@ -680,6 +680,7 @@ fn noun_surface_government_frame<'a>(
                 .to_vec(),
         },
         span: Span::new(tokens[governor_index].span.start, dependent.span.end),
+        dependent_group_span: None,
         expected_cases,
         observed_cases: group.observed_cases.clone(),
         expected_numbers: Vec::new(),

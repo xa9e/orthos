@@ -191,6 +191,10 @@ fn prepositional_verb_government_frames<'a>(
             }
         }
     }
+    preposition_indexes.extend(verb_prepositions_after_temporal_adjuncts(
+        tokens, ambiguity, islands, clause_boundaries, governor_index,
+        first_after_governor,
+    ));
     preposition_indexes.sort_unstable();
     preposition_indexes.dedup();
 

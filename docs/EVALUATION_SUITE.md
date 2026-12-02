@@ -249,3 +249,13 @@ can block an otherwise conflicting prepositional verb frame using
 intact; no unrestricted genitive alternative is added to the valency
 registry. Other temporal constructions and competing adjunct roles
 remain unresolved by this narrow guard.
+
+The `practical_temporal_adjunct_complements.jsonl` slice tests subsequent
+prepositional verb complements after source-time adjuncts. The traversal
+is bounded to two uniquely resolved temporal groups and stops at
+punctuation, newlines, unknown group structure, or syntactic boundaries.
+Resolved case-government frames now retain the dependent group span
+separately from the complete evidence span. Replacement inflects only
+modifiers within that group, so an earlier adjunct remains byte-identical.
+Three basic-rule cases were checked end-to-end with the native morphology
+cache and the CLI fix command; expanded-rule conflicts remain diagnostic-only.

@@ -49,6 +49,7 @@ fn case_government_frame<'a>(
             analyses: dependent_analyses,
         },
         span: Span::new(tokens[governor_index].span.start, structural.span.end),
+        dependent_group_span: Some(structural.span),
         expected_cases,
         observed_cases,
         expected_numbers: Vec::new(),

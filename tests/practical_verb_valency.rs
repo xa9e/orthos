@@ -149,6 +149,14 @@ fn temporal_adjunct_does_not_inherit_instrumental_valency() {
         "коллегу\tколлега\tNOUN\tfemn|sing|accs|anim\n",
         "коллегой\tколлега\tNOUN\tfemn|sing|ablt|anim\n",
         "коллеги\tколлега\tNOUN\tfemn|sing|gent|anim\n",
+        "ранним\tранний\tADJ\tneut|sing|ablt|adj_form=full\n",
+        "документам\tдокумент\tNOUN\tmasc|plur|datv|inan\n",
+        "документами\tдокумент\tNOUN\tmasc|plur|ablt|inan\n",
+        "новым\tновый\tADJ\tplur|datv|adj_form=full\n",
+        "новыми\tновый\tADJ\tplur|ablt|adj_form=full\n",
+        "понедельника\tпонедельник\tNOUN\tmasc|sing|gent|inan\n",
+        "над\tнад\tPREP\tindecl\n",
+        "задачу\tзадача\tNOUN\tfemn|sing|accs|inan\n",
     ));
     let checker = Checker::with_morph_lexicon(corpus(), morph);
     for (text, conflict) in [
@@ -169,6 +177,74 @@ fn temporal_adjunct_does_not_inherit_instrumental_valency() {
                 .iter()
                 .any(|i| i.rule_id == "ru.grammar.verb_government_basic"),
             conflict,
+            "{text}: {issues:?}"
+        );
+    }
+    for (text, corrected) in [
+        (
+            "Работала с утра с документам.",
+            "Работала с утра с документами.",
+        ),
+        (
+            "Работала с раннего утра с новым документам.",
+            "Работала с раннего утра с новыми документами.",
+        ),
+        (
+            "Работала с раннего утра с коллегу.",
+            "Работала с раннего утра с коллегой.",
+        ),
+        (
+            "Работала с понедельника с утра с коллегу.",
+            "Работала с понедельника с утра с коллегой.",
+        ),
+    ] {
+        let issues = checker
+            .check_with_options(text, &options())
+            .unwrap()
+            .into_issues();
+        let issue = issues
+            .iter()
+            .find(|i| i.rule_id == "ru.grammar.verb_government_basic")
+            .unwrap_or_else(|| panic!("{text}: {issues:?}"));
+        assert_eq!(
+            format!(
+                "{}{}{}",
+                &text[..issue.span.start],
+                issue
+                    .replacement
+                    .as_deref()
+                    .expect("exact scoped correction"),
+                &text[issue.span.end..]
+            ),
+            corrected
+        );
+        assert!(
+            !checker
+                .check_with_options(corrected, &options())
+                .unwrap()
+                .into_issues()
+                .iter()
+                .any(|i| i.rule_id == "ru.grammar.verb_government_basic"),
+            "{corrected}"
+        );
+    }
+    for text in [
+        "Работала с раннего утра с документами.",
+        "Работала с утра, с коллегу.",
+        "Работала с утра\nс коллегу.",
+        "Работала\nс утра с коллегу.",
+        "Работала с утра. С коллегу.",
+        "Работала с утра с понедельника с утра с коллегу.",
+    ] {
+        let issues = checker
+            .check_with_options(text, &options())
+            .unwrap()
+            .into_issues();
+        assert!(
+            !issues
+                .iter()
+                .any(|i| i.rule_id == "ru.grammar.verb_government_basic"
+                    && i.span.end == text.trim_end_matches('.').len()),
             "{text}: {issues:?}"
         );
     }

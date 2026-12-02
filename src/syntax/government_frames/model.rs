@@ -26,6 +26,8 @@ pub struct GovernmentFrame<'a> {
     pub governor: MorphosyntacticTerm<'a>,
     pub dependent: MorphosyntacticTerm<'a>,
     pub span: Span,
+    /// Exact dependent nominal group, when its structure was resolved.
+    pub dependent_group_span: Option<Span>,
     pub expected_cases: Vec<crate::morph::Case>,
     pub observed_cases: Vec<crate::morph::Case>,
     pub expected_numbers: Vec<crate::morph::Number>,
@@ -122,6 +124,7 @@ fn government_frame_from_relation_without_islands<'a>(
         governor: relation.governor.clone(),
         dependent: relation.dependent.clone(),
         span: relation.span,
+        dependent_group_span: None,
         expected_cases: expected_cases_for_constraint(&relation.constraint),
         observed_cases: observed_cases_for_constraint(&relation.constraint),
         expected_numbers: expected_numbers_for_constraint(&relation.constraint),

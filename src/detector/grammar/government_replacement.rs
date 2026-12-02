@@ -58,7 +58,7 @@ fn government_frame_replacement(
             if token.kind != TokenKind::Word
                 || token.span.start <= frame.governor.token.span.start
                 || token.span.start >= frame.dependent.token.span.start
-                || token.span.start < frame.span.start
+                || token.span.start < frame.dependent_group_span.unwrap_or(frame.span).start
                 || token.span.end > frame.span.end
             {
                 continue;
@@ -150,7 +150,7 @@ fn governed_span_contains_modifier_before_head(
         token.kind == TokenKind::Word
             && token.span.start > frame.governor.token.span.start
             && token.span.start < frame.dependent.token.span.start
-            && token.span.start >= frame.span.start
+            && token.span.start >= frame.dependent_group_span.unwrap_or(frame.span).start
             && token.span.end <= frame.span.end
             && ctx
                 .analysis
