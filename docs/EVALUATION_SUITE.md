@@ -353,3 +353,30 @@ not just the host's logical CPU count. Independent checkers have independent
 working sets. Start with 2 on memory-constrained machines; measure before
 increasing concurrency. A parallel run can be slower on a host with
 contended storage or throttled CPU.
+
+### Archiving historical checker binaries
+
+Large historical ELF checker snapshots can be compressed losslessly using
+Zstandard without retaining a second uncompressed copy:
+
+```sh
+python scripts/eval/archive_checker.py compress reports/eval/iteration-23/orthos-before
+python scripts/eval/archive_checker.py restore reports/eval/iteration-23/orthos-before
+```
+
+The archive uses the historical `.zst` and `.zst.json` sidecar format.
+The sidecar records the original basename, SHA-256, byte length and file mode.
+Compression verifies decompressed bytes before deleting the original,
+synchronizes archive and metadata to disk, and refuses mismatched existing
+archives. Restore recreates the exact original path and executable mode,
+verifies the bytes, and leaves the archive intact. Existing correct restored
+files are accepted. An incomplete archive publication can be retried while
+the original remains present.
+
+Archive operations are serialized per directory. Only archive immutable,
+inactive checker snapshots: other tools must not mutate these files or
+their archives concurrently. The tool requires a Linux/Android filesystem
+supporting directory locking, atomic rename and fsync, Python 3.11+ and
+the `zstd` executable. Do not use it for morphology caches, rules or
+fixture datasets. Restore a compressed checker before rerunning its
+historical benchmark command.
