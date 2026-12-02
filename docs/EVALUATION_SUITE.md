@@ -184,3 +184,13 @@ Case-incompatible participles remain diagnostic; the replacement layer
 must not change a potentially plural referent to singular merely to satisfy
 the literal head. A case-licensed preposition with a local nominal complement
 is not a nominal competitor, even if the dictionary has a letter-name homonym.
+
+The `practical_foreign_agreement_bridges.jsonl` slice records exact
+predicate edit offsets and replacement strings for the shared-head
+coordination construction with plain foreign terminology inside the
+participial phrase. A proven agreement relation may cross a foreign phrase
+only when every grammar-opaque overlap is fully interior and consists of
+space-separated Latin words. Other opaque overlaps remain barriers.
+The proof retains the complete relation span, but the issue and edit target
+only the predicate. Tests separately verify overlapping code/URL barriers
+and exact byte preservation of the foreign text.

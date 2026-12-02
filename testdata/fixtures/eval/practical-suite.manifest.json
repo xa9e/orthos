@@ -2,15 +2,15 @@
   "schema_version": 1,
   "name": "practical",
   "structural_gates": {
-    "min_total_records": 2010,
-    "min_clean_records": 897,
-    "min_dirty_records": 1113,
+    "min_total_records": 2016,
+    "min_clean_records": 900,
+    "min_dirty_records": 1116,
     "min_category_records": {
       "gec-regression": 61,
-      "practical": 2010,
+      "practical": 2016,
       "technical": 749,
       "clean-hard-negative": 410,
-      "grammar": 318,
+      "grammar": 324,
       "orthography": 265,
       "punctuation": 259,
       "markup-boundaries": 150,
@@ -25,7 +25,8 @@
       "morph-paradigms": 14,
       "compound-cardinal-roles": 11,
       "subject-role-boundaries": 16,
-      "shared-head-coordination": 15
+      "shared-head-coordination": 15,
+      "foreign-agreement-bridges": 6
     },
     "min_dataset_records": {
       "curated-rule": 54,
@@ -51,7 +52,8 @@
       "practical-morph-paradigms": 14,
       "practical-compound-cardinal-roles": 11,
       "practical-subject-role-boundaries": 16,
-      "practical-shared-head-coordination": 15
+      "practical-shared-head-coordination": 15,
+      "practical-foreign-agreement-bridges": 6
     },
     "min_domain_records": {
       "grammar": 400,
@@ -202,6 +204,19 @@
         "contextual-grammar"
       ],
       "min_records": 12,
+      "quality": {
+        "enabled": true
+      }
+    },
+    {
+      "name": "practical-foreign-agreement-bridges",
+      "path": "testdata/fixtures/eval/practical_foreign_agreement_bridges.jsonl",
+      "categories": [
+        "practical",
+        "grammar",
+        "foreign-agreement-bridges"
+      ],
+      "min_records": 6,
       "quality": {
         "enabled": true
       }

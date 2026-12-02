@@ -146,4 +146,63 @@ fn contrastive_shared_head_can_license_plural_but_not_wrong_case() {
             .all(|i| i.replacement.is_none()),
         "{issues:?}"
     );
+    for term in ["leader lease", "read only", "leader  lease"] {
+        let wrong =
+            format!("Основной и резервный сервер, работающие через {term}, перезапустился вчера.");
+        let correct = wrong.replace("перезапустился", "перезапустились");
+        let issues = checker
+            .check_with_options(&wrong, &options)
+            .unwrap()
+            .into_issues();
+        let issue = issues
+            .iter()
+            .find(|i| i.rule_id == BASIC)
+            .unwrap_or_else(|| panic!("{wrong}: {issues:?}"));
+        assert_eq!(&wrong[issue.span.start..issue.span.end], "перезапустился");
+        assert_eq!(issue.replacement.as_deref(), Some("перезапустились"));
+        assert_eq!(
+            format!(
+                "{}{}{}",
+                &wrong[..issue.span.start],
+                issue.replacement.as_deref().unwrap(),
+                &wrong[issue.span.end..]
+            ),
+            correct
+        );
+        let proof = issue.proof.as_ref().unwrap();
+        assert!(
+            proof
+                .facts()
+                .iter()
+                .any(|f| f.key == "contrastive_shared_head")
+        );
+        assert!(
+            checker
+                .check_with_options(&correct, &options)
+                .unwrap()
+                .into_issues()
+                .iter()
+                .all(|i| i.rule_id != BASIC)
+        );
+    }
+    for term in [
+        "`leader lease`",
+        "https://example.org/lease",
+        "leader/lease",
+        "leader, lease",
+    ] {
+        let text =
+            format!("Основной и резервный сервер, работающие через {term}, перезапустился вчера.");
+        let issues = checker
+            .check_with_options(&text, &options)
+            .unwrap()
+            .into_issues();
+        assert!(
+            !issues.iter().any(|i| i.rule_id == BASIC
+                && i.proof
+                    .as_ref()
+                    .is_some_and(|p| p.facts().iter().any(|f| f.key == "contrastive_shared_head"))),
+            "{text}: {issues:?}"
+        );
+    }
 }

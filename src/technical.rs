@@ -63,6 +63,44 @@ pub fn span_overlaps_grammar_opaque(spans: &[TechnicalSpan], span: Span) -> bool
     })
 }
 
+/// Permit evidence to cross a plain foreign-language phrase, without
+/// permitting edits to it. Every opaque overlap must be fully contained
+/// in the allowed interior and consist only of space-separated Latin
+/// words. Code, URLs, identifiers, punctuation and newlines stay barriers.
+pub(crate) fn only_plain_foreign_overlaps(
+    text: &str,
+    spans: &[TechnicalSpan],
+    evidence: Span,
+    interior: Span,
+) -> bool {
+    let mut found = false;
+    for item in spans.iter().filter(|item| {
+        item.kind.is_grammar_opaque()
+            && evidence.start < item.span.end
+            && item.span.start < evidence.end
+    }) {
+        if item.kind != TechnicalSpanKind::ForeignPhrase
+            || item.span.start < interior.start
+            || item.span.end > interior.end
+        {
+            return false;
+        }
+        let Some(value) = text.get(item.span.start..item.span.end) else {
+            return false;
+        };
+        if value.contains(['\r', '\n'])
+            || !value
+                .chars()
+                .all(|ch| ch.is_ascii_alphabetic() || ch == ' ' || ch == '\t')
+            || value.split_whitespace().count() < 2
+        {
+            return false;
+        }
+        found = true;
+    }
+    found
+}
+
 pub fn span_within_grammar_opaque(spans: &[TechnicalSpan], span: Span) -> bool {
     spans.iter().any(|item| {
         item.kind.is_grammar_opaque() && item.span.start <= span.start && span.end <= item.span.end
@@ -137,3 +175,79 @@ pub fn is_intentional_mixed_script_compound(value: &str) -> bool {
 
 include!("technical/markdown_detection.rs");
 include!("technical/detection.rs");
+
+#[cfg(test)]
+mod foreign_overlap_tests {
+    use super::*;
+
+    #[test]
+    fn plain_foreign_permission_requires_every_opaque_span_to_be_safe() {
+        let text = "А leader lease Б";
+        let start = text.find("leader").unwrap();
+        let end = start + "leader lease".len();
+        let foreign = TechnicalSpan {
+            kind: TechnicalSpanKind::ForeignPhrase,
+            span: Span::new(start, end),
+        };
+        let evidence = Span::new(0, text.len());
+        let interior = Span::new(start, end);
+        assert!(only_plain_foreign_overlaps(
+            text,
+            &[foreign],
+            evidence,
+            interior
+        ));
+        assert!(!only_plain_foreign_overlaps(text, &[], evidence, interior));
+        assert!(!only_plain_foreign_overlaps(
+            text,
+            &[foreign],
+            evidence,
+            Span::new(start + 1, end)
+        ));
+        assert!(!only_plain_foreign_overlaps(
+            text,
+            &[
+                foreign,
+                TechnicalSpan {
+                    kind: TechnicalSpanKind::InlineCode,
+                    span: interior
+                }
+            ],
+            evidence,
+            interior
+        ));
+        assert!(!only_plain_foreign_overlaps(
+            text,
+            &[
+                foreign,
+                TechnicalSpan {
+                    kind: TechnicalSpanKind::Url,
+                    span: interior
+                }
+            ],
+            evidence,
+            interior
+        ));
+        for text in [
+            "leader,lease",
+            "leader/lease",
+            "leader\nlease",
+            "leader-lease",
+            "leader",
+        ] {
+            let span = Span::new(0, text.len());
+            assert!(
+                !only_plain_foreign_overlaps(
+                    text,
+                    &[TechnicalSpan {
+                        kind: TechnicalSpanKind::ForeignPhrase,
+                        span
+                    }],
+                    span,
+                    span
+                ),
+                "{text:?}"
+            );
+        }
+    }
+}

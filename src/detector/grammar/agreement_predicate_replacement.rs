@@ -61,6 +61,7 @@ fn prefer_e_yo_variant(observed: &str, candidates: BTreeSet<String>) -> BTreeSet
 fn coordinated_subject_predicate_replacement(
     ctx: &DetectorContext<'_>,
     edge: &crate::syntax::AgreementGraphEdge<'_>,
+    issue_span: Span,
 ) -> Option<String> {
     let mut candidates = BTreeSet::new();
     for observed in edge.right.analyses.iter().filter(|analysis| {
@@ -78,7 +79,7 @@ fn coordinated_subject_predicate_replacement(
     }
     Some(replace_token_inside_span(
         ctx.text,
-        edge.span,
+        issue_span,
         edge.right.token.span,
         &candidates.into_iter().next()?,
     ))

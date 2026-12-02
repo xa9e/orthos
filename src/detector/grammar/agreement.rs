@@ -130,16 +130,16 @@ fn agreement_graph_detector(
     let mut reported = BTreeSet::new();
 
     for edge in ctx.fact_store().agreement_graph().conflicts_by_kind(kind) {
-        if ctx.analysis.span_overlaps_grammar_opaque(edge.span) {
+        let Some(issue_span) = agreement_diagnostic_span(ctx, edge) else {
             continue;
-        }
+        };
         if !should_report(ctx, edge) {
             continue;
         }
         if !reported.insert((edge.span.start, edge.span.end, edge.kind)) {
             continue;
         }
-        let mut issue = mk_issue(rule, ctx, edge.span, message.to_owned(), None);
+        let mut issue = mk_issue(rule, ctx, issue_span, message.to_owned(), None);
         let mut proof = agreement_edge_proof(edge);
         if edge.kind == AgreementGraphEdgeKind::CoordinatedSubjectPredicate
             && let Some((first, _)) = crate::syntax::contrastive_shared_head_readings(
@@ -159,7 +159,7 @@ fn agreement_graph_detector(
                 subject_predicate_replacement(ctx, edge)
             }
             AgreementGraphEdgeKind::CoordinatedSubjectPredicate => {
-                coordinated_subject_predicate_replacement(ctx, edge)
+                coordinated_subject_predicate_replacement(ctx, edge, issue_span)
             }
             AgreementGraphEdgeKind::ModifierHead
             | AgreementGraphEdgeKind::PostpositiveParticipleHead => modifier_head_replacement(ctx, edge),
@@ -172,6 +172,36 @@ fn agreement_graph_detector(
     }
 
     Ok(out)
+}
+
+/// A proven shared-head subject edge may cross plain foreign words
+/// inside its participial phrase. Keep the complete evidence span in
+/// the proof, but report and edit only the Russian predicate. All other
+/// opaque crossings remain forbidden.
+fn agreement_diagnostic_span(
+    ctx: &DetectorContext<'_>,
+    edge: &crate::syntax::AgreementGraphEdge<'_>,
+) -> Option<Span> {
+    if !ctx.analysis.span_overlaps_grammar_opaque(edge.span) {
+        return Some(edge.span);
+    }
+    if edge.kind != AgreementGraphEdgeKind::CoordinatedSubjectPredicate {
+        return None;
+    }
+    let (first, _) = crate::syntax::contrastive_shared_head_readings(
+        ctx.tokens(), ctx.fact_store().ambiguity(), ctx.fact_store().islands(),
+        edge.left.token_index.get(),
+    )?;
+    if edge.span.start != ctx.tokens()[first].span.start
+        || edge.left.token.span.end >= edge.right.token.span.start
+        || !crate::technical::only_plain_foreign_overlaps(
+            ctx.text, ctx.analysis.technical_spans(), edge.span,
+            Span::new(edge.left.token.span.end, edge.right.token.span.start),
+        )
+    {
+        return None;
+    }
+    Some(edge.right.token.span)
 }
 
 fn demo_adjacent_modifier_head_edge(
