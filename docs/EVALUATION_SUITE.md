@@ -474,3 +474,17 @@ All 608 library tests passed. One unrelated agreement diagnostic in the
 corrected form of record 008 remains. Before reports:
 `reports/eval/iteration-106/after/`; after:
 `reports/eval/iteration-127/`.
+
+A binary coordinated-subject candidate is rejected when its first nominal
+has a competing direct-object reading licensed by an immediately preceding
+verb with an independently established compatible subject, and its second
+nominal agrees with the following predicate. This prevents a spurious
+plural-subject edge spanning two clauses, including when the separator is
+missing. The rule does not establish a general object attachment.
+
+Native OpenCorpora verification (strict, isolated batch, 263 records):
+record-level TP 82, FN 32, FP 5, TN 144 unchanged; target diagnostics 7 -> 6.
+All nine clause-coordination-role-boundary contracts pass, with zero target
+diagnostics. Grammar-agreement and subject-role reports match iteration-47
+baseline content; technical-clean matches iteration-127. All 610 library
+tests passed. Reports: `reports/eval/iteration-140/`.

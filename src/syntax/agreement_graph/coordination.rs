@@ -9,6 +9,7 @@ fn coordinated_subject_predicate_edge<'a>(
         || !coordinated_subject_cases_are_safe(group)
         || coordinated_subject_requires_person_resolution(group)
         || coordinated_subject_has_competing_clause_relation(group, morphosyntax)
+        || coordinated_subject_has_object_clause_alternative(group, morphosyntax, tokens)
         || !group.is_actionable()
     {
         return None;
@@ -67,6 +68,54 @@ fn coordinated_subject_has_competing_clause_relation(
                 && relation.governor.token_index == member.token_index
                 && Some(relation.dependent.token_index) != head_index
         })
+    })
+}
+
+// In S V O (,) и S V, a nominative/accusative homonym can be
+// the object of the preceding predicate, not a member of a plural subject.
+// Require independent evidence of the preceding clause and its valency.
+fn coordinated_subject_has_object_clause_alternative(
+    group: &CoordinationGroup<'_>,
+    morphosyntax: &MorphosyntaxDocument<'_>,
+    tokens: &[Token<'_>],
+) -> bool {
+    use crate::morph::{Case, MorphCompatibility, PartOfSpeech};
+    let [first, second] = group.members.as_slice() else {
+        return false;
+    };
+    let Some(head) = group.head_context.as_ref() else {
+        return false;
+    };
+    let Some(previous) = previous_adjacent_word_index(tokens, first.token_index.get()) else {
+        return false;
+    };
+    if !second.analyses.iter().any(|subject| {
+        subject.features.case == Some(Case::Nominative)
+            && head.analyses.iter().any(|predicate| {
+                crate::morph::subject_predicate_agreement_check(subject, predicate)
+                    .compatibility == MorphCompatibility::Compatible
+            })
+    }) {
+        return false;
+    }
+    morphosyntax.relations().iter().any(|relation| {
+        relation.kind == MorphosyntacticRelationKind::SubjectPredicateAgreement
+            && relation.is_actionable()
+            && relation.constraint.compatibility() == MorphCompatibility::Compatible
+            && relation.governor.token_index.get() < previous
+            && relation.dependent.token_index.get() == previous
+            && direct_entries_for_verb_governor(
+                relation.dependent.token.text,
+                &relation.dependent.analyses,
+                &SYNTAX_VERB_GOVERNMENT,
+            ).iter().any(|entry| {
+                first.analyses.iter().any(|analysis| {
+                    analysis.pos == PartOfSpeech::Noun
+                        && analysis.features.case.is_some_and(|case| {
+                            case != Case::Nominative && entry.allowed_cases.contains(&case)
+                        })
+                })
+            })
     })
 }
 

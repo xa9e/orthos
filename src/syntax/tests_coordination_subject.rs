@@ -224,3 +224,46 @@ mod coordinated_short_predicate_projection_tests {
             .all(|edge| edge.kind != AgreementGraphEdgeKind::CoordinatedSubjectPredicate));
     }
 }
+
+#[cfg(test)]
+mod coordinated_object_clause_tests {
+    use super::*;
+    use crate::morph::MorphLexicon;
+
+    fn lexicon() -> MorphLexicon {
+        MorphLexicon::parse_tsv(
+            "сервис\tсервис\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
+             журнал\tжурнал\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
+             журнал\tжурнал\tNOUN\tgender=masc|number=sing|case=acc|animacy=inan\n\
+             модуль\tмодуль\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
+             модуль\tмодуль\tNOUN\tgender=masc|number=sing|case=acc|animacy=inan\n\
+             читает\tчитать\tVERB\ttran|number=sing|person=3|tense=pres|mood=ind|verb_form=finite\n\
+             работает\tработать\tVERB\tintr|number=sing|person=3|tense=pres|mood=ind|verb_form=finite\n\
+             и\tи\tCONJ\tindecl\n",
+        )
+    }
+
+    #[test]
+    fn preceding_governor_blocks_false_coordinated_subject() {
+        let morph = lexicon();
+        for text in [
+            "Сервис читает журнал, и модуль работает.",
+            "Сервис читает журнал и модуль работает.",
+        ] {
+            let store = LinguisticFactStore::new(text, &morph);
+            assert!(store.coordination_groups().iter().any(|g| g.members.len() == 2));
+            assert!(store.agreement_graph().edges().iter().all(|edge| {
+                edge.kind != AgreementGraphEdgeKind::CoordinatedSubjectPredicate
+            }), "{text}");
+        }
+    }
+
+    #[test]
+    fn ordinary_coordinated_subject_number_conflict_remains() {
+        let morph = lexicon();
+        let store = LinguisticFactStore::new("Журнал и модуль работает.", &morph);
+        assert!(store.agreement_graph()
+            .conflicts_by_kind(AgreementGraphEdgeKind::CoordinatedSubjectPredicate)
+            .next().is_some());
+    }
+}
