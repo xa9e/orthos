@@ -13,7 +13,7 @@ fn apply_adjective_case_government(
     trace: &mut DisambiguationTrace,
 ) {
     for adjective_idx in 0..tokens.len() {
-        let entries = reliable_adjective_disambiguation_entries(&readings[adjective_idx], registry);
+        let entries = reliable_short_adjective_government_entries(&readings[adjective_idx], registry);
         if entries.is_empty() {
             continue;
         }
@@ -64,25 +64,6 @@ fn apply_adjective_case_government(
             );
         }
     }
-}
-
-fn reliable_adjective_disambiguation_entries<'a>(
-    analyses: &[crate::morph::MorphAnalysis],
-    registry: &'a crate::morph::AdjectiveGovernmentRegistry,
-) -> Vec<&'a crate::morph::AdjectiveGovernment> {
-    if analyses.is_empty()
-        || analyses.iter().any(|analysis| {
-            analysis.pos != crate::morph::PartOfSpeech::Adjective
-                || analysis.features.adjective_form != Some(crate::morph::AdjectiveForm::Short)
-        })
-    {
-        return Vec::new();
-    }
-    let lemma = analyses[0].lemma.as_str();
-    if analyses.iter().any(|analysis| analysis.lemma != lemma) {
-        return Vec::new();
-    }
-    registry.lookup(lemma).iter().collect()
 }
 
 fn adjective_governed_nominal_index(

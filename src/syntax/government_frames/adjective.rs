@@ -85,20 +85,37 @@ fn reliable_short_adjective_government_entries<'a>(
     analyses: &[crate::morph::MorphAnalysis],
     registry: &'a crate::morph::AdjectiveGovernmentRegistry,
 ) -> Vec<&'a crate::morph::AdjectiveGovernment> {
-    if analyses.is_empty()
-        || analyses.iter().any(|analysis| {
-            analysis.pos != crate::morph::PartOfSpeech::Adjective
-                || analysis.features.adjective_form != Some(crate::morph::AdjectiveForm::Short)
-        })
-    {
+    use crate::morph::{AdjectiveForm, PartOfSpeech, Voice};
+    let is_short_adjective = |analysis: &crate::morph::MorphAnalysis| {
+        analysis.pos == PartOfSpeech::Adjective
+            && analysis.features.adjective_form == Some(AdjectiveForm::Short)
+    };
+    let Some(adjective) = analyses.iter().find(|analysis| is_short_adjective(analysis)) else {
         return Vec::new();
+    };
+    let lemma = adjective.lemma.as_str();
+    if analyses.iter().all(|analysis| is_short_adjective(analysis) && analysis.lemma == lemma) {
+        return registry.lookup(lemma).iter().collect();
     }
 
-    let lemma = analyses[0].lemma.as_str();
-    if analyses.iter().any(|analysis| analysis.lemma != lemma) {
+    // Reviewed shared valency, not a general preference for adjectives over
+    // participles: "уверенный в чём" and passive "уверить кого в чём"
+    // agree on the same prepositional complement. Retain every reading.
+    // Other ambiguous lemmas require separately established evidence.
+    if lemma != "уверенный" || !analyses.iter().all(|analysis| {
+        (is_short_adjective(analysis) && analysis.lemma == lemma)
+            || (analysis.pos == PartOfSpeech::Participle
+                && analysis.lemma == "уверить"
+                && analysis.features.adjective_form == Some(AdjectiveForm::Short)
+                && analysis.features.voice == Some(Voice::Passive))
+    }) {
         return Vec::new();
     }
-    registry.lookup(lemma).iter().collect()
+    registry.lookup(lemma).iter().filter(|entry| {
+        entry.preposition() == Some("в")
+            && entry.allowed_cases().len() == 1
+            && entry.allowed_cases().contains(&crate::morph::Case::Prepositional)
+    }).collect()
 }
 
 fn token_can_be_expected_preposition(

@@ -107,3 +107,11 @@ The `согласный с` and `похожий на` frames are intentionally e
 trusted seed: adjacency alone cannot distinguish complements from adjuncts in
 `с утра работать` and `на фотографии`. Reintroducing them requires a
 relation-level adjunct/complement proof.
+
+### Shared valency across adjective and passive participle readings
+
+The reviewed pair `уверенный` (short adjective) / `уверить` (short passive
+participle) shares the complement `в + prepositional`. Both readings remain
+available; only the common frame is licensed. No other homonym or preposition
+is generalized from this case. Disambiguation and frame construction use the
+same eligibility helper. Dictionary evidence: [уверить](https://www.lexicography.online/у/уверить).

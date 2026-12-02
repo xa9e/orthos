@@ -201,3 +201,35 @@
         let legacy_analysis = AnalysisContext::new("готов к проектом", &morph);
         assert!(run_detector(&expanded, &ctx(&legacy_analysis)).unwrap().is_empty());
     }
+
+    #[test]
+    fn shared_adjective_passive_participle_valency_preserves_ambiguity() {
+        let r = rule(Detector::ShortAdjectiveGovernmentBasic { message: "x".into() });
+        let common = concat!(
+            "уверен\tуверенный\tADJS\tmasc|sing|Qual\n",
+            "уверен\tуверить\tPRTS\tmasc|sing|past|perf|pssv\n",
+            "в\tв\tPREP\tindecl\n",
+            "на\tна\tPREP\tindecl\n",
+            "проект\tпроект\tNOUN\tmasc|sing|accs|inan\n",
+            "проекте\tпроект\tNOUN\tmasc|sing|loct|inan\n",
+            "новый\tновый\tADJF\tmasc|sing|accs|inan\n",
+            "новом\tновый\tADJF\tmasc|sing|loct\n",
+        );
+        let morph = MorphLexicon::parse_tsv(common);
+        for (text, expected) in [
+            ("уверен в проект", "уверен в проекте"),
+            ("уверен в новый проект", "уверен в новом проекте"),
+        ] {
+            let analysis = AnalysisContext::new(text, &morph);
+            let issues = run_detector(&r, &ctx(&analysis)).unwrap();
+            assert_eq!(issues.len(), 1, "{text}: {issues:?}");
+            assert_eq!(issues[0].replacement.as_deref(), Some(expected));
+        }
+        for text in ["уверен в проекте", "уверен в новом проекте", "уверен на проект", "уверен\nв проект"] {
+            let analysis = AnalysisContext::new(text, &morph);
+            assert!(run_detector(&r, &ctx(&analysis)).unwrap().is_empty(), "{text}");
+        }
+        let competing = MorphLexicon::parse_tsv(&format!("{common}уверен\tуверен\tNOUN\tmasc|sing|nomn\n"));
+        let analysis = AnalysisContext::new("уверен в проект", &competing);
+        assert!(run_detector(&r, &ctx(&analysis)).unwrap().is_empty());
+    }
