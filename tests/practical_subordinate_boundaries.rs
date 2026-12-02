@@ -292,3 +292,39 @@ fn compound_initial_subordinators_require_proven_predicates_and_keep_split_contr
         assert_eq!(apply_verified_issue_replacements(text, checked.checked_issues()).text(), expected, "{text}");
     }
 }
+
+#[test]
+fn initial_boundary_does_not_split_predicate_negation() {
+    use orthos::MorphLexicon;
+    let corpus = Corpus::load_dir(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("rules")).unwrap();
+    let morph = MorphLexicon::parse_tsv(concat!(
+        "хотя\tхотя\tCONJ\tindecl\n",
+        "сеть\tсеть\tNOUN\tfemn|sing|nomn|inan\n",
+        "работает\tработать\tVERB\tVERB|sing|3per|pres|intr|indc\n",
+        "не\tне\tPRCL\t\n",
+        "отвечает\tотвечать\tVERB\tVERB|sing|3per|pres|intr|indc\n",
+        "сервер\tсервер\tNOUN\tmasc|sing|nomn|inan\n",
+        "получает\tполучать\tVERB\tVERB|sing|3per|pres|tran|indc\n",
+        "трафик\tтрафик\tNOUN\tmasc|sing|nomn|inan\n",
+        "трафик\tтрафик\tNOUN\tmasc|sing|accs|inan\n",
+    ));
+    let checker = Checker::with_morph_lexicon(corpus, morph);
+    let mut options = CheckOptions::default();
+    options.rule_filter.profile = Profile::Strict;
+    const RULE: &str = "ru.punctuation.initial_strong_subordinate_clause_comma_expanded";
+    let text = "Хотя сеть работает не отвечает сервер.";
+    let corrected = "Хотя сеть работает, не отвечает сервер.";
+    let checked = checker.check_with_options(text, &options).unwrap();
+    let issues = checked.issues().iter().filter(|i| i.rule_id == RULE).collect::<Vec<_>>();
+    assert_eq!(issues.len(), 1, "{:?}", checked.issues());
+    let issue = issues[0];
+    assert_eq!(format!("{}{}{}", &text[..issue.span.start],
+        issue.replacement.as_deref().unwrap(), &text[issue.span.end..]), corrected);
+
+    for text in [corrected, "Хотя сеть работает, Pod не получает трафик.",
+        "Хотя сеть работает Pod не получает трафик.",
+        "Хотя сеть работает, сервер не отвечает."] {
+        let checked = checker.check_with_options(text, &options).unwrap();
+        assert!(!checked.issues().iter().any(|i| i.rule_id == RULE), "{text}: {:?}", checked.issues());
+    }
+}

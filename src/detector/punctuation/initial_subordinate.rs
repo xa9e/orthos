@@ -136,6 +136,25 @@ fn initial_subordinate_instruction_comma_basic_detector(
                 )
             };
 
+        // A clause core stores the predicate word, not its negation. A
+        // predicate-first boundary must not split "не отвечает". Recover
+        // the particle only when it directly follows the proven dependent
+        // predicate; otherwise the intervening phrase may be a main subject
+        // that was not resolved (e.g. an opaque foreign term).
+        let boundary_before = if boundary_before.span == main_predicate.span
+            && let Some(negation) = sentence_words.iter().rev()
+                .find(|token| token.span.end <= main_predicate.span.start)
+                .filter(|token| lower_ru(token.text) == "не"
+                    && plain_same_line_gap(ctx.text, token.span.end, main_predicate.span.start))
+        {
+            if !plain_same_line_gap(ctx.text, subordinate_predicate.span.end, negation.span.start) {
+                continue;
+            }
+            (**negation).clone()
+        } else {
+            boundary_before
+        };
+
         let Some(previous) = sentence_words
             .iter()
             .take_while(|token| token.span.start < boundary_before.span.start)

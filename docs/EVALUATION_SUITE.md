@@ -538,3 +538,20 @@ the configuration agreement error is retained. The isolated phrase
 although the synthetic lexicon regression detects it. Do not interpret
 the synthetic result as native coverage. Reports: `reports/eval/iteration-183/`
 (first failed variant preserved under `first-attempt/`).
+
+Initial subordinate comma detection no longer splits a predicate-first
+main clause between a directly preceding negative particle and its
+verb. The boundary is moved before the particle only when the
+subordinate predicate directly precedes it; otherwise the detector
+abstains instead of guessing the role of an intervening phrase.
+Native OpenCorpora comparison (312 records across seven slices):
+TP 66, FN 17 unchanged; FP 4 -> 3, TN 225 -> 226. The technical clean
+slice now has 130/130 silent input records and zero target diagnostics.
+All six control reports retain their substantive content.
+615 library tests and all six practical subordinate integration tests
+passed. Native paired controls verify exact comma placement before
+"не отвечает" and preservation of the already punctuated forms.
+An unknown foreign subject in "Хотя контейнер стартует Pod не
+получает трафик" remains unresolved: the invalid comma after "не"
+is suppressed, but a correct comma is not yet recovered.
+Reports: `reports/eval/iteration-202/`.
