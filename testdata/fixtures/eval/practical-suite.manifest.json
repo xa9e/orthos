@@ -2,15 +2,15 @@
   "schema_version": 1,
   "name": "practical",
   "structural_gates": {
-    "min_total_records": 2016,
-    "min_clean_records": 900,
-    "min_dirty_records": 1116,
+    "min_total_records": 2030,
+    "min_clean_records": 910,
+    "min_dirty_records": 1120,
     "min_category_records": {
       "gec-regression": 61,
-      "practical": 2016,
+      "practical": 2030,
       "technical": 749,
       "clean-hard-negative": 410,
-      "grammar": 324,
+      "grammar": 338,
       "orthography": 265,
       "punctuation": 259,
       "markup-boundaries": 150,
@@ -26,7 +26,8 @@
       "compound-cardinal-roles": 11,
       "subject-role-boundaries": 16,
       "shared-head-coordination": 15,
-      "foreign-agreement-bridges": 6
+      "foreign-agreement-bridges": 6,
+      "prepositional-role-boundaries": 14
     },
     "min_dataset_records": {
       "curated-rule": 54,
@@ -53,7 +54,8 @@
       "practical-compound-cardinal-roles": 11,
       "practical-subject-role-boundaries": 16,
       "practical-shared-head-coordination": 15,
-      "practical-foreign-agreement-bridges": 6
+      "practical-foreign-agreement-bridges": 6,
+      "practical-prepositional-role-boundaries": 14
     },
     "min_domain_records": {
       "grammar": 400,
@@ -253,6 +255,19 @@
         "practical",
         "grammar",
         "morph-paradigms"
+      ],
+      "min_records": 14,
+      "quality": {
+        "enabled": true
+      }
+    },
+    {
+      "name": "practical-prepositional-role-boundaries",
+      "path": "testdata/fixtures/eval/practical_prepositional_role_boundaries.jsonl",
+      "categories": [
+        "practical",
+        "grammar",
+        "prepositional-role-boundaries"
       ],
       "min_records": 14,
       "quality": {

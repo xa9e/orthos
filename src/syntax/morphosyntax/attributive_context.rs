@@ -275,3 +275,22 @@ fn attributive_pronominal_modifier_is_postpredicate_locked(
     tokens[predicate_index].kind == TokenKind::Word
         && readings_prove_predicate_role(&analyses_for_token(predicate_index))
 }
+
+/// A fixed prepositional complement has an independent interpretation.
+/// Do not force it into the attributive slot of a following noun.
+pub(crate) fn modifier_is_fixed_prepositional_complement(
+    tokens: &[Token<'_>],
+    modifier: usize,
+    registry: &crate::morph::PrepositionGovernmentRegistry,
+) -> bool {
+    previous_adjacent_word_index(tokens, modifier).is_some_and(|previous| {
+        registry.allows_fixed_surface(tokens[previous].text, tokens[modifier].text)
+    })
+}
+
+pub(crate) fn syntax_modifier_is_fixed_prepositional_complement(
+    tokens: &[Token<'_>],
+    modifier: usize,
+) -> bool {
+    modifier_is_fixed_prepositional_complement(tokens, modifier, &SYNTAX_PREPOSITION_GOVERNMENT)
+}

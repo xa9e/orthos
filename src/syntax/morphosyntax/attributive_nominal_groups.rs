@@ -4,6 +4,7 @@
 fn bounded_nominal_group_attributive_relations<'a>(
     tokens: &[Token<'a>],
     analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
+    preposition_registry: &crate::morph::PrepositionGovernmentRegistry,
 ) -> Vec<MorphosyntacticRelation<'a>> {
     short_nominal_group_candidates(tokens, 2)
         .into_iter()
@@ -36,6 +37,9 @@ fn bounded_nominal_group_attributive_relations<'a>(
             }
 
             let modifier_index = first.structural().token_index.get();
+            if modifier_is_fixed_prepositional_complement(tokens, modifier_index, preposition_registry) {
+                return None;
+            }
             let head_index = head.structural().token_index.get();
             let bounded_pronominal_role_is_licensed =
                 bounded_pronominal_modifier_role_is_licensed(

@@ -37,6 +37,9 @@ fn expanded_preposed_modifier_issues(
             if !expanded_plain_gap(ctx.tokens(), previous_index, current_index) {
                 break;
             }
+            if crate::syntax::syntax_modifier_is_fixed_prepositional_complement(ctx.tokens(), previous_index) {
+                break;
+            }
             let previous = &ctx.tokens()[previous_index];
             if let Some(analyses) = expanded_safe_modifier_analyses(ctx, previous) {
                 if expanded_relative_pronoun_owns_clause_slot(ctx, previous_index, &analyses) {

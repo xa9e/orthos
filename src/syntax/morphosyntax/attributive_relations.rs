@@ -1,12 +1,16 @@
 fn attributive_relations<'a>(
     tokens: &[Token<'a>],
     analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
+    preposition_registry: &crate::morph::PrepositionGovernmentRegistry,
 ) -> Vec<MorphosyntacticRelation<'a>> {
     let mut relations = adjacent_modifier_head_candidates(tokens)
         .into_iter()
         .filter_map(|candidate| {
             let left_index = token_index_by_span(tokens, candidate.left.span)?;
             let right_index = token_index_by_span(tokens, candidate.right.span)?;
+            if modifier_is_fixed_prepositional_complement(tokens, left_index, preposition_registry) {
+                return None;
+            }
             let preposition_locked =
                 attributive_relation_is_preposition_locked(tokens, left_index);
             let postpredicate_pronominal_locked =
@@ -118,6 +122,7 @@ fn attributive_relations<'a>(
     relations.extend(bounded_nominal_group_attributive_relations(
         tokens,
         analyses_for_token,
+        preposition_registry,
     ));
     relations
 }

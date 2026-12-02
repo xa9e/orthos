@@ -27,6 +27,9 @@ fn adjective_government_frames_from_tokens<'a>(
         for entry in entries {
             let group_start = match entry.complement_kind() {
                 crate::morph::AdjectiveGovernmentComplementKind::DirectObject => {
+                    if token_has_competing_preposition_role(tokens, first_after_governor, ambiguity.analyses_for_token(crate::analysis::TokenIndex::new(first_after_governor))) {
+                        continue;
+                    }
                     first_after_governor
                 }
                 crate::morph::AdjectiveGovernmentComplementKind::PrepositionalObject => {
@@ -113,4 +116,13 @@ fn token_can_be_expected_preposition(
             .analyses_for_token(crate::analysis::TokenIndex::new(token_index))
             .iter()
             .any(|analysis| analysis.pos == crate::morph::PartOfSpeech::Preposition)
+}
+
+fn token_has_competing_preposition_role(
+    tokens: &[Token<'_>],
+    index: usize,
+    readings: &[crate::morph::MorphAnalysis],
+) -> bool {
+    crate::morph::is_known_russian_preposition(tokens[index].text)
+        && readings.iter().any(|a| a.pos == crate::morph::PartOfSpeech::Preposition)
 }

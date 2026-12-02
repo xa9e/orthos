@@ -13,6 +13,9 @@ fn apply_modifier_head_agreement(
         if tokens[left_idx].kind != TokenKind::Word {
             continue;
         }
+        if modifier_is_fixed_prepositional_complement(tokens, left_idx, prepositions) {
+            continue;
+        }
         if modifier_is_relative_pronoun_after_clause_boundary(tokens, readings, left_idx) {
             continue;
         }

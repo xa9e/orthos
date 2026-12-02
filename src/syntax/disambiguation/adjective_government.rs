@@ -93,7 +93,12 @@ fn adjective_governed_nominal_index(
 ) -> Option<usize> {
     let first = adjacent_word_index(tokens, adjective_idx)?;
     let nominal_start = match entry.complement_kind() {
-        crate::morph::AdjectiveGovernmentComplementKind::DirectObject => first,
+        crate::morph::AdjectiveGovernmentComplementKind::DirectObject => {
+            if token_has_competing_preposition_role(tokens, first, &readings[first]) {
+                return None;
+            }
+            first
+        },
         crate::morph::AdjectiveGovernmentComplementKind::PrepositionalObject => {
             let expected_preposition = entry.preposition()?;
             if !disambiguation_token_matches_preposition(

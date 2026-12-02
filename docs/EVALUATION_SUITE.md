@@ -194,3 +194,12 @@ space-separated Latin words. Other opaque overlaps remain barriers.
 The proof retains the complete relation span, but the issue and edit target
 only the predicate. Tests separately verify overlapping code/URL barriers
 and exact byte preservation of the foreign text.
+
+The `practical_prepositional_role_boundaries.jsonl` slice separates fixed
+prepositional complements from subsequent attributive groups and prevents
+prepositional homonyms from being claimed by a short adjective's direct
+valency frame. The same fixed-complement registry is consulted by
+disambiguation and attributive relation construction. A dictionary-backed
+preposition reading blocks the competing direct adjective frame, including
+when the following prepositional phrase is malformed. Independent
+preposition government remains responsible for its own case constraints.

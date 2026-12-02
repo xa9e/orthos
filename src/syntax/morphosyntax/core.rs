@@ -165,7 +165,7 @@ impl<'a> MorphosyntaxDocument<'a> {
         analyses_for_surface: impl Fn(&str) -> Vec<crate::morph::MorphAnalysis>,
     ) -> Self {
         let subject_relations = subject_predicate_relations(tokens, &analyses_for_token);
-        let mut attributive = attributive_relations(tokens, &analyses_for_token);
+        let mut attributive = attributive_relations(tokens, &analyses_for_token, preposition_registry);
         attributive.extend(postposed_subject_case_locked_attributive_relations(
             tokens,
             &subject_relations,
