@@ -29,10 +29,18 @@ fn bounded_transparent_subject_predicate_relations<'a>(
             continue;
         }
 
-        let subject_readings = project_subject_analyses(
-            subject,
-            analyses_for_token(subject_index),
-        );
+        // Negation can follow the dependent of an earlier nominal head,
+        // not just the subject itself. Resolve that attachment before
+        // projecting the nearest noun to nominative.
+        let recovered = if lower_ru(middle.text) == "не" {
+            negated_genitive_subject_head(tokens, subject_index, predicate_index, analyses_for_token)
+        } else {
+            None
+        };
+        let (subject_index, subject_readings) = recovered.unwrap_or_else(|| {
+            (subject_index, project_subject_analyses(subject, analyses_for_token(subject_index)))
+        });
+        let subject = &tokens[subject_index];
         let predicate_readings = proven_finite_predicate_readings(
             analyses_for_token(predicate_index),
             &subject_readings,

@@ -140,3 +140,36 @@ mod comitative_subject_tests {
         }
     }
 }
+
+#[cfg(test)]
+mod negated_genitive_subject_tests {
+    use super::*;
+    use crate::morph::MorphLexicon;
+
+    #[test]
+    fn negated_predicate_uses_head_not_genitive_dependent() {
+        let lexicon = MorphLexicon::parse_tsv(
+            "миграция\tмиграция\tNOUN\tgender=fem|number=sing|case=nom|animacy=inan\n\
+             базы\tбаза\tNOUN\tgender=fem|number=sing|case=gen|animacy=inan\n\
+             базы\tбаза\tNOUN\tgender=fem|number=plur|case=nom|animacy=inan\n\
+             базы\tбаза\tNOUN\tgender=fem|number=plur|case=acc|animacy=inan\n\
+             не\tне\tPRCL\tindecl\n\
+             требуется\tтребоваться\tVERB\tnumber=sing|person=3|tense=pres|verb_form=finite|intr\n\
+             требуются\tтребоваться\tVERB\tnumber=plur|person=3|tense=pres|verb_form=finite|intr\n",
+        );
+        for (text, conflict) in [
+            ("Миграция базы не требуется.", false),
+            ("Миграция базы не требуются.", true),
+        ] {
+            let facts = LinguisticFactStore::new(text, &lexicon);
+            let relations = facts.morphosyntax().relations().iter().filter(|r| {
+                r.kind == MorphosyntacticRelationKind::SubjectPredicateAgreement
+                    && r.is_actionable()
+            }).collect::<Vec<_>>();
+            assert!(relations.iter().any(|r| {
+                r.governor.token.text == "Миграция" && r.is_confident_rejection() == conflict
+            }), "{text}: {relations:?}");
+            assert!(!relations.iter().any(|r| r.governor.token.text == "базы"), "{text}: {relations:?}");
+        }
+    }
+}

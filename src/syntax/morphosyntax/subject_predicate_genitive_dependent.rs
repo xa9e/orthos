@@ -317,3 +317,50 @@ fn demonstrative_genitive_subject_head(
     }
     Some((head, heads))
 }
+
+
+// The noun immediately before "не" may be a genitive dependent.
+// Require a nominative-only nominal head and a competing dependent
+// reading with a different number; do not select the head by agreement
+// with the verb (that would hide real number errors).
+fn negated_genitive_subject_head(
+    tokens: &[Token<'_>],
+    dependent_index: usize,
+    predicate_index: usize,
+    analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
+) -> Option<(usize, Vec<crate::morph::MorphAnalysis>)> {
+    use crate::morph::{Animacy, Case, Grammeme, PartOfSpeech};
+    let head_index = previous_adjacent_word_index(tokens, dependent_index)?;
+    if following_word_after_plain_gap(tokens, head_index) != Some(dependent_index)
+        || !gap_blockers_after(tokens, head_index).is_empty()
+    {
+        return None;
+    }
+    let heads = crate::morph::prefer_project_analyses(analyses_for_token(head_index));
+    if heads.is_empty() || !heads.iter().all(|a| {
+        a.pos == PartOfSpeech::Noun
+            && a.features.case == Some(Case::Nominative)
+            && a.features.animacy == Some(Animacy::Inanimate)
+            && a.features.number.is_some()
+            && !a.has_grammeme(Grammeme::ProperName)
+            && !a.has_grammeme(Grammeme::Indeclinable)
+    }) {
+        return None;
+    }
+    let dependents = crate::morph::prefer_project_analyses(analyses_for_token(dependent_index));
+    if !dependents.iter().all(|a| {
+        a.pos == PartOfSpeech::Noun && !a.has_grammeme(Grammeme::ProperName)
+    }) || !genitive_dependent_is_proven(&heads, &dependents) {
+        return None;
+    }
+    let predicates = proven_finite_predicate_readings(analyses_for_token(predicate_index), &heads);
+    if !intransitive_predicate_locks_postposed_subject(&predicates)
+        || predicates.iter().any(|a| a.has_grammeme(Grammeme::Impersonal))
+        || !genitive_dependent_subject_context_is_safe(
+            tokens, head_index, predicate_index, &heads, analyses_for_token,
+        )
+    {
+        return None;
+    }
+    Some((head_index, heads))
+}

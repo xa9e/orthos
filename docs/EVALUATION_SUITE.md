@@ -638,3 +638,25 @@ warning "Проверьте доступа". The malformed phrase "Провер�
 доступ" remains undetected. Document 027's competing genitive subject
 attachment remains unresolved. This narrow selection change does not
 establish a general model of genitive noun dependencies.
+
+Negated predicate after a genitive dependent (reports/eval/iteration-259):
+the bounded transparent subject-predicate relation can recover an earlier
+nominative-only inanimate noun before a genitive nominal dependent and
+"не". The competing nominal readings must satisfy the existing genitive
+dependency proof; the finite predicate must be intransitive and not
+marked impersonal. Head selection does not depend on agreement with
+the predicate. The new test asserts the recovered subject and both
+compatible and conflicting agreement. The initial test fixture omitted
+the particle's required nonempty feature field; after correcting that
+fixture, all 618 library tests and the CLI build passed.
+Seven SHA-256-matched native slices (483 records) compared against
+historical reports from iterations 204, 214 and 248: TP 126 and FN 32
+unchanged, FP 2 -> 1, TN 323 -> 324. Six control reports have identical
+substantive fields. Document-context now has 24 TP, 16 TN, no FP/FN.
+Eight paired native examples preserve the existing genuine agreement
+and government warnings while removing the false warning in document
+027 and its isolated sentence. These slice comparisons reuse prior
+reports, not fresh runs of the adjacent binary on all records.
+The recovery is deliberately bounded to negation; it is not a general
+dependency parser. The remaining subordinate-boundary FP and known
+agreement/government misses are outside this fix.
