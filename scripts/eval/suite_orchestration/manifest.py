@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping
@@ -182,6 +183,8 @@ def load_manifest(path: Path, root: Path) -> SuiteManifest:
         if not isinstance(raw, Mapping):
             raise ManifestError(f"{context} must be an object")
         slice_name = _expect_non_empty_string(raw.get("name"), f"{context}.name")
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", slice_name):
+            raise ManifestError(f"{context}.name must be a safe report filename component")
         if slice_name in seen_names:
             raise ManifestError(f"duplicate slice name: {slice_name}")
         seen_names.add(slice_name)

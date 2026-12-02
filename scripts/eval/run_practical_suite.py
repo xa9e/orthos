@@ -30,6 +30,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output", type=Path, help="Write deterministic suite summary JSON")
     parser.add_argument("--format", choices=("human", "json"), default="human")
     parser.add_argument("--reports-dir", type=Path, default=DEFAULT_REPORTS_DIR)
+    parser.add_argument("--jobs", type=int, default=1, help="Maximum concurrent quality slices; requires --checker-bin when >1")
     parser.add_argument("--checker-bin", type=Path, help="Compiled orthos-compatible checker binary")
     parser.add_argument("--rules", type=Path, default=ROOT / "rules")
     parser.add_argument(
@@ -47,7 +48,12 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Opt into manifest quality gate configs. Without this, genuine FP/FN remain observational corpus results.",
     )
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.jobs < 1:
+        parser.error("--jobs must be positive")
+    if args.command == "full" and args.jobs > 1 and args.checker_bin is None:
+        parser.error("--jobs > 1 requires --checker-bin")
+    return args
 
 
 def _write_summary(report: dict[str, Any], output: Path | None) -> None:
@@ -107,6 +113,7 @@ def main() -> int:
             morph_lexicon=args.morph_lexicon,
             quality_gates=args.quality_gates,
             no_deduplicate_documents=args.no_deduplicate_documents,
+            jobs=args.jobs,
         )
     _write_summary(report, args.output)
     if args.format == "json":

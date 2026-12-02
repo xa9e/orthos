@@ -310,3 +310,91 @@ def test_quality_runner_requires_fresh_consistent_report(
     else:
         assert item["examples"] == 1
         assert json.loads(old_report.read_text()) == payload
+
+
+@pytest.mark.parametrize("name", ["../escape", "nested/name", "/absolute", "..", "a\\b"])
+def test_manifest_rejects_unsafe_report_names(tmp_path: Path, name: str) -> None:
+    write_jsonl(tmp_path / "fixture.jsonl", [record("one", "Текст.")])
+    path = write_manifest(tmp_path, [
+        {"name": name, "path": "fixture.jsonl", "categories": ["practical"]}
+    ])
+    with pytest.raises(ManifestError, match="safe report filename"):
+        load_manifest(path, tmp_path)
+
+
+def test_parallel_quality_runner_isolates_failures_and_preserves_order(tmp_path: Path, monkeypatch) -> None:
+    import subprocess
+    import threading
+    from scripts.eval.suite_orchestration import runner
+
+    slices = []
+    for name in ("a-fail", "b-ok", "c-ok", "d-skip"):
+        path = tmp_path / f"{name}.jsonl"
+        write_jsonl(path, [record(name, f"Текст {name}.")])
+        slices.append({"name": name, "path": path.name, "categories": ["practical"],
+                       "quality": {"enabled": name != "d-skip"}})
+    manifest = load_manifest(write_manifest(tmp_path, slices), tmp_path)
+    reports = tmp_path / "reports"
+    reports.mkdir()
+    (reports / "a-fail.json").write_text('{"old":true}')
+    barrier = threading.Barrier(2, timeout=5)
+    lock = threading.Lock()
+    active = 0
+    peak = 0
+    staging_paths = set()
+
+    def fake_run(command, **kwargs):
+        nonlocal active, peak
+        source = Path(command[command.index("--input") + 1]).stem
+        output = Path(command[command.index("--output") + 1])
+        with lock:
+            active += 1
+            peak = max(peak, active)
+            assert output not in staging_paths
+            staging_paths.add(output)
+        try:
+            if source in {"a-fail", "b-ok"}:
+                barrier.wait()
+            if source == "a-fail":
+                raise OSError("synthetic checker launch failure")
+            assert source in {"b-ok", "c-ok"}
+            output.write_text(json.dumps({"examples": 1, "source_diagnostics": 0,
+                                          "target_diagnostics": 0, "gate": {"enabled": False}}))
+            return subprocess.CompletedProcess(command, 0, "", "")
+        finally:
+            with lock:
+                active -= 1
+
+    monkeypatch.setattr(runner.subprocess, "run", fake_run)
+    result = runner.run_quality_suite(
+        manifest, reports_dir=reports, checker_bin=tmp_path / "checker",
+        rules=tmp_path, morph_lexicon=None, quality_gates=False, jobs=2,
+    )
+    assert peak == 2
+    assert active == 0
+    assert len(staging_paths) == 3
+    assert not result["passed"]
+    assert result["execution_failures"] == ["a-fail"]
+    assert [(x["name"], x["status"]) for x in result["slices"]] == [
+        ("a-fail", "execution_failed"), ("b-ok", "ok"),
+        ("c-ok", "ok"), ("d-skip", "skipped"),
+    ]
+    assert json.loads((reports / "a-fail.json").read_text()) == {"old": True}
+    assert sorted(p.name for p in reports.iterdir()) == ["a-fail.json", "b-ok.json", "c-ok.json"]
+
+
+@pytest.mark.parametrize("jobs", [0, -1, True, 1.5])
+def test_quality_runner_rejects_invalid_job_count(tmp_path: Path, jobs) -> None:
+    from scripts.eval.suite_orchestration import runner
+
+    with pytest.raises(ValueError, match="positive integer"):
+        runner.run_quality_suite(None, reports_dir=tmp_path, checker_bin=None,
+                                 rules=tmp_path, morph_lexicon=None, quality_gates=False, jobs=jobs)
+
+
+def test_parallel_quality_runner_requires_compiled_checker(tmp_path: Path) -> None:
+    from scripts.eval.suite_orchestration import runner
+
+    with pytest.raises(ValueError, match="prebuilt"):
+        runner.run_quality_suite(None, reports_dir=tmp_path, checker_bin=None,
+                                 rules=tmp_path, morph_lexicon=None, quality_gates=False, jobs=2)

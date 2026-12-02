@@ -330,3 +330,26 @@ for example to test independence or compare execution overhead. Joined
 `batch` mode, `per-record` mode, and the legacy-lines protocol retain their
 previous execution semantics. Existing report metrics are unchanged; only
 runtime and execution configuration should differ for equivalent runs.
+
+### Bounded parallel quality slices
+
+Pass `--jobs N` to `run_practical_suite.py full` to execute at most N
+independent slice benchmarks concurrently. The default is 1. For N > 1
+an explicit prebuilt `--checker-bin` is required to avoid competing Cargo
+builds. Use a separate reports directory for each concurrently invoked suite;
+the worker isolation is within a single suite, not between separate suites
+sharing the same output directory. Keep the checker, rules, fixtures and
+morphology files unchanged while the suite is running. Production JSONL
+morphology requires prebuilt current indexes.
+
+Each worker owns its temporary report and publishes it atomically only
+after checking the subprocess exit status and report validity. An execution
+failure is reported for that slice without suppressing other slices.
+Summaries remain ordered by manifest slice name regardless of completion
+order. Quality gates retain their previous semantics.
+
+Choose N according to available CPU cores, RAM and storage bandwidth,
+not just the host's logical CPU count. Independent checkers have independent
+working sets. Start with 2 on memory-constrained machines; measure before
+increasing concurrency. A parallel run can be slower on a host with
+contended storage or throttled CPU.
