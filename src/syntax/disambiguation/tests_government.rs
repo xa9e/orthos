@@ -134,18 +134,31 @@
     }
 
     #[test]
-    fn verb_government_does_not_jump_over_non_modifier() {
+    fn verb_government_crosses_only_reviewed_adverbs_not_arbitrary_words() {
         let tsv = "проверяет\tпроверять\tVERB\tnumber=sing|person=3|tense=pres|verb_form=finite\n\
              быстро\tбыстро\tADVB\t\n\
+             обычно\tобычно\tADVB\t\n\
              задачи\tзадача\tNOUN\tgender=fem|number=sing|case=gen|animacy=inan\n\
              задачи\tзадача\tNOUN\tgender=fem|number=plur|case=acc|animacy=inan\n";
         let (readings, trace) = run("проверяет быстро задачи", tsv);
+        assert_eq!(readings[4].len(), 1);
+        assert!(trace.eliminations.iter().any(|e| e.constraint == DisambiguationConstraint::VerbCaseGovernment));
+        for text in ["проверяет обычно задачи", "проверяет быстро\nзадачи", "проверяет, быстро задачи"] {
+            let (readings, trace) = run(text, tsv);
+            assert_eq!(readings.last().unwrap().len(), 2, "{text}");
+            assert!(trace.eliminations.iter().all(|e| e.constraint != DisambiguationConstraint::VerbCaseGovernment), "{text}");
+        }
+    }
 
+    #[test]
+    fn negated_accusative_governor_preserves_genitive_alternative_in_disambiguation() {
+        let tsv = "не\tне\tPRCL\t\n\
+             проверяет\tпроверять\tVERB\tnumber=sing|person=3|tense=pres|verb_form=finite\n\
+             задачи\tзадача\tNOUN\tgender=fem|number=sing|case=gen|animacy=inan\n\
+             задачи\tзадача\tNOUN\tgender=fem|number=plur|case=acc|animacy=inan\n";
+        let (readings, trace) = run("не проверяет задачи", tsv);
         assert_eq!(readings[4].len(), 2);
-        assert!(trace.eliminations.iter().all(|elimination| {
-            elimination.constraint != DisambiguationConstraint::VerbCaseGovernment
-                || elimination.token_index != crate::analysis::TokenIndex::new(4)
-        }));
+        assert!(trace.eliminations.iter().all(|e| e.constraint != DisambiguationConstraint::VerbCaseGovernment));
     }
 
     #[test]

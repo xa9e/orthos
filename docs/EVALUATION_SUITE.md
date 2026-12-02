@@ -104,3 +104,11 @@ exactly one alphabetic word differs and the surrounding bytes are identical.
 The whole phrase is still matched, but the diagnostic and replacement cover
 only that word. This allows equivalent diagnostics to consolidate with the
 contextual ending detector without changing unrelated phrase rules.
+
+The verb-valency slice `practical_verb_valency.jsonl` adds ten error/correction
+pairs and fifteen clean controls. It tests direct and prepositional objects
+across up to two reviewed adverbs, inflected governor lemmas, and boundary
+conditions. Morphological disambiguation and government frames share the
+negated-accusative case policy. A competing lexical governor interpretation
+cannot independently prove a conflict. For `читать`, a dative recipient
+followed by a plausible accusative content group is not an erroneous object.

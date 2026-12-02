@@ -58,3 +58,27 @@ fn clear_recipient_candidate(group: &ResolvedNominalGroupCandidate<'_>) -> bool 
         });
     recipient_has_dative && recipient_is_animate_or_named && recipient_readings_are_oblique_nominals
 }
+
+/// A dative recipient can precede the accusative content of "читать":
+/// "читала другу книгу". Require an actual following accusative group,
+/// rather than assuming that an arbitrary dative is licensed.
+fn direct_group_can_be_recipient_before_direct_object(
+    tokens: &[Token<'_>],
+    ambiguity: &AmbiguityModel<'_>,
+    group: &ResolvedNominalGroupCandidate<'_>,
+    entry: &crate::morph::VerbGovernment,
+) -> bool {
+    if entry.lemma != "читать" || !clear_recipient_candidate(group) {
+        return false;
+    }
+    let Some(start) = following_word_after_plain_gap(tokens, group.structural().end_token()) else {
+        return false;
+    };
+    if tokens[start - 1].text.contains(['\n', '\r']) {
+        return false;
+    }
+    maximal_plausible_nominal_groups(tokens, ambiguity, start).iter().any(|object| {
+        object.structural().is_actionable()
+            && object.head().analyses().iter().any(|a| a.features.case == Some(crate::morph::Case::Accusative))
+    })
+}

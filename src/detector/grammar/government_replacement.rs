@@ -66,7 +66,7 @@ fn government_frame_replacement(
             let analyses = ctx.analysis.analyses_for_token_index(crate::analysis::TokenIndex::new(token_index));
             let modifier_readings = analyses
                 .iter()
-                .filter(|analysis| analysis.pos.can_modify_noun())
+                .filter(|analysis| government_full_modifier(analysis))
                 .collect::<Vec<_>>();
             if modifier_readings.is_empty() {
                 continue;
@@ -156,8 +156,13 @@ fn governed_span_contains_modifier_before_head(
                 .analysis
                 .analyses_for_token_index(crate::analysis::TokenIndex::new(token_index))
                 .iter()
-                .any(|analysis| analysis.pos.can_modify_noun())
+                .any(government_full_modifier)
     })
+}
+
+fn government_full_modifier(analysis: &crate::morph::MorphAnalysis) -> bool {
+    analysis.pos.can_modify_noun()
+        && analysis.features.adjective_form != Some(crate::morph::AdjectiveForm::Short)
 }
 
 fn replace_tokens_inside_span(

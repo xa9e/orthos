@@ -26,10 +26,11 @@ fn apply_verb_case_government(
         let Some(next_idx) = local_governed_nominal_index(tokens, readings, verb_idx) else {
             continue;
         };
-        let allowed_cases = verb_readings
-            .iter()
-            .flat_map(|analysis| verbs.direct_cases_for_lemma(&analysis.lemma))
-            .collect::<BTreeSet<_>>();
+        let allowed_cases = direct_verb_expected_cases(
+            tokens, verb_idx,
+            verb_readings.iter().flat_map(|analysis| verbs.direct_cases_for_lemma(&analysis.lemma))
+                .collect::<BTreeSet<_>>().into_iter().collect(),
+        ).into_iter().collect::<BTreeSet<_>>();
         if allowed_cases.is_empty() {
             continue;
         }
@@ -94,7 +95,14 @@ fn local_governed_nominal_index(
     readings: &[Vec<crate::morph::MorphAnalysis>],
     verb_idx: usize,
 ) -> Option<usize> {
-    let mut current = adjacent_word_index(tokens, verb_idx)?;
+    let mut current = verb_complement_start(tokens, verb_idx, |index| &readings[index])?;
+    // Preserve the disambiguator's paragraph boundary invariant even when
+    // the frame builder retains a blocked structural relation.
+    if tokens[verb_idx + 1..current].iter().any(|token| {
+        token.kind == TokenKind::Whitespace && !disambiguation_whitespace_is_local(token)
+    }) {
+        return None;
+    }
     for modifier_count in 0..=2 {
         if readings[current]
             .iter()

@@ -2,15 +2,15 @@
   "schema_version": 1,
   "name": "practical",
   "structural_gates": {
-    "min_total_records": 1890,
-    "min_clean_records": 820,
-    "min_dirty_records": 1070,
+    "min_total_records": 1915,
+    "min_clean_records": 835,
+    "min_dirty_records": 1080,
     "min_category_records": {
       "gec-regression": 61,
-      "practical": 1890,
+      "practical": 1915,
       "technical": 749,
       "clean-hard-negative": 410,
-      "grammar": 237,
+      "grammar": 262,
       "orthography": 265,
       "punctuation": 220,
       "markup-boundaries": 150,
@@ -19,7 +19,8 @@
       "context-boundaries": 24,
       "lexical-expansion": 44,
       "contextual-grammar": 12,
-      "tsya-contextual": 35
+      "tsya-contextual": 35,
+      "verb-valency": 25
     },
     "min_dataset_records": {
       "curated-rule": 54,
@@ -39,7 +40,8 @@
       "practical-context-boundaries": 24,
       "practical-lexical-natural": 44,
       "practical-contextual-grammar": 12,
-      "practical-tsya-contextual": 35
+      "practical-tsya-contextual": 35,
+      "practical-verb-valency": 25
     },
     "min_domain_records": {
       "grammar": 400,
@@ -228,6 +230,19 @@
         "tsya-contextual"
       ],
       "min_records": 35,
+      "quality": {
+        "enabled": true
+      }
+    },
+    {
+      "name": "practical-verb-valency",
+      "path": "testdata/fixtures/eval/practical_verb_valency.jsonl",
+      "categories": [
+        "practical",
+        "grammar",
+        "verb-valency"
+      ],
+      "min_records": 25,
       "quality": {
         "enabled": true
       }

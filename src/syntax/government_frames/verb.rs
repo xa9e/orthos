@@ -55,7 +55,9 @@ fn direct_verb_government_frames<'a>(
     if entries.is_empty() {
         return Vec::new();
     }
-    let Some(group_start) = following_word_after_plain_gap(tokens, governor_index) else {
+    let Some(group_start) = verb_complement_start(tokens, governor_index, |index| {
+        ambiguity.analyses_for_token(crate::analysis::TokenIndex::new(index))
+    }) else {
         return Vec::new();
     };
     let groups = maximal_plausible_nominal_groups(tokens, ambiguity, group_start);
@@ -85,7 +87,9 @@ fn direct_verb_government_frames<'a>(
                 frame.compatibility = crate::morph::MorphCompatibility::Compatible;
             }
             if frame.compatibility == crate::morph::MorphCompatibility::Incompatible {
-                if direct_group_can_be_recipient_before_modeled_prepositional_object(
+                if direct_group_can_be_recipient_before_direct_object(
+                    tokens, ambiguity, group, entry,
+                ) || direct_group_can_be_recipient_before_modeled_prepositional_object(
                     tokens,
                     ambiguity,
                     governor_index,
@@ -168,7 +172,9 @@ fn prepositional_verb_government_frames<'a>(
     if entries.is_empty() {
         return Vec::new();
     }
-    let Some(first_after_governor) = following_word_after_plain_gap(tokens, governor_index) else {
+    let Some(first_after_governor) = verb_complement_start(tokens, governor_index, |index| {
+        ambiguity.analyses_for_token(crate::analysis::TokenIndex::new(index))
+    }) else {
         return Vec::new();
     };
 
@@ -244,4 +250,51 @@ fn maximal_plausible_nominal_groups<'a>(
         })
         .cloned()
         .collect()
+}
+
+// Only a closed set of lexical adverbs can be transparent. A short-neuter
+// adjective homonym is allowed after a proven verbal predicate, but not a
+// nominal, full adjective, or competing verb reading. Never step through
+// a clause marker, ambiguous noun, another predicate, punctuation, or a newline. Share this decision with disambiguation.
+fn verb_complement_start<'a>(
+    tokens: &[Token<'_>],
+    governor_index: usize,
+    analyses: impl Fn(usize) -> &'a [crate::morph::MorphAnalysis],
+) -> Option<usize> {
+    let mut current = following_word_after_plain_gap(tokens, governor_index)?;
+    let mut skipped = 0;
+    while matches!(lower_ru(tokens[current].text).as_str(),
+        "внимательно" | "регулярно" | "аккуратно" | "постоянно" | "совершенно"
+        | "постепенно" | "строго" | "полностью" | "тщательно" | "сейчас"
+        | "часто" | "быстро" | "медленно" | "спокойно" | "успешно")
+    {
+        let readings = analyses(current);
+        let has_adverb = readings.iter().any(|a| a.pos == crate::morph::PartOfSpeech::Adverb);
+        let finite_or_infinitive = !analyses(governor_index).is_empty()
+            && analyses(governor_index).iter().all(|a| {
+                a.pos == crate::morph::PartOfSpeech::Verb
+                    && (matches!(a.features.verb_form, Some(crate::morph::VerbForm::Finite | crate::morph::VerbForm::Infinitive))
+                        || a.features.verb_form.is_none()
+                            && a.features.number.is_some()
+                            && a.features.tense.is_some())
+            });
+        if !has_adverb || !readings.iter().all(|a| {
+            a.pos == crate::morph::PartOfSpeech::Adverb
+                || finite_or_infinitive && a.pos == crate::morph::PartOfSpeech::Adjective
+                    && a.features.adjective_form == Some(crate::morph::AdjectiveForm::Short)
+                    && a.features.gender == Some(crate::morph::Gender::Neuter)
+        }) {
+            break;
+        }
+        if skipped == 2 || tokens[current - 1].text.contains(['\n', '\r']) {
+            return None;
+        }
+        let next = following_word_after_plain_gap(tokens, current)?;
+        if tokens[next - 1].text.contains(['\n', '\r']) {
+            return None;
+        }
+        current = next;
+        skipped += 1;
+    }
+    Some(current)
 }

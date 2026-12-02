@@ -114,12 +114,21 @@ fn verb_lemmas(
     analyses: &[crate::morph::MorphAnalysis],
     registry: &crate::morph::VerbGovernmentRegistry,
 ) -> Vec<String> {
+    if !analyses.is_empty() && analyses.iter().any(|analysis| {
+        analysis.pos != crate::morph::PartOfSpeech::Verb
+            || registry.lookup(&analysis.lemma).is_empty()
+    }) {
+        return Vec::new();
+    }
     let mut lemmas = analyses
         .iter()
         .filter(|analysis| analysis.pos == crate::morph::PartOfSpeech::Verb)
         .map(|analysis| lower_ru(&analysis.lemma))
         .filter(|lemma| !registry.lookup(lemma).is_empty())
         .collect::<BTreeSet<_>>();
+    if lemmas.len() > 1 {
+        return Vec::new();
+    }
     if lemmas.is_empty() {
         let fallback = lower_ru(surface);
         if !registry.lookup(&fallback).is_empty() {
