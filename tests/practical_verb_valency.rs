@@ -91,3 +91,47 @@ fn ambiguous_verb_lemmas_cannot_prove_a_case_conflict() {
         "{issues:?}"
     );
 }
+
+#[test]
+fn secondary_cases_are_preserved_through_preposition_and_verb_government() {
+    let morph = MorphLexicon::parse_tsv(concat!(
+        "лежал\tлежать\tVERB\tVERB|masc|sing|past|intr\n",
+        "на\tна\tPREP\tindecl\n",
+        "краю\tкрай\tNOUN\tmasc|sing|loc2|inan\n",
+        "краю\tкрай\tNOUN\tmasc|sing|datv|inan\n",
+        "краю\tкрай\tNOUN\tmasc|sing|gen2|inan\n",
+        "краем\tкрай\tNOUN\tmasc|sing|ablt|inan\n",
+        "крае\tкрай\tNOUN\tmasc|sing|loct|inan\n",
+        "в\tв\tPREP\tindecl\n",
+        "лесу\tлес\tNOUN\tmasc|sing|loc2|inan\n",
+        "лесом\tлес\tNOUN\tmasc|sing|ablt|inan\n",
+    ));
+    let checker = Checker::with_morph_lexicon(corpus(), morph);
+    for (text, conflict) in [
+        ("Лежал на краю.", false),
+        ("Лежал на крае.", false),
+        ("Лежал в лесу.", false),
+        ("Лежал на краем.", true),
+        ("Лежал в лесом.", true),
+    ] {
+        let issues = checker
+            .check_with_options(text, &options())
+            .unwrap()
+            .into_issues();
+        assert_eq!(
+            issues
+                .iter()
+                .any(|i| i.rule_id == "ru.grammar.verb_government_basic"),
+            conflict,
+            "{text}: {issues:?}"
+        );
+        if !conflict {
+            assert!(
+                !issues
+                    .iter()
+                    .any(|i| i.rule_id.as_str().starts_with("ru.grammar.preposition_")),
+                "{text}: {issues:?}"
+            );
+        }
+    }
+}

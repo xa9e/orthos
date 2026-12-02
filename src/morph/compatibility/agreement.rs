@@ -29,6 +29,14 @@ fn case_agreement_family(case: Case) -> Case {
     }
 }
 
+/// Government is directional: a secondary case can realize its primary
+/// case, but the primary case cannot satisfy an explicitly secondary one.
+pub fn government_case_is_allowed(expected: Case, observed: Case) -> bool {
+    expected == observed
+        || matches!((expected, observed),
+            (Case::Prepositional, Case::Locative) | (Case::Genitive, Case::Partitive))
+}
+
 pub fn number_compatibility(left: Option<Number>, right: Option<Number>) -> MorphCompatibility {
     optional_value_compatibility(left, right)
 }

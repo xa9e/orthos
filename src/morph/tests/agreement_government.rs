@@ -131,6 +131,20 @@
     }
 
     #[test]
+    fn secondary_case_government_is_directional() {
+        for (primary, secondary) in [(Case::Prepositional, Case::Locative), (Case::Genitive, Case::Partitive)] {
+            assert!(government_case_is_allowed(primary, secondary));
+            assert!(government_case_is_allowed(primary, primary));
+            assert!(government_case_is_allowed(secondary, secondary));
+            assert!(!government_case_is_allowed(secondary, primary));
+            assert!(!government_case_is_allowed(Case::Dative, secondary));
+            assert!(!government_case_is_allowed(primary, Case::Dative));
+        }
+        let verbs = VerbGovernmentRegistry::russian_seed();
+        assert!(verbs.prepositional_entries_for_lemma("лежать").iter().any(|entry| entry.preposition.as_deref() == Some("на") && entry.allows_case(Case::Locative)));
+    }
+
+    #[test]
     fn secondary_cases_inherit_primary_preposition_government() {
         let registry = PrepositionGovernmentRegistry::russian_seed();
         let lexicon = MorphLexicon::parse_tsv(

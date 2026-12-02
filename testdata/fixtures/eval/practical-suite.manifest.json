@@ -2,15 +2,15 @@
   "schema_version": 1,
   "name": "practical",
   "structural_gates": {
-    "min_total_records": 2053,
-    "min_clean_records": 923,
-    "min_dirty_records": 1130,
+    "min_total_records": 2064,
+    "min_clean_records": 930,
+    "min_dirty_records": 1134,
     "min_category_records": {
       "gec-regression": 61,
-      "practical": 2053,
+      "practical": 2064,
       "technical": 761,
       "clean-hard-negative": 410,
-      "grammar": 349,
+      "grammar": 360,
       "orthography": 265,
       "punctuation": 259,
       "markup-boundaries": 150,
@@ -29,7 +29,8 @@
       "foreign-agreement-bridges": 6,
       "prepositional-role-boundaries": 14,
       "technical-reference-boundaries": 12,
-      "indefinite-personal-roles": 11
+      "indefinite-personal-roles": 11,
+      "secondary-case-government": 11
     },
     "min_dataset_records": {
       "curated-rule": 54,
@@ -59,7 +60,8 @@
       "practical-foreign-agreement-bridges": 6,
       "practical-prepositional-role-boundaries": 14,
       "practical-technical-reference-boundaries": 12,
-      "practical-indefinite-personal-roles": 11
+      "practical-indefinite-personal-roles": 11,
+      "practical-secondary-case-government": 11
     },
     "min_domain_records": {
       "grammar": 400,
@@ -287,6 +289,19 @@
         "prepositional-role-boundaries"
       ],
       "min_records": 14,
+      "quality": {
+        "enabled": true
+      }
+    },
+    {
+      "name": "practical-secondary-case-government",
+      "path": "testdata/fixtures/eval/practical_secondary_case_government.jsonl",
+      "categories": [
+        "practical",
+        "grammar",
+        "secondary-case-government"
+      ],
+      "min_records": 11,
       "quality": {
         "enabled": true
       }

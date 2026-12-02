@@ -66,7 +66,7 @@ fn noun_government_frames_from_tokens<'a>(
                     && group
                         .observed_cases
                         .iter()
-                        .all(|case| !expected_cases.contains(case))
+                        .all(|case| !expected_cases.iter().any(|&expected| crate::morph::government_case_is_allowed(expected, *case)))
                 {
                     frames.push(noun_surface_government_frame(
                         tokens,
@@ -204,7 +204,7 @@ fn noun_government_frames_from_tokens<'a>(
                         && group
                             .observed_cases
                             .iter()
-                            .all(|case| !expected_cases.contains(case))
+                            .all(|case| !expected_cases.iter().any(|&expected| crate::morph::government_case_is_allowed(expected, *case)))
                     {
                         frames.push(noun_surface_government_frame(
                             tokens,

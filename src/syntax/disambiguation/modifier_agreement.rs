@@ -114,7 +114,7 @@ fn modifier_has_competing_prepositional_substantive_reading(
             && analysis
                 .features
                 .case
-                .is_some_and(|case| allowed_cases.contains(&case))
+                .is_some_and(|case| allowed_cases.iter().any(|&expected| crate::morph::government_case_is_allowed(expected, case)))
             && !readings[head_index].iter().any(|head| {
                 head.pos == crate::morph::PartOfSpeech::Noun
                     && crate::morph::can_agree_as_adj_noun(analysis, head)

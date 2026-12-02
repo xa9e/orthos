@@ -39,7 +39,7 @@ fn apply_verb_case_government(
                 && analysis
                     .features
                     .case
-                    .is_some_and(|case| allowed_cases.contains(&case))
+                    .is_some_and(|case| allowed_cases.iter().any(|&expected| crate::morph::government_case_is_allowed(expected, case)))
         });
         if !has_allowed_nominal {
             continue;
@@ -62,7 +62,7 @@ fn apply_verb_case_government(
             |analysis| {
                 can_be_case_governed_for_disambiguation(analysis)
                     && analysis.features.case.is_some_and(|case| {
-                        !(allowed_cases.contains(&case)
+                        !(allowed_cases.iter().any(|&expected| crate::morph::government_case_is_allowed(expected, case))
                             || preserve_nominative && case == crate::morph::Case::Nominative)
                     })
             },

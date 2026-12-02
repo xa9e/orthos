@@ -95,7 +95,7 @@ fn apply_preposition_constraints(
                 analysis
                     .features
                     .case
-                    .is_some_and(|case| !allowed_cases.contains(&case))
+                    .is_some_and(|case| !allowed_cases.iter().any(|&expected| crate::morph::government_case_is_allowed(expected, case)))
             },
             |analysis| {
                 format!(

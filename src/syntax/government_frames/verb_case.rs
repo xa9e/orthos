@@ -162,7 +162,7 @@ fn case_government_result(
     let mut saw_unknown_case = false;
     for analysis in nominals {
         match analysis.features.case {
-            Some(case) if expected_cases.contains(&case) => {
+            Some(case) if expected_cases.iter().any(|&expected| crate::morph::government_case_is_allowed(expected, case)) => {
                 return (crate::morph::MorphCompatibility::Compatible, Vec::new(), Vec::new());
             }
             Some(case) => {

@@ -231,3 +231,12 @@ homonym with a case-licensed intervening nominal complement also blocks
 a speculative subject relation. The latter check consults surface
 readings before downstream relations are constructed, because contextual
 disambiguation may already have discarded the competing nominal reading.
+
+The `practical_secondary_case_government.jsonl` slice tests native
+locative readings in static-location verb frames. Case government is
+directional: an observed locative satisfies an expected prepositional
+case, and an observed partitive satisfies an expected genitive case,
+but neither implication is reversed. The same predicate is used by
+the government registries, disambiguation and nominal government frames.
+This is not a lexical license to generate locative forms for every noun;
+the dictionary must supply the observed secondary-case reading.
