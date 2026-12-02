@@ -135,3 +135,18 @@ cardinal quantifier. The outer preposition must not force its own case on
 the counted noun in `через пять минут`. Both demo and production morphology
 should be evaluated explicitly because the demo can hide missing readings
 and the full dictionary can expose previously untested ambiguity.
+
+The `practical_compound_cardinal_roles.jsonl` slice distinguishes lexical
+POS from the locally proven cardinal role. A composable sequence may project
+OpenCorpora's adjectival `один` to a cardinal without modifying the underlying
+dictionary. The case-folded abbreviation homonym of `сто` is excluded only
+for a mixed/lowercase cardinal component inside a proven compound; an
+all-uppercase token or another ambiguous reading blocks that projection.
+Single-component relations must not claim a noun already owned by the complete
+compound. Both the ordinary and simulated external dictionary are tested for
+exact repair; the production cache is evaluated independently.
+
+Postposed `спустя` is guarded when a preceding dictionary-backed duration
+supports that attachment. Agreement repairs may not invalidate an already
+proven compatible preposition attachment. These are bounded safety constraints,
+not general temporal or ellipsis parsing.

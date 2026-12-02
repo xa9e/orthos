@@ -161,7 +161,12 @@ mod disambiguation_tests {
             .eliminations
             .iter()
             .all(|e| e.constraint == DisambiguationConstraint::ModifierHeadAgreement));
-        assert_eq!(trace.eliminations.len(), 2);
+        // The lexicon may supply both a legacy untyped accusative and
+        // the animacy-aware syncretic variant. Pin the semantic result
+        // rather than the count of equivalent eliminated readings.
+        assert!(trace.eliminations.iter().any(|e| e.token_index == crate::analysis::TokenIndex::new(0)));
+        assert!(trace.eliminations.iter().any(|e| e.token_index == crate::analysis::TokenIndex::new(2)));
+        assert!(trace.eliminations.iter().all(|e| matches!(e.token_index.get(), 0 | 2)));
     }
 
     #[test]

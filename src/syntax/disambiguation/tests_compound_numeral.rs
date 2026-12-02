@@ -49,3 +49,24 @@
             elimination.constraint != DisambiguationConstraint::CompoundNumeralCaseAgreement
         }));
     }
+
+    #[test]
+    fn compound_hundred_projection_preserves_uppercase_abbreviation_boundary() {
+        let lexicon = MorphLexicon::parse_tsv(concat!(
+            "сто\tсто\tNUMR\tcase=nom\n",
+            "сто\tсто\tNUMR\tcase=acc\n",
+            "сто\tсто\tNOUN\tgender=fem|number=sing|case=nom|Abbr|Fixd\n",
+        ));
+        let raw = lexicon.analyze("сто");
+        assert_eq!(raw.len(), 3);
+        for surface in ["сто", "Сто"] {
+            let (class, readings) = compound_component_readings(surface, raw.clone()).unwrap();
+            assert_eq!(class, NumeralComponentClass::Hundred);
+            assert_eq!(readings.len(), 2);
+            assert!(readings.iter().all(|a| a.pos == PartOfSpeech::Numeral));
+        }
+        assert!(compound_component_readings("СТО", raw.clone()).is_none());
+        assert!(compound_component_readings("", raw.clone()).is_none());
+        assert_eq!(lexicon.analyze("сто"), raw);
+        assert!(compound_component_readings("сто", raw.into_iter().filter(|a| a.pos == PartOfSpeech::Noun).collect()).is_none());
+    }

@@ -22,6 +22,7 @@ fn preposition_government_relations<'a>(
     let candidates = all_candidates
         .into_iter()
         .filter(|candidate| !fixed_governors.contains(&candidate.governor_token))
+        .filter(|candidate| !is_postposed_temporal_spustya(tokens, candidate.governor_token.get(), analyses_for_token))
         .filter(|candidate| {
             preposition_candidate_has_safe_roles(
                 candidate,
@@ -263,4 +264,43 @@ pub(crate) fn syntax_preposition_government_is_compatible(
     )
     .compatibility
         == crate::morph::MorphCompatibility::Compatible
+}
+
+/// `спустя` licenses a duration on its left as well as its right.
+/// Protect only a dictionary-backed left duration; a bare preceding
+/// non-temporal noun is not evidence of the postposition.
+fn is_postposed_temporal_spustya(
+    tokens: &[Token<'_>],
+    index: usize,
+    analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
+) -> bool {
+    use crate::morph::{Case, Number, PartOfSpeech};
+    if tokens.get(index).is_none_or(|token| lower_ru(token.text) != "спустя") {
+        return false;
+    }
+    let Some(previous) = previous_adjacent_word_index(tokens, index) else {
+        return false;
+    };
+    let readings = analyses_for_token(previous);
+    let temporal = |a: &crate::morph::MorphAnalysis| {
+        a.pos == PartOfSpeech::Noun && matches!(lower_ru(&a.lemma).as_str(),
+            "секунда" | "минута" | "час" | "сутки" | "день" | "неделя" | "месяц" | "год" | "лето" | "десятилетие" | "век")
+    };
+    if readings.iter().any(|a| temporal(a) && a.features.case == Some(Case::Accusative)) {
+        return true;
+    }
+    let Some(quantifier) = previous_adjacent_word_index(tokens, previous) else {
+        return false;
+    };
+    readings.iter().any(|a| temporal(a) && a.features.case == Some(Case::Genitive))
+        && analyses_for_token(quantifier).iter().any(|a| {
+            a.pos == PartOfSpeech::Numeral && (a.features.case == Some(Case::Nominative)
+                || a.features.case == Some(Case::Accusative)
+                || (lower_ru(&a.lemma) == "несколько" && a.features.number != Some(Number::Singular)))
+        })
+}
+
+pub(crate) fn syntax_preposition_rejects_case(preposition: &str, case: crate::morph::Case) -> bool {
+    SYNTAX_PREPOSITION_GOVERNMENT.allows_case(preposition, case)
+        == crate::morph::MorphCompatibility::Incompatible
 }

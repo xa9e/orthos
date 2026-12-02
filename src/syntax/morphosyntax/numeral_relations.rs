@@ -11,20 +11,28 @@ fn numeral_government_relations<'a>(
         .filter(|candidate| {
             nominal_group_roles_have_possible_analyses(&candidate.group, analyses_for_token)
         })
-        .filter(|candidate| {
-            candidate.numeral_phrase.components.iter().all(|component| {
-                analyses_may_govern_quantity(&analyses_for_token(component.token_index.get()))
-            })
+        .filter_map(|mut candidate| {
+            // Structural candidates are deliberately permissive. Require a
+            // dictionary-backed class sequence before owning the whole phrase.
+            for component in &mut candidate.numeral_phrase.components {
+                let (class, _) = compound_component_readings(
+                    component.token.text,
+                    analyses_for_token(component.token_index.get()),
+                )?;
+                component.component_class = class;
+            }
+            candidate.numeral_phrase.components.windows(2).all(|pair| {
+                numeral_component_classes_can_compose(pair[0].component_class, pair[1].component_class)
+            }).then_some(candidate)
         })
         .collect::<Vec<_>>();
     let subsumed_pairs: BTreeSet<(usize, usize)> = compound_candidates
         .iter()
         .filter(|candidate| !subsumed_by_longer_compound(candidate, &compound_candidates))
-        .filter_map(|candidate| {
-            candidate
-                .numeral_phrase
-                .governing_component()
-                .map(|component| (component.token_index.get(), candidate.group.end_token()))
+        .flat_map(|candidate| {
+            candidate.numeral_phrase.components.iter().map(move |component| {
+                (component.token_index.get(), candidate.group.end_token())
+            })
         })
         .collect();
 
@@ -81,7 +89,9 @@ fn numeral_government_relations<'a>(
         };
         let left_index = governing_component.token_index.get();
         let right_index = candidate.group.end_token();
-        let left_analyses = project_numeral_analyses(analyses_for_token(left_index));
+        let Some((_, left_analyses)) = compound_component_readings(governing_component.token.text, analyses_for_token(left_index)) else {
+            continue;
+        };
         let right_analyses = project_quantified_noun_analyses(
             &candidate.group.head.token,
             analyses_for_token(right_index),

@@ -49,6 +49,9 @@ fn apply_preposition_constraints(
     trace: &mut DisambiguationTrace,
 ) {
     for prep_idx in 0..tokens.len() {
+        if is_postposed_temporal_spustya(tokens, prep_idx, &|index| readings[index].clone()) {
+            continue;
+        }
         let Some(next_idx) = adjacent_word_index(tokens, prep_idx) else {
             continue;
         };

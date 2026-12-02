@@ -212,3 +212,53 @@ pub fn numeral_component_class_for_surface(surface: &str) -> NumeralComponentCla
         _ => NumeralComponentClass::Unknown,
     }
 }
+
+/// The dictionary's POS is a lexical property; the cardinal role is local.
+/// OpenCorpora represents `один` as a full adjective. Project it to a
+/// numeral only inside a structurally composable cardinal phrase, keeping
+/// all case/number/gender/animacy alternatives and dictionary identity.
+pub(crate) fn compound_component_readings(
+    surface: &str,
+    readings: Vec<crate::morph::MorphAnalysis>,
+) -> Option<(NumeralComponentClass, Vec<crate::morph::MorphAnalysis>)> {
+    use crate::morph::{AdjectiveForm, Grammeme, PartOfSpeech};
+    let mut class = None;
+    let mut projected = Vec::with_capacity(readings.len());
+    for mut analysis in readings {
+        // The production dictionary also contains СТО as an indeclinable
+        // abbreviation in the case-folded bucket of "сто". Within a
+        // composable cardinal sequence, accept the lexical numeral, but
+        // never discard this homonym for all-uppercase text or bare tokens.
+        if lower_ru(surface) == "сто"
+            && surface.chars().any(char::is_lowercase)
+            && analysis.pos == PartOfSpeech::Noun
+            && lower_ru(&analysis.lemma) == "сто"
+            && analysis.has_grammeme(Grammeme::Abbreviation)
+            && analysis.has_grammeme(Grammeme::Indeclinable)
+        {
+            continue;
+        }
+        let current = numeral_component_class_for_surface(&analysis.lemma);
+        if current == NumeralComponentClass::Unknown
+            || analysis.features.case.is_none()
+            || class.is_some_and(|previous| previous != current)
+        {
+            return None;
+        }
+        match analysis.pos {
+            PartOfSpeech::Numeral => {}
+            PartOfSpeech::Adjective
+                if current == NumeralComponentClass::UnitOne
+                    && lower_ru(&analysis.lemma) == "один"
+                    && analysis.features.adjective_form == Some(AdjectiveForm::Full)
+                    && analysis.features.number.is_some() =>
+            {
+                analysis.pos = PartOfSpeech::Numeral;
+            }
+            _ => return None,
+        }
+        class = Some(current);
+        projected.push(analysis);
+    }
+    Some((class?, projected))
+}

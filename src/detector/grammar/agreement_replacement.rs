@@ -9,6 +9,20 @@ fn modifier_head_replacement(
         &edge.right.analyses,
         &edge.left.analyses,
     )?;
+    // Never repair an agreement edge by breaking an independently
+    // established preposition attachment to its observed modifier.
+    // A substantivized reading may prevent the longer group from
+    // receiving a confident government repair (e.g. "первому").
+    if ctx.fact_store().government_frames().iter().any(|frame| {
+        frame.kind == GovernmentFrameKind::Preposition
+            && frame.confidence.is_actionable()
+            && frame.blockers.is_empty()
+            && frame.compatibility == crate::morph::MorphCompatibility::Compatible
+            && frame.dependent.token.span == edge.left.token.span
+            && crate::syntax::syntax_preposition_rejects_case(frame.governor.token.text, expected.case)
+    }) {
+        return None;
+    }
     let mut candidates = BTreeSet::new();
 
     for observed in &edge.left.analyses {

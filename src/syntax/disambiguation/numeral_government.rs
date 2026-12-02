@@ -111,6 +111,16 @@ fn quantity_head_after_numeral(
     let mut current = numeral_idx;
     for _ in 0..=2 {
         let next = adjacent_word_index(tokens, current)?;
+        // A composable second cardinal is not a modifier of the first.
+        // In particular, external ADJF `один` cannot let `двадцать`
+        // govern the noun of `двадцать один`.
+        if current == numeral_idx
+            && reliable_numeral_component_class(&readings[current])
+                .zip(reliable_numeral_component_class(&readings[next]))
+                .is_some_and(|(left, right)| numeral_component_classes_can_compose(left, right))
+        {
+            return None;
+        }
         if readings[next].iter().any(|analysis| analysis.pos == crate::morph::PartOfSpeech::Noun)
         {
             return Some(next);

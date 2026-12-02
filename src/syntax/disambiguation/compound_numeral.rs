@@ -1,7 +1,7 @@
 /// Propagates a proven grammatical case across adjacent components of one
 /// compound cardinal numeral.
 ///
-/// The constraint activates only when both positions are pure NUMR readings
+/// The constraint activates only when both positions have reliable cardinal-role readings
 /// with stable canonical component classes and the class pair can compose
 /// structurally (for example `двадцать` + `два`). It never removes a reading
 /// unless the neighbouring component already has exactly one case and the
@@ -37,22 +37,7 @@ fn apply_compound_numeral_case_agreement(
 fn reliable_numeral_component_class(
     readings: &[crate::morph::MorphAnalysis],
 ) -> Option<NumeralComponentClass> {
-    if readings.is_empty()
-        || readings
-            .iter()
-            .any(|analysis| analysis.pos != crate::morph::PartOfSpeech::Numeral)
-    {
-        return None;
-    }
-    let mut classes = readings
-        .iter()
-        .map(|analysis| numeral_component_class_for_surface(&analysis.lemma))
-        .collect::<BTreeSet<_>>();
-    if classes.len() != 1 {
-        return None;
-    }
-    let class = classes.pop_first()?;
-    (class != NumeralComponentClass::Unknown).then_some(class)
+    compound_component_readings("", readings.to_vec()).map(|(class, _)| class)
 }
 
 fn unique_numeral_case(readings: &[crate::morph::MorphAnalysis]) -> Option<crate::morph::Case> {

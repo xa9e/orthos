@@ -196,9 +196,17 @@ fn governing_numeral_prefix_len<'a>(
         .iter()
         .position(|token| token.span == frame.governor.token.span)?;
     let prefix = &words[..=governor_position];
-    prefix
-        .iter()
-        .all(|token| token_is_known_numeral_component(token, morph))
+    if prefix.len() == 1 {
+        return token_is_known_numeral_component(prefix[0], morph).then_some(1);
+    }
+    let classes = prefix.iter().map(|token| {
+        crate::syntax::compound_component_readings(
+            token.text,
+            crate::morph::prefer_project_analyses(morph.analyze(token.text)),
+        ).map(|(class, _)| class)
+    }).collect::<Option<Vec<_>>>()?;
+    classes.windows(2)
+        .all(|pair| numeral_component_classes_can_compose(pair[0], pair[1]))
         .then_some(prefix.len())
 }
 

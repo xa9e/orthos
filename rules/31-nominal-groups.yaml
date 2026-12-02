@@ -113,7 +113,7 @@ rules:
   - kind: corpus_attestation
     source_ref: ruscorpora_morph
   implementation_notes: >-
-    Реализовано через NumeralPhraseCandidate и QuantifiedNominalGroupCandidate. Кандидат допускается только если все слова числительной фразы имеют уверенный NUMR-анализ; совместимость проверяется по последнему компоненту.
+    Реализовано через NumeralPhraseCandidate и QuantifiedNominalGroupCandidate. Кандидат допускается только для согласованной последовательности классов количественных числительных; словарное ADJF-чтение «один» проецируется на количественную роль только в таком составном числительном. Совместимость проверяется по последнему компоненту.
 - id: ru.grammar.typed_compound_numeral_nominal_group_agreement_basic
   title: Управление существительным после длинного составного числительного
   domain: grammar

@@ -9,6 +9,12 @@ pub enum NumeralGovernmentClass {
 }
 
 pub fn numeral_government_class(numeral: &MorphAnalysis) -> NumeralGovernmentClass {
+    // OpenCorpora's Anum tag describes an adjectival numeral, not
+    // necessarily an ordinal. A contextually projected cardinal one
+    // must retain its singular/agreeing quantity semantics.
+    if numeral.pos == PartOfSpeech::Numeral && lower_ru(&numeral.lemma) == "один" {
+        return NumeralGovernmentClass::One;
+    }
     if numeral.has_grammeme(Grammeme::Ordinal) || has_normalized_tag(&numeral.features, "num_class=ordinal") {
         return NumeralGovernmentClass::Ordinal;
     }
@@ -30,7 +36,10 @@ pub fn numeral_government_class(numeral: &MorphAnalysis) -> NumeralGovernmentCla
         "два" | "две" | "три" | "четыре" => NumeralGovernmentClass::Paucal,
         "пять" | "шесть" | "семь" | "восемь" | "девять" | "десять" | "одиннадцать"
         | "двенадцать" | "тринадцать" | "четырнадцать" | "пятнадцать" | "шестнадцать"
-        | "семнадцать" | "восемнадцать" | "девятнадцать" | "двадцать" => {
+        | "семнадцать" | "восемнадцать" | "девятнадцать" | "двадцать"
+        | "тридцать" | "сорок" | "пятьдесят" | "шестьдесят" | "семьдесят"
+        | "восемьдесят" | "девяносто" | "сто" | "двести" | "триста" | "четыреста"
+        | "пятьсот" | "шестьсот" | "семьсот" | "восемьсот" | "девятьсот" => {
             NumeralGovernmentClass::Many
         }
         _ => NumeralGovernmentClass::Unknown,
