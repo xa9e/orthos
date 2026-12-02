@@ -103,3 +103,30 @@ mod attributive_role_projection_tests {
         }));
     }
 }
+
+#[cfg(test)]
+mod prepositional_genitive_attachment_tests {
+    use super::*;
+    use crate::morph::MorphLexicon;
+
+    #[test]
+    fn preposition_does_not_force_a_licensed_noun_into_modifier_role() {
+        let morph = MorphLexicon::parse_tsv(
+            "данных\tданные\tNOUN\tnumber=plur|case=gen|animacy=inan\n\
+             данных\tданный\tADJF\tnumber=plur|case=gen|adj_form=full\n\
+             новых\tновый\tADJF\tnumber=plur|case=gen|adj_form=full\n\
+             новом\tновое\tNOUN\tgender=neut|number=sing|case=loc|animacy=inan\n\
+             новом\tновый\tADJF\tgender=neut|number=sing|case=loc|adj_form=full\n\
+             конфигурации\tконфигурация\tNOUN\tgender=fem|number=sing|case=loc|animacy=inan\n\
+             конфигурации\tконфигурация\tNOUN\tgender=fem|number=sing|case=gen|animacy=inan\n\
+             времени\tвремя\tNOUN\tgender=neut|number=sing|case=gen|animacy=inan\n",
+        );
+        for (text, head, conflict) in [("Для данных времени.", "времени", false), ("Для новых времени.", "времени", true), ("В новом конфигурации.", "конфигурации", true)] {
+            let facts = LinguisticFactStore::new(text, &morph);
+            assert_eq!(facts.morphosyntax().relations().iter().any(|r| {
+                r.kind == MorphosyntacticRelationKind::AttributiveAgreement
+                    && r.dependent.token.text == head && r.is_confident_rejection()
+            }), conflict, "{text}");
+        }
+    }
+}

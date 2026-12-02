@@ -61,6 +61,12 @@ fn attributive_relations<'a>(
             if left_analyses.is_empty() || right_analyses.is_empty() {
                 return None;
             }
+            if preposition_locked && prepositional_modifier_has_genitive_attachment_alternative(
+                tokens, left_index, right_index, &left_analyses, &right_analyses,
+                analyses_for_token, preposition_registry,
+            ) {
+                return None;
+            }
             if crate::morph::adjective_government_allows_nominal_complement(
                 &left_analyses,
                 &right_analyses,

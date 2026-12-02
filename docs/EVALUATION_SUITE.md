@@ -521,3 +521,20 @@ The standalone measurement subject "2 ТБ осталось" still receives a
 pre-existing erroneous masculine agreement suggestion; this narrow
 attachment fix does not model variable agreement of measurement subjects.
 Reports: `reports/eval/iteration-174/`.
+
+Preposition-locked modifier conflicts now retain an alternative plural
+noun reading when the preposition licenses its case and the adjacent
+head has a genitive noun reading. This suppresses the false positive
+on "для данных времени выполнения". The initial unrestricted noun
+alternative regressed "В новом конфигурации"; restricting it to plural
+noun readings restored the full prepositional-role report. This is a
+conservative ambiguity blocker, not proof of lexicalization or semantic
+attachment. Native OpenCorpora comparison (261 records): TP 84, FN 32
+unchanged; FP 2 -> 1, TN 143 -> 144. Three control reports are unchanged,
+including all 14 prepositional-role contracts; 615 library tests passed.
+Native paired checks confirm the full technical sentence is silent and
+the configuration agreement error is retained. The isolated phrase
+"Для новых времени." is still undetected with the production lexicon,
+although the synthetic lexicon regression detects it. Do not interpret
+the synthetic result as native coverage. Reports: `reports/eval/iteration-183/`
+(first failed variant preserved under `first-attempt/`).

@@ -294,3 +294,46 @@ pub(crate) fn syntax_modifier_is_fixed_prepositional_complement(
 ) -> bool {
     modifier_is_fixed_prepositional_complement(tokens, modifier, &SYNTAX_PREPOSITION_GOVERNMENT)
 }
+
+/// A preposition can license a noun reading of an apparent modifier.
+/// In "для данных времени" both "данных" and "времени" are nominal;
+/// prepositional context alone cannot prove an adjective/head conflict.
+fn prepositional_modifier_has_genitive_attachment_alternative(
+    tokens: &[Token<'_>],
+    modifier: usize,
+    head: usize,
+    modifiers: &[crate::morph::MorphAnalysis],
+    heads: &[crate::morph::MorphAnalysis],
+    analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
+    registry: &crate::morph::PrepositionGovernmentRegistry,
+) -> bool {
+    use crate::morph::{Case, Grammeme, MorphCompatibility, PartOfSpeech};
+    if agreement_check_for_analyses(
+        crate::morph::AgreementRelationKind::AdjectiveNoun, modifiers, heads,
+    ).compatibility != MorphCompatibility::Incompatible {
+        return false;
+    }
+    let Some(preposition) = previous_adjacent_word_index(tokens, modifier) else {
+        return false;
+    };
+    if following_word_after_plain_gap(tokens, modifier) != Some(head)
+        || !gap_blockers_after(tokens, preposition).is_empty()
+        || !gap_blockers_after(tokens, modifier).is_empty()
+    {
+        return false;
+    }
+    let nominal = crate::morph::prefer_project_analyses(analyses_for_token(modifier));
+    nominal.iter().any(|a| {
+        a.pos == PartOfSpeech::Noun
+            && !a.has_grammeme(Grammeme::ProperName)
+            // Restrict the alternative to plural noun readings; singular
+            // substantivized adjectives ("новое") caused a regression.
+            && a.features.number == Some(crate::morph::Number::Plural)
+            && a.features.case.is_some_and(|case| {
+                registry.allows_case(tokens[preposition].text, case)
+                    == MorphCompatibility::Compatible
+            })
+    }) && heads.iter().any(|a| {
+        a.pos == PartOfSpeech::Noun && a.features.case == Some(Case::Genitive)
+    })
+}
