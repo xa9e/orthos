@@ -17,6 +17,12 @@ fn coordination_group_supports_edge(
     edge: &crate::syntax::AgreementGraphEdge<'_>,
     require_shared_case: bool,
 ) -> bool {
+    if crate::syntax::contrastive_shared_head_plural_alternative(
+        ctx.tokens(), ctx.fact_store().ambiguity(), ctx.fact_store().islands(),
+        edge, require_shared_case,
+    ) {
+        return true;
+    }
     ctx.fact_store().coordination_groups().iter().any(|group| {
         if group.kind != crate::syntax::CoordinationGroupKind::NominalSubject
             || !group.is_actionable()

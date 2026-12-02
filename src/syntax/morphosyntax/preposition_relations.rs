@@ -304,3 +304,24 @@ pub(crate) fn syntax_preposition_rejects_case(preposition: &str, case: crate::mo
     SYNTAX_PREPOSITION_GOVERNMENT.allows_case(preposition, case)
         == crate::morph::MorphCompatibility::Incompatible
 }
+
+/// Bounded evidence for a prepositional role despite nominal homonymy
+/// (e.g. OpenCorpora's letter-name reading of "в").
+fn preposition_has_local_nominal_complement(
+    tokens: &[Token<'_>],
+    index: usize,
+    analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
+) -> bool {
+    let Some(token) = tokens.get(index) else { return false; };
+    if token.kind != TokenKind::Word
+        || !crate::morph::is_known_russian_preposition(token.text)
+        || !gap_blockers_after(tokens, index).is_empty()
+    {
+        return false;
+    }
+    let Some(next) = following_word_after_plain_gap(tokens, index) else { return false; };
+    let readings = crate::morph::prefer_project_analyses(analyses_for_token(next));
+    !readings.is_empty()
+        && readings.iter().all(|a| matches!(a.pos, crate::morph::PartOfSpeech::Noun | crate::morph::PartOfSpeech::Pronoun))
+        && syntax_preposition_government_is_compatible(token.text, &readings)
+}

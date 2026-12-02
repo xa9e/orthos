@@ -99,6 +99,11 @@ fn postpositive_participle_has_competing_head(
         if words > 4 {
             break;
         }
+        // A case-licensed preposition is not a competing nominal head,
+        // even if the dictionary also treats its surface as a noun.
+        if preposition_has_local_nominal_complement(tokens, index, analyses_for_token) {
+            continue;
+        }
         let analyses = analyses_for_token(index);
         if words == 1
             && analyses.is_empty()

@@ -77,6 +77,9 @@ impl<'a> AgreementGraph<'a> {
                     coordinated_subject_predicate_edge(group, morphosyntax, islands, tokens)
                 }),
         );
+        edges.extend(contrastive_shared_head_subject_edges(
+            tokens, ambiguity, morphosyntax, islands,
+        ));
         edges.extend(prepositional_scope_subject_predicate_edges(
             tokens,
             ambiguity,

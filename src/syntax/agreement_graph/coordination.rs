@@ -194,3 +194,153 @@ fn coordinated_subject_predicate_number_check(
     check.compatibility = crate::morph::MorphCompatibility::Unknown;
     check
 }
+
+/// The singular surface head alone does not determine agreement number.
+/// A nominative plural participle attached to a contrastive shared-head
+/// group supplies independent evidence of plural reference. Only bridge
+/// a bounded, comma-closed participial phrase to an intransitive predicate.
+fn contrastive_shared_head_subject_edges<'a>(
+    tokens: &[Token<'a>],
+    ambiguity: &AmbiguityModel<'a>,
+    morphosyntax: &MorphosyntaxDocument<'a>,
+    islands: &SyntacticIslandMap,
+) -> Vec<AgreementGraphEdge<'a>> {
+    use crate::morph::{Case, Grammeme, Mood, Number, PartOfSpeech};
+    let readings = |index| crate::morph::prefer_project_analyses(
+        ambiguity.analyses_for_token(crate::analysis::TokenIndex::new(index)).to_vec(),
+    );
+    let mut out = Vec::new();
+    for relation in morphosyntax.relations_by_kind(MorphosyntacticRelationKind::PostpositiveParticipleAgreement) {
+        if !relation.is_actionable() || relation.governor.analyses.is_empty()
+            || !relation.governor.analyses.iter().all(|a| a.features.number == Some(Number::Plural))
+            || !relation.governor.analyses.iter().any(|a| a.features.case == Some(Case::Nominative))
+        {
+            continue;
+        }
+        let head = relation.dependent.token_index.get();
+        let participle = relation.governor.token_index.get();
+        let Some((first, heads)) = contrastive_shared_head_readings(tokens, ambiguity, islands, head) else {
+            continue;
+        };
+        if !is_sentence_initial(tokens, first)
+            || !heads.iter().any(|a| a.features.case == Some(Case::Nominative))
+        {
+            continue;
+        }
+        let Some(opening) = next_non_whitespace_index(tokens, head) else { continue; };
+        if tokens[opening].kind != TokenKind::Punctuation || tokens[opening].text != ","
+            || next_non_whitespace_index(tokens, opening) != Some(participle)
+            || gap_has_newline(tokens, head, participle)
+        {
+            continue;
+        }
+        let Some(predicate) = bounded_shared_head_main_predicate(tokens, participle, &readings) else {
+            continue;
+        };
+        if !islands.can_link_tokens(first, predicate) {
+            continue;
+        }
+        let predicates = readings(predicate);
+        if !intransitive_predicate_locks_postposed_subject(&predicates)
+            || !predicates.iter().all(|a| {
+                a.features.number.is_some()
+                    && a.features.mood != Some(Mood::Imperative)
+                    && !a.has_grammeme(Grammeme::Impersonal)
+                    && !matches!(a.features.person, Some(crate::morph::Person::First | crate::morph::Person::Second))
+            })
+            || !shared_head_predicate_tail_is_unambiguous(tokens, predicate, &readings)
+        {
+            continue;
+        }
+        let check = coordinated_subject_predicate_number_check(&predicates);
+        if check.compatibility == crate::morph::MorphCompatibility::Unknown {
+            continue;
+        }
+        out.push(AgreementGraphEdge {
+            kind: AgreementGraphEdgeKind::CoordinatedSubjectPredicate,
+            left: MorphosyntacticTerm {
+                token_index: crate::analysis::TokenIndex::new(head),
+                token: tokens[head].clone(),
+                role: MorphosyntacticRole::Subject,
+                analyses: heads.into_iter().filter(|a| a.pos == PartOfSpeech::Noun && a.features.case == Some(Case::Nominative)).collect(),
+            },
+            right: MorphosyntacticTerm {
+                token_index: crate::analysis::TokenIndex::new(predicate),
+                token: tokens[predicate].clone(),
+                role: MorphosyntacticRole::Predicate,
+                analyses: predicates,
+            },
+            span: Span::new(tokens[first].span.start, tokens[predicate].span.end),
+            constraint: MorphosyntacticConstraint::Agreement(check),
+            confidence: SyntaxConfidence::Strong,
+            blockers: Vec::new(),
+        });
+    }
+    out
+}
+
+fn bounded_shared_head_main_predicate(
+    tokens: &[Token<'_>],
+    participle: usize,
+    readings: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
+) -> Option<usize> {
+    let mut words = 0;
+    for (index, token) in tokens.iter().enumerate().skip(participle + 1) {
+        match token.kind {
+            TokenKind::Whitespace if !token.text.contains(['\n', '\r']) => continue,
+            TokenKind::Word => {
+                words += 1;
+                if words > 8 || readings(index).iter().any(|a| a.pos == crate::morph::PartOfSpeech::Verb && a.supports_subject_predicate_agreement()) {
+                    return None;
+                }
+            }
+            TokenKind::Punctuation if token.text == "," => {
+                let next = next_non_whitespace_index(tokens, index)?;
+                return (tokens[next].kind == TokenKind::Word && !gap_has_newline(tokens, index, next)).then_some(next);
+            }
+            _ => return None,
+        }
+    }
+    None
+}
+
+/// Do not mistake a left-dislocated phrase for the subject of a later
+/// clause with its own postposed subject. Unknown words or an unfinished
+/// scan leave this construction unresolved rather than forcing agreement.
+fn shared_head_predicate_tail_is_unambiguous(
+    tokens: &[Token<'_>],
+    predicate: usize,
+    readings: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
+) -> bool {
+    use crate::morph::{Case, PartOfSpeech};
+    let mut words = 0;
+    for (index, token) in tokens.iter().enumerate().skip(predicate + 1) {
+        match token.kind {
+            TokenKind::Whitespace if !token.text.contains(['\n', '\r']) => continue,
+            TokenKind::Punctuation => return matches!(token.text, "." | "!" | "?"),
+            TokenKind::Word => {
+                words += 1;
+                if words > 12 {
+                    return false;
+                }
+                if preposition_has_local_nominal_complement(tokens, index, readings)
+                    || previous_adjacent_word_index(tokens, index).is_some_and(|previous| {
+                        preposition_has_local_nominal_complement(tokens, previous, readings)
+                    })
+                {
+                    continue;
+                }
+                let analyses = readings(index);
+                if analyses.is_empty() || analyses.iter().any(|a| {
+                    matches!(a.pos, PartOfSpeech::Noun | PartOfSpeech::Pronoun | PartOfSpeech::Numeral)
+                        && a.features.case == Some(Case::Nominative)
+                        || a.pos == PartOfSpeech::Verb && a.supports_subject_predicate_agreement()
+                }) {
+                    return false;
+                }
+            }
+            _ => return false,
+        }
+    }
+    true
+}

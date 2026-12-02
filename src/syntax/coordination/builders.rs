@@ -118,7 +118,13 @@ fn modified_nominal_head_after_connector(
             .analyses_for_token(crate::analysis::TokenIndex::new(index))
             .to_vec()
     })?;
-    Some(resolved.head().structural().token_index.get())
+    let head = resolved.head().structural().token_index.get();
+    if preposition_has_local_nominal_complement(tokens, head, &|index| {
+        ambiguity.analyses_for_token(crate::analysis::TokenIndex::new(index)).to_vec()
+    }) {
+        return None;
+    }
+    Some(head)
 }
 
 fn next_coordination_link<'a>(

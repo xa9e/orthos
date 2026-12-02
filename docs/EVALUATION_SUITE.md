@@ -170,3 +170,17 @@ predicate, without crossing a line or punctuation boundary. This diagnostic
 lists both incompatible antecedents and intentionally has no replacement:
 the absence of a compatible local antecedent does not identify the intended
 referent. No artificial single-antecedent agreement edge is introduced.
+
+The `practical_shared_head_coordination.jsonl` slice exercises contrastive
+attributes sharing a singular noun. The syntax model licenses an additional
+plural interpretation only for reviewed opposing adjective classes, a
+literal additive connector, a common case-compatible head, and uninterrupted
+local attachment. The original singular lexical readings are preserved.
+A plural nominative postpositive participle can additionally license
+plural predicate agreement across a bounded comma-closed participial phrase
+with an unambiguous intransitive finite predicate and no competing postposed
+subject. Unknown or ambiguous tails are left unresolved.
+Case-incompatible participles remain diagnostic; the replacement layer
+must not change a potentially plural referent to singular merely to satisfy
+the literal head. A case-licensed preposition with a local nominal complement
+is not a nominal competitor, even if the dictionary has a letter-name homonym.

@@ -2,6 +2,17 @@ fn modifier_head_replacement(
     ctx: &DetectorContext<'_>,
     edge: &crate::syntax::AgreementGraphEdge<'_>,
 ) -> Option<String> {
+    // A plural reading may refer to an elided coordinate rather than
+    // the literal singular head. Never convert it to singular merely
+    // because its case is wrong.
+    if edge.kind == AgreementGraphEdgeKind::PostpositiveParticipleHead
+        && crate::syntax::contrastive_shared_head_plural_alternative(
+            ctx.tokens(), ctx.fact_store().ambiguity(), ctx.fact_store().islands(),
+            edge, false,
+        )
+    {
+        return None;
+    }
     if nearby_predicate_supports_observed_modifier(ctx, edge) {
         return None;
     }

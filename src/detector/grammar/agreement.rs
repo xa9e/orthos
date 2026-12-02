@@ -140,7 +140,19 @@ fn agreement_graph_detector(
             continue;
         }
         let mut issue = mk_issue(rule, ctx, edge.span, message.to_owned(), None);
-        issue.proof = Some(agreement_edge_proof(edge));
+        let mut proof = agreement_edge_proof(edge);
+        if edge.kind == AgreementGraphEdgeKind::CoordinatedSubjectPredicate
+            && let Some((first, _)) = crate::syntax::contrastive_shared_head_readings(
+                ctx.tokens(), ctx.fact_store().ambiguity(), ctx.fact_store().islands(),
+                edge.left.token_index.get(),
+            )
+        {
+            let span = Span::new(ctx.tokens()[first].span.start, edge.left.token.span.end);
+            proof = proof.with_fact(crate::syntax::DiagnosticFact::new(
+                "contrastive_shared_head", &ctx.text[span.start..span.end], Some(span),
+            ));
+        }
+        issue.proof = Some(proof);
         issue.replacement = match edge.kind {
             AgreementGraphEdgeKind::SubjectPredicate
             | AgreementGraphEdgeKind::QuantifiedSubjectPredicate => {
