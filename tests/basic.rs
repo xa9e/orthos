@@ -336,3 +336,37 @@ fn missing_space_after_period_distinguishes_cyrillic_words_from_initials() {
         assert!(issues.iter().all(|i| i.rule_id != rule), "{input}: {issues:?}");
     }
 }
+
+#[test]
+fn resultative_adverb_does_not_split_coordinating_conjunction() {
+    let checker = checker();
+    let rule = "ru.punctuation.comma_before_resultative_connector_basic";
+    for input in [
+        "Сервис слушает 127.0.0.1:8080 и поэтому недоступен напрямую.",
+        "Сервис перегрелся и поэтому остановился.",
+        "Сервис не отвечает и поэтому работает через fallback.",
+        "API не отвечает и поэтому сервис работает через fallback.",
+        "Поезд задержался, и поэтому пассажиры опоздали.",
+        "Поезд задержался и поэтому пассажиры опоздали.",
+        "Он не пришёл, а поэтому встреча не состоялась.",
+        "Он устал, но поэтому не стал работать.",
+        "Сервис перегрелся и\tпоэтому остановился.",
+    ] {
+        let issues = checker.check_with_options(input, &strict_options()).unwrap().into_issues();
+        assert!(issues.iter().all(|issue| issue.rule_id != rule), "{input}: {issues:?}");
+    }
+    let independent = "API не отвечает и поэтому сервис работает через fallback.";
+    let issues = checker.check_with_options(independent, &strict_options()).unwrap().into_issues();
+    let issue = issues.iter().find(|issue| issue.rule_id == "ru.punctuation.comma_between_compound_sentence_parts").expect("independent clauses");
+    assert_eq!(
+        format!("{}{}{}", &independent[..issue.span.start], issue.replacement.as_deref().unwrap(), &independent[issue.span.end..]),
+        "API не отвечает, и поэтому сервис работает через fallback."
+    );
+    let input = "API не отвечает поэтому сервис работает через fallback.";
+    let issues = checker.check_with_options(input, &strict_options()).unwrap().into_issues();
+    let issue = issues.iter().find(|issue| issue.rule_id == rule).expect("bare resultative boundary");
+    assert_eq!(
+        format!("{}{}{}", &input[..issue.span.start], issue.replacement.as_deref().unwrap(), &input[issue.span.end..]),
+        "API не отвечает, поэтому сервис работает через fallback."
+    );
+}

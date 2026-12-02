@@ -24,6 +24,23 @@ fn resultative_connector_comma_basic_detector(
         }) else {
             continue;
         };
+        let Some(previous) = words
+            .iter()
+            .rev()
+            .find(|word| sentence.start <= word.span.start && word.span.end <= token.span.start)
+        else {
+            continue;
+        };
+        let gap = &ctx.text[previous.span.end..token.span.start];
+        if gap.is_empty() || gap.contains(['\n', '\r']) || !gap.chars().all(char::is_whitespace) {
+            continue;
+        }
+        // A coordinating conjunction owns the clause boundary. Inserting a
+        // comma between it and a resultative adverb is not justified by
+        // predicates on both sides; coordination rules handle that boundary.
+        if matches!(lower_ru(previous.text).as_str(), "и" | "а" | "но" | "или" | "либо" | "зато") {
+            continue;
+        }
         let left_has_predicate = words
             .iter()
             .rev()
@@ -36,17 +53,6 @@ fn resultative_connector_comma_basic_detector(
             .take(8)
             .any(|word| token_proves_predicate(ctx, word));
         if !(left_has_predicate && right_has_predicate) {
-            continue;
-        }
-        let Some(previous) = words
-            .iter()
-            .rev()
-            .find(|word| sentence.start <= word.span.start && word.span.end <= token.span.start)
-        else {
-            continue;
-        };
-        let gap = &ctx.text[previous.span.end..token.span.start];
-        if gap.is_empty() || gap.contains(['\n', '\r']) || !gap.chars().all(char::is_whitespace) {
             continue;
         }
         let candidate = Span::new(previous.span.end, token.span.start);

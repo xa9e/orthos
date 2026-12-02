@@ -2,17 +2,17 @@
   "schema_version": 1,
   "name": "practical",
   "structural_gates": {
-    "min_total_records": 2160,
-    "min_clean_records": 988,
-    "min_dirty_records": 1172,
+    "min_total_records": 2172,
+    "min_clean_records": 995,
+    "min_dirty_records": 1177,
     "min_category_records": {
       "gec-regression": 61,
-      "practical": 2160,
+      "practical": 2172,
       "technical": 771,
       "clean-hard-negative": 410,
       "grammar": 389,
       "orthography": 265,
-      "punctuation": 316,
+      "punctuation": 328,
       "markup-boundaries": 150,
       "document-context": 40,
       "common-errors": 264,
@@ -38,7 +38,8 @@
       "nested-initial-boundaries": 6,
       "causal-indefinite-boundaries": 10,
       "compound-initial-boundaries": 14,
-      "sentence-spacing-boundaries": 14
+      "sentence-spacing-boundaries": 14,
+      "resultative-coordination-boundaries": 12
     },
     "min_dataset_records": {
       "curated-rule": 54,
@@ -77,7 +78,8 @@
       "practical-nested-initial-boundaries": 6,
       "practical-causal-indefinite-boundaries": 10,
       "practical-compound-initial-boundaries": 14,
-      "practical-sentence-spacing-boundaries": 14
+      "practical-sentence-spacing-boundaries": 14,
+      "practical-resultative-coordination-boundaries": 12
     },
     "min_domain_records": {
       "grammar": 400,
@@ -565,6 +567,19 @@
         "sentence-spacing-boundaries"
       ],
       "min_records": 14,
+      "quality": {
+        "enabled": true
+      }
+    },
+    {
+      "name": "practical-resultative-coordination-boundaries",
+      "path": "testdata/fixtures/eval/practical_resultative_coordination_boundaries.jsonl",
+      "categories": [
+        "practical",
+        "punctuation",
+        "resultative-coordination-boundaries"
+      ],
+      "min_records": 12,
       "quality": {
         "enabled": true
       }

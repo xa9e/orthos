@@ -427,3 +427,20 @@ sentence-spacing TP 0 -> 8, FN 8 -> 0, FP 0 -> 0, contracts 6/14 -> 14/14.
 The technical-reference, technical-clean and markup/code reports are
 identical except configuration and runtime. All 718 automated tests passed.
 Report artifacts: `reports/eval/iteration-70/{before,after}/`.
+
+The resultative-coordination slice separates bare `поэтому` from a
+preceding coordinating conjunction (`и поэтому`, `а поэтому`, etc.).
+The resultative detector must not insert a comma inside that conjunction +
+adverb sequence. Independent-clause punctuation remains the responsibility
+of the clause-coordination detector, and missing-comma controls require that
+specific rule rather than accepting a diagnostic at the wrong position.
+See https://gramota.ru/spravka/vopros/333346 for the distinction between
+a resultative adverb and its use with a coordinating conjunction.
+
+Native OpenCorpora A/B (strict, isolated batch, 561 records per build):
+resultative-coordination FP 6 -> 0, TP 5 -> 5, contracts 4/12 -> 12/12;
+technical-clean FP 8 -> 7; technical-practical and punctuation-clause
+reports unchanged except configuration and runtime. Across these four
+slices, TP 216 -> 216, FN 17 -> 17, FP 15 -> 8. All 653 automated tests
+passed on the final test configuration. Reports:
+`reports/eval/iteration-88/{before,after}/`.
