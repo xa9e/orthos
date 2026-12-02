@@ -555,3 +555,18 @@ An unknown foreign subject in "Хотя контейнер стартует Pod 
 получает трафик" remains unresolved: the invalid comma after "не"
 is suppressed, but a correct comma is not yet recovered.
 Reports: `reports/eval/iteration-202/`.
+
+Full native baseline at 9ee4ef3 (reports/eval/iteration-204):
+39 slices, 2181 records, TP 1000, FN 179, FP 7, TN 995.
+Record-level precision 99.30%, recall 84.82%, F1 91.49%,
+specificity 99.30%. On the 35 SHA-256-matched slices (2124
+records) against iteration 47, TP 975 and FN 179 are unchanged;
+FP 19 -> 7 and TN 951 -> 963. Technical clean negatives now
+have 130/130 silent input records; technical-practical has zero
+false positive input records. No substantive report changes on the
+other 33 matched slices. Four unmatched slices are excluded from
+paired comparisons. The remaining false-positive records are in
+document context (2), compound initial boundaries (2), linguistic
+clean negatives (2), and subordinate boundaries (1).
+These are curated record-level detection metrics, not an independent
+estimate of real-world accuracy or exact correction quality.
