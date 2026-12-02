@@ -206,14 +206,14 @@
     fn shared_adjective_passive_participle_valency_preserves_ambiguity() {
         let r = rule(Detector::ShortAdjectiveGovernmentBasic { message: "x".into() });
         let common = concat!(
-            "уверен\tуверенный\tADJS\tmasc|sing|Qual\n",
-            "уверен\tуверить\tPRTS\tmasc|sing|past|perf|pssv\n",
+            "уверен\tуверенный\tADJS\tADJS|masc|sing|Qual\n",
+            "уверен\tуверить\tPRTS\tPRTS|masc|sing|past|perf|pssv\n",
             "в\tв\tPREP\tindecl\n",
             "на\tна\tPREP\tindecl\n",
             "проект\tпроект\tNOUN\tmasc|sing|accs|inan\n",
             "проекте\tпроект\tNOUN\tmasc|sing|loct|inan\n",
-            "новый\tновый\tADJF\tmasc|sing|accs|inan\n",
-            "новом\tновый\tADJF\tmasc|sing|loct\n",
+            "новый\tновый\tADJF\tADJF|masc|sing|accs|inan\n",
+            "новом\tновый\tADJF\tADJF|masc|sing|loct\n",
         );
         let morph = MorphLexicon::parse_tsv(common);
         for (text, expected) in [
