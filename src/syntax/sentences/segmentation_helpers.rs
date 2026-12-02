@@ -149,7 +149,7 @@ fn is_probable_abbreviation_period(text: &str, sentence_start: usize, period_idx
     let word = &text[word_start..period_idx];
     let normalized = lower_ru(word);
 
-    if is_known_abbreviation_word(&normalized) {
+    if crate::text::is_known_dotted_abbreviation_word(&normalized) {
         return true;
     }
 
@@ -165,35 +165,6 @@ fn is_decimal_separator_period(text: &str, period_idx: usize) -> bool {
         && next_char(text, period_idx + 1).is_some_and(|(_, ch)| ch.is_ascii_digit())
 }
 
-fn is_known_abbreviation_word(word: &str) -> bool {
-    matches!(
-        word,
-        "г" | "ул"
-            | "д"
-            | "кв"
-            | "стр"
-            | "рис"
-            | "см"
-            | "им"
-            | "тов"
-            | "проф"
-            | "доц"
-            | "акад"
-            | "др"
-            | "пр"
-            | "т"
-            | "н"
-            | "э"
-            | "руб"
-            | "коп"
-            | "тыс"
-            | "млн"
-            | "млрд"
-            | "зам"
-            | "нач"
-            | "ред"
-    )
-}
 
 fn looks_like_markdown_document(text: &str) -> bool {
     text.lines().any(|line| {

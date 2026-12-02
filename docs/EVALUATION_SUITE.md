@@ -405,10 +405,15 @@ prose protects only the reference; external punctuation and sentence
 capitalization remain independently checkable. Arbitrary dotted word pairs
 are not added to this allowlist.
 
-The existing abbreviation heuristic independently suppresses a missing space
-when an uppercase letter follows a dot (e.g. `Сервис.Ошибка`). The dotted
-reference regression checks that such prose is not classified as technical;
-the surface punctuation defect remains separate and is not claimed fixed.
+The previous abbreviation heuristic suppressed missing spaces before uppercase
+letters even after ordinary Cyrillic words (e.g. `Сервис.Ошибка`). The new
+sentence-spacing slice requires detection on eight such boundaries and
+protects six abbreviation, initial, numeric and technical controls. For
+Cyrillic contexts, the surface detector now limits the uppercase exception
+to one-letter uppercase initials and reviewed abbreviation stems shared with
+sentence segmentation. The legacy exception for other scripts and mixed
+notation remains. Suppression controls do not assert that compact forms
+such as `г.Москве` satisfy every typographic convention.
 
 Native OpenCorpora A/B (strict, isolated batch, 471 records per build):
 technical-reference contracts 13/22 -> 22/22, clean-record false positives
@@ -416,3 +421,9 @@ technical-reference contracts 13/22 -> 22/22, clean-record false positives
 diagnostics; technical-practical report unchanged except configuration and
 runtime. All 188 dirty records remain detected. Report artifacts:
 `reports/eval/iteration-49/{before,after}/`.
+
+Native OpenCorpora A/B (strict, isolated batch, 316 records per build):
+sentence-spacing TP 0 -> 8, FN 8 -> 0, FP 0 -> 0, contracts 6/14 -> 14/14.
+The technical-reference, technical-clean and markup/code reports are
+identical except configuration and runtime. All 718 automated tests passed.
+Report artifacts: `reports/eval/iteration-70/{before,after}/`.

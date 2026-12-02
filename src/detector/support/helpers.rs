@@ -5,9 +5,21 @@ fn numeric_separator_context(text: &str, mark_idx: usize, next_idx: usize) -> bo
 }
 
 fn abbreviation_context(text: &str, dot_idx: usize, next_idx: usize) -> bool {
-    let prev_letter = char_before(text, dot_idx).is_some_and(|(_, ch)| ch.is_alphabetic());
-    let next_upper = char_after(text, next_idx).is_some_and(|(_, ch)| ch.is_uppercase());
-    prev_letter && next_upper
+    let Some((_, previous)) = char_before(text, dot_idx) else { return false; };
+    let Some((_, next)) = char_after(text, next_idx) else { return false; };
+    if !previous.is_alphabetic() || !next.is_uppercase() {
+        return false;
+    }
+
+    // Narrow the legacy exception only for Cyrillic prose. Other scripts
+    // and mixed notation retain their existing conservative behavior.
+    let word = text[..dot_idx].rsplit(|ch: char| !ch.is_alphabetic()).next().unwrap_or("");
+    if !is_cyrillic(next) || !word.chars().all(is_cyrillic) {
+        return true;
+    }
+    let mut letters = word.chars();
+    let initial = letters.next().is_some_and(char::is_uppercase) && letters.next().is_none();
+    initial || crate::text::is_known_dotted_abbreviation_word(&lower_ru(word))
 }
 
 fn is_closing_punctuation(ch: char) -> bool {

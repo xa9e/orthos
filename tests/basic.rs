@@ -300,3 +300,39 @@ fn detects_basic_verb_government_without_guessing_between_valid_cases() {
             .is_some_and(|text| text.contains("глаголе"))
     );
 }
+
+#[test]
+fn missing_space_after_period_distinguishes_cyrillic_words_from_initials() {
+    let checker = checker();
+    let rule = "ru.punctuation.missing_space_after_mark";
+    for (input, expected) in [
+        ("Сервис.Ошибка устранена.", "Сервис. Ошибка устранена."),
+        ("Дождь закончился.Поезд отправился.", "Дождь закончился. Поезд отправился."),
+        ("Система готова.Ёмкость проверена.", "Система готова. Ёмкость проверена."),
+        ("Он сказал, что это я.Он ушёл.", "Он сказал, что это я. Он ушёл."),
+    ] {
+        let issues = checker.check_with_options(input, &strict_options()).unwrap().into_issues();
+        let relevant: Vec<_> = issues.iter().filter(|i| i.rule_id == rule).collect();
+        assert_eq!(relevant.len(), 1, "{input}: {issues:?}");
+        let issue = relevant[0];
+        assert_eq!(
+            format!("{}{}{}", &input[..issue.span.start], issue.replacement.as_deref().unwrap(), &input[issue.span.end..]),
+            expected
+        );
+    }
+    // These are conservative suppression controls, not a claim that every
+    // compact spelling follows a particular publication's typography.
+    for input in [
+        "А.С. Пушкин написал письмо.",
+        "А. С. Пушкин написал письмо.",
+        "В г. Алматы начался дождь.",
+        "См. Раздел 2.",
+        "В г.Москве прошла встреча.",
+        "Версия 3.14 доступна.",
+        "Метод Promise.all возвращает массив.",
+        "Пакет Node.js обновлён.",
+    ] {
+        let issues = checker.check_with_options(input, &strict_options()).unwrap().into_issues();
+        assert!(issues.iter().all(|i| i.rule_id != rule), "{input}: {issues:?}");
+    }
+}

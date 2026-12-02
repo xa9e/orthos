@@ -57,8 +57,7 @@ fn reviewed_dotted_references_preserve_external_punctuation() {
                 || i.rule_id != "ru.punctuation.missing_space_after_mark"
         }), "{text}: {issues:?}");
     }
-    // The legacy abbreviation heuristic currently suppresses the missing
-    // space before an uppercase letter. Verify classification independently.
+    // Verify technical classification independently of surface diagnostics.
     let prose = "Сервис.Ошибка устранена.";
     let dot = prose.find('.').unwrap();
     let spans = technical_spans(prose, &tokenize(prose));

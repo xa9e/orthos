@@ -276,3 +276,35 @@ impl LowercaseText {
         Some(crate::issue::Span::new(translate(start)?, translate(end)?))
     }
 }
+
+/// Reviewed lowercase abbreviation stems shared by sentence segmentation
+/// and conservative punctuation diagnostics. This is not a normative spacing list.
+pub(crate) fn is_known_dotted_abbreviation_word(word: &str) -> bool {
+    matches!(
+        word,
+        "г" | "ул"
+            | "д"
+            | "кв"
+            | "стр"
+            | "рис"
+            | "см"
+            | "им"
+            | "тов"
+            | "проф"
+            | "доц"
+            | "акад"
+            | "др"
+            | "пр"
+            | "т"
+            | "н"
+            | "э"
+            | "руб"
+            | "коп"
+            | "тыс"
+            | "млн"
+            | "млрд"
+            | "зам"
+            | "нач"
+            | "ред"
+    )
+}
