@@ -2,15 +2,15 @@
   "schema_version": 1,
   "name": "practical",
   "structural_gates": {
-    "min_total_records": 2084,
-    "min_clean_records": 943,
-    "min_dirty_records": 1141,
+    "min_total_records": 2093,
+    "min_clean_records": 948,
+    "min_dirty_records": 1145,
     "min_category_records": {
       "gec-regression": 61,
-      "practical": 2084,
+      "practical": 2093,
       "technical": 761,
       "clean-hard-negative": 410,
-      "grammar": 380,
+      "grammar": 389,
       "orthography": 265,
       "punctuation": 259,
       "markup-boundaries": 150,
@@ -32,7 +32,8 @@
       "indefinite-personal-roles": 11,
       "secondary-case-government": 11,
       "temporal-adjunct-roles": 10,
-      "temporal-adjunct-complements": 10
+      "temporal-adjunct-complements": 10,
+      "prepositional-quantity-composition": 9
     },
     "min_dataset_records": {
       "curated-rule": 54,
@@ -65,7 +66,8 @@
       "practical-indefinite-personal-roles": 11,
       "practical-secondary-case-government": 11,
       "practical-temporal-adjunct-roles": 10,
-      "practical-temporal-adjunct-complements": 10
+      "practical-temporal-adjunct-complements": 10,
+      "practical-prepositional-quantity-composition": 9
     },
     "min_domain_records": {
       "grammar": 400,
@@ -280,6 +282,19 @@
         "morph-paradigms"
       ],
       "min_records": 14,
+      "quality": {
+        "enabled": true
+      }
+    },
+    {
+      "name": "practical-prepositional-quantity-composition",
+      "path": "testdata/fixtures/eval/practical_prepositional_quantity_composition.jsonl",
+      "categories": [
+        "practical",
+        "grammar",
+        "prepositional-quantity-composition"
+      ],
+      "min_records": 9,
       "quality": {
         "enabled": true
       }

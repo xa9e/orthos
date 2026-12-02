@@ -259,3 +259,15 @@ separately from the complete evidence span. Replacement inflects only
 modifiers within that group, so an earlier adjunct remains byte-identical.
 Three basic-rule cases were checked end-to-end with the native morphology
 cache and the CLI fix command; expanded-rule conflicts remain diagnostic-only.
+
+The `practical_prepositional_quantity_composition.jsonl` slice checks
+oblique prepositional verb frames containing a single numeral. When
+the verb-selected numeral reading gives a unique noun case and number,
+at least one noun reading must satisfy both constraints together.
+A secondary locative reading cannot license a singular noun after
+a numeral requiring plural. The proof records both case and number.
+The original GEC regression "Говорили о двух дому" must remain
+actionable with native morphology. Equivalent nested quantity and
+verb-government edits may coalesce only when both have actionable
+proofs and produce byte-identical resulting outer text; differing
+targets remain rejected.

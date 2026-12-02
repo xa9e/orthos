@@ -167,6 +167,11 @@ fn dominant_prepositional_verb_government_fix(
         if index == outer_index {
             return true;
         }
+        if candidate.rule_id.as_str() == "ru.grammar.numeral_noun_agreement" {
+            return candidate.authority == FixAuthority::ActionableProof(
+                crate::syntax::DiagnosticProofKind::QuantityConflict,
+            ) && nested_edit_has_identical_result(outer, candidate);
+        }
         INNER_RULES.contains(&candidate.rule_id.as_str())
             && candidate.authority
                 == FixAuthority::ActionableProof(
@@ -178,6 +183,23 @@ fn dominant_prepositional_verb_government_fix(
     agrees_with_outer.then_some(outer_index)
 }
 
+
+/// Compare the complete resulting outer text, not just a common suffix.
+/// Both proof-backed edits must make exactly the same change.
+fn nested_edit_has_identical_result(outer: &CandidateFix<'_>, inner: &CandidateFix<'_>) -> bool {
+    if !span_strictly_contains(outer.range.span(), inner.range.span()) {
+        return false;
+    }
+    let source = outer.range.slice();
+    let start = inner.range.start() - outer.range.start();
+    let end = inner.range.end() - outer.range.start();
+    let (Some(prefix), Some(suffix)) = (source.get(..start), source.get(end..)) else {
+        return false;
+    };
+    outer.replacement.strip_prefix(prefix)
+        .and_then(|rest| rest.strip_suffix(suffix))
+        .is_some_and(|middle| middle == inner.replacement)
+}
 
 fn dominant_prefix_preserving_outer_fix(component: &[CandidateFix<'_>]) -> Option<usize> {
     let outer_indices = component

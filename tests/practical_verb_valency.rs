@@ -249,3 +249,60 @@ fn temporal_adjunct_does_not_inherit_instrumental_valency() {
         );
     }
 }
+
+#[test]
+fn prepositional_quantity_requires_case_and_number_in_the_same_reading() {
+    let morph = MorphLexicon::parse_tsv(concat!(
+        "говорили\tговорить\tVERB\tVERB|plur|past|intr\n",
+        "о\tо\tPREP\tindecl\n",
+        "двух\tдва\tNUMR\tloct\n",
+        "двух\tдва\tNUMR\tgent\n",
+        "одном\tодин\tNUMR\tloct|sing|masc\n",
+        "дому\tдом\tNOUN\tmasc|sing|loc2|inan\n",
+        "дому\tдом\tNOUN\tmasc|plur|datv|inan\n",
+        "домах\tдом\tNOUN\tmasc|plur|loct|inan\n",
+        "доме\tдом\tNOUN\tmasc|sing|loct|inan\n",
+        "берегу\tберег\tNOUN\tmasc|sing|loc2|inan\n",
+        "берегах\tберег\tNOUN\tmasc|plur|loct|inan\n",
+    ));
+    let checker = Checker::with_morph_lexicon(corpus(), morph);
+    const RULE: &str = "ru.grammar.verb_government_basic";
+    for (text, corrected) in [
+        ("Говорили о двух дому.", "Говорили о двух домах."),
+        ("Говорили о двух берегу.", "Говорили о двух берегах."),
+        ("Говорили о двух доме.", "Говорили о двух домах."),
+        ("Говорили о одном домах.", "Говорили о одном доме."),
+    ] {
+        let issues = checker
+            .check_with_options(text, &options())
+            .unwrap()
+            .into_issues();
+        let issue = issues
+            .iter()
+            .find(|i| i.rule_id == RULE)
+            .unwrap_or_else(|| panic!("{text}: {issues:?}"));
+        assert_eq!(
+            format!(
+                "{}{}{}",
+                &text[..issue.span.start],
+                issue.replacement.as_deref().expect("exact correction"),
+                &text[issue.span.end..]
+            ),
+            corrected
+        );
+    }
+    for text in [
+        "Говорили о двух домах.",
+        "Говорили о доме.",
+        "Говорили о одном доме.",
+    ] {
+        let issues = checker
+            .check_with_options(text, &options())
+            .unwrap()
+            .into_issues();
+        assert!(
+            !issues.iter().any(|i| i.rule_id == RULE),
+            "{text}: {issues:?}"
+        );
+    }
+}

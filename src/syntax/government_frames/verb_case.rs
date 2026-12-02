@@ -205,3 +205,54 @@ fn confidence_for_case_frame(blockers: &[SuppressionReason]) -> SyntaxConfidence
         SyntaxConfidence::Ambiguous
     }
 }
+
+/// In an oblique prepositional quantity group, the verb selects a
+/// reading of the numeral, which in turn constrains the noun's number.
+/// A secondary case alone cannot establish compatibility.
+fn constrain_prepositional_quantity(
+    frame: &mut GovernmentFrame<'_>,
+    group: &ResolvedNominalGroupCandidate<'_>,
+) {
+    use crate::morph::{Case, MorphCompatibility, PartOfSpeech};
+    let [expected_case] = frame.expected_cases.as_slice() else { return; };
+    if !matches!(expected_case, Case::Genitive | Case::Dative | Case::Instrumental | Case::Prepositional)
+        || !group.structural().is_actionable()
+    {
+        return;
+    }
+    let numerals = group.modifiers().iter().filter(|modifier| {
+        modifier.analyses().iter().any(|a| a.pos == PartOfSpeech::Numeral)
+    }).collect::<Vec<_>>();
+    let [numeral] = numerals.as_slice() else { return; };
+    if !numeral.analyses().iter().all(|a| a.pos == PartOfSpeech::Numeral && a.features.case.is_some()) {
+        return;
+    }
+    let mut expectations = BTreeSet::new();
+    for reading in numeral.analyses().iter().filter(|a| a.features.case == Some(*expected_case)) {
+        let Some(expectation) = crate::morph::numeral_government_expectation(reading) else { return; };
+        expectations.insert(expectation);
+    }
+    if expectations.len() != 1 {
+        return;
+    }
+    let expectation = *expectations.iter().next().unwrap();
+    if expectation.case != *expected_case {
+        return;
+    }
+    let heads = group.head().analyses();
+    if heads.is_empty() || !heads.iter().all(|a| {
+        a.pos == PartOfSpeech::Noun && a.features.case.is_some() && a.features.number.is_some()
+    }) {
+        return;
+    }
+    if heads.iter().any(|a| {
+        a.features.number == Some(expectation.number)
+            && a.features.case.is_some_and(|case| crate::morph::government_case_is_allowed(expectation.case, case))
+    }) {
+        return;
+    }
+    frame.compatibility = MorphCompatibility::Incompatible;
+    frame.expected_numbers = vec![expectation.number];
+    frame.observed_cases = sorted_cases(heads.iter().filter_map(|a| a.features.case));
+    frame.observed_numbers = heads.iter().filter_map(|a| a.features.number).collect::<BTreeSet<_>>().into_iter().collect();
+}

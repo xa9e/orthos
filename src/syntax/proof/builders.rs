@@ -6,6 +6,8 @@ pub fn government_frame_proof(frame: &GovernmentFrame<'_>) -> DiagnosticProof {
     };
     let conflict_kind = if frame.kind == GovernmentFrameKind::Numeral {
         "quantity_government"
+    } else if !frame.expected_numbers.is_empty() {
+        "case_number_government"
     } else {
         "case_government"
     };
@@ -67,7 +69,18 @@ pub fn government_frame_proof(frame: &GovernmentFrame<'_>) -> DiagnosticProof {
         }
     }
 
-    let (expected, observed) = if frame.kind == GovernmentFrameKind::Numeral {
+    if frame.kind != GovernmentFrameKind::Numeral && !frame.expected_numbers.is_empty() {
+        proof = proof.with_fact(DiagnosticFact::new(
+            "expected_number",
+            frame.expected_numbers.iter().map(|number| format!("{number:?}")).collect::<Vec<_>>().join(", "),
+            Some(frame.dependent.token.span),
+        )).with_fact(DiagnosticFact::new(
+            "observed_number",
+            frame.observed_numbers.iter().map(|number| format!("{number:?}")).collect::<Vec<_>>().join(", "),
+            Some(frame.dependent.token.span),
+        ));
+    }
+    let (expected, observed) = if frame.kind == GovernmentFrameKind::Numeral || !frame.expected_numbers.is_empty() {
         (
             frame
                 .expected_cases

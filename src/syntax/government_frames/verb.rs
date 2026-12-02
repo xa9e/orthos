@@ -226,6 +226,7 @@ fn prepositional_verb_government_frames<'a>(
                     GovernmentFrameSource::VerbPrepositionalValencySeed,
                     Some(GovernmentFrameModelRef::from_verb_government(entry)),
                 );
+                constrain_prepositional_quantity(&mut frame, group);
                 if frame.compatibility == crate::morph::MorphCompatibility::Incompatible
                     && prepositional_group_can_be_temporal_adjunct(tokens, preposition_index, group)
                 {

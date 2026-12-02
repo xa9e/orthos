@@ -29,7 +29,7 @@ fn replacement_expected_numbers(
             token.kind == TokenKind::Word
                 && token.span.start > frame.governor.token.span.start
                 && token.span.start < frame.dependent.token.span.start
-                && token.span.start >= frame.span.start
+                && token.span.start >= frame.dependent_group_span.unwrap_or(frame.span).start
                 && token.span.end <= frame.span.end
         })
         .collect::<Vec<_>>();
