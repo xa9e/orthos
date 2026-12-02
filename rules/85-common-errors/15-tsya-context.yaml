@@ -18,6 +18,7 @@ rules:
   requires: [tokenization, morphology, syntax]
   detector:
     kind: case_sensitive_phrase_map
+    focus_changed_word: true
     forms:
     - стоит попытатся=>стоит попытаться
     - Стоит попытатся=>Стоит попытаться
@@ -82,6 +83,7 @@ rules:
   requires: [tokenization, morphology, syntax]
   detector:
     kind: case_sensitive_phrase_map
+    focus_changed_word: true
     forms:
     - решили остатся=>решили остаться
     - Решили остатся=>Решили остаться

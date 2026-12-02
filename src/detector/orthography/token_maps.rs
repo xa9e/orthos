@@ -160,79 +160,11 @@ fn zhi_shi_cha_shcha_detector(rule: &Rule, ctx: &DetectorContext<'_>, exceptions
     Ok(out)
 }
 
-fn tsya_heuristic_detector(
-    rule: &Rule,
-    ctx: &DetectorContext<'_>,
-    infinitive_triggers: &[String],
-    finite_subjects: &[String],
-    message: &str,
-) -> Result<Vec<Issue>> {
-    let infinitive_triggers: HashSet<String> = infinitive_triggers.iter().map(|s| lower_ru(s)).collect();
-    let finite_subjects: HashSet<String> = finite_subjects.iter().map(|s| lower_ru(s)).collect();
-    let words = ctx.word_tokens();
-    let mut out = Vec::new();
-
-    for pair in words.windows(2) {
-        let gap = &ctx.text[pair[0].span.end..pair[1].span.start];
-        if gap.is_empty() || gap.contains(['\n', '\r']) || !gap.chars().all(char::is_whitespace) {
-            continue;
-        }
-        let prev = normalize_word(pair[0].text);
-        let current = normalize_word(pair[1].text);
-        if infinitive_triggers.contains(&prev) && current.ends_with("тся") {
-            let fixed = replace_suffix(pair[1].text, "тся", "ться");
-            if tsya_candidate_is_infinitive(&fixed, ctx.morph) {
-                out.push(mk_issue(rule, ctx, pair[1].span, message.to_owned(), Some(fixed)));
-            }
-        } else if finite_subjects.contains(&prev) && current.ends_with("ться") {
-            let fixed = replace_suffix(pair[1].text, "ться", "тся");
-            if tsya_candidate_matches_subject(&prev, &fixed, ctx.morph) {
-                out.push(mk_issue(rule, ctx, pair[1].span, message.to_owned(), Some(fixed)));
-            }
-        }
-    }
-
-    Ok(out)
-}
-
-fn tsya_candidate_is_infinitive(candidate: &str, morph: &dyn MorphAnalyzer) -> bool {
-    crate::morph::prefer_project_analyses(morph.analyze(candidate))
-        .iter()
-        .any(|analysis| {
-            analysis.pos == crate::morph::PartOfSpeech::Verb
-                && analysis.features.verb_form == Some(crate::morph::VerbForm::Infinitive)
-        })
-}
-
-fn tsya_candidate_matches_subject(
-    subject: &str,
-    candidate: &str,
-    morph: &dyn MorphAnalyzer,
-) -> bool {
-    let expected = match subject {
-        "я" => (crate::morph::Person::First, crate::morph::Number::Singular),
-        "ты" => (crate::morph::Person::Second, crate::morph::Number::Singular),
-        "он" | "она" | "оно" | "кто" | "что" => {
-            (crate::morph::Person::Third, crate::morph::Number::Singular)
-        }
-        "мы" => (crate::morph::Person::First, crate::morph::Number::Plural),
-        "вы" => (crate::morph::Person::Second, crate::morph::Number::Plural),
-        "они" => (crate::morph::Person::Third, crate::morph::Number::Plural),
-        _ => return false,
-    };
-    crate::morph::prefer_project_analyses(morph.analyze(candidate))
-        .iter()
-        .any(|analysis| {
-            analysis.pos == crate::morph::PartOfSpeech::Verb
-                && analysis.features.person == Some(expected.0)
-                && analysis.features.number == Some(expected.1)
-        })
-}
-
 fn case_sensitive_phrase_map_detector(
     rule: &Rule,
     ctx: &DetectorContext<'_>,
     forms: &[String],
+    focus_changed_word: bool,
     message: &str,
 ) -> Result<Vec<Issue>> {
     let mut out = Vec::new();
@@ -241,28 +173,49 @@ fn case_sensitive_phrase_map_detector(
         let bad = bad.trim();
         let good = good.trim();
         if bad.is_empty() || good.is_empty() || bad == good { continue; }
+        let focus = if focus_changed_word {
+            Some(single_changed_word(bad, good).with_context(|| {
+                format!("rule {}: focus_changed_word requires exactly one changed word: {value}", rule.id)
+            })?)
+        } else {
+            None
+        };
         let mut search_from = 0usize;
         while let Some(local) = ctx.text[search_from..].find(bad) {
             let start = search_from + local;
             let end = start + bad.len();
             if phrase_boundary(ctx.text, start, end) {
-                let span = Span::new(start, end);
-                if ctx.analysis.is_metalinguistic_quote(span) {
+                let context_span = Span::new(start, end);
+                if ctx.analysis.is_metalinguistic_quote(context_span)
+                    || focus_changed_word && ctx.analysis.span_overlaps_grammar_opaque(context_span)
+                {
                     search_from = end;
                     continue;
                 }
-                let mut issue = mk_issue(rule, ctx, span, message.to_owned(), Some(good.to_owned()));
+                let (span, observed, replacement) = match focus {
+                    Some((relative_start, relative_end, replacement)) => (
+                        Span::new(start + relative_start, start + relative_end),
+                        &bad[relative_start..relative_end],
+                        replacement,
+                    ),
+                    None => (context_span, bad, good),
+                };
+                let mut issue = mk_issue(rule, ctx, span, message.to_owned(), Some(replacement.to_owned()));
                 issue.proof = Some(
                     crate::syntax::DiagnosticProof::new(
-                        crate::syntax::DiagnosticProofKind::TypographyConflict,
+                        if focus_changed_word {
+                            crate::syntax::DiagnosticProofKind::LexicalConflict
+                        } else {
+                            crate::syntax::DiagnosticProofKind::TypographyConflict
+                        },
                         crate::syntax::SyntaxConfidence::Strong,
                     )
-                    .with_fact(crate::syntax::DiagnosticFact::new("observed_name", bad, Some(span)))
-                    .with_fact(crate::syntax::DiagnosticFact::new("canonical_name", good, None))
+                    .with_fact(crate::syntax::DiagnosticFact::new(if focus_changed_word { "observed_form" } else { "observed_name" }, observed, Some(span)))
+                    .with_fact(crate::syntax::DiagnosticFact::new(if focus_changed_word { "expected_form" } else { "canonical_name" }, replacement, None))
                     .with_conflict(crate::syntax::DiagnosticConflict {
-                        kind: "noncanonical_technical_name_casing".to_owned(),
-                        expected: vec![good.to_owned()],
-                        observed: vec![bad.to_owned()],
+                        kind: if focus_changed_word { "contextual_word_form" } else { "noncanonical_technical_name_casing" }.to_owned(),
+                        expected: vec![replacement.to_owned()],
+                        observed: vec![observed.to_owned()],
                         span,
                     }),
                 );
@@ -272,4 +225,33 @@ fn case_sensitive_phrase_map_detector(
         }
     }
     Ok(out)
+}
+
+// Match the whole context, but replace only the proven changed word.
+// Exact byte prefix/suffix equality prevents silently dropping other edits.
+fn single_changed_word<'a>(bad: &str, good: &'a str) -> Option<(usize, usize, &'a str)> {
+    let mut prefix = 0;
+    for (left, right) in bad.chars().zip(good.chars()) {
+        if left != right {
+            break;
+        }
+        prefix += left.len_utf8();
+    }
+    let start = bad[..prefix].rfind(char::is_whitespace).map_or(0, |index| {
+        index + bad[index..].chars().next().unwrap().len_utf8()
+    });
+    let bad_end = bad[start..].find(char::is_whitespace).map_or(bad.len(), |index| start + index);
+    let good_end = good.get(start..)?.find(char::is_whitespace).map_or(good.len(), |index| start + index);
+    let observed = bad.get(start..bad_end)?;
+    let replacement = good.get(start..good_end)?;
+    if observed.is_empty() || replacement.is_empty()
+        || !observed.chars().all(char::is_alphabetic)
+        || !replacement.chars().all(char::is_alphabetic)
+        || bad[..start] != good[..start]
+        || bad[bad_end..] != good[good_end..]
+        || observed == replacement
+    {
+        return None;
+    }
+    Some((start, bad_end, replacement))
 }

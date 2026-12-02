@@ -1,0 +1,218 @@
+/// Bounded controller/target relation: at most two unambiguous intervening
+/// particles or manner/time adverbs, never across punctuation or a line break.
+/// The dependent spelling itself must resolve to a real inflected verb.
+fn tsya_heuristic_detector(
+    rule: &Rule,
+    ctx: &DetectorContext<'_>,
+    infinitive_triggers: &[String],
+    finite_subjects: &[String],
+    message: &str,
+) -> Result<Vec<Issue>> {
+    let infinitive_triggers: HashSet<String> = infinitive_triggers.iter().map(|s| lower_ru(s)).collect();
+    let finite_subjects: HashSet<String> = finite_subjects.iter().map(|s| lower_ru(s)).collect();
+    let words = ctx.word_tokens();
+    let mut out = Vec::new();
+
+    for (index, target) in words.iter().enumerate() {
+        let current = lower_ru(target.text);
+        if !current.ends_with("тся") && !current.ends_with("ться") {
+            continue;
+        }
+        if !target.text.chars().all(char::is_alphabetic) {
+            continue;
+        }
+        let Some(controller_index) = tsya_controller_index(ctx, words, index) else {
+            continue;
+        };
+        let controller = &words[controller_index];
+        let scope = Span::new(controller.span.start, target.span.end);
+        if ctx.analysis.span_overlaps_grammar_opaque(scope)
+            || ctx.analysis.is_metalinguistic_quote(target.span)
+        {
+            continue;
+        }
+        let prev = lower_ru(controller.text);
+        let candidate = if current.ends_with("тся")
+            && tsya_licenses_infinitive(ctx, controller, &prev, &infinitive_triggers)
+            && !words.get(index + 1).is_some_and(|next| {
+                lower_ru(next.text) == "ли" && tsya_plain_gap(ctx, target, next)
+            })
+        {
+            let fixed = replace_suffix(&current, "тся", "ться");
+            tsya_candidate_is_infinitive(&fixed, ctx.morph).then_some(fixed)
+        } else if current.ends_with("ться")
+            && finite_subjects.contains(&prev)
+            // Interrogative pronouns also license independent infinitives:
+            // "Что бояться?", "Кто учиться, кто работать?".
+            && !matches!(prev.as_str(), "кто" | "что")
+            && !tsya_has_following_predicate(ctx, words, index, &infinitive_triggers)
+        {
+            let fixed = replace_suffix(&current, "ться", "тся");
+            tsya_candidate_matches_subject(&prev, &fixed, ctx.morph).then_some(fixed)
+        } else {
+            None
+        };
+        if let Some(fixed) = candidate {
+            out.push(mk_issue(rule, ctx, target.span, message.to_owned(),
+                Some(match_case(target.text, &fixed))));
+        }
+    }
+
+    Ok(out)
+}
+
+fn tsya_plain_gap(ctx: &DetectorContext<'_>, left: &Token<'_>, right: &Token<'_>) -> bool {
+    let gap = &ctx.text[left.span.end..right.span.start];
+    !gap.is_empty() && !gap.contains(['\n', '\r']) && gap.chars().all(char::is_whitespace)
+}
+
+fn tsya_controller_index(ctx: &DetectorContext<'_>, words: &[Token<'_>], target: usize) -> Option<usize> {
+    let mut right = target;
+    for skipped in 0..=2 {
+        let left = right.checked_sub(1)?;
+        if !tsya_plain_gap(ctx, &words[left], &words[right]) {
+            return None;
+        }
+        if !tsya_intervener(&lower_ru(words[left].text)) {
+            return Some(left);
+        }
+        if skipped == 2 {
+            return None;
+        }
+        right = left;
+    }
+    None
+}
+
+fn tsya_intervener(word: &str) -> bool {
+    // Closed inventory: arbitrary adverbs, nouns, pronouns and conjunctions
+    // can hide another clause or a competing syntactic relation.
+    matches!(word, "не" | "бы" | "уже" | "ещё" | "еще" | "снова" | "вновь"
+        | "заранее" | "наконец" | "постепенно" | "спокойно" | "самостоятельно"
+        | "тщательно" | "автоматически" | "поскорее" | "серьёзно" | "серьезно"
+        | "сначала" | "внимательно" | "немедленно" | "регулярно")
+}
+
+fn tsya_licenses_infinitive(
+    ctx: &DetectorContext<'_>, controller: &Token<'_>, surface: &str,
+    triggers: &HashSet<String>,
+) -> bool {
+    // Sentence-initial "может" can instead be a parenthetical with a
+    // missing comma ("Может, случится чудо"). Do not guess which edit.
+    if surface == "может" && crate::syntax::is_sentence_initial(
+        ctx.tokens(), ctx.tokens().partition_point(|token| token.span.start < controller.span.start),
+    ) {
+        return false;
+    }
+    if triggers.contains(surface) {
+        return true;
+    }
+    let readings = crate::morph::prefer_project_analyses(ctx.morph.analyze(controller.text));
+    !readings.is_empty() && readings.iter().all(|analysis| {
+        analysis.pos == crate::morph::PartOfSpeech::Verb
+            && matches!(analysis.features.verb_form, Some(crate::morph::VerbForm::Finite | crate::morph::VerbForm::Infinitive))
+            && matches!(analysis.lemma.as_str(),
+                "мочь" | "хотеть" | "решить" | "решать" | "начать" | "начинать"
+                | "продолжать" | "продолжить" | "пытаться" | "попытаться"
+                | "стараться" | "постараться" | "перестать" | "переставать"
+                | "планировать" | "собираться" | "успеть" | "успевать"
+                | "научиться" | "учиться" | "договориться" | "договариваться"
+                | "привыкнуть" | "привыкать" | "удаться" | "приходиться")
+    })
+}
+
+fn tsya_has_following_predicate(
+    ctx: &DetectorContext<'_>, words: &[Token<'_>], target: usize,
+    triggers: &HashSet<String>,
+) -> bool {
+    // A preposed infinitive is legitimate in "Он учиться не хочет".
+    // Keep finite inference conservative when a later possible predicate exists.
+    for (offset, pair) in words[target..].windows(2).enumerate() {
+        if !tsya_plain_gap(ctx, &pair[0], &pair[1]) {
+            // Contrastive infinitive coordination can cross its comma, but
+            // an ordinary new clause with an explicit subject cannot.
+            let gap = &ctx.text[pair[0].span.end..pair[1].span.start];
+            let next = target + offset + 2;
+            if gap.trim() == "," && !gap.contains(['\n', '\r'])
+                && matches!(lower_ru(pair[1].text).as_str(), "а" | "но")
+                && words.get(next).is_some_and(|token| lower_ru(token.text) == "не")
+                && words.get(next + 1).is_some_and(|token| {
+                    let readings = crate::morph::prefer_project_analyses(ctx.morph.analyze(token.text));
+                    readings.iter().any(|a| a.pos == crate::morph::PartOfSpeech::Verb
+                        && a.features.verb_form == Some(crate::morph::VerbForm::Infinitive))
+                })
+                && tsya_plain_gap(ctx, &pair[1], &words[next])
+                && tsya_plain_gap(ctx, &words[next], &words[next + 1])
+            {
+                return true;
+            }
+            break;
+        }
+        if offset >= 12 {
+            // The local relation cannot establish the whole long clause.
+            return true;
+        }
+        let word = &pair[1];
+        if triggers.contains(&lower_ru(word.text)) {
+            return true;
+        }
+        let readings = crate::morph::prefer_project_analyses(ctx.morph.analyze(word.text));
+        if readings.iter().any(|a| a.pos == crate::morph::PartOfSpeech::Verb
+            && a.features.verb_form != Some(crate::morph::VerbForm::Infinitive)
+            || a.pos == crate::morph::PartOfSpeech::Predicative
+            || a.pos == crate::morph::PartOfSpeech::Adjective
+                && a.features.adjective_form == Some(crate::morph::AdjectiveForm::Short))
+        {
+            return true;
+        }
+        if readings.is_empty() {
+            let lower = lower_ru(word.text);
+            // Unknown finite-looking form or modal predicate: the dictionary
+            // cannot rule out a delayed controller. Do not rewrite the infinitive.
+            if matches!(lower.as_str(), "рад" | "рада" | "готов" | "готова" | "обязан" | "обязана" | "намерен" | "намерена" | "прочь")
+                || ["л", "ла", "ло", "ли", "лся", "лась", "лось", "лись",
+                    "ет", "ёт", "ит", "ут", "ют", "ат", "ят", "ется", "ётся", "ится", "утся", "ются", "атся", "ятся"]
+                    .iter().any(|suffix| lower.ends_with(suffix))
+            {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn tsya_candidate_is_infinitive(candidate: &str, morph: &dyn MorphAnalyzer) -> bool {
+    crate::morph::prefer_project_analyses(morph.analyze(candidate))
+        .iter()
+        .any(|analysis| {
+            analysis.pos == crate::morph::PartOfSpeech::Verb
+                && analysis.features.verb_form == Some(crate::morph::VerbForm::Infinitive)
+        })
+}
+
+fn tsya_candidate_matches_subject(
+    subject: &str,
+    candidate: &str,
+    morph: &dyn MorphAnalyzer,
+) -> bool {
+    let expected = match subject {
+        "я" => (crate::morph::Person::First, crate::morph::Number::Singular),
+        "ты" => (crate::morph::Person::Second, crate::morph::Number::Singular),
+        "он" | "она" | "оно" | "кто" | "что" => {
+            (crate::morph::Person::Third, crate::morph::Number::Singular)
+        }
+        "мы" => (crate::morph::Person::First, crate::morph::Number::Plural),
+        "вы" => (crate::morph::Person::Second, crate::morph::Number::Plural),
+        "они" => (crate::morph::Person::Third, crate::morph::Number::Plural),
+        _ => return false,
+    };
+    crate::morph::prefer_project_analyses(morph.analyze(candidate))
+        .iter()
+        .any(|analysis| {
+            analysis.pos == crate::morph::PartOfSpeech::Verb
+                && analysis.features.verb_form == Some(crate::morph::VerbForm::Finite)
+                && analysis.features.person == Some(expected.0)
+                && analysis.features.number == Some(expected.1)
+        })
+}
+

@@ -89,3 +89,18 @@ A number conflict can be proven even when nominative and accusative remain
 ambiguous; an automatic replacement must satisfy both readings. The
 fronted-object guard requires a noun accusative reading and a finite,
 transitive plural predicate, rather than a suffix-based assumption.
+
+The `practical_tsya_contextual.jsonl` slice has 15 error/correction pairs and
+20 controls for the reflexive verb endings -тся/-ться. Each error carries an
+exact UTF-8 byte span, required rule ID and replacement, not just an
+expected diagnostic count. The controls include preposed infinitives,
+question pronouns, punctuation and line boundaries, metalinguistic mentions,
+and code spans. The finite repair must not fire if a later possible
+predicate can license the original infinitive. These are development
+regressions, not an independent blind test of Russian syntax.
+
+Legacy exact-case phrase rules can opt into `focus_changed_word: true` when
+exactly one alphabetic word differs and the surrounding bytes are identical.
+The whole phrase is still matched, but the diagnostic and replacement cover
+only that word. This allows equivalent diagnostics to consolidate with the
+contextual ending detector without changing unrelated phrase rules.

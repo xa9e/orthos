@@ -281,7 +281,7 @@ detector_runner!(
     "case_sensitive_phrase_map",
     [Capability::Tokenization],
     "Exact-case replacement map for canonical technical names.",
-    |rule, ctx| Detector::CaseSensitivePhraseMap { forms, message } => {
-        case_sensitive_phrase_map_detector(rule, ctx, forms, message)
+    |rule, ctx| Detector::CaseSensitivePhraseMap { forms, focus_changed_word, message } => {
+        case_sensitive_phrase_map_detector(rule, ctx, forms, *focus_changed_word, message)
     }
 );

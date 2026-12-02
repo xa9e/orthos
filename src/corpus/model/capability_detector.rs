@@ -179,6 +179,8 @@ pub enum Detector {
     },
     CaseSensitivePhraseMap {
         forms: Vec<String>,
+        #[serde(default)]
+        focus_changed_word: bool,
         message: String,
     },
     CyrillicLexiconTypoBasic {

@@ -2,23 +2,24 @@
   "schema_version": 1,
   "name": "practical",
   "structural_gates": {
-    "min_total_records": 1855,
-    "min_clean_records": 800,
-    "min_dirty_records": 1055,
+    "min_total_records": 1890,
+    "min_clean_records": 820,
+    "min_dirty_records": 1070,
     "min_category_records": {
       "gec-regression": 61,
-      "practical": 1855,
+      "practical": 1890,
       "technical": 749,
       "clean-hard-negative": 410,
       "grammar": 237,
-      "orthography": 230,
+      "orthography": 265,
       "punctuation": 220,
       "markup-boundaries": 150,
       "document-context": 40,
       "common-errors": 264,
       "context-boundaries": 24,
       "lexical-expansion": 44,
-      "contextual-grammar": 12
+      "contextual-grammar": 12,
+      "tsya-contextual": 35
     },
     "min_dataset_records": {
       "curated-rule": 54,
@@ -37,7 +38,8 @@
       "practical-common-errors-round2-clean": 144,
       "practical-context-boundaries": 24,
       "practical-lexical-natural": 44,
-      "practical-contextual-grammar": 12
+      "practical-contextual-grammar": 12,
+      "practical-tsya-contextual": 35
     },
     "min_domain_records": {
       "grammar": 400,
@@ -213,6 +215,19 @@
         "technical"
       ],
       "min_records": 130,
+      "quality": {
+        "enabled": true
+      }
+    },
+    {
+      "name": "practical-tsya-contextual",
+      "path": "testdata/fixtures/eval/practical_tsya_contextual.jsonl",
+      "categories": [
+        "practical",
+        "orthography",
+        "tsya-contextual"
+      ],
+      "min_records": 35,
       "quality": {
         "enabled": true
       }
