@@ -598,3 +598,23 @@ is a rule-specific boundary control, not evidence that its punctuation
 is correct. A preexisting capitalization false positive after an
 explicit comma and newline was also reproduced; it is outside this
 patch and should receive a separate continuation-boundary regression.
+
+Visible comma line continuation (reports/eval/iteration-237):
+the capitalization detector now abstains after a visible comma followed
+by exactly one line break in Cyrillic prose. Sentence segmentation is
+unchanged; blank lines, terminal punctuation and ordinary independent
+lines retain their existing behavior. The sentence-spacing slice grows
+from 14 to 24 records (6 clean, 4 dirty additions); suite totals are
+2191 records, 1008 clean and 1183 dirty across 39 slices.
+On five SHA-256-matched native slices (358 records), TP 115 and FN 0
+remain unchanged, FP 7 -> 2 and TN 236 -> 241. The expanded target
+slice improves from 19/24 to 24/24 rule contracts and FP 5 -> 0.
+All four control reports have identical substantive fields.
+616 library, 6 subordinate-boundary, 66 existing technical-text
+and 22 Python tests passed. The new technical-text test passed on
+a targeted rerun after correcting its Markdown-heading expectation:
+both prior and new binaries already abstain there. The first failed
+test log is retained. CLI build and structural audit passed.
+This change does not establish a general multiline syntax model,
+does not correct erroneous commas, and does not address colon or
+semicolon continuations.

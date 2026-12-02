@@ -2,12 +2,12 @@
   "schema_version": 1,
   "name": "practical",
   "structural_gates": {
-    "min_total_records": 2181,
-    "min_clean_records": 1002,
-    "min_dirty_records": 1179,
+    "min_total_records": 2191,
+    "min_clean_records": 1008,
+    "min_dirty_records": 1183,
     "min_category_records": {
       "gec-regression": 61,
-      "practical": 2181,
+      "practical": 2191,
       "technical": 771,
       "clean-hard-negative": 410,
       "grammar": 389,
@@ -79,7 +79,7 @@
       "practical-nested-initial-boundaries": 6,
       "practical-causal-indefinite-boundaries": 10,
       "practical-compound-initial-boundaries": 14,
-      "practical-sentence-spacing-boundaries": 14,
+      "practical-sentence-spacing-boundaries": 24,
       "practical-resultative-coordination-boundaries": 12,
       "practical-clause-coordination-role-boundaries": 9
     },
@@ -568,7 +568,7 @@
         "punctuation",
         "sentence-spacing-boundaries"
       ],
-      "min_records": 14,
+      "min_records": 24,
       "quality": {
         "enabled": true
       }

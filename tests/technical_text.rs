@@ -316,3 +316,20 @@ fn numeric_sentence_initial_and_reference_line_boundaries() {
         );
     }
 }
+
+#[test]
+fn visible_comma_before_single_line_break_preserves_lowercase_continuation() {
+    const RULE: &str = "ru.orthography.sentence_initial_capital";
+    for (text, expected) in [
+        ("Мы проверили журнал,\nзатем обновили конфигурацию.", false),
+        ("Когда поступит ответ,\r\nоператор продолжит проверку.", false),
+        ("Проверка завершена.\nрезультаты сохранены.", true),
+        ("Проверка завершена,\n\nрезультаты сохранены.", true),
+        // Markdown heading boundaries already abstain in the baseline;
+        // this regression must preserve that behavior, not change it.
+        ("# Заголовок,\nпроверка завершена.", false),
+        ("Первая строка\nвторая строка.", true),
+    ] {
+        assert_eq!(rule_ids(text).contains(RULE), expected, "{text}");
+    }
+}

@@ -178,7 +178,7 @@ fn sentence_initial_lowercase_detector(rule: &Rule, ctx: &DetectorContext<'_>, m
 
         if sentence_index > 0
             && token.span.start == sentence.start
-            && compound_initial_clause_wrap_is_plausible(
+            && sentence_initial_line_continuation_is_plausible(
                 ctx, sentences[sentence_index - 1].start, sentence.start,
             )
         {
@@ -200,10 +200,10 @@ fn sentence_initial_lowercase_detector(rule: &Rule, ctx: &DetectorContext<'_>, m
 
 
 // A line boundary is useful for conservative syntax analysis, but it
-// does not prove a new sentence when it interrupts an initial compound
-// subordinator or follows an unfinished dependent clause. Keep the
+// does not prove a new sentence after a visible comma, inside a compound
+// subordinator, or after an unfinished dependent clause. Keep the
 // segmentation contract intact and abstain only from capitalization.
-fn compound_initial_clause_wrap_is_plausible(
+fn sentence_initial_line_continuation_is_plausible(
     ctx: &DetectorContext<'_>,
     previous_start: usize,
     current_start: usize,
@@ -219,8 +219,22 @@ fn compound_initial_clause_wrap_is_plausible(
     let tokens = ctx.tokens();
     let start = tokens.partition_point(|token| token.span.start < previous_start);
     let end = tokens.partition_point(|token| token.span.start < current_start);
+    let preceding_line = &tokens[start..end];
+    if prefix.trim_end().ends_with(',') {
+        // An explicit, visible comma at a single line break is evidence
+        // of continuation. Do not infer it from opaque code or a heading.
+        return preceding_line.iter().rev()
+            .find(|token| token.kind != TokenKind::Whitespace)
+            .is_some_and(|token| token.kind == TokenKind::Punctuation
+                && token.text == ","
+                && !ctx.analysis.span_overlaps_grammar_opaque(token.span))
+            && preceding_line.iter().any(|token| token.kind == TokenKind::Word
+                && token.text.chars().any(is_cyrillic)
+                && !ctx.analysis.span_overlaps_grammar_opaque(token.span));
+    }
+
     let mut words = Vec::new();
-    for token in &tokens[start..end] {
+    for token in preceding_line {
         match token.kind {
             TokenKind::Whitespace => {}
             TokenKind::Word if !ctx.analysis.span_overlaps_grammar_opaque(token.span) => {
