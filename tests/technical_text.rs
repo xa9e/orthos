@@ -186,3 +186,133 @@ fn predicate_replacement_preserves_e_yo_surface_style_when_variants_are_equivale
             .is_empty()
     );
 }
+
+#[test]
+fn maven_and_merge_request_notation_preserve_prose_boundaries() {
+    let checker = checker();
+    let options = strict_options();
+    for (text, atom) in [
+        (
+            "Зависимость org.postgresql:postgresql обновлена.",
+            "org.postgresql:postgresql",
+        ),
+        (
+            "Зависимость (com.example:app:1.2.3) обновлена.",
+            "com.example:app:1.2.3",
+        ),
+        (
+            "Зависимость com.example:app:jar:linux:1.2.3 обновлена.",
+            "com.example:app:jar:linux:1.2.3",
+        ),
+        (
+            "В течение дня merge request !57 содержит исправление.",
+            "!57",
+        ),
+        ("Проверили MR !123, затем закрыли задачу.", "!123"),
+        ("Проверили Merge Request !57.", "!57"),
+    ] {
+        let spans = technical_spans(text, &tokenize(text));
+        let start = text.find(atom).unwrap();
+        assert!(
+            spans
+                .iter()
+                .any(|s| s.span == Span::new(start, start + atom.len())),
+            "{text}: {spans:?}"
+        );
+        let issues = checker
+            .check_with_options(text, &options)
+            .unwrap()
+            .into_issues();
+        assert!(
+            !issues.iter().any(|i| matches!(
+                i.rule_id.as_str(),
+                "ru.punctuation.no_space_before_mark"
+                    | "ru.punctuation.missing_space_after_mark"
+                    | "ru.orthography.sentence_initial_capital"
+            )),
+            "{text}: {issues:?}"
+        );
+    }
+    for (text, atom) in [
+        ("Проверили request !57.", "!57"),
+        ("Стоп !57 задач осталось.", "!57"),
+        ("Проверили MR\n!57.", "!57"),
+        ("Проверили MR !57abc.", "!57abc"),
+        ("Проверили x.y:слово.", "x.y:слово"),
+        ("Проверили foo:bar.", "foo:bar"),
+        ("Проверили foo..bar:baz.", "foo..bar:baz"),
+    ] {
+        let spans = technical_spans(text, &tokenize(text));
+        let start = text.find(atom).unwrap();
+        // Other preexisting generic atom heuristics can classify malformed
+        // dotted/digit-containing identifiers. They must not acquire the
+        // coordinate or contextual reference classification.
+        assert!(
+            !spans
+                .iter()
+                .any(|s| s.span == Span::new(start, start + atom.len())
+                    && s.kind == orthos::technical::TechnicalSpanKind::EmailOrCoordinate),
+            "{text}: {spans:?}"
+        );
+        if atom == "!57" {
+            assert!(
+                !span_overlaps_technical(&spans, Span::new(start, start + atom.len())),
+                "{text}: {spans:?}"
+            );
+        }
+    }
+    for text in [
+        "Проверили MR !57 , затем закрыли задачу.",
+        "Зависимость org.postgresql:postgresql , затем обновлена.",
+    ] {
+        assert!(
+            rule_ids(text).contains("ru.punctuation.no_space_before_mark"),
+            "{text}"
+        );
+    }
+    for text in [
+        "Проверили MR !57. сервис готов.",
+        "Зависимость org.postgresql:postgresql. сервис готов.",
+    ] {
+        assert!(
+            rule_ids(text).contains("ru.orthography.sentence_initial_capital"),
+            "{text}"
+        );
+    }
+    assert!(
+        rule_ids("Стоп!57 задач осталось.").contains("ru.punctuation.missing_space_after_mark")
+    );
+    assert!(rule_ids("Причина:ошибка.").contains("ru.punctuation.missing_space_after_mark"));
+}
+
+#[test]
+fn numeric_sentence_initial_and_reference_line_boundaries() {
+    for text in [
+        "Стоп! 57 задач осталось.",
+        "2026 год завершится скоро.",
+        "57 задач осталось.",
+    ] {
+        assert!(
+            !rule_ids(text).contains("ru.orthography.sentence_initial_capital"),
+            "{text}"
+        );
+    }
+    assert!(
+        rule_ids("57 задач осталось. сервис готов.")
+            .contains("ru.orthography.sentence_initial_capital")
+    );
+    for (text, expected) in [
+        ("Готово.\nMR !57", true),
+        ("Готово.\r\nMerge Request !57", true),
+        ("Merge\nrequest !57", false),
+        ("MR\n!57", false),
+    ] {
+        let start = text.find("!57").unwrap();
+        let spans = technical_spans(text, &tokenize(text));
+        assert_eq!(
+            span_overlaps_technical(&spans, Span::new(start, start + 3)),
+            expected,
+            "{text}: {spans:?}"
+        );
+    }
+}

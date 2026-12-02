@@ -2,13 +2,13 @@
   "schema_version": 1,
   "name": "practical",
   "structural_gates": {
-    "min_total_records": 2030,
-    "min_clean_records": 910,
-    "min_dirty_records": 1120,
+    "min_total_records": 2042,
+    "min_clean_records": 916,
+    "min_dirty_records": 1126,
     "min_category_records": {
       "gec-regression": 61,
-      "practical": 2030,
-      "technical": 749,
+      "practical": 2042,
+      "technical": 761,
       "clean-hard-negative": 410,
       "grammar": 338,
       "orthography": 265,
@@ -27,7 +27,8 @@
       "subject-role-boundaries": 16,
       "shared-head-coordination": 15,
       "foreign-agreement-bridges": 6,
-      "prepositional-role-boundaries": 14
+      "prepositional-role-boundaries": 14,
+      "technical-reference-boundaries": 12
     },
     "min_dataset_records": {
       "curated-rule": 54,
@@ -55,7 +56,8 @@
       "practical-subject-role-boundaries": 16,
       "practical-shared-head-coordination": 15,
       "practical-foreign-agreement-bridges": 6,
-      "practical-prepositional-role-boundaries": 14
+      "practical-prepositional-role-boundaries": 14,
+      "practical-technical-reference-boundaries": 12
     },
     "min_domain_records": {
       "grammar": 400,
@@ -322,6 +324,19 @@
         "technical"
       ],
       "min_records": 130,
+      "quality": {
+        "enabled": true
+      }
+    },
+    {
+      "name": "practical-technical-reference-boundaries",
+      "path": "testdata/fixtures/eval/practical_technical_reference_boundaries.jsonl",
+      "categories": [
+        "practical",
+        "technical",
+        "technical-reference-boundaries"
+      ],
+      "min_records": 12,
       "quality": {
         "enabled": true
       }

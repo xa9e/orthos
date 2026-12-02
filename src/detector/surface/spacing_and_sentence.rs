@@ -150,15 +150,19 @@ fn sentence_initial_lowercase_detector(rule: &Rule, ctx: &DetectorContext<'_>, m
     let mut out = Vec::new();
     let tokens = ctx.tokens();
 
-    for sentence_start in sentence_starts(ctx.text) {
-        let Some(token) = tokens
-            .iter()
-            .find(|token| token.span.start >= sentence_start && token.kind == TokenKind::Word)
+    for sentence in sentence_spans(ctx.text) {
+        let first = tokens.partition_point(|token| token.span.start < sentence.start);
+        let Some(token) = tokens[first..].iter()
+            .take_while(|token| token.span.start < sentence.end)
+            .find(|token| matches!(token.kind, TokenKind::Word | TokenKind::Number))
         else {
             continue;
         };
 
-        if is_pure_latin_word(token.text)
+        // A sentence may begin with a numeral ("57 задач осталось").
+        // The subsequent word is not sentence-initial.
+        if token.kind == TokenKind::Number
+            || is_pure_latin_word(token.text)
             || ctx.analysis.span_overlaps_technical(token.span)
             || is_markdown_fragment_line_at(ctx.text, token.span.start)
         {

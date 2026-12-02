@@ -62,7 +62,12 @@ fn technical_atom_spans(text: &str) -> Vec<TechnicalSpan> {
             continue;
         }
         let atom = &text[trimmed_start..trimmed_end];
-        let Some(kind) = classify_atom(atom) else { continue; };
+        let kind = if looks_like_contextual_merge_request_reference(text, trimmed_start, atom) {
+            TechnicalSpanKind::TechnicalAtom
+        } else {
+            let Some(kind) = classify_atom(atom) else { continue; };
+            kind
+        };
         out.push(TechnicalSpan {
             span: Span::new(trimmed_start, trimmed_end),
             kind,
@@ -103,6 +108,9 @@ fn classify_atom(atom: &str) -> Option<TechnicalSpanKind> {
     if atom.contains('@') && atom.is_ascii() {
         return Some(TechnicalSpanKind::EmailOrCoordinate);
     }
+    if looks_like_maven_coordinate(atom) {
+        return Some(TechnicalSpanKind::EmailOrCoordinate);
+    }
     if looks_like_path_or_identifier(atom) {
         return Some(TechnicalSpanKind::PathOrIdentifier);
     }
@@ -110,6 +118,55 @@ fn classify_atom(atom: &str) -> Option<TechnicalSpanKind> {
         return Some(TechnicalSpanKind::TechnicalAtom);
     }
     None
+}
+
+/// A qualified Java-style group and a nonempty ASCII artifact are strong
+/// evidence of a Maven coordinate. Do not classify arbitrary "word:word"
+/// prose as technical notation. Optional colon-separated fields cover
+/// versions, packaging, and classifiers without swallowing punctuation.
+fn looks_like_maven_coordinate(atom: &str) -> bool {
+    let mut fields = atom.split(':');
+    let Some(group) = fields.next() else { return false; };
+    let Some(artifact) = fields.next() else { return false; };
+    let valid_component = |part: &str| {
+        !part.is_empty()
+            && part.as_bytes()[0].is_ascii_alphanumeric()
+            && part.as_bytes()[part.len() - 1].is_ascii_alphanumeric()
+            && part.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+    };
+    if !group.contains('.')
+        || !group.split('.').all(valid_component)
+        || !group.bytes().any(|b| b.is_ascii_alphabetic())
+        || !artifact.bytes().any(|b| b.is_ascii_alphabetic())
+    {
+        return false;
+    }
+    let valid_field = |field: &str| field.split('.').all(valid_component);
+    valid_field(artifact)
+        && fields.enumerate().all(|(index, field)| index < 3 && valid_field(field))
+}
+
+/// GitLab's unqualified !number is ambiguous outside a reference context
+/// ("Стоп!57 ..." can be a punctuation error). Require a local MR label;
+/// no whitespace, punctuation, or paragraph after the bang is swallowed.
+fn looks_like_contextual_merge_request_reference(text: &str, start: usize, atom: &str) -> bool {
+    let Some(number) = atom.strip_prefix('!') else { return false; };
+    if number.is_empty() || !number.bytes().all(|b| b.is_ascii_digit())
+        || number.starts_with('0')
+    {
+        return false;
+    }
+    let prefix = &text[..start];
+    if !prefix.ends_with([' ', '\t']) {
+        return false;
+    }
+    let line = prefix.rsplit(['\r', '\n']).next().unwrap_or_default();
+    let mut words = line.trim_end_matches([' ', '\t'])
+        .rsplit([' ', '\t']).filter(|word| !word.is_empty());
+    let Some(last) = words.next() else { return false; };
+    last.eq_ignore_ascii_case("MR")
+        || (last.eq_ignore_ascii_case("request")
+            && words.next().is_some_and(|word| word.eq_ignore_ascii_case("merge")))
 }
 
 fn looks_like_bare_domain(atom: &str) -> bool {

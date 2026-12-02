@@ -203,3 +203,11 @@ disambiguation and attributive relation construction. A dictionary-backed
 preposition reading blocks the competing direct adjective frame, including
 when the following prepositional phrase is malformed. Independent
 preposition government remains responsible for its own case constraints.
+
+The `practical_technical_reference_boundaries.jsonl` slice checks qualified
+Maven coordinates and local GitLab merge-request references. The coordinate
+recognizer requires a dotted ASCII group and an artifact, with bounded
+optional colon-separated components. An unqualified `!number` is protected
+only after a same-line MR or merge request label. Terminal punctuation is
+not part of the protected atom. Numeric sentence starts must not turn the
+first subsequent word into a capitalization target.
