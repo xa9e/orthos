@@ -2,15 +2,15 @@
   "schema_version": 1,
   "name": "practical",
   "structural_gates": {
-    "min_total_records": 2042,
-    "min_clean_records": 916,
-    "min_dirty_records": 1126,
+    "min_total_records": 2053,
+    "min_clean_records": 923,
+    "min_dirty_records": 1130,
     "min_category_records": {
       "gec-regression": 61,
-      "practical": 2042,
+      "practical": 2053,
       "technical": 761,
       "clean-hard-negative": 410,
-      "grammar": 338,
+      "grammar": 349,
       "orthography": 265,
       "punctuation": 259,
       "markup-boundaries": 150,
@@ -28,7 +28,8 @@
       "shared-head-coordination": 15,
       "foreign-agreement-bridges": 6,
       "prepositional-role-boundaries": 14,
-      "technical-reference-boundaries": 12
+      "technical-reference-boundaries": 12,
+      "indefinite-personal-roles": 11
     },
     "min_dataset_records": {
       "curated-rule": 54,
@@ -57,7 +58,8 @@
       "practical-shared-head-coordination": 15,
       "practical-foreign-agreement-bridges": 6,
       "practical-prepositional-role-boundaries": 14,
-      "practical-technical-reference-boundaries": 12
+      "practical-technical-reference-boundaries": 12,
+      "practical-indefinite-personal-roles": 11
     },
     "min_domain_records": {
       "grammar": 400,
@@ -221,6 +223,19 @@
         "foreign-agreement-bridges"
       ],
       "min_records": 6,
+      "quality": {
+        "enabled": true
+      }
+    },
+    {
+      "name": "practical-indefinite-personal-roles",
+      "path": "testdata/fixtures/eval/practical_indefinite_personal_roles.jsonl",
+      "categories": [
+        "practical",
+        "grammar",
+        "indefinite-personal-roles"
+      ],
+      "min_records": 11,
       "quality": {
         "enabled": true
       }

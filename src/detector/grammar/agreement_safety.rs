@@ -57,6 +57,10 @@ fn subject_predicate_edge_is_reportable(
     edge: &crate::syntax::AgreementGraphEdge<'_>,
 ) -> bool {
     !subject_token_is_structural_conjunction(edge)
+        && !crate::syntax::subject_candidate_has_prepositional_homonym(
+            ctx.tokens(), edge.left.token_index.get(), edge.right.token_index.get(),
+            &edge.left.analyses, &|index| ctx.morph.analyze(ctx.tokens()[index].text),
+        )
         && !predicate_has_impersonal_predicative_reading(ctx, edge)
         && !subject_is_member_of_actionable_coordination(ctx, edge)
         && !plural_predicate_has_preposed_coordination_tail(ctx, edge)
@@ -362,7 +366,9 @@ fn plural_transitive_predicate_allows_fronted_object(
         a.pos == PartOfSpeech::Noun && a.features.case == Some(Case::Accusative)
     }) && !predicate.is_empty() && predicate.iter().all(|a| {
         a.pos == PartOfSpeech::Verb
-            && a.features.verb_form == Some(VerbForm::Finite)
+            && (a.features.verb_form == Some(VerbForm::Finite)
+                || (a.features.verb_form.is_none() && a.features.tense.is_some()))
+            && a.features.mood != Some(crate::morph::Mood::Imperative)
             && a.features.number == Some(Number::Plural)
             && (a.features.tense == Some(Tense::Past)
                 || a.features.person == Some(Person::Third))

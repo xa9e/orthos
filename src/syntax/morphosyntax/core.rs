@@ -164,7 +164,18 @@ impl<'a> MorphosyntaxDocument<'a> {
         analyses_for_token: impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
         analyses_for_surface: impl Fn(&str) -> Vec<crate::morph::MorphAnalysis>,
     ) -> Self {
-        let subject_relations = subject_predicate_relations(tokens, &analyses_for_token);
+        let mut subject_relations = subject_predicate_relations(tokens, &analyses_for_token);
+        // The disambiguator can discard the nominal reading of a
+        // homonymous adverb before a preposition-like proper name is
+        // recognized. Recheck this competing role against surface readings
+        // before the inferred subject is used by downstream fact builders.
+        subject_relations.retain(|relation| {
+            !subject_candidate_has_prepositional_homonym(
+                tokens, relation.governor.token_index.get(), relation.dependent.token_index.get(),
+                &relation.governor.analyses,
+                &|index| analyses_for_surface(tokens[index].text),
+            )
+        });
         let mut attributive = attributive_relations(tokens, &analyses_for_token, preposition_registry);
         attributive.extend(postposed_subject_case_locked_attributive_relations(
             tokens,

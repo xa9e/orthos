@@ -222,3 +222,12 @@ integration test disables the project supplement and exercises both
 single-input and JSONL requests. The ambiguous modal "может" requires
 a directly preceding sentence-initial nominative singular pronoun
 when a competing conjunction reading remains.
+
+The `practical_indefinite_personal_roles.jsonl` slice distinguishes fronted
+accusative objects from explicit nominative subjects before plural
+transitive verbs, including native OpenCorpora finite readings without
+an explicit Finite tag. A preposition-like indeclinable proper-name
+homonym with a case-licensed intervening nominal complement also blocks
+a speculative subject relation. The latter check consults surface
+readings before downstream relations are constructed, because contextual
+disambiguation may already have discarded the competing nominal reading.

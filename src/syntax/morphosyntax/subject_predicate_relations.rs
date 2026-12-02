@@ -111,6 +111,11 @@ fn adjacent_subject_context_is_safe(
     subject_readings: &[crate::morph::MorphAnalysis],
     analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
 ) -> bool {
+    if subject_candidate_has_prepositional_homonym(
+        tokens, subject_index, predicate_index, subject_readings, analyses_for_token,
+    ) {
+        return false;
+    }
     if subject_has_competing_indeclinable_genitive_attachment(
         tokens,
         subject_index,

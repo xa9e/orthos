@@ -107,3 +107,44 @@ fn after_event_rule_preserves_verbatim_scholarly_quote_not_direct_speech() {
         );
     }
 }
+
+#[test]
+fn native_indefinite_personal_roles_preserve_true_subject_conflicts() {
+    use orthos::MorphLexicon;
+    let corpus = Corpus::load_dir(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("rules")).unwrap();
+    let morph = MorphLexicon::parse_tsv(concat!(
+        "решение\tрешение\tNOUN\tneut|sing|nomn|inan\n",
+        "решение\tрешение\tNOUN\tneut|sing|accs|inan\n",
+        "поддержали\tподдержать\tVERB\tVERB|plur|past|indc|tran\n",
+        "поддержал\tподдержать\tVERB\tVERB|sing|masc|past|indc|tran\n",
+        "у\tу\tNOUN\tsing|nomn|Name|Fixd\n",
+        "дома\tдом\tNOUN\tmasc|sing|gent|inan\n",
+        "дома\tдома\tADVB\tADVB\n",
+        "сделали\tсделать\tVERB\tVERB|plur|past|indc|tran\n",
+        "сотрудник\tсотрудник\tNOUN\tmasc|sing|nomn|anim\n",
+        "исчезли\tисчезнуть\tVERB\tVERB|plur|past|indc|intr\n",
+        "архив\tархив\tNOUN\tmasc|sing|nomn|inan\n",
+        "архив\tархив\tNOUN\tmasc|sing|accs|inan\n",
+        "передадут\tпередать\tVERB\tVERB|plur|futr|3per|indc|tran\n",
+    ));
+    let checker = Checker::with_morph_lexicon(corpus, morph);
+    for (text, expected) in [
+        ("Решение поддержали.", false),
+        ("Архив передадут.", false),
+        ("У дома сделали.", false),
+        ("Сотрудник поддержали.", true),
+        ("Архив исчезли.", true),
+    ] {
+        let issues = checker
+            .check_with_options(text, &options())
+            .unwrap()
+            .into_issues();
+        assert_eq!(
+            issues
+                .iter()
+                .any(|i| i.rule_id.as_str().contains("subject_predicate_agreement")),
+            expected,
+            "{text}: {issues:?}"
+        );
+    }
+}
