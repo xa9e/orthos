@@ -107,9 +107,16 @@ fn concessive_boundaries_require_proven_roles_and_protect_foreign_text() {
     let mut options = CheckOptions::default();
     options.rule_filter.profile = Profile::Strict;
     const RULE: &str = "ru.punctuation.initial_strong_subordinate_clause_comma_expanded";
-    for subject in ["сервер", "health check", "load balancer"] {
-        let text = format!("Несмотря на то что {subject} работает узел исключают.");
-        let expected = format!("Несмотря на то что {subject} работает, узел исключают.");
+    for (marker, subject) in [
+        ("Несмотря на то что", "сервер"),
+        ("Несмотря на то что", "health check"),
+        ("Несмотря на то что", "load balancer"),
+        ("Поскольку", "сервер"),
+        ("Хотя", "сервер"),
+        ("Так как", "сервер"),
+    ] {
+        let text = format!("{marker} {subject} работает узел исключают.");
+        let expected = format!("{marker} {subject} работает, узел исключают.");
         let checked = checker.check_with_options(&text, &options).unwrap();
         let issues = checked
             .issues()
@@ -146,6 +153,13 @@ fn concessive_boundaries_require_proven_roles_and_protect_foreign_text() {
         "Несмотря на то что health\ncheck работает узел исключают.",
         "Несмотря на то что сервер работает, узел исключают.",
         "Несмотря на то что сервер работает узел, исключают.",
+        "Поскольку сервер работает, узел исключают.",
+        "Хотя сервер работает, узел исключают.",
+        "Так как сервер работает, узел исключают.",
+        "Поскольку health check работает узел исключают.",
+        "Поскольку сервер проходит узел исключают.",
+        "Хотя сервер работает узел, исключают.",
+        "Поскольку сервер работает\nузел исключают.",
     ] {
         let checked = checker.check_with_options(text, &options).unwrap();
         assert!(

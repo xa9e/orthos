@@ -294,3 +294,17 @@ nearest-predicate links are not accepted as evidence of the closing
 comma position. This detector-level recovery does not yet repair the
 dependency hierarchy for other consumers. Native-cache evaluation
 and exact-edit integration tests cover both failure modes.
+
+The `practical_causal_indefinite_boundaries.jsonl` slice extends the
+bounded indefinite-personal boundary proof to initial "поскольку",
+"хотя" and "так как". The new cases require a proven Russian subordinate
+subject, an intransitive subordinate verb, and a singular accusative
+nominal immediately before an unambiguously plural transitive main
+predicate. The reviewed foreign-subject bridge remains confined to the
+original concessive construction. A potentially discordant ClauseCore
+with the same noun/predicate configuration is not independent evidence
+for a comma: the nominal may be an object rather than a subject. Defer
+that boundary to the stricter role proof and abstain if the subordinate
+verb has competing transitivity readings. Corrected counterparts and
+independent clean controls are included; these are development
+regressions, not a blind holdout.

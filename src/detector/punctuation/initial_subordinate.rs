@@ -235,6 +235,19 @@ fn proven_initial_subordinate_finite_boundary<'a>(
         .clause_cores()
         .iter()
         .find(|core| core.predicate.token_index == main_predicate.token_index)?;
+    // ClauseCore can carry a genuine agreement conflict, rather than an
+    // agreeing subject. In this bounded pattern the supposed main subject
+    // can also be a fronted object; defer to the stricter role proof below.
+    if supports_initial_indefinite_personal_marker(&link.marker.canonical)
+        && words.iter().position(|w| w.span == subordinate_predicate.token.span)
+            .zip(words.iter().position(|w| w.span == main_predicate.token.span))
+            .is_some_and(|(left, right)| right == left + 2
+                && words[left + 1].span == main_core.subject.token.span)
+        && initial_indefinite_personal_object(ctx, &main_core.subject.token)
+        && initial_indefinite_personal_predicate(ctx, &main_predicate.token)
+    {
+        return None;
+    }
     if link.marker.canonical == "если"
         && let Some(correlative) = proven_initial_correlative(ctx, words, subordinate_predicate, main_core)
     {
@@ -312,11 +325,11 @@ fn proven_initial_indefinite_personal_boundary<'a>(
     ctx: &DetectorContext<'a>,
     words: &[&Token<'a>],
 ) -> Option<(Token<'a>, Token<'a>, Token<'a>)> {
-    use crate::morph::{Case, Grammeme, Mood, Number, PartOfSpeech, Person, Tense};
+    use crate::morph::{Grammeme, Mood, Number, PartOfSpeech};
     let facts = ctx.fact_store();
     let link = facts.clause_dependency_graph().link_for_marker_start(words.first()?.span.start)?;
     if !link.is_actionable()
-        || link.marker.canonical != "несмотря на то что"
+        || !supports_initial_indefinite_personal_marker(&link.marker.canonical)
         || link.order != crate::syntax::ClauseDependencyOrder::DependentBeforeParent
     {
         return None;
@@ -334,22 +347,13 @@ fn proven_initial_indefinite_personal_boundary<'a>(
     }).collect::<Vec<_>>();
     let readings = |token: &Token<'_>| crate::morph::prefer_project_analyses(ctx.morph.analyze(token.text));
     let left_readings = readings(&left.token);
-    let right_readings = readings(&right.token);
     if left_readings.is_empty() || !left_readings.iter().all(|a| {
         a.pos == PartOfSpeech::Verb
             && a.supports_subject_predicate_agreement()
             && a.features.mood != Some(Mood::Imperative)
             && a.has_grammeme(Grammeme::Intransitive)
             && !a.has_grammeme(Grammeme::Transitive)
-    }) || right_readings.is_empty() || !right_readings.iter().all(|a| {
-        a.pos == PartOfSpeech::Verb
-            && a.supports_subject_predicate_agreement()
-            && a.features.number == Some(Number::Plural)
-            && a.features.mood != Some(Mood::Imperative)
-            && (a.features.tense == Some(Tense::Past) || a.features.person == Some(Person::Third))
-            && a.has_grammeme(Grammeme::Transitive)
-            && !a.has_grammeme(Grammeme::Intransitive)
-    }) {
+    }) || !initial_indefinite_personal_predicate(ctx, &right.token) {
         return None;
     }
     // Accept a proven Russian preposed subject, or a short unknown
@@ -366,7 +370,8 @@ fn proven_initial_indefinite_personal_boundary<'a>(
     });
     // An arbitrary Latin phrase can be an adverbial or discourse marker,
     // not a subject ("of course"). Use a reviewed nominal vocabulary.
-    let latin_subject = prefix.len() == 2
+    let latin_subject = link.marker.canonical == "несмотря на то что"
+        && prefix.len() == 2
         && prefix.iter().all(|word| readings(word).is_empty())
         && matches!((
             prefix[0].text.to_ascii_lowercase().as_str(),
@@ -377,17 +382,7 @@ fn proven_initial_indefinite_personal_boundary<'a>(
     if !russian_subject && !latin_subject {
         return None;
     }
-    let object_readings = readings(object);
-    // Restrict to singular nouns with an unambiguous accusative reading.
-    // Nominative/accusative syncretism is permitted only for inanimate nouns.
-    if object_readings.is_empty()
-        || !object_readings.iter().any(|a| a.pos == PartOfSpeech::Noun && a.features.case == Some(Case::Accusative))
-        || !object_readings.iter().all(|a| {
-            a.pos == PartOfSpeech::Noun && a.features.number == Some(Number::Singular)
-                && matches!(a.features.case, Some(Case::Accusative | Case::Nominative))
-                && (a.features.case != Some(Case::Nominative) || a.features.animacy == Some(crate::morph::Animacy::Inanimate))
-        })
-    {
+    if !initial_indefinite_personal_object(ctx, object) {
         return None;
     }
     let sentence_end = words.last()?.span.end;
@@ -406,6 +401,37 @@ fn proven_initial_indefinite_personal_boundary<'a>(
         return None;
     }
     Some((object.clone(), right.token.clone(), left.token.clone()))
+}
+
+fn supports_initial_indefinite_personal_marker(marker: &str) -> bool {
+    matches!(marker, "несмотря на то что" | "поскольку" | "хотя" | "так как")
+}
+
+fn initial_indefinite_personal_predicate(ctx: &DetectorContext<'_>, token: &Token<'_>) -> bool {
+    use crate::morph::{Grammeme, Mood, Number, PartOfSpeech, Person, Tense};
+    let readings = crate::morph::prefer_project_analyses(ctx.morph.analyze(token.text));
+    !readings.is_empty() && readings.iter().all(|a| {
+        a.pos == PartOfSpeech::Verb
+            && a.supports_subject_predicate_agreement()
+            && a.features.number == Some(Number::Plural)
+            && a.features.mood != Some(Mood::Imperative)
+            && (a.features.tense == Some(Tense::Past) || a.features.person == Some(Person::Third))
+            && a.has_grammeme(Grammeme::Transitive)
+            && !a.has_grammeme(Grammeme::Intransitive)
+    })
+}
+
+// Nominative/accusative syncretism is allowed only for inanimate nouns.
+fn initial_indefinite_personal_object(ctx: &DetectorContext<'_>, token: &Token<'_>) -> bool {
+    use crate::morph::{Animacy, Case, Number, PartOfSpeech};
+    let readings = crate::morph::prefer_project_analyses(ctx.morph.analyze(token.text));
+    !readings.is_empty()
+        && readings.iter().any(|a| a.pos == PartOfSpeech::Noun && a.features.case == Some(Case::Accusative))
+        && readings.iter().all(|a| {
+            a.pos == PartOfSpeech::Noun && a.features.number == Some(Number::Singular)
+                && matches!(a.features.case, Some(Case::Accusative | Case::Nominative))
+                && (a.features.case != Some(Case::Nominative) || a.features.animacy == Some(Animacy::Inanimate))
+        })
 }
 
 /// Recognize "если <intransitive predicate>, то <subject group> <verb>".
