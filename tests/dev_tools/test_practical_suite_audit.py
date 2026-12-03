@@ -69,13 +69,13 @@ def test_default_practical_suite_structural_gate_passes() -> None:
     manifest = load_manifest(DEFAULT_MANIFEST, ROOT)
     report = audit_suite(manifest)
 
-    assert report["totals"]["total_records"] >= 2191
-    assert report["totals"]["valid_records"] >= 2191
+    assert report["totals"]["total_records"] >= 2224
+    assert report["totals"]["valid_records"] >= 2224
     assert report["totals"]["malformed_records"] == 0
-    assert report["totals"]["clean_records"] >= 1008
-    assert report["totals"]["dirty_records"] >= 1183
+    assert report["totals"]["clean_records"] >= 1028
+    assert report["totals"]["dirty_records"] >= 1196
     assert report["counts"]["categories"]["gec-regression"] >= 61
-    assert report["counts"]["categories"]["practical"] >= 2191
+    assert report["counts"]["categories"]["practical"] >= 2224
     assert report["counts"]["categories"]["technical"] >= 319
     assert report["counts"]["datasets"]["technical-practical"] >= 319
     assert report["counts"]["datasets"]["practical-common-errors-round2"] >= 120
@@ -96,6 +96,7 @@ def test_default_practical_suite_structural_gate_passes() -> None:
     assert report["counts"]["datasets"]["practical-sentence-spacing-boundaries"] >= 24
     assert report["counts"]["datasets"]["practical-resultative-coordination-boundaries"] >= 12
     assert report["counts"]["datasets"]["practical-clause-coordination-role-boundaries"] >= 9
+    assert report["counts"]["datasets"]["practical-clitic-to-boundaries"] >= 33
     assert report["counts"]["datasets"]["practical-indefinite-personal-roles"] >= 11
     assert report["counts"]["datasets"]["practical-secondary-case-government"] >= 11
     assert report["counts"]["datasets"]["practical-temporal-adjunct-roles"] >= 10

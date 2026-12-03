@@ -730,3 +730,21 @@ A separate 17-case exploratory matrix found eight existing false positives
 for "то и дело" and alternating "то ... то" / "то ли ... то ли".
 These remain a separate follow-up; the general coordination model does
 not currently include "то" in its conjunction inventory.
+
+Iteration 278–279 (reports/eval/iteration-277 and iteration-279):
+Local bounded lookahead now preserves "то и дело" and paired alternating
+conjunctions "то ... то" and "то ли ... то ли", without adding "то" to
+the global coordination inventory. The 19-case unit test preserves
+emphatic controls, sentence boundaries, paragraph boundaries and "то есть".
+All 621 library and both relative CLI integration tests pass. Both backends
+pass all 54 focused matrix records each (21 TP, 33 TN, 0 FP, 0 FN).
+The practical suite now includes 33 curated clitic boundary records
+(20 clean, 13 dirty) with explicit partial-rule obligations. Both demo
+and production reports satisfy all 66 obligations each: 13 required
+hits and 53 forbidden-rule checks. Other rules still emit diagnostics:
+demo has 2 target sentence-capitalization diagnostics; production adds
+2 subject-predicate agreement diagnostics. These are not attributed to
+the clitic rule. Structural audit: 2224 records, 1028 clean, 1196 dirty,
+no findings; all 22 practical suite audit Python tests pass.
+The lookahead remains conservative and bounded; complex coordination
+with internal punctuation or missing separators is not proven here.

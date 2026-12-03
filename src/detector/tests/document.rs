@@ -146,6 +146,45 @@
     }
 
     #[test]
+    fn emphatic_to_preserves_idioms_and_alternating_conjunctions() {
+        let r = rule(Detector::CliticHyphenMissing {
+            group: "emphatic_to_pronoun_seed".into(),
+            message: "x".into(),
+        });
+        let morph = MorphLexicon::demo();
+        for text in [
+            "Я то и дело проверял почту.",
+            "Он то и дело возвращался.",
+            "Он то смеялся, то плакал.",
+            "Они то приходили, то уходили.",
+            "Я то читаю, то пишу.",
+            "Мы то в Москве, то в Петербурге.",
+            "Он то ли спит, то ли притворяется.",
+            "Он то молчал, то вдруг начинал говорить.",
+            "Он то смеялся,\r\nто плакал.",
+        ] {
+            let analysis = AnalysisContext::new(text, &morph);
+            assert!(run_detector(&r, &ctx(&analysis)).unwrap().is_empty(), "{text}");
+        }
+        for text in [
+            "Он то пришёл, а я остался.",
+            "Я то и сам это знаю.",
+            "Я то и не думал об этом.",
+            "Он то ликует, а остальные молчат.",
+            "Он то понял. То было вчера.",
+            "Он то, конечно, прав.",
+            "Он то понял, то есть разобрался.",
+            "Он то понял,\n\nто было вчера.",
+            "Он то понял; то было вчера.",
+            "Он то ли это сделал?",
+        ] {
+            let analysis = AnalysisContext::new(text, &morph);
+            let issues = run_detector(&r, &ctx(&analysis)).unwrap();
+            assert_eq!(issues.len(), 1, "{text}: {issues:?}");
+        }
+    }
+
+    #[test]
     fn detects_negated_verbal_form_spacing() {
         let r = rule(Detector::NegatedVerbSpacingBasic { message: "x".into() });
         let morph = MorphLexicon::demo();

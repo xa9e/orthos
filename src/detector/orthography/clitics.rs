@@ -30,7 +30,8 @@ fn clitic_hyphen_missing_detector(
             continue;
         };
         if group == CliticHyphenGroup::EmphaticToPronounSeed
-            && emphatic_to_has_demonstrative_complement(ctx, start + 2, base.text)
+            && (emphatic_to_has_demonstrative_complement(ctx, start + 2, base.text)
+                || emphatic_to_has_alternating_or_idiomatic_reading(ctx, start + 2))
         {
             continue;
         }
@@ -46,6 +47,24 @@ fn clitic_hyphen_missing_detector(
     Ok(out)
 }
 
+// Adjacent non-whitespace token across at most one logical line break.
+fn clitic_next_local_token(ctx: &DetectorContext<'_>, index: usize) -> Option<usize> {
+    let tokens = ctx.tokens();
+    let next = crate::syntax::next_non_space_token(tokens, index)?;
+    let mut line_breaks = 0;
+    let mut previous_cr = false;
+    for ch in ctx.text[tokens[index].span.end..tokens[next].span.start].chars() {
+        if ch == '\r' || (ch == '\n' && !previous_cr) {
+            line_breaks += 1;
+            if line_breaks >= 2 {
+                return None;
+            }
+        }
+        previous_cr = ch == '\r';
+    }
+    Some(next)
+}
+
 fn emphatic_to_has_demonstrative_complement(
     ctx: &DetectorContext<'_>,
     particle_index: usize,
@@ -56,23 +75,7 @@ fn emphatic_to_has_demonstrative_complement(
     // The lexical seed has already established the ambiguous surface "то".
     // Do not require the optional morphology backend to contain that word.
     let tokens = ctx.tokens();
-    // Allow a soft line wrap, but never use the following paragraph
-    // as evidence. Treat CRLF as one logical line break.
-    let next_local = |index: usize| {
-        let next = crate::syntax::next_non_space_token(tokens, index)?;
-        let mut line_breaks = 0;
-        let mut previous_cr = false;
-        for ch in ctx.text[tokens[index].span.end..tokens[next].span.start].chars() {
-            if ch == '\r' || (ch == '\n' && !previous_cr) {
-                line_breaks += 1;
-                if line_breaks >= 2 {
-                    return None;
-                }
-            }
-            previous_cr = ch == '\r';
-        }
-        Some(next)
-    };
+    let next_local = |index| clitic_next_local_token(ctx, index);
     let Some(mut complement_index) = next_local(particle_index) else {
         return false;
     };
@@ -198,6 +201,83 @@ fn emphatic_to_has_demonstrative_complement(
         && next_local(complement_index).is_some_and(|next| {
             tokens[next].kind == TokenKind::Word && is_relative(tokens[next].text)
         })
+}
+
+// These closed-class cues are reasons to abstain from inserting a
+// hyphen, not proof that the entire coordination is grammatical.
+fn emphatic_to_has_alternating_or_idiomatic_reading(
+    ctx: &DetectorContext<'_>,
+    particle_index: usize,
+) -> bool {
+    let tokens = ctx.tokens();
+    let next = |index| clitic_next_local_token(ctx, index);
+    let word_is = |index: usize, value: &str| {
+        tokens[index].kind == TokenKind::Word && lower_ru(tokens[index].text) == value
+    };
+    let Some(first) = next(particle_index) else {
+        return false;
+    };
+    if word_is(first, "и") && next(first).is_some_and(|i| word_is(i, "дело")) {
+        return true;
+    }
+    let paired_li = word_is(first, "ли");
+    let Some(first_member) = (if paired_li { next(first) } else { Some(first) }) else {
+        return false;
+    };
+    if !matches!(
+        tokens[first_member].kind,
+        TokenKind::Word | TokenKind::Number
+    ) {
+        return false;
+    }
+
+    // Bound lookahead and stop at every non-comma punctuation token,
+    // paragraph boundary, or opaque span. Do not scan unrelated sentences.
+    let mut cursor = first_member;
+    for _ in 0..48 {
+        let Some(i) = next(cursor) else {
+            return false;
+        };
+        let token = &tokens[i];
+        if ctx.analysis.span_overlaps_grammar_opaque(token.span) {
+            return false;
+        }
+        if token.kind == TokenKind::Punctuation {
+            if token.text != "," {
+                return false;
+            }
+            let Some(marker) = next(i) else {
+                return false;
+            };
+            if !word_is(marker, "то") {
+                return false;
+            }
+            let Some(after) = next(marker) else {
+                return false;
+            };
+            if paired_li != word_is(after, "ли") {
+                return false;
+            }
+            let Some(member) = (if paired_li { next(after) } else { Some(after) }) else {
+                return false;
+            };
+            // Exclude explanatory "то есть" and common demonstratives,
+            // which do not supply evidence for an alternating conjunction.
+            return matches!(tokens[member].kind, TokenKind::Word | TokenKind::Number)
+                && !matches!(
+                    lower_ru(tokens[member].text).as_str(),
+                    "есть" | "же" | "самое" | "что"
+                )
+                && !ctx
+                    .analysis
+                    .span_overlaps_grammar_opaque(tokens[member].span);
+        }
+        if !matches!(token.kind, TokenKind::Word | TokenKind::Number) {
+            return false;
+        }
+        cursor = i;
+    }
+    false
 }
 
 fn negated_verb_spacing_basic_detector(
