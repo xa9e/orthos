@@ -109,8 +109,8 @@ fn verified_fix_closure_handles_relative_and_participle_language_model_rules() {
             "ru.punctuation.comma_after_postpositive_participle_basic",
         ),
         (
-            "Система, которую управляет оператор.\n",
-            "Система, которой управляет оператор.\n",
+            "Модуль, который управляет оператор.\n",
+            "Модуль, которым управляет оператор.\n",
             "ru.grammar.relative_pronoun_case_role_basic",
         ),
         (
@@ -160,5 +160,71 @@ fn verified_fix_closure_handles_relative_and_participle_language_model_rules() {
         ),
     ] {
         assert_verified_fix(input, expected, rule_id);
+    }
+}
+
+#[test]
+fn verified_fix_preserves_ambiguous_instrumental_relative_variants() {
+    let rule = "ru.grammar.relative_pronoun_case_role_basic";
+    let input = "Система, которую управляет оператор.\n";
+    let output = run_with_stdin(
+        &[
+            "fix",
+            "--no-config",
+            "--profile",
+            "strict",
+            "--morph-lexicon",
+            demo(),
+            "--format",
+            "json",
+            "--quiet",
+        ],
+        input,
+    );
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let payload: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(payload["text"], input);
+    assert_eq!(payload["changed"], false);
+    assert!(
+        payload["skipped"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|fix| { fix["rule_id"] == rule && fix["reason"] == "missing_replacement" })
+    );
+
+    for valid in [
+        "Система, которой управляет оператор.\n",
+        "Система, которою управляет оператор.\n",
+    ] {
+        let output = run_with_stdin(
+            &[
+                "check",
+                "--no-config",
+                "--profile",
+                "strict",
+                "--morph-lexicon",
+                demo(),
+                "--rule-id",
+                rule,
+                "--format",
+                "json",
+            ],
+            valid,
+        );
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(
+            serde_json::from_slice::<serde_json::Value>(&output.stdout).unwrap(),
+            serde_json::json!([]),
+            "{valid}"
+        );
     }
 }
