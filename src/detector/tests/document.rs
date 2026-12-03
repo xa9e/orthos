@@ -56,6 +56,96 @@
     }
 
     #[test]
+    fn demonstrative_to_complements_are_not_hyphenated_as_clitics() {
+        let r = rule(Detector::CliticHyphenMissing {
+            group: "emphatic_to_pronoun_seed".into(),
+            message: "x".into(),
+        });
+        let morph = MorphLexicon::parse_tsv(
+            "то\tтот\tADJF\tgender=neut|number=sing|case=nom|adj_form=full\n\\
+             то\tтот\tADJF\tgender=neut|number=sing|case=acc|adj_form=full\n\\
+             то\tто\tPRCL\tindecl\n\\
+             что\tчто\tCONJ\tindecl\n\\
+             о\tо\tPREP\tindecl\n\\
+             чём\tчто\tNPRO\tcase=prep|gender=neut|number=sing\n\\
+             чем\tчто\tNPRO\tcase=ins|gender=neut|number=sing\n\\
+             кем\tкто\tNPRO\tcase=ins|gender=masc|number=sing\n\\
+             которым\tкоторый\tADJF\tcase=ins|gender=neut|number=sing|adj_form=full\n\\
+             каким\tкакой\tADJF\tcase=ins|gender=neut|number=sing|adj_form=full\n\\
+             же\tже\tPRCL\tindecl\n\\
+             самое\tсамый\tADJF\tgender=neut|number=sing|case=nom|adj_form=full\n\\
+             место\tместо\tNOUN\tgender=neut|number=sing|case=nom|animacy=inan\n",
+        );
+
+        for text in [
+            "Это то, что его беспокоит.",
+            "Это то что его беспокоит.",
+            "Это то, о чём я говорил.",
+            "Это то, чем он стал.",
+            "Это то чем он стал.",
+            "Это то, кем он был.",
+            "Это то, которым я пользуюсь.",
+            "Это то, каким я был.",
+            "Это то где я живу.",
+            "Это то, куда я направляюсь.",
+            "Это то же самое.",
+            "Это то самое место.",
+            "Это то место.",
+        ] {
+            let analysis = AnalysisContext::new(text, &morph);
+            let issues = run_detector(&r, &ctx(&analysis)).unwrap();
+            assert!(issues.is_empty(), "{text}: {issues:?}");
+        }
+
+        for (text, replacement) in [
+            ("Это то я и хотел сказать.", "Это-то"),
+            ("Он то как раз понял.", "Он-то"),
+            ("Он то в этом разбирается.", "Он-то"),
+            ("Он то что сказал?", "Он-то"),
+            ("Это то как раз понятно.", "Это-то"),
+            ("Это то, если честно, неожиданно.", "Это-то"),
+        ] {
+            let analysis = AnalysisContext::new(text, &morph);
+            let issues = run_detector(&r, &ctx(&analysis)).unwrap();
+            assert_eq!(issues.len(), 1, "{text}: {issues:?}");
+            assert_eq!(issues[0].replacement.as_deref(), Some(replacement));
+        }
+
+        let demo = MorphLexicon::demo();
+        for text in [
+            "Это то, что его беспокоит.",
+            "Это то же самое.",
+            "Это то самое место.",
+            "Он то место уже видел.",
+            "Это то, каким я был.",
+            "Это то,\nчто его беспокоит.",
+            "Это то\nсамое место.",
+            "Это то,\r\nо чём я говорил.",
+            "Это то, о\nчём я говорил.",
+        ] {
+            for lexicon in [&demo, &morph] {
+                let analysis = AnalysisContext::new(text, lexicon);
+                assert!(run_detector(&r, &ctx(&analysis)).unwrap().is_empty(), "{text}");
+            }
+        }
+
+        for (text, replacement) in [
+            ("Он то\nкак раз понял.", "Он-то"),
+            ("Это то как\nраз понятно.", "Это-то"),
+            ("Он то\n\nместо уже видел.", "Он-то"),
+            ("Он то\r\n \r\nместо уже видел.", "Он-то"),
+            ("Он то\r\rместо уже видел.", "Он-то"),
+        ] {
+            for lexicon in [&demo, &morph] {
+                let analysis = AnalysisContext::new(text, lexicon);
+                let issues = run_detector(&r, &ctx(&analysis)).unwrap();
+                assert_eq!(issues.len(), 1, "{text}: {issues:?}");
+                assert_eq!(issues[0].replacement.as_deref(), Some(replacement));
+            }
+        }
+    }
+
+    #[test]
     fn detects_negated_verbal_form_spacing() {
         let r = rule(Detector::NegatedVerbSpacingBasic { message: "x".into() });
         let morph = MorphLexicon::demo();

@@ -682,3 +682,51 @@ and FN 32 unchanged, FP 1 -> 0, TN 314 -> 315. The only changed slice
 was practical_subordinate_boundaries (39 records); the other five
 control reports have identical substantive fields. This is a targeted
 slice comparison, not a fresh full-corpus benchmark.
+Emphatic-to demonstrative complement guard (reports/eval/iteration-273):
+The lexical "emphatic_to_pronoun_seed" rule previously treated any
+"word + то" pair as a missing hyphen, including demonstrative "то"
+(lemma "тот", neuter singular nominative/accusative). The bounded
+context guard now abstains when that reading is followed by demonstrative
+complement evidence: "же", a concordant nominal head, an actionable
+subordinate-clause marker or relative adverb, or a preposition followed
+by a case-marked pronoun. It preserves particle suggestions when no such
+complement follows. A 21-case CLI matrix suppressed all 8 prior
+demonstrative/relative false positives and retained all 5 genuine
+emphatic-particle detections; 8 additional relative-clause controls also
+remained clean. The existing 110-record technical-orthography fixture
+still detects all 4 curated emphatic-to seed examples (080-083); its
+record-level totals are TP 100, FN 10, FP 0, with no negative records
+and therefore no specificity estimate. The 620 library tests, 23 CLI
+unit tests, and 5 OpenCorpora attributive integration tests pass.
+`cargo clippy --offline --all-targets` passes with existing warnings
+outside the changed detector. A full `cargo test --offline` run reaches
+an unrelated `cli_language_model_fixes` failure: the demo morphology
+fix test expects "которую" -> "которой" but receives the unchanged form.
+The global `cargo fmt --all -- --check` also reports pre-existing
+formatting differences in unrelated test files; the changed detector
+file passes its targeted rustfmt check.
+
+Iteration 274–277 follow-up (reports/eval/iteration-274):
+The initial demonstrative guard required a dictionary reading of "то"
+and suppressed genuine emphatic particles before questions and adverbial
+phrases. The revised guard works with sparse demo morphology, checks
+relative and nominal complement evidence, and distinguishes soft line
+wraps (LF, CRLF, CR) from paragraph boundaries. On the paired 37-case
+matrix, the pre-274 binary produced demo TP 15, TN 0, FP 22, FN 0 and
+production TP 5, TN 22, FP 0, FN 10. The final revision produced TP 15,
+TN 22, FP 0, FN 0 with both backends. All 620 library tests and both
+relative CLI integration tests pass. The production technical-orthography
+110-record report is identical to iteration-273 in every field except
+configuration and runtime, with matching input SHA-256. This is targeted
+regression evidence, not a new full-corpus benchmark.
+
+The separate relative CLI failure was caused by two valid feminine
+instrumental forms "которой" and "которою" in the demo lexicon (8571d5c).
+The engine correctly diagnoses the incorrect case without guessing a
+replacement. Commit df29469 tests this abstention and an unambiguous
+masculine replacement separately.
+
+A separate 17-case exploratory matrix found eight existing false positives
+for "то и дело" and alternating "то ... то" / "то ли ... то ли".
+These remain a separate follow-up; the general coordination model does
+not currently include "то" in its conjunction inventory.
