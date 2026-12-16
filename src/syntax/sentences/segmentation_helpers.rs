@@ -246,3 +246,51 @@ fn markdown_code_transitions(text: &str) -> Vec<usize> {
     }
     transitions
 }
+
+#[cfg(test)]
+mod performance_segmentation_tests {
+    use super::*;
+
+    #[test]
+    fn markdown_transitions_preserve_prefix_scanner() {
+        for text in ["", "`a`", "``a`b``", "`a``b", "````\nтест.\n`", "a`b`c``d``e"] {
+            let transitions = markdown_code_transitions(text);
+            for offset in 0..=text.len() {
+                let mut cursor = 0;
+                let bytes = text.as_bytes();
+                let mut open = None;
+                while cursor < bytes.len() && cursor <= offset {
+                    if bytes[cursor] != b'`' {
+                        cursor += 1;
+                        continue;
+                    }
+                    let start = cursor;
+                    while cursor < bytes.len() && bytes[cursor] == b'`' {
+                        cursor += 1;
+                    }
+                    let run = cursor - start;
+                    match open {
+                        None => open = Some(run),
+                        Some(expected) if expected == run => open = None,
+                        Some(_) => {}
+                    }
+                }
+                assert_eq!(transitions.partition_point(|&start| start <= offset) % 2 == 1, open.is_some());
+            }
+        }
+    }
+
+    #[test]
+    fn token_range_binary_search_matches_linear_search() {
+        let text = "А 42🙂 b.\nслово";
+        let tokens = tokenize(text);
+        for start in 0..=text.len() {
+            for end in 0..=text.len() {
+                let expected = tokens.iter().position(|t| t.span.end > start && t.span.start < end)
+                    .zip(tokens.iter().rposition(|t| t.span.end > start && t.span.start < end))
+                    .and_then(|(first, last)| crate::analysis::TokenRange::from_usize(first, last));
+                assert_eq!(token_range_for_span(&tokens, start, end), expected);
+            }
+        }
+    }
+}

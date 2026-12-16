@@ -333,3 +333,20 @@ pub(crate) fn is_known_dotted_abbreviation_word(word: &str) -> bool {
             | "ред"
     )
 }
+
+#[cfg(test)]
+mod performance_excerpt_tests {
+    use super::*;
+
+    #[test]
+    fn indexed_excerpt_matches_existing_scanner() {
+        let text = "А. Ёж🙂!\n\nЧто? длинная строка";
+        let index = LineIndex::new(text);
+        for start in 0..=text.len() {
+            for end in start..=text.len() {
+                let span = Span::new(start, end);
+                assert_eq!(index.excerpt(span), excerpt(text, span));
+            }
+        }
+    }
+}
