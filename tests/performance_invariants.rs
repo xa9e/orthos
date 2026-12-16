@@ -5,8 +5,8 @@ use orthos::technical::{
 };
 use orthos::text::{LineIndex, TokenKind, tokenize};
 use orthos::{
-    AmbiguityModel, AnalysisContext, CheckOptions, Checker, Corpus, ExecutionStrategy, MorphAnalysis,
-    MorphAnalyzer, MorphLexicon, Profile, Span, SyntacticIslandMap, TokenIndex,
+    AmbiguityModel, AnalysisContext, CheckOptions, Checker, Corpus, ExecutionStrategy,
+    MorphAnalysis, MorphAnalyzer, MorphLexicon, Profile, Span, SyntacticIslandMap, TokenIndex,
 };
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -17,12 +17,24 @@ fn technical_index_matches_linear_predicates_at_every_byte_boundary() {
     let ctx = AnalysisContext::new(text, &morph);
     let spans = ctx.technical_spans();
     for start in 0..=text.len() {
-        assert_eq!(ctx.offset_in_technical(start), offset_in_technical(spans, start));
+        assert_eq!(
+            ctx.offset_in_technical(start),
+            offset_in_technical(spans, start)
+        );
         for end in start..=text.len() {
             let span = Span::new(start, end);
-            assert_eq!(ctx.span_overlaps_technical(span), span_overlaps_technical(spans, span));
-            assert_eq!(ctx.span_overlaps_grammar_opaque(span), span_overlaps_grammar_opaque(spans, span));
-            assert_eq!(ctx.span_within_grammar_opaque(span), span_within_grammar_opaque(spans, span));
+            assert_eq!(
+                ctx.span_overlaps_technical(span),
+                span_overlaps_technical(spans, span)
+            );
+            assert_eq!(
+                ctx.span_overlaps_grammar_opaque(span),
+                span_overlaps_grammar_opaque(spans, span)
+            );
+            assert_eq!(
+                ctx.span_within_grammar_opaque(span),
+                span_within_grammar_opaque(spans, span)
+            );
         }
     }
 }
@@ -30,13 +42,22 @@ fn technical_index_matches_linear_predicates_at_every_byte_boundary() {
 #[test]
 fn cached_sentences_and_first_match_indices_agree_with_linear_search() {
     let morph = MorphLexicon::demo();
-    for text in ["", "   ", "Дом. Он пришёл!", "Он сказал: «Это (пример).» Потом ушёл.", "# Тест\n`незакрытая строка.\nТекст"] {
+    for text in [
+        "",
+        "   ",
+        "Дом. Он пришёл!",
+        "Он сказал: «Это (пример).» Потом ушёл.",
+        "# Тест\n`незакрытая строка.\nТекст",
+    ] {
         let ctx = AnalysisContext::new(text, &morph);
         let spans = sentence_spans(text);
         assert_eq!(ctx.sentences(), spans.as_slice());
         for start in 0..=text.len() {
             for end in start..=text.len() {
-                let expected = spans.iter().copied().find(|s| s.start <= start && end <= s.end);
+                let expected = spans
+                    .iter()
+                    .copied()
+                    .find(|s| s.start <= start && end <= s.end);
                 assert_eq!(ctx.sentence_containing(Span::new(start, end)), expected);
             }
         }
@@ -45,8 +66,17 @@ fn cached_sentences_and_first_match_indices_agree_with_linear_search() {
         let islands = SyntacticIslandMap::from_text_tokens(text, &tokens);
         for index in 0..=tokens.len() {
             let ti = TokenIndex::new(index);
-            assert_eq!(ambiguity.for_token_index(ti), ambiguity.token_ambiguities().iter().find(|a| a.token_index == ti));
-            assert_eq!(islands.island_for_token(index), islands.islands().iter().find(|i| i.contains_token(index)));
+            assert_eq!(
+                ambiguity.for_token_index(ti),
+                ambiguity
+                    .token_ambiguities()
+                    .iter()
+                    .find(|a| a.token_index == ti)
+            );
+            assert_eq!(
+                islands.island_for_token(index),
+                islands.islands().iter().find(|i| i.contains_token(index))
+            );
         }
     }
 }
@@ -72,7 +102,10 @@ fn raw_surface_cache_shares_negative_results_across_threads_and_token_lookup() {
     assert_eq!(morph.0.load(Ordering::Relaxed), 1);
     for (index, token) in ctx.tokens().iter().enumerate() {
         if matches!(token.kind, TokenKind::Word | TokenKind::Number) {
-            assert!(ctx.analyses_for_token_index(TokenIndex::new(index)).is_empty());
+            assert!(
+                ctx.analyses_for_token_index(TokenIndex::new(index))
+                    .is_empty()
+            );
         }
     }
     assert_eq!(morph.0.load(Ordering::Relaxed), 2);
@@ -98,7 +131,10 @@ fn incremental_lemma_index_matches_fresh_rebuild_after_bucket_reordering() {
         fresh.merge(MorphLexicon::parse_tsv(addition));
     }
     for lemma in ["дом", "быть", "неизвестно"] {
-        assert_eq!(indexed.analyses_for_lemma(lemma), fresh.analyses_for_lemma(lemma));
+        assert_eq!(
+            indexed.analyses_for_lemma(lemma),
+            fresh.analyses_for_lemma(lemma)
+        );
     }
 }
 

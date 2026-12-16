@@ -29,7 +29,13 @@ impl<'a> LineIndex<'a> {
                 excerpt_boundaries.push(idx);
             }
         }
-        Self { text, starts, line_char_starts, char_checkpoints, excerpt_boundaries }
+        Self {
+            text,
+            starts,
+            line_char_starts,
+            char_checkpoints,
+            excerpt_boundaries,
+        }
     }
 
     pub fn position(&self, byte_offset: usize) -> Position {
@@ -38,7 +44,10 @@ impl<'a> LineIndex<'a> {
             Ok(idx) => idx,
             Err(idx) => idx.saturating_sub(1),
         };
-        let checkpoint_index = self.char_checkpoints.partition_point(|&(offset, _)| offset <= safe_offset) - 1;
+        let checkpoint_index = self
+            .char_checkpoints
+            .partition_point(|&(offset, _)| offset <= safe_offset)
+            - 1;
         let (checkpoint, chars_before) = self.char_checkpoints[checkpoint_index];
         let char_offset = chars_before + self.text[checkpoint..safe_offset].chars().count();
         Position {
@@ -50,10 +59,19 @@ impl<'a> LineIndex<'a> {
     pub(crate) fn excerpt(&self, span: Span) -> String {
         let start = floor_char_boundary(self.text, span.start.min(self.text.len()));
         let end = ceil_char_boundary(self.text, span.end.min(self.text.len()));
-        let left = self.excerpt_boundaries.partition_point(|&offset| offset < start);
-        let right = self.excerpt_boundaries.partition_point(|&offset| offset < end);
-        let before = left.checked_sub(1).map_or(0, |index| self.excerpt_boundaries[index] + 1);
-        let after = self.excerpt_boundaries.get(right).map_or(self.text.len(), |offset| offset + 1);
+        let left = self
+            .excerpt_boundaries
+            .partition_point(|&offset| offset < start);
+        let right = self
+            .excerpt_boundaries
+            .partition_point(|&offset| offset < end);
+        let before = left
+            .checked_sub(1)
+            .map_or(0, |index| self.excerpt_boundaries[index] + 1);
+        let after = self
+            .excerpt_boundaries
+            .get(right)
+            .map_or(self.text.len(), |offset| offset + 1);
         self.text[before..after].trim().to_owned()
     }
 

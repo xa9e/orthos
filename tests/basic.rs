@@ -307,16 +307,33 @@ fn missing_space_after_period_distinguishes_cyrillic_words_from_initials() {
     let rule = "ru.punctuation.missing_space_after_mark";
     for (input, expected) in [
         ("Сервис.Ошибка устранена.", "Сервис. Ошибка устранена."),
-        ("Дождь закончился.Поезд отправился.", "Дождь закончился. Поезд отправился."),
-        ("Система готова.Ёмкость проверена.", "Система готова. Ёмкость проверена."),
-        ("Он сказал, что это я.Он ушёл.", "Он сказал, что это я. Он ушёл."),
+        (
+            "Дождь закончился.Поезд отправился.",
+            "Дождь закончился. Поезд отправился.",
+        ),
+        (
+            "Система готова.Ёмкость проверена.",
+            "Система готова. Ёмкость проверена.",
+        ),
+        (
+            "Он сказал, что это я.Он ушёл.",
+            "Он сказал, что это я. Он ушёл.",
+        ),
     ] {
-        let issues = checker.check_with_options(input, &strict_options()).unwrap().into_issues();
+        let issues = checker
+            .check_with_options(input, &strict_options())
+            .unwrap()
+            .into_issues();
         let relevant: Vec<_> = issues.iter().filter(|i| i.rule_id == rule).collect();
         assert_eq!(relevant.len(), 1, "{input}: {issues:?}");
         let issue = relevant[0];
         assert_eq!(
-            format!("{}{}{}", &input[..issue.span.start], issue.replacement.as_deref().unwrap(), &input[issue.span.end..]),
+            format!(
+                "{}{}{}",
+                &input[..issue.span.start],
+                issue.replacement.as_deref().unwrap(),
+                &input[issue.span.end..]
+            ),
             expected
         );
     }
@@ -332,8 +349,14 @@ fn missing_space_after_period_distinguishes_cyrillic_words_from_initials() {
         "Метод Promise.all возвращает массив.",
         "Пакет Node.js обновлён.",
     ] {
-        let issues = checker.check_with_options(input, &strict_options()).unwrap().into_issues();
-        assert!(issues.iter().all(|i| i.rule_id != rule), "{input}: {issues:?}");
+        let issues = checker
+            .check_with_options(input, &strict_options())
+            .unwrap()
+            .into_issues();
+        assert!(
+            issues.iter().all(|i| i.rule_id != rule),
+            "{input}: {issues:?}"
+        );
     }
 }
 
@@ -352,21 +375,49 @@ fn resultative_adverb_does_not_split_coordinating_conjunction() {
         "Он устал, но поэтому не стал работать.",
         "Сервис перегрелся и\tпоэтому остановился.",
     ] {
-        let issues = checker.check_with_options(input, &strict_options()).unwrap().into_issues();
-        assert!(issues.iter().all(|issue| issue.rule_id != rule), "{input}: {issues:?}");
+        let issues = checker
+            .check_with_options(input, &strict_options())
+            .unwrap()
+            .into_issues();
+        assert!(
+            issues.iter().all(|issue| issue.rule_id != rule),
+            "{input}: {issues:?}"
+        );
     }
     let independent = "API не отвечает и поэтому сервис работает через fallback.";
-    let issues = checker.check_with_options(independent, &strict_options()).unwrap().into_issues();
-    let issue = issues.iter().find(|issue| issue.rule_id == "ru.punctuation.comma_between_compound_sentence_parts").expect("independent clauses");
+    let issues = checker
+        .check_with_options(independent, &strict_options())
+        .unwrap()
+        .into_issues();
+    let issue = issues
+        .iter()
+        .find(|issue| issue.rule_id == "ru.punctuation.comma_between_compound_sentence_parts")
+        .expect("independent clauses");
     assert_eq!(
-        format!("{}{}{}", &independent[..issue.span.start], issue.replacement.as_deref().unwrap(), &independent[issue.span.end..]),
+        format!(
+            "{}{}{}",
+            &independent[..issue.span.start],
+            issue.replacement.as_deref().unwrap(),
+            &independent[issue.span.end..]
+        ),
         "API не отвечает, и поэтому сервис работает через fallback."
     );
     let input = "API не отвечает поэтому сервис работает через fallback.";
-    let issues = checker.check_with_options(input, &strict_options()).unwrap().into_issues();
-    let issue = issues.iter().find(|issue| issue.rule_id == rule).expect("bare resultative boundary");
+    let issues = checker
+        .check_with_options(input, &strict_options())
+        .unwrap()
+        .into_issues();
+    let issue = issues
+        .iter()
+        .find(|issue| issue.rule_id == rule)
+        .expect("bare resultative boundary");
     assert_eq!(
-        format!("{}{}{}", &input[..issue.span.start], issue.replacement.as_deref().unwrap(), &input[issue.span.end..]),
+        format!(
+            "{}{}{}",
+            &input[..issue.span.start],
+            issue.replacement.as_deref().unwrap(),
+            &input[issue.span.end..]
+        ),
         "API не отвечает, поэтому сервис работает через fallback."
     );
 }

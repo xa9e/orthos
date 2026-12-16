@@ -69,7 +69,8 @@ struct SpanPrefixIndex {
 impl SpanPrefixIndex {
     fn push(&mut self, span: Span) {
         self.starts.push(span.start);
-        self.max_ends.push(self.max_ends.last().copied().unwrap_or(0).max(span.end));
+        self.max_ends
+            .push(self.max_ends.last().copied().unwrap_or(0).max(span.end));
     }
 
     fn overlaps(&self, span: Span) -> bool {
@@ -86,7 +87,11 @@ impl SpanPrefixIndex {
 impl TechnicalSpanIndex {
     pub(crate) fn new(spans: &[TechnicalSpan]) -> Self {
         let mut index = Self::default();
-        debug_assert!(spans.windows(2).all(|pair| pair[0].span.start <= pair[1].span.start));
+        debug_assert!(
+            spans
+                .windows(2)
+                .all(|pair| pair[0].span.start <= pair[1].span.start)
+        );
         for item in spans {
             index.all.push(item.span);
             if item.kind.is_grammar_opaque() {
@@ -105,7 +110,9 @@ impl TechnicalSpanIndex {
     }
 
     pub(crate) fn within_opaque(&self, span: Span) -> bool {
-        self.opaque.max_end_at(span.start).is_some_and(|end| span.end <= end)
+        self.opaque
+            .max_end_at(span.start)
+            .is_some_and(|end| span.end <= end)
     }
 
     pub(crate) fn contains_offset(&self, offset: usize) -> bool {

@@ -276,12 +276,19 @@ fn compound_initial_subordinators_require_proven_predicates_and_keep_split_contr
     let mut options = CheckOptions::default();
     options.rule_filter.profile = Profile::Strict;
     const RULE: &str = "ru.punctuation.initial_strong_subordinate_clause_comma_expanded";
-    for line in include_str!("../testdata/fixtures/eval/practical_compound_initial_boundaries.jsonl").lines() {
+    for line in
+        include_str!("../testdata/fixtures/eval/practical_compound_initial_boundaries.jsonl")
+            .lines()
+    {
         let row: Value = serde_json::from_str(line).unwrap();
         let text = row["input"].as_str().unwrap();
         let expected = row["correction"].as_str().unwrap();
         let checked = checker.check_with_options(text, &options).unwrap();
-        let relevant = checked.issues().iter().filter(|i| i.rule_id == RULE).collect::<Vec<_>>();
+        let relevant = checked
+            .issues()
+            .iter()
+            .filter(|i| i.rule_id == RULE)
+            .collect::<Vec<_>>();
         if text == expected {
             assert!(relevant.is_empty(), "{text}: {:?}", checked.issues());
             continue;
@@ -289,24 +296,37 @@ fn compound_initial_subordinators_require_proven_predicates_and_keep_split_contr
         assert_eq!(relevant.len(), 1, "{text}: {:?}", checked.issues());
         let issue = relevant[0];
         assert!(issue.proof.as_ref().is_some_and(|p| p.is_actionable()));
-        assert_eq!(apply_verified_issue_replacements(text, checked.checked_issues()).text(), expected, "{text}");
+        assert_eq!(
+            apply_verified_issue_replacements(text, checked.checked_issues()).text(),
+            expected,
+            "{text}"
+        );
     }
     const CAPITAL: &str = "ru.orthography.sentence_initial_capital";
     for (text, expected) in [
         ("После того как дождь закончится\nпоезд отправится.", false),
         ("В случае\nесли сеть работает, система отвечает.", false),
-        ("После того\r\nкак дождь закончится, поезд отправится.", false),
+        (
+            "После того\r\nкак дождь закончится, поезд отправится.",
+            false,
+        ),
         ("После того как дождь закончится.\nпоезд отправится.", true),
         ("После того как дождь закончится\n\nпоезд отправится.", true),
-        ("После того как дождь закончится, поезд отправится\nсистема отвечает.", true),
+        (
+            "После того как дождь закончится, поезд отправится\nсистема отвечает.",
+            true,
+        ),
         ("Первая строка\nсистема отвечает.", true),
         ("В случае\n\nесли сеть работает, система отвечает.", true),
     ] {
         let checked = checker.check_with_options(text, &options).unwrap();
-        assert_eq!(checked.issues().iter().any(|i| i.rule_id == CAPITAL),
-            expected, "{text}: {:?}", checked.issues());
+        assert_eq!(
+            checked.issues().iter().any(|i| i.rule_id == CAPITAL),
+            expected,
+            "{text}: {:?}",
+            checked.issues()
+        );
     }
-
 }
 
 #[test]
@@ -331,16 +351,34 @@ fn initial_boundary_does_not_split_predicate_negation() {
     let text = "Хотя сеть работает не отвечает сервер.";
     let corrected = "Хотя сеть работает, не отвечает сервер.";
     let checked = checker.check_with_options(text, &options).unwrap();
-    let issues = checked.issues().iter().filter(|i| i.rule_id == RULE).collect::<Vec<_>>();
+    let issues = checked
+        .issues()
+        .iter()
+        .filter(|i| i.rule_id == RULE)
+        .collect::<Vec<_>>();
     assert_eq!(issues.len(), 1, "{:?}", checked.issues());
     let issue = issues[0];
-    assert_eq!(format!("{}{}{}", &text[..issue.span.start],
-        issue.replacement.as_deref().unwrap(), &text[issue.span.end..]), corrected);
+    assert_eq!(
+        format!(
+            "{}{}{}",
+            &text[..issue.span.start],
+            issue.replacement.as_deref().unwrap(),
+            &text[issue.span.end..]
+        ),
+        corrected
+    );
 
-    for text in [corrected, "Хотя сеть работает, Pod не получает трафик.",
+    for text in [
+        corrected,
+        "Хотя сеть работает, Pod не получает трафик.",
         "Хотя сеть работает Pod не получает трафик.",
-        "Хотя сеть работает, сервер не отвечает."] {
+        "Хотя сеть работает, сервер не отвечает.",
+    ] {
         let checked = checker.check_with_options(text, &options).unwrap();
-        assert!(!checked.issues().iter().any(|i| i.rule_id == RULE), "{text}: {:?}", checked.issues());
+        assert!(
+            !checked.issues().iter().any(|i| i.rule_id == RULE),
+            "{text}: {:?}",
+            checked.issues()
+        );
     }
 }

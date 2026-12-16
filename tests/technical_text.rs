@@ -322,7 +322,10 @@ fn visible_comma_before_single_line_break_preserves_lowercase_continuation() {
     const RULE: &str = "ru.orthography.sentence_initial_capital";
     for (text, expected) in [
         ("Мы проверили журнал,\nзатем обновили конфигурацию.", false),
-        ("Когда поступит ответ,\r\nоператор продолжит проверку.", false),
+        (
+            "Когда поступит ответ,\r\nоператор продолжит проверку.",
+            false,
+        ),
         ("Проверка завершена.\nрезультаты сохранены.", true),
         ("Проверка завершена,\n\nрезультаты сохранены.", true),
         // Markdown heading boundaries already abstain in the baseline;

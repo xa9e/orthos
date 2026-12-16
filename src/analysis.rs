@@ -7,9 +7,7 @@
 use crate::issue::Span;
 use crate::morph::{MorphAnalysis, MorphAnalyzer};
 use crate::syntax::{LinguisticFactStore, MorphosyntaxDocument};
-use crate::technical::{
-    TechnicalSpan, TechnicalSpanIndex, technical_spans,
-};
+use crate::technical::{TechnicalSpan, TechnicalSpanIndex, technical_spans};
 use crate::text::{LineIndex, Token, TokenKind, tokenize};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -147,7 +145,10 @@ impl<'a> AnalysisContext<'a> {
         }
     }
 
-    pub(crate) fn with_prepared_rules(mut self, rules: &'a crate::detector::PreparedRuleData) -> Self {
+    pub(crate) fn with_prepared_rules(
+        mut self,
+        rules: &'a crate::detector::PreparedRuleData,
+    ) -> Self {
         self.prepared_rules = Some(rules);
         self
     }
@@ -193,7 +194,9 @@ impl<'a> AnalysisContext<'a> {
 
     pub(crate) fn is_metalinguistic_quote(&self, span: Span) -> bool {
         self.metalinguistic_quote_cache
-            .get_or_init(|| crate::syntax::metalinguistic_quote_spans(self.text, || self.sentences()))
+            .get_or_init(|| {
+                crate::syntax::metalinguistic_quote_spans(self.text, || self.sentences())
+            })
             .iter()
             .any(|quote| quote.start <= span.start && span.end <= quote.end)
     }
@@ -205,7 +208,8 @@ impl<'a> AnalysisContext<'a> {
     }
 
     fn technical_index(&self) -> &TechnicalSpanIndex {
-        self.technical_index_cache.get_or_init(|| TechnicalSpanIndex::new(self.technical_spans()))
+        self.technical_index_cache
+            .get_or_init(|| TechnicalSpanIndex::new(self.technical_spans()))
     }
 
     pub fn sentences(&self) -> &[crate::syntax::SentenceSpan] {
@@ -217,7 +221,10 @@ impl<'a> AnalysisContext<'a> {
     pub fn sentence_containing(&self, span: Span) -> Option<crate::syntax::SentenceSpan> {
         let sentences = self.sentences();
         let index = sentences.partition_point(|sentence| sentence.end < span.end);
-        sentences.get(index).copied().filter(|sentence| sentence.start <= span.start)
+        sentences
+            .get(index)
+            .copied()
+            .filter(|sentence| sentence.start <= span.start)
     }
 
     pub fn span_overlaps_technical(&self, span: Span) -> bool {
@@ -238,7 +245,8 @@ impl<'a> AnalysisContext<'a> {
 
     fn cached_surface(&self, surface: &str) -> Option<&Arc<[MorphAnalysis]>> {
         let cache = self.surface_cache.get_or_init(|| {
-            self.tokens().iter()
+            self.tokens()
+                .iter()
                 .filter(|token| matches!(token.kind, TokenKind::Word | TokenKind::Number))
                 .map(|token| (token.text, OnceLock::new()))
                 .collect()
@@ -260,13 +268,17 @@ impl<'a> AnalysisContext<'a> {
     pub fn morph_analyses(&self) -> &TokenMorphAnalysisCache {
         self.morph_analysis_cache
             .get_or_init(|| TokenMorphAnalysisCache {
-                analyses_by_token: self.tokens().iter().map(|token| {
-                    if matches!(token.kind, TokenKind::Word | TokenKind::Number) {
-                        self.cached_surface(token.text).cloned()
-                    } else {
-                        None
-                    }
-                }).collect(),
+                analyses_by_token: self
+                    .tokens()
+                    .iter()
+                    .map(|token| {
+                        if matches!(token.kind, TokenKind::Word | TokenKind::Number) {
+                            self.cached_surface(token.text).cloned()
+                        } else {
+                            None
+                        }
+                    })
+                    .collect(),
             })
     }
 
