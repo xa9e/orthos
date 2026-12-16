@@ -126,9 +126,20 @@ impl<'a> ClauseDependencyGraph<'a> {
         predicate_cores: &[PredicateCore<'a>],
         islands: &SyntacticIslandMap,
     ) -> Self {
+        Self::from_sentences(text, tokens, boundaries, predicate_cores, islands, &sentence_spans(text))
+    }
+
+    fn from_sentences(
+        text: &str,
+        tokens: &[Token<'a>],
+        boundaries: &ClauseBoundaryMap,
+        predicate_cores: &[PredicateCore<'a>],
+        islands: &SyntacticIslandMap,
+        sentences: &[SentenceSpan],
+    ) -> Self {
         let mut links = Vec::new();
         let mut junctions = Vec::new();
-        for sentence in sentence_spans(text) {
+        for &sentence in sentences {
             let sentence_boundaries = boundaries
                 .boundaries()
                 .iter()

@@ -106,6 +106,19 @@ impl<'a> LinguisticFactStore<'a> {
         analyses_for_token: impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
         analyses_for_surface: impl Fn(&str) -> Vec<crate::morph::MorphAnalysis>,
     ) -> Self {
+        let sentences = sentence_spans(text);
+        let technical = crate::technical::technical_spans(text, tokens);
+        Self::from_document_spans(text, tokens, analyses_for_token, analyses_for_surface, &sentences, &technical)
+    }
+
+    pub(crate) fn from_document_spans(
+        text: &'a str,
+        tokens: &[Token<'a>],
+        analyses_for_token: impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
+        analyses_for_surface: impl Fn(&str) -> Vec<crate::morph::MorphAnalysis>,
+        sentences: &[SentenceSpan],
+        technical: &[crate::technical::TechnicalSpan],
+    ) -> Self {
         // Contextual disambiguation runs first: every downstream fact layer
         // sees the reduced reading sets, and the trace keeps the proofs.
         let mut readings = (0..tokens.len())
@@ -128,8 +141,8 @@ impl<'a> LinguisticFactStore<'a> {
         );
         let ambiguity =
             AmbiguityModel::from_tokens_with_analyses(tokens, |token_index| readings[token_index].clone());
-        let islands = SyntacticIslandMap::from_text_tokens(text, tokens);
-        let clause_boundaries = ClauseBoundaryMap::from_text_tokens(text, tokens);
+        let islands = SyntacticIslandMap::from_sentences(text, tokens, sentences);
+        let clause_boundaries = ClauseBoundaryMap::from_sentences(text, tokens, sentences);
         let nominal_groups = short_nominal_group_candidates(tokens, 3);
         let clauses = clause_candidates_from_islands(tokens, &ambiguity, &islands);
         let morphosyntax = MorphosyntaxDocument::from_tokens_with_analyses_and_surface_analyses(
@@ -140,16 +153,16 @@ impl<'a> LinguisticFactStore<'a> {
         let prepositional_scope_groups =
             prepositional_scope_groups_from_facts(tokens, &ambiguity, &morphosyntax, &islands);
         let introductory_constructions =
-            introductory_constructions_from_facts(text, tokens, &islands);
+            introductory_constructions_for_sentences(tokens, &islands, sentences);
         let mut predicate_cores =
             predicate_cores_from_facts(tokens, &ambiguity, &islands, &analyses_for_surface);
-        let zero_copula_nominal_cores = zero_copula_nominal_cores_from_facts(
-            text,
+        let zero_copula_nominal_cores = zero_copula_nominal_cores_for_sentences(
             tokens,
             &ambiguity,
             &clause_boundaries,
             &predicate_cores,
             &islands,
+            sentences,
         );
         for core in zero_copula_nominal_cores.iter().filter(|core| core.is_actionable()) {
             predicate_cores.push(core.to_predicate_core(predicate_cores.len()));
@@ -162,12 +175,13 @@ impl<'a> LinguisticFactStore<'a> {
             &coordination_groups,
             &islands,
         );
-        let clause_dependency_graph = ClauseDependencyGraph::from_facts(
+        let clause_dependency_graph = ClauseDependencyGraph::from_sentences(
             text,
             tokens,
             &clause_boundaries,
             &predicate_cores,
             &islands,
+            sentences,
         );
         let relative_clauses = relative_clause_candidates_from_facts(
             tokens,
@@ -214,7 +228,7 @@ impl<'a> LinguisticFactStore<'a> {
             &islands,
             &clause_boundaries,
         );
-        let document_context = DocumentContext::new(text, tokens);
+        let document_context = DocumentContext::from_document_spans(text, tokens, sentences, technical);
         let constructions = construction_matches_from_facts(
             &morphosyntax,
             &clauses,

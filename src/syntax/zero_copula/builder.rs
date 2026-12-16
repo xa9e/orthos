@@ -6,11 +6,25 @@ pub fn zero_copula_nominal_cores_from_facts<'a>(
     lexical_predicates: &[PredicateCore<'a>],
     islands: &SyntacticIslandMap,
 ) -> Vec<ZeroCopulaNominalCore<'a>> {
+    zero_copula_nominal_cores_for_sentences(tokens, ambiguity, boundaries, lexical_predicates, islands, &sentence_spans(text))
+}
+
+fn zero_copula_nominal_cores_for_sentences<'a>(
+    tokens: &[Token<'a>],
+    ambiguity: &AmbiguityModel<'a>,
+    boundaries: &ClauseBoundaryMap,
+    lexical_predicates: &[PredicateCore<'a>],
+    islands: &SyntacticIslandMap,
+    sentences: &[SentenceSpan],
+) -> Vec<ZeroCopulaNominalCore<'a>> {
     let mut out = Vec::new();
-    for sentence in sentence_spans(text) {
+    for &sentence in sentences {
+        let first = tokens.partition_point(|token| token.span.start < sentence.start);
         let words = tokens
             .iter()
             .enumerate()
+            .skip(first)
+            .take_while(|(_, token)| token.span.start < sentence.end)
             .filter(|(_, token)| {
                 token.kind == TokenKind::Word
                     && sentence.start <= token.span.start

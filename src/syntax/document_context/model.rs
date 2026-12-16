@@ -96,6 +96,15 @@ impl<'a> DocumentContext<'a> {
     pub fn new(text: &'a str, tokens: &[Token<'a>]) -> Self {
         let sentence_spans = sentence_spans(text);
         let technical_spans = crate::technical::technical_spans(text, tokens);
+        Self::from_document_spans(text, tokens, &sentence_spans, &technical_spans)
+    }
+
+    fn from_document_spans(
+        text: &'a str,
+        tokens: &[Token<'a>],
+        sentence_spans: &[SentenceSpan],
+        technical_spans: &[crate::technical::TechnicalSpan],
+    ) -> Self {
         let fenced_code_spans = technical_spans
             .iter()
             .filter(|item| item.kind == crate::technical::TechnicalSpanKind::FencedCode)
@@ -103,13 +112,13 @@ impl<'a> DocumentContext<'a> {
             .collect::<Vec<_>>();
         let headings = heading_candidates(text, &fenced_code_spans);
         let list_items = list_item_candidates(text, &fenced_code_spans);
-        let terms = document_terms(tokens, &sentence_spans);
+        let terms = document_terms(tokens, sentence_spans);
         let repeated_terms = terms
             .iter()
             .filter(|term| term.frequency > 1)
             .cloned()
             .collect::<Vec<_>>();
-        let abbreviations = document_abbreviations(text, tokens, &sentence_spans);
+        let abbreviations = document_abbreviations(text, tokens, sentence_spans);
         let glossary_entries = glossary_entries_from_document(text, &headings, &list_items);
         let cross_sentence_facts = cross_sentence_facts_from_terms_and_abbreviations(&terms, &abbreviations);
         let style = document_style_profile(text, &headings, &list_items);

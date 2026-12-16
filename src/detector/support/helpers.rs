@@ -75,9 +75,6 @@ fn replace_suffix(word: &str, suffix: &str, replacement: &str) -> String {
     format!("{}{}", &word[..stem_bytes], replacement)
 }
 
-fn sentence_starts(text: &str) -> Vec<usize> {
-    sentence_spans(text).into_iter().map(|span| span.start).collect()
-}
 
 fn phrase_boundary(text: &str, start: usize, end: usize) -> bool {
     let left_ok = start == 0

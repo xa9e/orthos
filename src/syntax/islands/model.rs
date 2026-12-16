@@ -34,10 +34,14 @@ pub struct SyntacticIslandMap {
 
 impl SyntacticIslandMap {
     pub fn from_text_tokens(text: &str, tokens: &[Token<'_>]) -> Self {
+        Self::from_sentences(text, tokens, &sentence_spans(text))
+    }
+
+    fn from_sentences(text: &str, tokens: &[Token<'_>], sentences: &[SentenceSpan]) -> Self {
         let mut islands = Vec::new();
         let zones = punctuation_safe_zone_records(text);
 
-        for sentence in sentence_spans(text) {
+        for &sentence in sentences {
             push_sentence_islands(text, tokens, sentence, &zones, &mut islands);
         }
 

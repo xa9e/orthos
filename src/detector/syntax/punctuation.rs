@@ -171,7 +171,7 @@ fn introductory_phrase_slots(
     single_word_phrases: &HashSet<String>,
     message: &str,
 ) -> Vec<Issue> {
-    let starts = sentence_starts(ctx.text).into_iter().collect::<HashSet<_>>();
+    let starts = ctx.analysis.sentences().iter().map(|span| span.start).collect::<HashSet<_>>();
     ctx.fact_store()
         .punctuation_slots()
         .iter()

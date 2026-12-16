@@ -12,7 +12,7 @@ use crate::syntax::{
     compound_numeral_nominal_group_candidates, document_abbreviation_candidates,
     document_abbreviation_proof, document_style_candidates, document_style_proof,
     government_frame_proof, is_inside_punctuation_safe_zone, numeral_component_class_for_surface,
-    numeral_component_classes_can_compose, punctuation_slot_proof, sentence_spans,
+    numeral_component_classes_can_compose, punctuation_slot_proof,
 };
 use crate::technical::{
     is_intentional_mixed_script_compound, is_pure_latin_word,

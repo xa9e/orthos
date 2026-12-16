@@ -3,9 +3,19 @@ pub fn introductory_constructions_from_facts<'a>(
     tokens: &[Token<'a>],
     islands: &SyntacticIslandMap,
 ) -> Vec<IntroductoryConstruction<'a>> {
+    introductory_constructions_for_sentences(tokens, islands, &sentence_spans(text))
+}
+
+fn introductory_constructions_for_sentences<'a>(
+    tokens: &[Token<'a>],
+    islands: &SyntacticIslandMap,
+    sentences: &[SentenceSpan],
+) -> Vec<IntroductoryConstruction<'a>> {
     let mut out = Vec::new();
-    for sentence in sentence_spans(text) {
-        let Some(first_word) = tokens.iter().enumerate().find_map(|(index, token)| {
+    for &sentence in sentences {
+        let first = tokens.partition_point(|token| token.span.start < sentence.start);
+        let Some(first_word) = tokens.iter().enumerate().skip(first)
+            .take_while(|(_, token)| token.span.start < sentence.end).find_map(|(index, token)| {
             (token.kind == TokenKind::Word && sentence.contains(token.span.start)).then_some(index)
         }) else {
             continue;

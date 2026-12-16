@@ -5,9 +5,12 @@ pub struct ClauseBoundaryMap {
 
 impl ClauseBoundaryMap {
     pub fn from_text_tokens(text: &str, tokens: &[Token<'_>]) -> Self {
+        Self::from_sentences(text, tokens, &sentence_spans(text))
+    }
+
+    fn from_sentences(text: &str, tokens: &[Token<'_>], sentences: &[SentenceSpan]) -> Self {
         let marker_set = default_clause_marker_set();
-        let boundaries = sentence_spans(text)
-            .into_iter()
+        let boundaries = sentences.iter().copied()
             .flat_map(|sentence| clause_boundaries_for_sentence(text, tokens, &marker_set, sentence))
             .collect();
         Self { boundaries }
