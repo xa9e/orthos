@@ -101,6 +101,7 @@ pub struct AnalysisContext<'a> {
     metalinguistic_quote_cache: OnceLock<Vec<Span>>,
     lowercase_cache: OnceLock<crate::text::LowercaseText>,
     morph: &'a dyn MorphAnalyzer,
+    prepared_rules: Option<&'a crate::detector::PreparedRuleData>,
 }
 
 impl std::fmt::Debug for AnalysisContext<'_> {
@@ -140,7 +141,17 @@ impl<'a> AnalysisContext<'a> {
             metalinguistic_quote_cache: OnceLock::new(),
             lowercase_cache: OnceLock::new(),
             morph,
+            prepared_rules: None,
         }
+    }
+
+    pub(crate) fn with_prepared_rules(mut self, rules: &'a crate::detector::PreparedRuleData) -> Self {
+        self.prepared_rules = Some(rules);
+        self
+    }
+
+    pub(crate) fn prepared_rules(&self) -> Option<&crate::detector::PreparedRuleData> {
+        self.prepared_rules
     }
 
     pub fn text(&self) -> &'a str {

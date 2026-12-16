@@ -46,6 +46,58 @@ fn span_touches_identifier_underscore(text: &str, span: Span) -> bool {
     text[..span.start].ends_with('_') || text[span.end..].starts_with('_')
 }
 
+/// Immutable compiled data scoped to one checker's validated corpus.
+#[derive(Debug, Default)]
+pub(crate) struct PreparedRuleData {
+    regexes: HashMap<String, Regex>,
+    replacements: HashMap<Vec<String>, HashMap<String, String>>,
+}
+
+impl PreparedRuleData {
+    pub(crate) fn new(rules: &[Rule]) -> Self {
+        let mut prepared = Self::default();
+        for rule in rules {
+            let forms = match &rule.detector {
+                Detector::Regex { pattern, .. } => {
+                    // Keep the existing execution-time error for invalid patterns.
+                    if let Ok(regex) = Regex::new(pattern) {
+                        prepared.regexes.insert(pattern.clone(), regex);
+                    }
+                    None
+                }
+                Detector::ConfusableTokens { forms, .. }
+                | Detector::PhraseMap { forms, .. }
+                | Detector::AfterEventPoCaseBasic { forms, .. } => Some(forms),
+                Detector::SibilantOYoAdjectiveFamily { families, .. } => Some(families),
+                Detector::FullParticipleDoubleNBasic { safe_replacements, .. } => Some(safe_replacements),
+                _ => None,
+            };
+            if let Some(forms) = forms {
+                prepared.replacements.entry(forms.clone()).or_insert_with(|| parse_replacement_map(forms));
+            }
+        }
+        prepared
+    }
+
+    pub(crate) fn regex(&self, pattern: &str) -> Option<&Regex> {
+        self.regexes.get(pattern)
+    }
+
+    pub(crate) fn replacement_map(&self, forms: &[String]) -> Option<&HashMap<String, String>> {
+        self.replacements.get(forms)
+    }
+}
+
+fn prepared_replacement_map<'a>(
+    ctx: &'a DetectorContext<'_>,
+    values: &[String],
+) -> std::borrow::Cow<'a, HashMap<String, String>> {
+    match ctx.analysis.prepared_rules().and_then(|rules| rules.replacement_map(values)) {
+        Some(map) => std::borrow::Cow::Borrowed(map),
+        None => std::borrow::Cow::Owned(parse_replacement_map(values)),
+    }
+}
+
 fn parse_replacement_map(values: &[String]) -> HashMap<String, String> {
     let mut map = HashMap::new();
     for value in values {

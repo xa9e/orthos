@@ -28,7 +28,14 @@ fn regex_detector(
     message: &str,
     replacement: Option<&str>,
 ) -> Result<Vec<Issue>> {
-    let re = Regex::new(pattern).with_context(|| format!("bad regex in rule `{}`", rule.id))?;
+    let compiled;
+    let re = match ctx.analysis.prepared_rules().and_then(|rules| rules.regex(pattern)) {
+        Some(regex) => regex,
+        None => {
+            compiled = Regex::new(pattern).with_context(|| format!("bad regex in rule `{}`", rule.id))?;
+            &compiled
+        }
+    };
     Ok(re
         .find_iter(ctx.text)
         .filter(|m| {

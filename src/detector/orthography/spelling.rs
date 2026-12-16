@@ -107,7 +107,7 @@ fn sibilant_o_yo_adjective_family_detector(
     endings: &[String],
     message: &str,
 ) -> Result<Vec<Issue>> {
-    let families = parse_replacement_map(families);
+    let families = prepared_replacement_map(ctx, families);
     let endings = endings.iter().map(|ending| lower_ru(ending)).collect::<HashSet<_>>();
     let mut out = Vec::new();
 
@@ -123,7 +123,7 @@ fn sibilant_o_yo_adjective_family_detector(
         }
 
         let source = lower_ru(token.text);
-        for (bad_stem, canonical_stem) in &families {
+        for (bad_stem, canonical_stem) in families.iter() {
             if !is_reviewed_sibilant_o_yo_stem_pair(bad_stem, canonical_stem) {
                 continue;
             }

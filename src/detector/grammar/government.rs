@@ -23,7 +23,7 @@ fn after_event_po_case_basic_detector(
     temporal_markers: &[String],
     message: &str,
 ) -> Result<Vec<Issue>> {
-    let replacements = parse_replacement_map(forms);
+    let replacements = prepared_replacement_map(ctx, forms);
     let markers = temporal_markers
         .iter()
         .map(|marker| lower_ru(marker.trim()))

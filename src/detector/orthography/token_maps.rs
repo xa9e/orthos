@@ -90,22 +90,22 @@ fn confusable_tokens_detector(rule: &Rule, ctx: &DetectorContext<'_>, forms: &[S
 }
 
 fn phrase_map_detector(rule: &Rule, ctx: &DetectorContext<'_>, forms: &[String], message: &str) -> Result<Vec<Issue>> {
-    let replacements = parse_replacement_map(forms);
+    let replacements = prepared_replacement_map(ctx, forms);
     let text_lower = ctx.analysis.lowercase_text();
     let mut out = Vec::new();
-    for (bad, good) in replacements {
+    for (bad, good) in replacements.iter() {
         if bad.is_empty() {
             continue;
         }
         let mut search_from = 0usize;
-        while let Some(local) = text_lower.as_str()[search_from..].find(&bad) {
+        while let Some(local) = text_lower.as_str()[search_from..].find(bad.as_str()) {
             let start = search_from + local;
             let end = start + bad.len();
             search_from = end;
             let Some(span) = text_lower.original_span(start, end) else { continue; };
             if phrase_boundary(ctx.text, span.start, span.end) {
                 if !ctx.analysis.is_metalinguistic_quote(span) {
-                    out.push(mk_issue(rule, ctx, span, message.to_owned(), Some(match_case(&ctx.text[span.start..span.end], &good))));
+                    out.push(mk_issue(rule, ctx, span, message.to_owned(), Some(match_case(&ctx.text[span.start..span.end], good))));
                 }
             }
         }
@@ -119,7 +119,7 @@ fn token_map_detector(
     forms: &[String],
     message: &str,
 ) -> Result<Vec<Issue>> {
-    let replacements = parse_replacement_map(forms);
+    let replacements = prepared_replacement_map(ctx, forms);
     let mut out = Vec::new();
     for token in ctx.word_tokens() {
         let normalized = normalize_word(token.text);

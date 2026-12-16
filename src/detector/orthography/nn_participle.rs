@@ -12,7 +12,7 @@ fn full_participle_double_n_basic_detector(
     message: &str,
 ) -> Result<Vec<Issue>> {
     let tokens = ctx.tokens();
-    let lexical_safe = parse_replacement_map(safe_replacements);
+    let lexical_safe = prepared_replacement_map(ctx, safe_replacements);
     let mut out = Vec::new();
 
     for (index, token) in tokens.iter().enumerate() {

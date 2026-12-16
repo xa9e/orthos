@@ -4,6 +4,7 @@ pub struct Checker {
     morph: Arc<dyn MorphAnalyzer>,
     detectors: Arc<DetectorRegistry>,
     capabilities: CapabilityRegistry,
+    prepared_rules: Arc<crate::detector::PreparedRuleData>,
 }
 
 impl Checker {
@@ -55,11 +56,13 @@ impl Checker {
         detectors: Arc<DetectorRegistry>,
         capabilities: CapabilityRegistry,
     ) -> Self {
+        let prepared_rules = Arc::new(crate::detector::PreparedRuleData::new(corpus.rules()));
         Self {
             corpus,
             morph,
             detectors,
             capabilities,
+            prepared_rules,
         }
     }
 
@@ -80,7 +83,8 @@ impl Checker {
     }
 
     pub fn check_with_options(&self, text: &str, options: &CheckOptions) -> Result<CheckResult> {
-        let analysis = AnalysisContext::new(text, self.morph.as_ref());
+        let analysis = AnalysisContext::new(text, self.morph.as_ref())
+            .with_prepared_rules(&self.prepared_rules);
         let summary_before = analysis.summary();
         let suppressions = SuppressionIndex::new(text, analysis.line_index(), &options.suppressions);
         let ctx = DetectorContext::new(&analysis);
