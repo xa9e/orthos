@@ -18,7 +18,7 @@ impl<'a> LineIndex<'a> {
         let mut char_checkpoints = vec![(0, 0)];
         let mut excerpt_boundaries = Vec::new();
         for (char_index, (idx, ch)) in text.char_indices().enumerate() {
-            if char_index != 0 && char_index % 64 == 0 {
+            if char_index != 0 && char_index.is_multiple_of(64) {
                 char_checkpoints.push((idx, char_index));
             }
             if ch == '\n' {

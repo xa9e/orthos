@@ -86,13 +86,15 @@ impl TokenRange {
     }
 }
 
+type SurfaceReadingCache<'a> = HashMap<&'a str, OnceLock<Arc<[MorphAnalysis]>>>;
+
 pub struct AnalysisContext<'a> {
     text: &'a str,
     line_index: LineIndex<'a>,
     token_cache: OnceLock<Vec<Token<'a>>>,
     word_token_cache: OnceLock<Vec<Token<'a>>>,
     morph_analysis_cache: OnceLock<TokenMorphAnalysisCache>,
-    surface_cache: OnceLock<HashMap<&'a str, OnceLock<Arc<[MorphAnalysis]>>>>,
+    surface_cache: OnceLock<SurfaceReadingCache<'a>>,
     morphosyntax_cache: OnceLock<MorphosyntaxDocument<'a>>,
     fact_store_cache: OnceLock<LinguisticFactStore<'a>>,
     technical_span_cache: OnceLock<Vec<TechnicalSpan>>,

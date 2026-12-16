@@ -78,8 +78,7 @@ fn is_sentence_split_candidate(
     terminal_end: usize,
     safe_zones: &[PunctuationSafeZone],
     technical_zones: &crate::technical::TechnicalSpanIndex,
-    markdown_document: bool,
-    code_transitions: &[usize],
+    code_transitions: Option<&[usize]>,
 ) -> bool {
     let Some((_, ch)) = char_at(text, terminal_start) else {
         return false;
@@ -89,13 +88,13 @@ fn is_sentence_split_candidate(
         return false;
     }
 
-    if markdown_document
+    if code_transitions.is_some()
         && ch == '\n'
         && markdown_single_newline_is_soft_wrap(text, terminal_start, terminal_end)
     {
         return false;
     }
-    if markdown_document && code_transitions.partition_point(|&start| start <= terminal_start) % 2 == 1 {
+    if code_transitions.is_some_and(|runs| runs.partition_point(|&start| start <= terminal_start) % 2 == 1) {
         return false;
     }
 
