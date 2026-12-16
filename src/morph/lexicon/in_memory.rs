@@ -1,28 +1,39 @@
 #[derive(Debug, Clone, Default)]
 struct LemmaAnalysisIndex {
     entry_keys: Vec<String>,
+    key_indices: HashMap<String, usize>,
     by_lemma: HashMap<String, Vec<(usize, usize)>>,
 }
 
 impl LemmaAnalysisIndex {
     fn build(entries: &HashMap<String, Vec<MorphAnalysis>>) -> Self {
-        let mut entry_keys = Vec::with_capacity(entries.len());
-        let mut by_lemma = HashMap::<String, Vec<(usize, usize)>>::new();
+        let mut index = Self {
+            entry_keys: Vec::with_capacity(entries.len()),
+            key_indices: HashMap::with_capacity(entries.len()),
+            by_lemma: HashMap::new(),
+        };
+        for (key, analyses) in entries {
+            index.replace_bucket(key, &[], analyses);
+        }
+        index
+    }
 
-        for (entry_key, analyses) in entries {
-            let entry_key_index = entry_keys.len();
-            entry_keys.push(entry_key.clone());
-            for (analysis_index, analysis) in analyses.iter().enumerate() {
-                by_lemma
-                    .entry(analysis.lemma.clone())
-                    .or_default()
-                    .push((entry_key_index, analysis_index));
+    fn replace_bucket(&mut self, key: &str, old_lemmas: &[String], analyses: &[MorphAnalysis]) {
+        let key_index = *self.key_indices.entry(key.to_owned()).or_insert_with(|| {
+            let index = self.entry_keys.len();
+            self.entry_keys.push(key.to_owned());
+            index
+        });
+        for lemma in old_lemmas {
+            if let Some(locators) = self.by_lemma.get_mut(lemma) {
+                locators.retain(|&(index, _)| index != key_index);
+                if locators.is_empty() {
+                    self.by_lemma.remove(lemma);
+                }
             }
         }
-
-        Self {
-            entry_keys,
-            by_lemma,
+        for (analysis_index, analysis) in analyses.iter().enumerate() {
+            self.by_lemma.entry(analysis.lemma.clone()).or_default().push((key_index, analysis_index));
         }
     }
 }
@@ -80,7 +91,15 @@ impl MorphLexicon {
 
     pub fn merge(&mut self, other: Self) {
         for (key, analyses) in other.entries {
-            let bucket = self.entries.entry(key).or_default();
+            let bucket = self.entries.entry(key.clone()).or_default();
+            let old_lemmas = if self.lemma_index.get().is_some() {
+                let mut lemmas = bucket.iter().map(|analysis| analysis.lemma.clone()).collect::<Vec<_>>();
+                lemmas.sort_unstable();
+                lemmas.dedup();
+                lemmas
+            } else {
+                Vec::new()
+            };
             bucket.extend(analyses);
             bucket.sort_by(|left, right| {
                 left.form
@@ -93,6 +112,9 @@ impl MorphLexicon {
                     .then_with(|| left.source_id.cmp(&right.source_id))
             });
             bucket.dedup();
+            if let Some(index) = self.lemma_index.get_mut() {
+                index.replace_bucket(&key, &old_lemmas, bucket);
+            }
         }
         for metadata in other.metadata {
             if !self
@@ -106,7 +128,6 @@ impl MorphLexicon {
         self.metadata
             .sort_by(|left, right| left.source_id.cmp(&right.source_id));
         self.capabilities = AnalyzerCapabilities::project_lexicon(&self.metadata);
-        self.lemma_index = std::sync::OnceLock::new();
     }
 
     pub fn with_curated_project_supplement(mut self) -> Self {

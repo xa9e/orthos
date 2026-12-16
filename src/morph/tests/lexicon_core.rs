@@ -53,14 +53,14 @@
     }
 
     #[test]
-    fn curated_project_supplement_merge_is_idempotent_and_resets_lemma_index() {
+    fn curated_project_supplement_merge_is_idempotent_and_updates_lemma_index() {
         let mut lexicon = MorphLexicon::parse_tsv(
             "дом\tдом\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n",
         );
         let _ = lexicon.analyses_for_lemma("дом");
         assert!(lexicon.lemma_index.get().is_some());
         lexicon.merge(MorphLexicon::curated_project_supplement());
-        assert!(lexicon.lemma_index.get().is_none());
+        assert!(lexicon.lemma_index.get().is_some());
         let first_len = lexicon.len();
         lexicon.merge(MorphLexicon::curated_project_supplement());
         assert_eq!(lexicon.len(), first_len);
