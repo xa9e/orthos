@@ -92,6 +92,7 @@ pub struct AnalysisContext<'a> {
     token_cache: OnceLock<Vec<Token<'a>>>,
     word_token_cache: OnceLock<Vec<Token<'a>>>,
     morph_analysis_cache: OnceLock<TokenMorphAnalysisCache>,
+    surface_cache: OnceLock<HashMap<&'a str, OnceLock<Arc<[MorphAnalysis]>>>>,
     morphosyntax_cache: OnceLock<MorphosyntaxDocument<'a>>,
     fact_store_cache: OnceLock<LinguisticFactStore<'a>>,
     technical_span_cache: OnceLock<Vec<TechnicalSpan>>,
@@ -130,6 +131,7 @@ impl<'a> AnalysisContext<'a> {
             token_cache: OnceLock::new(),
             word_token_cache: OnceLock::new(),
             morph_analysis_cache: OnceLock::new(),
+            surface_cache: OnceLock::new(),
             morphosyntax_cache: OnceLock::new(),
             fact_store_cache: OnceLock::new(),
             technical_span_cache: OnceLock::new(),
@@ -221,9 +223,38 @@ impl<'a> AnalysisContext<'a> {
         self.technical_index().contains_offset(offset)
     }
 
+    fn cached_surface(&self, surface: &str) -> Option<&Arc<[MorphAnalysis]>> {
+        let cache = self.surface_cache.get_or_init(|| {
+            self.tokens().iter()
+                .filter(|token| matches!(token.kind, TokenKind::Word | TokenKind::Number))
+                .map(|token| (token.text, OnceLock::new()))
+                .collect()
+        });
+        cache.get(surface).map(|cell| {
+            cell.get_or_init(|| Arc::from(self.morph.analyze(surface).into_boxed_slice()))
+        })
+    }
+
+    /// Raw readings, never contextually disambiguated. Only document surfaces
+    /// are cached; generated candidates cannot grow this cache unboundedly.
+    pub fn raw_surface_readings(&self, surface: &str) -> std::borrow::Cow<'_, [MorphAnalysis]> {
+        match self.cached_surface(surface) {
+            Some(readings) => std::borrow::Cow::Borrowed(readings.as_ref()),
+            None => std::borrow::Cow::Owned(self.morph.analyze(surface)),
+        }
+    }
+
     pub fn morph_analyses(&self) -> &TokenMorphAnalysisCache {
         self.morph_analysis_cache
-            .get_or_init(|| TokenMorphAnalysisCache::from_tokens(self.tokens(), self.morph))
+            .get_or_init(|| TokenMorphAnalysisCache {
+                analyses_by_token: self.tokens().iter().map(|token| {
+                    if matches!(token.kind, TokenKind::Word | TokenKind::Number) {
+                        self.cached_surface(token.text).cloned()
+                    } else {
+                        None
+                    }
+                }).collect(),
+            })
     }
 
     pub fn analyses_for_token_index(&self, token_index: TokenIndex) -> &[MorphAnalysis] {
@@ -244,7 +275,7 @@ impl<'a> AnalysisContext<'a> {
                 self.text,
                 self.tokens(),
                 |idx| self.analyses_for_token_index(TokenIndex::new(idx)).to_vec(),
-                |surface| self.morph.analyze(surface),
+                |surface| self.raw_surface_readings(surface).into_owned(),
             )
         })
     }

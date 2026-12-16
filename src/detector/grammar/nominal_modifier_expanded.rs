@@ -208,7 +208,7 @@ fn expanded_safe_modifier_analyses(
     if !has_cyrillic(token.text) || has_latin(token.text) {
         return None;
     }
-    let raw = ctx.morph.analyze(token.text);
+    let raw = ctx.analysis.raw_surface_readings(token.text).into_owned();
     let preferred = crate::morph::preferred_project_analysis_refs(&raw);
     if preferred.is_empty()
         || preferred.iter().any(|analysis| {
@@ -247,7 +247,7 @@ fn expanded_safe_noun_analyses(
     {
         return None;
     }
-    let raw = ctx.morph.analyze(token.text);
+    let raw = ctx.analysis.raw_surface_readings(token.text).into_owned();
     let preferred = crate::morph::preferred_project_analysis_refs(&raw);
     if preferred.is_empty()
         || preferred.iter().any(|analysis| {

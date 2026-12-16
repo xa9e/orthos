@@ -20,7 +20,7 @@ fn cyrillic_single_substitution_detector(
                 token.span.start,
                 &sentence_initial_words,
             )
-            || !ctx.morph.analyze(token.text).is_empty()
+            || !ctx.analysis.raw_surface_readings(token.text).is_empty()
         {
             continue;
         }

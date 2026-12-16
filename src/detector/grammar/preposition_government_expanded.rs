@@ -271,7 +271,7 @@ fn expanded_token_case_candidates(
     ctx: &DetectorContext<'_>,
     token: &Token<'_>,
 ) -> Option<BTreeSet<crate::morph::Case>> {
-    let analyses = crate::morph::prefer_project_analyses(ctx.morph.analyze(token.text));
+    let analyses = crate::morph::prefer_project_analyses(ctx.analysis.raw_surface_readings(token.text).into_owned());
     if analyses.is_empty() {
         return expanded_surface_case_candidates(token.text);
     }

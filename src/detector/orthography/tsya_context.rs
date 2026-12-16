@@ -173,7 +173,7 @@ fn tsya_has_following_predicate(
                 && matches!(lower_ru(pair[1].text).as_str(), "а" | "но")
                 && words.get(next).is_some_and(|token| lower_ru(token.text) == "не")
                 && words.get(next + 1).is_some_and(|token| {
-                    let readings = crate::morph::prefer_project_analyses(ctx.morph.analyze(token.text));
+                    let readings = crate::morph::prefer_project_analyses(ctx.analysis.raw_surface_readings(token.text).into_owned());
                     readings.iter().any(|a| a.pos == crate::morph::PartOfSpeech::Verb
                         && a.features.verb_form == Some(crate::morph::VerbForm::Infinitive))
                 })

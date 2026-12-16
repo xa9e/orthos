@@ -1461,7 +1461,7 @@ fn reliable_component_case_profile(
     ctx: &DetectorContext<'_>,
     token: &Token<'_>,
 ) -> Option<(NumeralComponentClass, BTreeSet<crate::morph::Case>)> {
-    let readings = ctx.morph.analyze(token.text);
+    let readings = ctx.analysis.raw_surface_readings(token.text).into_owned();
     if !readings.is_empty() {
         if readings
             .iter()
@@ -1837,7 +1837,7 @@ fn expanded_extension_component_class(
             (class != NumeralComponentClass::Unknown).then_some(class)
         }
         ExpandedCompoundMode::ReliableOblique(expected_case) => {
-            let readings = ctx.morph.analyze(token.text);
+            let readings = ctx.analysis.raw_surface_readings(token.text).into_owned();
             if readings.is_empty()
                 || readings
                     .iter()

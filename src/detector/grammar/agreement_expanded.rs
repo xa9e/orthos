@@ -131,7 +131,7 @@ fn expanded_subject_signature(
         return Some(signature);
     }
 
-    let analyses = crate::morph::prefer_project_analyses(ctx.morph.analyze(token.text));
+    let analyses = crate::morph::prefer_project_analyses(ctx.analysis.raw_surface_readings(token.text).into_owned());
     if !analyses.is_empty() {
         let subjects = analyses
             .iter()
@@ -172,7 +172,7 @@ fn expanded_predicate_signature(
     allow_personal_suffix: bool,
 ) -> Option<ExpandedAgreementSignature> {
     let token = ctx.tokens().get(token_index)?;
-    let analyses = crate::morph::prefer_project_analyses(ctx.morph.analyze(token.text));
+    let analyses = crate::morph::prefer_project_analyses(ctx.analysis.raw_surface_readings(token.text).into_owned());
     if !analyses.is_empty() {
         if analyses.iter().any(|analysis| {
             analysis.pos != PartOfSpeech::Verb
@@ -307,7 +307,7 @@ fn expanded_intervening_genitive_is_safe(ctx: &DetectorContext<'_>, token_index:
     {
         return false;
     }
-    let analyses = crate::morph::prefer_project_analyses(ctx.morph.analyze(token.text));
+    let analyses = crate::morph::prefer_project_analyses(ctx.analysis.raw_surface_readings(token.text).into_owned());
     if !analyses.is_empty() {
         return analyses.iter().any(|analysis| {
             (matches!(analysis.pos, PartOfSpeech::Noun | PartOfSpeech::Pronoun)

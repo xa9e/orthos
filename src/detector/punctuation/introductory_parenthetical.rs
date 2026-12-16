@@ -399,7 +399,7 @@ fn predicate_after_marker(
 }
 
 fn token_may_be_nominative(ctx: &DetectorContext<'_>, token: &Token<'_>) -> bool {
-    crate::morph::prefer_project_analyses(ctx.morph.analyze(token.text))
+    crate::morph::prefer_project_analyses(ctx.analysis.raw_surface_readings(token.text).into_owned())
         .iter()
         .any(|analysis| analysis.features.case == Some(crate::morph::Case::Nominative))
 }

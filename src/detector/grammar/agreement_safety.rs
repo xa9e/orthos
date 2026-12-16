@@ -169,7 +169,7 @@ fn postposed_subject_begins_nominal_list(
         .filter(|token| token.span.start >= edge.left.token.span.end + comma)
         .take(3)
         .any(|token| {
-            crate::morph::prefer_project_analyses(ctx.morph.analyze(token.text))
+            crate::morph::prefer_project_analyses(ctx.analysis.raw_surface_readings(token.text).into_owned())
                 .iter()
                 .any(|analysis| {
                     matches!(analysis.pos, PartOfSpeech::Noun | PartOfSpeech::Pronoun)
@@ -226,7 +226,7 @@ fn postposed_candidate_has_preverbal_nominative_subject(
         {
             continue;
         }
-        let readings = crate::morph::prefer_project_analyses(ctx.morph.analyze(token.text));
+        let readings = crate::morph::prefer_project_analyses(ctx.analysis.raw_surface_readings(token.text).into_owned());
         if readings.iter().any(|analysis| {
             matches!(analysis.pos, PartOfSpeech::Noun | PartOfSpeech::Pronoun)
                 && analysis.features.case == Some(crate::morph::Case::Nominative)
@@ -297,7 +297,7 @@ fn syncretic_preverbal_object_has_postposed_subject(
             if ctx.analysis.span_overlaps_technical(token.span) {
                 return true;
             }
-            let analyses = ctx.morph.analyze(token.text);
+            let analyses = ctx.analysis.raw_surface_readings(token.text).into_owned();
             let nominal = analyses
                 .iter()
                 .filter(|analysis| {

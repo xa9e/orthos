@@ -42,7 +42,7 @@ fn token_proves_neuter_nominative_nominal(
     ctx: &DetectorContext<'_>,
     token: &Token<'_>,
 ) -> bool {
-    let analyses = crate::morph::prefer_project_analyses(ctx.morph.analyze(token.text));
+    let analyses = crate::morph::prefer_project_analyses(ctx.analysis.raw_surface_readings(token.text).into_owned());
     let nouns = analyses
         .iter()
         .filter(|analysis| analysis.pos == crate::morph::PartOfSpeech::Noun)
@@ -71,7 +71,7 @@ fn sentence_has_predicate_after_token(ctx: &DetectorContext<'_>, from: usize) ->
         if token.kind != TokenKind::Word || ctx.analysis.span_overlaps_technical(token.span) {
             continue;
         }
-        let analyses = crate::morph::prefer_project_analyses(ctx.morph.analyze(token.text));
+        let analyses = crate::morph::prefer_project_analyses(ctx.analysis.raw_surface_readings(token.text).into_owned());
         if analyses.iter().any(analysis_is_explicit_predicate) {
             return true;
         }

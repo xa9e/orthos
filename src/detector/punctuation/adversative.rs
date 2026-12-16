@@ -106,7 +106,7 @@ fn adversative_a_has_predicates_on_both_sides(
 }
 
 fn token_proves_predicate(ctx: &DetectorContext<'_>, token: &Token<'_>) -> bool {
-    let analyses = ctx.morph.analyze(token.text);
+    let analyses = ctx.analysis.raw_surface_readings(token.text).into_owned();
     !analyses.is_empty()
         && analyses
             .iter()

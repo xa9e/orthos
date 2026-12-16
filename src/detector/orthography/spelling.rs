@@ -31,7 +31,7 @@ fn cyrillic_lexicon_typo_basic_detector(
     for token in ctx.word_tokens() {
         if ctx.analysis.span_overlaps_grammar_opaque(token.span)
             || !eligible_cyrillic_spelling_token(token.text)
-            || !ctx.morph.analyze(token.text).is_empty()
+            || !ctx.analysis.raw_surface_readings(token.text).is_empty()
         {
             continue;
         }
@@ -117,7 +117,7 @@ fn sibilant_o_yo_adjective_family_detector(
             || span_touches_identifier_underscore(ctx.text, token.span)
             || !eligible_cyrillic_spelling_token(token.text)
             || token.text.chars().any(char::is_uppercase)
-            || !ctx.morph.analyze(token.text).is_empty()
+            || !ctx.analysis.raw_surface_readings(token.text).is_empty()
         {
             continue;
         }

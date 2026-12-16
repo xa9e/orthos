@@ -222,7 +222,7 @@ fn initial_subordinate_instruction_comma_basic_detector(
 }
 
 fn token_is_proven_nonimperative_predicate(ctx: &DetectorContext<'_>, token: &Token<'_>) -> bool {
-    let analyses = crate::morph::prefer_project_analyses(ctx.morph.analyze(token.text));
+    let analyses = crate::morph::prefer_project_analyses(ctx.analysis.raw_surface_readings(token.text).into_owned());
     !analyses.is_empty() && analyses.iter().all(|analysis| {
         analysis.supports_subject_predicate_agreement()
             && analysis.features.mood != Some(crate::morph::Mood::Imperative)
@@ -369,7 +369,7 @@ fn proven_initial_indefinite_personal_boundary<'a>(
     let prefix = words.iter().copied().filter(|word| {
         word.span.start >= link.marker.span.end && word.span.end <= left.token.span.start
     }).collect::<Vec<_>>();
-    let readings = |token: &Token<'_>| crate::morph::prefer_project_analyses(ctx.morph.analyze(token.text));
+    let readings = |token: &Token<'_>| crate::morph::prefer_project_analyses(ctx.analysis.raw_surface_readings(token.text).into_owned());
     let left_readings = readings(&left.token);
     if left_readings.is_empty() || !left_readings.iter().all(|a| {
         a.pos == PartOfSpeech::Verb
@@ -433,7 +433,7 @@ fn supports_initial_indefinite_personal_marker(marker: &str) -> bool {
 
 fn initial_indefinite_personal_predicate(ctx: &DetectorContext<'_>, token: &Token<'_>) -> bool {
     use crate::morph::{Grammeme, Mood, Number, PartOfSpeech, Person, Tense};
-    let readings = crate::morph::prefer_project_analyses(ctx.morph.analyze(token.text));
+    let readings = crate::morph::prefer_project_analyses(ctx.analysis.raw_surface_readings(token.text).into_owned());
     !readings.is_empty() && readings.iter().all(|a| {
         a.pos == PartOfSpeech::Verb
             && a.supports_subject_predicate_agreement()
@@ -448,7 +448,7 @@ fn initial_indefinite_personal_predicate(ctx: &DetectorContext<'_>, token: &Toke
 // Nominative/accusative syncretism is allowed only for inanimate nouns.
 fn initial_indefinite_personal_object(ctx: &DetectorContext<'_>, token: &Token<'_>) -> bool {
     use crate::morph::{Animacy, Case, Number, PartOfSpeech};
-    let readings = crate::morph::prefer_project_analyses(ctx.morph.analyze(token.text));
+    let readings = crate::morph::prefer_project_analyses(ctx.analysis.raw_surface_readings(token.text).into_owned());
     !readings.is_empty()
         && readings.iter().any(|a| a.pos == PartOfSpeech::Noun && a.features.case == Some(Case::Accusative))
         && readings.iter().all(|a| {

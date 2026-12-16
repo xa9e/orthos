@@ -252,7 +252,7 @@ fn expanded_relative_fronted_nominal_is_proven(
         if words > 3 {
             return false;
         }
-        let analyses = ctx.morph.analyze(token.text);
+        let analyses = ctx.analysis.raw_surface_readings(token.text).into_owned();
         if analyses.is_empty() {
             if !expanded_relative_unknown_cyrillic_word(token.text) {
                 return false;
@@ -326,7 +326,7 @@ fn expanded_relative_surface_plural_antecedent_before(
     }
     let index = word_index?;
     let token = &tokens[index];
-    if !ctx.morph.analyze(token.text).is_empty()
+    if !ctx.analysis.raw_surface_readings(token.text).is_empty()
         || !expanded_relative_unknown_cyrillic_word(token.text)
         || !expanded_relative_surface_proves_plural(ctx, token.text)
     {
@@ -391,7 +391,7 @@ fn expanded_relative_has_clause_body_after(
         if words > 6 {
             return false;
         }
-        let analyses = ctx.morph.analyze(token.text);
+        let analyses = ctx.analysis.raw_surface_readings(token.text).into_owned();
         if analyses
             .iter()
             .any(|analysis| analysis.pos == PartOfSpeech::Verb)

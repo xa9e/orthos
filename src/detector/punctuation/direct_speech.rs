@@ -124,7 +124,7 @@ fn direct_speech_verb_is_proven(
     token: &Token<'_>,
     speech_verbs: &HashSet<String>,
 ) -> bool {
-    let analyses = crate::morph::prefer_project_analyses(ctx.morph.analyze(token.text));
+    let analyses = crate::morph::prefer_project_analyses(ctx.analysis.raw_surface_readings(token.text).into_owned());
     !analyses.is_empty()
         && analyses.iter().all(|analysis| {
             analysis.pos == PartOfSpeech::Verb

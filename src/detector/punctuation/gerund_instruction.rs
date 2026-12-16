@@ -173,7 +173,7 @@ fn initial_gerund_phrase_is_known_lexicalized(words: &[&Token<'_>]) -> bool {
 }
 
 fn token_is_proven_gerund(ctx: &DetectorContext<'_>, token: &Token<'_>) -> bool {
-    let analyses = crate::morph::prefer_project_analyses(ctx.morph.analyze(token.text));
+    let analyses = crate::morph::prefer_project_analyses(ctx.analysis.raw_surface_readings(token.text).into_owned());
     !analyses.is_empty()
         && analyses
             .iter()
@@ -181,7 +181,7 @@ fn token_is_proven_gerund(ctx: &DetectorContext<'_>, token: &Token<'_>) -> bool 
 }
 
 fn token_is_proven_instruction_predicate(ctx: &DetectorContext<'_>, token: &Token<'_>) -> bool {
-    let analyses = crate::morph::prefer_project_analyses(ctx.morph.analyze(token.text));
+    let analyses = crate::morph::prefer_project_analyses(ctx.analysis.raw_surface_readings(token.text).into_owned());
     !analyses.is_empty()
         && analyses.iter().all(|analysis| {
             analysis.pos == PartOfSpeech::Verb
@@ -195,7 +195,7 @@ fn token_is_proven_instruction_predicate(ctx: &DetectorContext<'_>, token: &Toke
 }
 
 fn token_is_strict_nominative_subject(ctx: &DetectorContext<'_>, token: &Token<'_>) -> bool {
-    let analyses = crate::morph::prefer_project_analyses(ctx.morph.analyze(token.text));
+    let analyses = crate::morph::prefer_project_analyses(ctx.analysis.raw_surface_readings(token.text).into_owned());
     let nominal = analyses
         .iter()
         .filter(|analysis| matches!(analysis.pos, PartOfSpeech::Noun | PartOfSpeech::Pronoun))
@@ -695,7 +695,7 @@ fn comma_insertion_gap(text: &str, gap: Span) -> bool {
 }
 
 fn token_is_proven_perfective_gerund(ctx: &DetectorContext<'_>, token: &Token<'_>) -> bool {
-    let analyses = crate::morph::prefer_project_analyses(ctx.morph.analyze(token.text));
+    let analyses = crate::morph::prefer_project_analyses(ctx.analysis.raw_surface_readings(token.text).into_owned());
     !analyses.is_empty()
         && analyses.iter().all(|analysis| {
             analysis.pos == PartOfSpeech::Gerund
