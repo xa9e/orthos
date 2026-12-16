@@ -12,11 +12,14 @@ struct ClauseCoordinationSource<'b, 'a> {
 
 fn clause_coordination_links_from_facts<'a>(
     source: ClauseCoordinationSource<'_, 'a>,
+    sentences: &[SentenceSpan],
 ) -> Vec<ClauseCoordinationLink<'a>> {
     let mut out = Vec::new();
-    for sentence in sentence_spans(source.text) {
+    for &sentence in sentences {
         let sentence_link_start = out.len();
-        for (conjunction_index, conjunction) in source.tokens.iter().enumerate().filter(|(_, token)| {
+        let first = source.tokens.partition_point(|token| token.span.start < sentence.start);
+        for (conjunction_index, conjunction) in source.tokens.iter().enumerate().skip(first)
+            .take_while(|(_, token)| token.span.start < sentence.end).filter(|(_, token)| {
             token.kind == TokenKind::Word
                 && sentence.contains(token.span.start)
                 && is_clause_coordination_conjunction(token.text)

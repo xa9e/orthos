@@ -1,11 +1,14 @@
 // A quotation is not automatically a linguistic example. Require independent
 // evidence of a mention and its source/evaluation, and keep speech checkable.
-pub(crate) fn metalinguistic_quote_spans(text: &str) -> Vec<Span> {
+pub(crate) fn metalinguistic_quote_spans<'a>(
+    text: &str,
+    sentences: impl FnOnce() -> &'a [SentenceSpan],
+) -> Vec<Span> {
     let quotes = direct_speech_spans(text);
     if quotes.is_empty() {
         return Vec::new();
     }
-    let sentences = sentence_spans(text);
+    let sentences = sentences();
     let mut result = Vec::new();
     let mut mentions = vec![false; quotes.len()];
     let mut by_end: Vec<_> = quotes

@@ -191,7 +191,7 @@ impl<'a> AnalysisContext<'a> {
 
     pub(crate) fn is_metalinguistic_quote(&self, span: Span) -> bool {
         self.metalinguistic_quote_cache
-            .get_or_init(|| crate::syntax::metalinguistic_quote_spans(self.text))
+            .get_or_init(|| crate::syntax::metalinguistic_quote_spans(self.text, || self.sentences()))
             .iter()
             .any(|quote| quote.start <= span.start && span.end <= quote.end)
     }

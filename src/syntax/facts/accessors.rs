@@ -108,7 +108,7 @@ impl<'a> LinguisticFactStore<'a> {
                 prepositional_scopes: &self.prepositional_scope_groups,
                 introductory_constructions: &self.introductory_constructions,
                 islands: &self.islands,
-            })
+            }, &self.sentences)
         })
     }
 

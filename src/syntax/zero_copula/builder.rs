@@ -48,18 +48,16 @@ fn zero_copula_nominal_cores_for_sentences<'a>(
                 continue;
             };
             let subject_readings = ambiguity
-                .analyses_for_token(crate::analysis::TokenIndex::new(*subject_index))
-                .to_vec();
+                .analyses_for_token(crate::analysis::TokenIndex::new(*subject_index));
             let predicate_readings = ambiguity
-                .analyses_for_token(crate::analysis::TokenIndex::new(*predicate_index))
-                .to_vec();
+                .analyses_for_token(crate::analysis::TokenIndex::new(*predicate_index));
             let Some((evidence, dash_policy)) = zero_copula_subject_evidence(
                 subject.text,
-                &subject_readings,
+                subject_readings,
             ) else {
                 continue;
             };
-            if !readings_prove_common_nominative_noun(&predicate_readings) {
+            if !readings_prove_common_nominative_noun(predicate_readings) {
                 continue;
             }
             let Some((separator_kind, separator_span)) =
@@ -129,13 +127,13 @@ fn zero_copula_nominal_cores_for_sentences<'a>(
                     token_index: crate::analysis::TokenIndex::new(*subject_index),
                     token: (*subject).clone(),
                     role: ClauseTermRole::SubjectCandidate,
-                    analyses: subject_readings,
+                    analyses: subject_readings.to_vec(),
                 },
                 predicate: ClauseTerm {
                     token_index: crate::analysis::TokenIndex::new(*predicate_index),
                     token: (*predicate).clone(),
                     role: ClauseTermRole::Predicate,
-                    analyses: predicate_readings,
+                    analyses: predicate_readings.to_vec(),
                 },
                 evidence,
                 clause_start,
