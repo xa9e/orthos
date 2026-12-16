@@ -65,7 +65,18 @@ impl<'a> LinguisticFactStore<'a> {
     }
 
     pub fn agreement_graph(&self) -> &AgreementGraph<'a> {
-        &self.agreement_graph
+        self.agreement_graph.get_or_init(|| {
+            AgreementGraph::from_facts(AgreementGraphSource {
+                tokens: &self.tokens,
+                ambiguity: &self.ambiguity,
+                morphosyntax: &self.morphosyntax,
+                clauses: &self.clauses,
+                relative_clauses: &self.relative_clauses,
+                coordination_groups: &self.coordination_groups,
+                prepositional_scopes: &self.prepositional_scope_groups,
+                islands: &self.islands,
+            })
+        })
     }
 
     pub fn coordination_groups(&self) -> &[CoordinationGroup<'a>] {
@@ -73,31 +84,62 @@ impl<'a> LinguisticFactStore<'a> {
     }
 
     pub fn coordination_series(&self) -> &[CoordinationSeries<'a>] {
-        &self.coordination_series
+        self.coordination_series.get_or_init(|| {
+            coordination_series_from_facts(CoordinationSeriesSource {
+                text: self.text,
+                tokens: &self.tokens,
+                ambiguity: &self.ambiguity,
+                groups: &self.coordination_groups,
+                predicate_cores: &self.predicate_cores,
+                islands: &self.islands,
+            })
+        })
     }
 
     pub fn clause_coordination_links(&self) -> &[ClauseCoordinationLink<'a>] {
-        &self.clause_coordination_links
+        self.clause_coordination_links.get_or_init(|| {
+            clause_coordination_links_from_facts(ClauseCoordinationSource {
+                text: self.text,
+                tokens: &self.tokens,
+                ambiguity: &self.ambiguity,
+                predicate_cores: &self.predicate_cores,
+                clause_cores: &self.clause_cores,
+                clause_dependencies: &self.clause_dependency_graph,
+                prepositional_scopes: &self.prepositional_scope_groups,
+                introductory_constructions: &self.introductory_constructions,
+                islands: &self.islands,
+            })
+        })
     }
 
     pub fn punctuation_slots(&self) -> &[PunctuationSlot<'a>] {
-        &self.punctuation_slots
+        self.punctuation_slots.get_or_init(|| {
+            punctuation_slots_from_facts(&self.tokens, &self.ambiguity, &self.islands, &self.clauses, &self.coordination_groups)
+        })
     }
 
     pub fn government_frames(&self) -> &[GovernmentFrame<'a>] {
-        &self.government_frames
+        self.government_frames.get_or_init(|| {
+            government_frames_from_facts(&self.tokens, &self.ambiguity, &self.morphosyntax, &self.islands, &self.clause_boundaries)
+        })
     }
 
     pub fn constructions(&self) -> &[ConstructionPatternMatch<'a>] {
-        &self.constructions
+        self.constructions.get_or_init(|| {
+            construction_matches_from_facts(&self.morphosyntax, &self.clauses, &self.nominal_groups, &self.islands)
+        })
     }
 
     pub fn document_context(&self) -> &DocumentContext<'a> {
-        &self.document_context
+        self.document_context.get_or_init(|| {
+            DocumentContext::from_document_spans(self.text, &self.tokens, &self.sentences, &self.technical)
+        })
     }
 
     pub fn diagnostic_ledger(&self) -> &DiagnosticLedger {
-        &self.diagnostic_ledger
+        self.diagnostic_ledger.get_or_init(|| {
+            DiagnosticLedger::from_facts(self.agreement_graph(), self.government_frames(), self.punctuation_slots(), self.document_context())
+        })
     }
 
     pub fn summary(&self) -> LinguisticFactStoreSummary {
@@ -125,18 +167,18 @@ impl<'a> LinguisticFactStore<'a> {
             clause_hierarchy_roots: self.clause_dependency_graph.hierarchy().root_ids().len(),
             clause_hierarchy_max_depth: self.clause_dependency_graph.hierarchy().max_depth(),
             relative_clauses: self.relative_clauses.len(),
-            agreement_edges: self.agreement_graph.edges().len(),
+            agreement_edges: self.agreement_graph().edges().len(),
             coordination_groups: self.coordination_groups.len(),
-            coordination_series: self.coordination_series.len(),
-            clause_coordination_links: self.clause_coordination_links.len(),
-            punctuation_slots: self.punctuation_slots.len(),
-            government_frames: self.government_frames.len(),
-            constructions: self.constructions.len(),
-            document_terms: self.document_context.terms.len(),
-            document_abbreviations: self.document_context.abbreviations.len(),
-            glossary_entries: self.document_context.glossary_entries.len(),
-            diagnostic_ledger_entries: self.diagnostic_ledger.entries().len(),
-            suppressed_diagnostics: self.diagnostic_ledger.suppressed().count(),
+            coordination_series: self.coordination_series().len(),
+            clause_coordination_links: self.clause_coordination_links().len(),
+            punctuation_slots: self.punctuation_slots().len(),
+            government_frames: self.government_frames().len(),
+            constructions: self.constructions().len(),
+            document_terms: self.document_context().terms.len(),
+            document_abbreviations: self.document_context().abbreviations.len(),
+            glossary_entries: self.document_context().glossary_entries.len(),
+            diagnostic_ledger_entries: self.diagnostic_ledger().entries().len(),
+            suppressed_diagnostics: self.diagnostic_ledger().suppressed().count(),
         }
     }
 }

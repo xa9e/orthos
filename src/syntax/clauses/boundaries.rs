@@ -6,11 +6,9 @@ fn clause_boundaries_for_sentence(
 ) -> Vec<ClauseBoundary> {
     let mut boundaries = Vec::new();
 
-    for idx in 0..tokens.len() {
-        let token = &tokens[idx];
-        if token.span.start < sentence.start || token.span.start >= sentence.end {
-            continue;
-        }
+    let start = tokens.partition_point(|token| token.span.start < sentence.start);
+    let end = tokens.partition_point(|token| token.span.start < sentence.end);
+    for idx in start..end {
         let Some(marker) = find_clause_marker(tokens, idx, marker_set) else {
             continue;
         };

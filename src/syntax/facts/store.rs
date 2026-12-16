@@ -47,6 +47,9 @@ pub struct LinguisticFactStoreSummary {
 }
 
 pub struct LinguisticFactStore<'a> {
+    text: &'a str,
+    sentences: Vec<SentenceSpan>,
+    technical: Vec<crate::technical::TechnicalSpan>,
     tokens: Vec<Token<'a>>,
     disambiguation: DisambiguationTrace,
     ambiguity: AmbiguityModel<'a>,
@@ -62,15 +65,15 @@ pub struct LinguisticFactStore<'a> {
     clause_dependency_graph: ClauseDependencyGraph<'a>,
     relative_clauses: Vec<RelativeClauseCandidate<'a>>,
     morphosyntax: MorphosyntaxDocument<'a>,
-    agreement_graph: AgreementGraph<'a>,
+    agreement_graph: std::sync::OnceLock<AgreementGraph<'a>>,
     coordination_groups: Vec<CoordinationGroup<'a>>,
-    coordination_series: Vec<CoordinationSeries<'a>>,
-    clause_coordination_links: Vec<ClauseCoordinationLink<'a>>,
-    punctuation_slots: Vec<PunctuationSlot<'a>>,
-    government_frames: Vec<GovernmentFrame<'a>>,
-    constructions: Vec<ConstructionPatternMatch<'a>>,
-    document_context: DocumentContext<'a>,
-    diagnostic_ledger: DiagnosticLedger,
+    coordination_series: std::sync::OnceLock<Vec<CoordinationSeries<'a>>>,
+    clause_coordination_links: std::sync::OnceLock<Vec<ClauseCoordinationLink<'a>>>,
+    punctuation_slots: std::sync::OnceLock<Vec<PunctuationSlot<'a>>>,
+    government_frames: std::sync::OnceLock<Vec<GovernmentFrame<'a>>>,
+    constructions: std::sync::OnceLock<Vec<ConstructionPatternMatch<'a>>>,
+    document_context: std::sync::OnceLock<DocumentContext<'a>>,
+    diagnostic_ledger: std::sync::OnceLock<DiagnosticLedger>,
 }
 
 impl<'a> LinguisticFactStore<'a> {
@@ -189,60 +192,11 @@ impl<'a> LinguisticFactStore<'a> {
             &morphosyntax,
             &clause_boundaries,
         );
-        let coordination_series = coordination_series_from_facts(CoordinationSeriesSource {
-            text,
-            tokens,
-            ambiguity: &ambiguity,
-            groups: &coordination_groups,
-            predicate_cores: &predicate_cores,
-            islands: &islands,
-        });
-        let clause_coordination_links = clause_coordination_links_from_facts(
-            ClauseCoordinationSource {
-                text,
-                tokens,
-                ambiguity: &ambiguity,
-                predicate_cores: &predicate_cores,
-                clause_cores: &clause_cores,
-                clause_dependencies: &clause_dependency_graph,
-                prepositional_scopes: &prepositional_scope_groups,
-                introductory_constructions: &introductory_constructions,
-                islands: &islands,
-            },
-        );
-        let agreement_graph = AgreementGraph::from_facts(AgreementGraphSource {
-            tokens,
-            ambiguity: &ambiguity,
-            morphosyntax: &morphosyntax,
-            clauses: &clauses,
-            relative_clauses: &relative_clauses,
-            coordination_groups: &coordination_groups,
-            prepositional_scopes: &prepositional_scope_groups,
-            islands: &islands,
-        });
-        let punctuation_slots = punctuation_slots_from_facts(tokens, &ambiguity, &islands, &clauses, &coordination_groups);
-        let government_frames = government_frames_from_facts(
-            tokens,
-            &ambiguity,
-            &morphosyntax,
-            &islands,
-            &clause_boundaries,
-        );
-        let document_context = DocumentContext::from_document_spans(text, tokens, sentences, technical);
-        let constructions = construction_matches_from_facts(
-            &morphosyntax,
-            &clauses,
-            &nominal_groups,
-            &islands,
-        );
-        let diagnostic_ledger = DiagnosticLedger::from_facts(
-            &agreement_graph,
-            &government_frames,
-            &punctuation_slots,
-            &document_context,
-        );
 
         Self {
+            text,
+            sentences: sentences.to_vec(),
+            technical: technical.to_vec(),
             tokens: tokens.to_vec(),
             disambiguation,
             ambiguity,
@@ -258,15 +212,15 @@ impl<'a> LinguisticFactStore<'a> {
             clause_dependency_graph,
             relative_clauses,
             morphosyntax,
-            agreement_graph,
+            agreement_graph: std::sync::OnceLock::new(),
             coordination_groups,
-            coordination_series,
-            clause_coordination_links,
-            punctuation_slots,
-            government_frames,
-            constructions,
-            document_context,
-            diagnostic_ledger,
+            coordination_series: std::sync::OnceLock::new(),
+            clause_coordination_links: std::sync::OnceLock::new(),
+            punctuation_slots: std::sync::OnceLock::new(),
+            government_frames: std::sync::OnceLock::new(),
+            constructions: std::sync::OnceLock::new(),
+            document_context: std::sync::OnceLock::new(),
+            diagnostic_ledger: std::sync::OnceLock::new(),
         }
     }
 }
