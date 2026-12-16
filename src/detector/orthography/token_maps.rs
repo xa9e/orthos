@@ -103,10 +103,10 @@ fn phrase_map_detector(rule: &Rule, ctx: &DetectorContext<'_>, forms: &[String],
             let end = start + bad.len();
             search_from = end;
             let Some(span) = text_lower.original_span(start, end) else { continue; };
-            if phrase_boundary(ctx.text, span.start, span.end) {
-                if !ctx.analysis.is_metalinguistic_quote(span) {
-                    out.push(mk_issue(rule, ctx, span, message.to_owned(), Some(match_case(&ctx.text[span.start..span.end], good))));
-                }
+            if phrase_boundary(ctx.text, span.start, span.end)
+                && !ctx.analysis.is_metalinguistic_quote(span)
+            {
+                out.push(mk_issue(rule, ctx, span, message.to_owned(), Some(match_case(&ctx.text[span.start..span.end], good))));
             }
         }
     }

@@ -316,23 +316,22 @@ fn proven_initial_subordinate_finite_boundary<'a>(
     // after "то" is unsafe: the token may be a demonstrative object instead.
     // Resolve the correlative only with a proven intransitive subordinate
     // verb; otherwise abstain rather than choose between two attachments.
-    if matches!(link.marker.canonical.as_str(), "если" | "в случае если") {
-        if let Some(previous) = words.iter().rev()
+    if matches!(link.marker.canonical.as_str(), "если" | "в случае если")
+        && let Some(previous) = words.iter().rev()
             .find(|token| token.span.end <= boundary_before.span.start)
             .filter(|token| lower_ru(token.text) == "то"
                 && plain_same_line_gap(ctx.text, token.span.end, boundary_before.span.start))
-        {
-            let readings = crate::morph::prefer_project_analyses(ctx.morph.analyze(subordinate_predicate.token.text));
-            let Some(first) = readings.first() else { return None; };
-            if !readings.iter().all(|a| a.pos == crate::morph::PartOfSpeech::Verb
+    {
+        let readings = crate::morph::prefer_project_analyses(ctx.morph.analyze(subordinate_predicate.token.text));
+        let first = readings.first()?;
+        if !readings.iter().all(|a| a.pos == crate::morph::PartOfSpeech::Verb
                 && a.lemma == first.lemma
                 && a.features.grammemes.contains(&crate::morph::Grammeme::Intransitive)
                 && !a.features.grammemes.contains(&crate::morph::Grammeme::Transitive))
-            {
-                return None;
-            }
-            boundary_before = (**previous).clone();
+        {
+            return None;
         }
+        boundary_before = (**previous).clone();
     }
     Some((
         boundary_before,
