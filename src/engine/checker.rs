@@ -96,10 +96,10 @@ impl Checker {
 
         let (mut issues, mut rule_timings, mut rule_debug) = match options.execution_strategy {
             ExecutionStrategy::Serial => {
-                self.run_plan_serial(&plan.rules, &ctx, &suppressions, options.collect_timings)?
+                self.run_plan_serial(&plan.rules, &ctx, &suppressions, options.collect_timings, options.debug.enabled)?
             }
             ExecutionStrategy::DeterministicParallel => {
-                self.run_plan_parallel(&plan.rules, &ctx, &suppressions, options.collect_timings)?
+                self.run_plan_parallel(&plan.rules, &ctx, &suppressions, options.collect_timings, options.debug.enabled)?
             }
         };
 
@@ -114,7 +114,10 @@ impl Checker {
             debug.emitted_issue_count = debug.emitted_issue_count.saturating_sub(consolidated);
         }
 
-        issues.sort_by_key(|issue| (issue.span.start, issue.span.end, issue.rule_id.clone()));
+        issues.sort_by(|left, right| {
+            (left.span.start, left.span.end, &left.rule_id)
+                .cmp(&(right.span.start, right.span.end, &right.rule_id))
+        });
         rule_timings.sort_by(|left, right| left.rule_id.cmp(&right.rule_id));
         rule_debug.sort_by(|left, right| left.rule_id.cmp(&right.rule_id));
         let debug = DebugReport::from_analysis(
@@ -143,10 +146,11 @@ impl Checker {
         ctx: &DetectorContext<'_>,
         suppressions: &SuppressionIndex,
         collect_timings: bool,
+        collect_debug: bool,
     ) -> Result<(Vec<Issue>, Vec<RuleTiming>, Vec<RuleExecutionDebug>)> {
         let mut outputs = Vec::with_capacity(rules.len());
         for &rule in rules {
-            outputs.push(self.run_one_rule(rule, ctx, suppressions, collect_timings)?);
+            outputs.push(self.run_one_rule(rule, ctx, suppressions, collect_timings, collect_debug)?);
         }
         Ok(flatten_rule_outputs(outputs))
     }
@@ -157,22 +161,44 @@ impl Checker {
         ctx: &DetectorContext<'_>,
         suppressions: &SuppressionIndex,
         collect_timings: bool,
+        collect_debug: bool,
     ) -> Result<(Vec<Issue>, Vec<RuleTiming>, Vec<RuleExecutionDebug>)> {
-        std::thread::scope(|scope| {
-            let mut handles = Vec::with_capacity(rules.len());
-            for &rule in rules {
-                handles.push(scope.spawn(move || {
-                    self.run_one_rule(rule, ctx, suppressions, collect_timings)
-                }));
-            }
+        use std::sync::atomic::{AtomicUsize, Ordering};
 
-            let mut outputs = Vec::with_capacity(handles.len());
+        let workers = std::thread::available_parallelism()
+            .map_or(1, |count| count.get())
+            .min(rules.len());
+        if workers <= 1 {
+            return self.run_plan_serial(rules, ctx, suppressions, collect_timings, collect_debug);
+        }
+        let next = AtomicUsize::new(0);
+        std::thread::scope(|scope| {
+            let handles = (0..workers).map(|_| {
+                scope.spawn(|| {
+                    let mut local = Vec::new();
+                    loop {
+                        let index = next.fetch_add(1, Ordering::Relaxed);
+                        let Some(&rule) = rules.get(index) else { break; };
+                        local.push((index, self.run_one_rule(
+                            rule, ctx, suppressions, collect_timings, collect_debug,
+                        )));
+                    }
+                    local
+                })
+            }).collect::<Vec<_>>();
+            let mut indexed = Vec::with_capacity(rules.len());
+            let mut panicked = false;
             for handle in handles {
                 match handle.join() {
-                    Ok(result) => outputs.push(result?),
-                    Err(_) => anyhow::bail!("detector worker panicked"),
+                    Ok(chunk) => indexed.extend(chunk),
+                    Err(_) => panicked = true,
                 }
             }
+            if panicked {
+                anyhow::bail!("detector worker panicked");
+            }
+            indexed.sort_unstable_by_key(|(index, _)| *index);
+            let outputs = indexed.into_iter().map(|(_, output)| output).collect::<Result<Vec<_>>>()?;
             Ok(flatten_rule_outputs(outputs))
         })
     }
@@ -183,6 +209,7 @@ impl Checker {
         ctx: &DetectorContext<'_>,
         suppressions: &SuppressionIndex,
         collect_timings: bool,
+        collect_debug: bool,
     ) -> Result<RuleExecutionOutput> {
         let started = collect_timings.then(Instant::now);
         let raw_issues = self.detectors.run(rule, ctx)?;
@@ -203,14 +230,14 @@ impl Checker {
         Ok(RuleExecutionOutput {
             issues,
             timing,
-            debug: RuleExecutionDebug {
+            debug: collect_debug.then(|| RuleExecutionDebug {
                 rule_id: rule.id.clone(),
                 detector_kind: rule.detector.kind().to_owned(),
                 raw_issue_count,
                 suppressed_issue_count,
                 consolidated_issue_count: 0,
                 emitted_issue_count,
-            },
+            }),
         })
     }
 

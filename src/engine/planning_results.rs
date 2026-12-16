@@ -153,7 +153,7 @@ pub struct RuleTiming {
 struct RuleExecutionOutput {
     issues: Vec<Issue>,
     timing: Option<RuleTiming>,
-    debug: RuleExecutionDebug,
+    debug: Option<RuleExecutionDebug>,
 }
 
 fn flatten_rule_outputs(
@@ -168,7 +168,9 @@ fn flatten_rule_outputs(
         if let Some(timing) = output.timing {
             timings.push(timing);
         }
-        debug.push(output.debug);
+        if let Some(entry) = output.debug {
+            debug.push(entry);
+        }
     }
 
     (issues, timings, debug)
