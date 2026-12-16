@@ -6,17 +6,30 @@ include!("text/tokenize.rs");
 pub struct LineIndex<'a> {
     text: &'a str,
     starts: Vec<usize>,
+    line_char_starts: Vec<usize>,
+    char_checkpoints: Vec<(usize, usize)>,
+    excerpt_boundaries: Vec<usize>,
 }
 
 impl<'a> LineIndex<'a> {
     pub fn new(text: &'a str) -> Self {
         let mut starts = vec![0];
-        for (idx, ch) in text.char_indices() {
+        let mut line_char_starts = vec![0];
+        let mut char_checkpoints = vec![(0, 0)];
+        let mut excerpt_boundaries = Vec::new();
+        for (char_index, (idx, ch)) in text.char_indices().enumerate() {
+            if char_index != 0 && char_index % 64 == 0 {
+                char_checkpoints.push((idx, char_index));
+            }
             if ch == '\n' {
                 starts.push(idx + 1);
+                line_char_starts.push(char_index + 1);
+            }
+            if is_excerpt_boundary(ch) {
+                excerpt_boundaries.push(idx);
             }
         }
-        Self { text, starts }
+        Self { text, starts, line_char_starts, char_checkpoints, excerpt_boundaries }
     }
 
     pub fn position(&self, byte_offset: usize) -> Position {
@@ -25,11 +38,23 @@ impl<'a> LineIndex<'a> {
             Ok(idx) => idx,
             Err(idx) => idx.saturating_sub(1),
         };
-        let line_start = self.starts[line_zero];
+        let checkpoint_index = self.char_checkpoints.partition_point(|&(offset, _)| offset <= safe_offset) - 1;
+        let (checkpoint, chars_before) = self.char_checkpoints[checkpoint_index];
+        let char_offset = chars_before + self.text[checkpoint..safe_offset].chars().count();
         Position {
             line: line_zero + 1,
-            column: self.text[line_start..safe_offset].chars().count() + 1,
+            column: char_offset - self.line_char_starts[line_zero] + 1,
         }
+    }
+
+    pub(crate) fn excerpt(&self, span: Span) -> String {
+        let start = floor_char_boundary(self.text, span.start.min(self.text.len()));
+        let end = ceil_char_boundary(self.text, span.end.min(self.text.len()));
+        let left = self.excerpt_boundaries.partition_point(|&offset| offset < start);
+        let right = self.excerpt_boundaries.partition_point(|&offset| offset < end);
+        let before = left.checked_sub(1).map_or(0, |index| self.excerpt_boundaries[index] + 1);
+        let after = self.excerpt_boundaries.get(right).map_or(self.text.len(), |offset| offset + 1);
+        self.text[before..after].trim().to_owned()
     }
 
     pub fn line_count(&self) -> usize {

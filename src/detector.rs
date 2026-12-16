@@ -22,7 +22,7 @@ use crate::technical::{
     is_markdown_fragment_line_at, is_markdown_heading_line_at, is_markdown_structural_indentation,
 };
 use crate::text::{
-    LineIndex, Token, TokenKind, char_after, char_before, excerpt, has_cyrillic, has_latin,
+    LineIndex, Token, TokenKind, char_after, char_before, has_cyrillic, has_latin,
     is_cyrillic, is_punctuation_requiring_space_after, lower_ru, normalize_word, uppercase_first,
 };
 use anyhow::{Context, Result};

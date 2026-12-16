@@ -16,7 +16,7 @@ fn mk_issue(
         suggestion: rule.suggestion.clone(),
         explanation: rule.explanation.clone(),
         source_refs: rule.source_refs.clone(),
-        excerpt: excerpt(ctx.text, span),
+        excerpt: ctx.line_index.excerpt(span),
         proof: None,
     }
 }
