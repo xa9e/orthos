@@ -1,12 +1,23 @@
 pub fn sentence_spans(text: &str) -> Vec<SentenceSpan> {
+    let tokens = crate::text::tokenize(text);
+    let technical_zones = crate::technical::technical_spans(text, &tokens);
+    sentence_spans_with_technical(text, &technical_zones)
+}
+
+pub(crate) fn sentence_spans_with_technical(
+    text: &str,
+    technical_zones: &[crate::technical::TechnicalSpan],
+) -> Vec<SentenceSpan> {
     let Some((mut start, _)) = text.char_indices().find(|(_, ch)| !ch.is_whitespace()) else {
         return Vec::new();
     };
-
     let safe_zones = sentence_segmentation_safe_zones(text);
-    let technical_tokens = crate::text::tokenize(text);
-    let technical_zones = crate::technical::technical_spans(text, &technical_tokens);
     let markdown_document = looks_like_markdown_document(text);
+    let code_transitions = if markdown_document {
+        markdown_code_transitions(text)
+    } else {
+        Vec::new()
+    };
     let mut spans = Vec::new();
     let mut cursor = start;
 
@@ -29,8 +40,9 @@ pub fn sentence_spans(text: &str) -> Vec<SentenceSpan> {
             idx,
             terminal_end,
             &safe_zones,
-            &technical_zones,
+            technical_zones,
             markdown_document,
+            &code_transitions,
         ) {
             cursor = terminal_end;
             continue;

@@ -8,7 +8,7 @@ fn adversative_conjunction_comma_basic_detector(
         .iter()
         .map(|value| lower_ru(value))
         .collect::<HashSet<_>>();
-    let sentences = sentence_spans(ctx.text);
+    let sentences = ctx.analysis.sentences();
     let words = ctx.word_tokens();
     let mut out = Vec::new();
 

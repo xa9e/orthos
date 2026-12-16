@@ -4,7 +4,7 @@ fn kak_tak_i_comma_basic_detector(
     message: &str,
 ) -> Result<Vec<Issue>> {
     let words = ctx.word_tokens();
-    let sentences = sentence_spans(ctx.text);
+    let sentences = ctx.analysis.sentences();
     let mut out = Vec::new();
 
     for (index, first) in words.iter().enumerate() {

@@ -19,7 +19,7 @@ fn explanatory_connector_comma_basic_detector(
     }
 
     let words = ctx.word_tokens();
-    let sentences = sentence_spans(ctx.text);
+    let sentences = ctx.analysis.sentences();
     let mut out = Vec::new();
 
     for pair in words.windows(2) {

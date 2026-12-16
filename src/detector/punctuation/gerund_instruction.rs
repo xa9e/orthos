@@ -5,7 +5,7 @@ fn initial_gerund_comma_basic_detector(
 ) -> Result<Vec<Issue>> {
     let words = ctx.word_tokens();
     let mut out = Vec::new();
-    for sentence in sentence_spans(ctx.text) {
+    for sentence in ctx.analysis.sentences().iter().copied() {
         let sentence_words = words
             .iter()
             .filter(|token| sentence.start <= token.span.start && token.span.end <= sentence.end)
@@ -229,7 +229,7 @@ fn gerund_clause_comma_expanded_detector(
     let tokens = ctx.tokens();
     let mut out = Vec::new();
 
-    for sentence in sentence_spans(ctx.text) {
+    for sentence in ctx.analysis.sentences().iter().copied() {
         let sentence_words = tokens
             .iter()
             .enumerate()

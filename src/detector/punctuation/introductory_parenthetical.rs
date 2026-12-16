@@ -24,11 +24,11 @@ fn introductory_parenthetical_punctuation_detector(
         .iter()
         .map(|phrase| lower_ru(phrase))
         .collect::<HashSet<_>>();
-    let sentences = sentence_spans(ctx.text);
+    let sentences = ctx.analysis.sentences();
     let words = ctx.word_tokens();
     let mut out = Vec::new();
 
-    for sentence in sentences {
+    for sentence in sentences.iter().copied() {
         let sentence_words = words
             .iter()
             .filter(|word| word.span.start >= sentence.start && word.span.end <= sentence.end)
@@ -479,9 +479,7 @@ fn however_comma_can_open_following_parenthetical(
         return true;
     }
 
-    let Some(sentence) = sentence_spans(ctx.text)
-        .into_iter()
-        .find(|sentence| sentence.start <= next.span.start && next.span.end <= sentence.end)
+    let Some(sentence) = ctx.analysis.sentence_containing(Span::new(next.span.start, next.span.end))
     else {
         return true;
     };

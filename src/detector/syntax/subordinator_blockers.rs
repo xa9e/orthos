@@ -35,9 +35,7 @@ fn sentence_initial_chto_esli_question(ctx: &DetectorContext<'_>, marker: &Token
     {
         return false;
     }
-    let sentence = sentence_spans(ctx.text)
-        .into_iter()
-        .find(|sentence| sentence.start <= chto.span.start && marker.span.end <= sentence.end);
+    let sentence = ctx.analysis.sentence_containing(Span::new(chto.span.start, marker.span.end));
     let Some(sentence) = sentence else {
         return false;
     };
@@ -64,9 +62,7 @@ fn subordinating_conjunction_junction_has_correlative_to(
     {
         return false;
     }
-    let Some(sentence) = sentence_spans(ctx.text)
-        .into_iter()
-        .find(|sentence| sentence.start <= marker.span.start && marker.span.end <= sentence.end)
+    let Some(sentence) = ctx.analysis.sentence_containing(Span::new(marker.span.start, marker.span.end))
     else {
         return false;
     };

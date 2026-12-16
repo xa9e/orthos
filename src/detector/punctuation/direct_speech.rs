@@ -16,9 +16,7 @@ fn direct_speech_colon_basic_detector(
         {
             continue;
         }
-        let Some(sentence) = sentence_spans(ctx.text).into_iter().find(|sentence| {
-            sentence.start <= direct.quote_span.start && direct.quote_span.end <= sentence.end
-        }) else {
+        let Some(sentence) = ctx.analysis.sentence_containing(Span::new(direct.quote_span.start, direct.quote_span.end)) else {
             continue;
         };
         let words = ctx

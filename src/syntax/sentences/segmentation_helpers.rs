@@ -79,6 +79,7 @@ fn is_sentence_split_candidate(
     safe_zones: &[PunctuationSafeZone],
     technical_zones: &[crate::technical::TechnicalSpan],
     markdown_document: bool,
+    code_transitions: &[usize],
 ) -> bool {
     let Some((_, ch)) = char_at(text, terminal_start) else {
         return false;
@@ -96,7 +97,7 @@ fn is_sentence_split_candidate(
     {
         return false;
     }
-    if markdown_document && markdown_code_span_contains(text, terminal_start) {
+    if markdown_document && code_transitions.partition_point(|&start| start <= terminal_start) % 2 == 1 {
         return false;
     }
 
@@ -135,7 +136,11 @@ fn is_probable_abbreviation_period(text: &str, sentence_start: usize, period_idx
         return true;
     }
 
-    let prefix = lower_ru(text[sentence_start..=period_idx].trim_end());
+    // Every suffix below has at most five characters. Unicode lowercasing
+    // never removes a character, so earlier text cannot affect this test.
+    let prefix = &text[sentence_start..=period_idx];
+    let tail_start = prefix.char_indices().rev().nth(4).map_or(0, |(index, _)| index);
+    let prefix = lower_ru(&prefix[tail_start..]);
     if ["т.е.", "т. е.", "т.к.", "т. к.", "т.п.", "т. п.", "т.д.", "т. д."].iter().any(|abbr| prefix.ends_with(*abbr)) {
         return true;
     }
@@ -212,11 +217,14 @@ fn markdown_inline_link_label_initial(text: &str, offset: usize) -> Option<char>
     label[..close].chars().find(|ch| ch.is_alphabetic())
 }
 
-fn markdown_code_span_contains(text: &str, byte_index: usize) -> bool {
+// The old scanner changed state at the start of each matching backtick run,
+// including unmatched opening runs. Record the exact same transitions once.
+fn markdown_code_transitions(text: &str) -> Vec<usize> {
     let bytes = text.as_bytes();
     let mut cursor = 0usize;
     let mut open_run: Option<usize> = None;
-    while cursor < bytes.len() && cursor <= byte_index {
+    let mut transitions = Vec::new();
+    while cursor < bytes.len() {
         if bytes[cursor] != b'`' {
             cursor += 1;
             continue;
@@ -227,10 +235,16 @@ fn markdown_code_span_contains(text: &str, byte_index: usize) -> bool {
         }
         let run = cursor - start;
         match open_run {
-            None => open_run = Some(run),
-            Some(expected) if expected == run => open_run = None,
+            None => {
+                open_run = Some(run);
+                transitions.push(start);
+            }
+            Some(expected) if expected == run => {
+                open_run = None;
+                transitions.push(start);
+            }
             Some(_) => {}
         }
     }
-    open_run.is_some()
+    transitions
 }

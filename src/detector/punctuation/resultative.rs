@@ -9,7 +9,7 @@ fn resultative_connector_comma_basic_detector(
         .map(|value| lower_ru(value))
         .collect::<HashSet<_>>();
     let words = ctx.word_tokens();
-    let sentences = sentence_spans(ctx.text);
+    let sentences = ctx.analysis.sentences();
     let mut out = Vec::new();
 
     for token in words {

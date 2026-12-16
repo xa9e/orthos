@@ -94,8 +94,7 @@ fn single_substitution_sentence_initial_word_starts(
     ctx: &DetectorContext<'_>,
 ) -> HashSet<usize> {
     let words = ctx.word_tokens();
-    sentence_spans(ctx.text)
-        .into_iter()
+    ctx.analysis.sentences().iter().copied()
         .filter_map(|sentence| {
             words
                 .iter()

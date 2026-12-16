@@ -115,9 +115,7 @@ fn after_event_po_is_fronted_temporal_group(
 ) -> bool {
     let preposition = &words[po_index];
     let event = &words[po_index + 1];
-    let Some(sentence) = sentence_spans(ctx.text)
-        .into_iter()
-        .find(|span| span.start <= preposition.span.start && preposition.span.end <= span.end)
+    let Some(sentence) = ctx.analysis.sentence_containing(Span::new(preposition.span.start, preposition.span.end))
     else {
         return false;
     };

@@ -137,9 +137,7 @@ fn subordinator_is_first_word_of_sentence(ctx: &DetectorContext<'_>, marker: Spa
     {
         return true;
     }
-    let Some(sentence) = sentence_spans(ctx.text)
-        .into_iter()
-        .find(|sentence| sentence.start <= marker.start && marker.end <= sentence.end)
+    let Some(sentence) = ctx.analysis.sentence_containing(Span::new(marker.start, marker.end))
     else {
         return false;
     };

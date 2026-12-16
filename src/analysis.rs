@@ -96,6 +96,7 @@ pub struct AnalysisContext<'a> {
     morphosyntax_cache: OnceLock<MorphosyntaxDocument<'a>>,
     fact_store_cache: OnceLock<LinguisticFactStore<'a>>,
     technical_span_cache: OnceLock<Vec<TechnicalSpan>>,
+    sentence_cache: OnceLock<Vec<crate::syntax::SentenceSpan>>,
     metalinguistic_quote_cache: OnceLock<Vec<Span>>,
     lowercase_cache: OnceLock<crate::text::LowercaseText>,
     morph: &'a dyn MorphAnalyzer,
@@ -132,6 +133,7 @@ impl<'a> AnalysisContext<'a> {
             morphosyntax_cache: OnceLock::new(),
             fact_store_cache: OnceLock::new(),
             technical_span_cache: OnceLock::new(),
+            sentence_cache: OnceLock::new(),
             metalinguistic_quote_cache: OnceLock::new(),
             lowercase_cache: OnceLock::new(),
             morph,
@@ -184,6 +186,18 @@ impl<'a> AnalysisContext<'a> {
         self.technical_span_cache
             .get_or_init(|| technical_spans(self.text, self.tokens()))
             .as_slice()
+    }
+
+    pub fn sentences(&self) -> &[crate::syntax::SentenceSpan] {
+        self.sentence_cache.get_or_init(|| {
+            crate::syntax::sentence_spans_with_technical(self.text, self.technical_spans())
+        })
+    }
+
+    pub fn sentence_containing(&self, span: Span) -> Option<crate::syntax::SentenceSpan> {
+        let sentences = self.sentences();
+        let index = sentences.partition_point(|sentence| sentence.end < span.end);
+        sentences.get(index).copied().filter(|sentence| sentence.start <= span.start)
     }
 
     pub fn span_overlaps_technical(&self, span: Span) -> bool {

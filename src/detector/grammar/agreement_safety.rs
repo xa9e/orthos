@@ -276,12 +276,7 @@ fn syncretic_preverbal_object_has_postposed_subject(
     if !(has_nominative && has_accusative) {
         return false;
     }
-    let Some(sentence) = sentence_spans(ctx.text)
-        .into_iter()
-        .find(|sentence| {
-            sentence.start <= edge.left.token.span.start
-                && edge.right.token.span.end <= sentence.end
-        })
+    let Some(sentence) = ctx.analysis.sentence_containing(Span::new(edge.left.token.span.start, edge.right.token.span.end))
     else {
         return false;
     };

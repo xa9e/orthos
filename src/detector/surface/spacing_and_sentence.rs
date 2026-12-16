@@ -150,7 +150,7 @@ fn sentence_initial_lowercase_detector(rule: &Rule, ctx: &DetectorContext<'_>, m
     let mut out = Vec::new();
     let tokens = ctx.tokens();
 
-    let sentences = sentence_spans(ctx.text);
+    let sentences = ctx.analysis.sentences();
     for (sentence_index, sentence) in sentences.iter().enumerate() {
         let first = tokens.partition_point(|token| token.span.start < sentence.start);
         let Some(token) = tokens[first..].iter()
