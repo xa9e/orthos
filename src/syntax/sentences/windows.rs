@@ -1,12 +1,12 @@
 pub fn sentence_spans(text: &str) -> Vec<SentenceSpan> {
     let tokens = crate::text::tokenize(text);
     let technical_zones = crate::technical::technical_spans(text, &tokens);
-    sentence_spans_with_technical(text, &technical_zones)
+    sentence_spans_with_technical(text, &crate::technical::TechnicalSpanIndex::new(&technical_zones))
 }
 
 pub(crate) fn sentence_spans_with_technical(
     text: &str,
-    technical_zones: &[crate::technical::TechnicalSpan],
+    technical_zones: &crate::technical::TechnicalSpanIndex,
 ) -> Vec<SentenceSpan> {
     let Some((mut start, _)) = text.char_indices().find(|(_, ch)| !ch.is_whitespace()) else {
         return Vec::new();

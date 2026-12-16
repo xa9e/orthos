@@ -8,8 +8,7 @@ use crate::issue::Span;
 use crate::morph::{MorphAnalysis, MorphAnalyzer};
 use crate::syntax::{LinguisticFactStore, MorphosyntaxDocument};
 use crate::technical::{
-    TechnicalSpan, offset_in_technical, span_overlaps_grammar_opaque, span_overlaps_technical,
-    span_within_grammar_opaque, technical_spans,
+    TechnicalSpan, TechnicalSpanIndex, technical_spans,
 };
 use crate::text::{LineIndex, Token, TokenKind, tokenize};
 use serde::{Deserialize, Serialize};
@@ -96,6 +95,7 @@ pub struct AnalysisContext<'a> {
     morphosyntax_cache: OnceLock<MorphosyntaxDocument<'a>>,
     fact_store_cache: OnceLock<LinguisticFactStore<'a>>,
     technical_span_cache: OnceLock<Vec<TechnicalSpan>>,
+    technical_index_cache: OnceLock<TechnicalSpanIndex>,
     sentence_cache: OnceLock<Vec<crate::syntax::SentenceSpan>>,
     metalinguistic_quote_cache: OnceLock<Vec<Span>>,
     lowercase_cache: OnceLock<crate::text::LowercaseText>,
@@ -133,6 +133,7 @@ impl<'a> AnalysisContext<'a> {
             morphosyntax_cache: OnceLock::new(),
             fact_store_cache: OnceLock::new(),
             technical_span_cache: OnceLock::new(),
+            technical_index_cache: OnceLock::new(),
             sentence_cache: OnceLock::new(),
             metalinguistic_quote_cache: OnceLock::new(),
             lowercase_cache: OnceLock::new(),
@@ -188,9 +189,13 @@ impl<'a> AnalysisContext<'a> {
             .as_slice()
     }
 
+    fn technical_index(&self) -> &TechnicalSpanIndex {
+        self.technical_index_cache.get_or_init(|| TechnicalSpanIndex::new(self.technical_spans()))
+    }
+
     pub fn sentences(&self) -> &[crate::syntax::SentenceSpan] {
         self.sentence_cache.get_or_init(|| {
-            crate::syntax::sentence_spans_with_technical(self.text, self.technical_spans())
+            crate::syntax::sentence_spans_with_technical(self.text, self.technical_index())
         })
     }
 
@@ -201,19 +206,19 @@ impl<'a> AnalysisContext<'a> {
     }
 
     pub fn span_overlaps_technical(&self, span: Span) -> bool {
-        span_overlaps_technical(self.technical_spans(), span)
+        self.technical_index().overlaps(span)
     }
 
     pub fn span_overlaps_grammar_opaque(&self, span: Span) -> bool {
-        span_overlaps_grammar_opaque(self.technical_spans(), span)
+        self.technical_index().overlaps_opaque(span)
     }
 
     pub fn span_within_grammar_opaque(&self, span: Span) -> bool {
-        span_within_grammar_opaque(self.technical_spans(), span)
+        self.technical_index().within_opaque(span)
     }
 
     pub fn offset_in_technical(&self, offset: usize) -> bool {
-        offset_in_technical(self.technical_spans(), offset)
+        self.technical_index().contains_offset(offset)
     }
 
     pub fn morph_analyses(&self) -> &TokenMorphAnalysisCache {

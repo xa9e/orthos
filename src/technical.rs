@@ -52,6 +52,67 @@ pub fn technical_spans(text: &str, tokens: &[Token<'_>]) -> Vec<TechnicalSpan> {
     spans
 }
 
+/// Immutable index for boolean interval queries. Prefix maxima retain nested
+/// intervals and preserve the original strict/inclusive boundary predicates.
+#[derive(Debug, Default)]
+pub(crate) struct TechnicalSpanIndex {
+    all: SpanPrefixIndex,
+    opaque: SpanPrefixIndex,
+}
+
+#[derive(Debug, Default)]
+struct SpanPrefixIndex {
+    starts: Vec<usize>,
+    max_ends: Vec<usize>,
+}
+
+impl SpanPrefixIndex {
+    fn push(&mut self, span: Span) {
+        self.starts.push(span.start);
+        self.max_ends.push(self.max_ends.last().copied().unwrap_or(0).max(span.end));
+    }
+
+    fn overlaps(&self, span: Span) -> bool {
+        let count = self.starts.partition_point(|&start| start < span.end);
+        count > 0 && self.max_ends[count - 1] > span.start
+    }
+
+    fn max_end_at(&self, offset: usize) -> Option<usize> {
+        let count = self.starts.partition_point(|&start| start <= offset);
+        count.checked_sub(1).map(|index| self.max_ends[index])
+    }
+}
+
+impl TechnicalSpanIndex {
+    pub(crate) fn new(spans: &[TechnicalSpan]) -> Self {
+        let mut index = Self::default();
+        debug_assert!(spans.windows(2).all(|pair| pair[0].span.start <= pair[1].span.start));
+        for item in spans {
+            index.all.push(item.span);
+            if item.kind.is_grammar_opaque() {
+                index.opaque.push(item.span);
+            }
+        }
+        index
+    }
+
+    pub(crate) fn overlaps(&self, span: Span) -> bool {
+        self.all.overlaps(span)
+    }
+
+    pub(crate) fn overlaps_opaque(&self, span: Span) -> bool {
+        self.opaque.overlaps(span)
+    }
+
+    pub(crate) fn within_opaque(&self, span: Span) -> bool {
+        self.opaque.max_end_at(span.start).is_some_and(|end| span.end <= end)
+    }
+
+    pub(crate) fn contains_offset(&self, offset: usize) -> bool {
+        self.all.max_end_at(offset).is_some_and(|end| offset < end)
+    }
+}
+
 pub fn span_overlaps_technical(spans: &[TechnicalSpan], span: Span) -> bool {
     spans
         .iter()

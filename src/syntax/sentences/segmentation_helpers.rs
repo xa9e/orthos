@@ -77,7 +77,7 @@ fn is_sentence_split_candidate(
     terminal_start: usize,
     terminal_end: usize,
     safe_zones: &[PunctuationSafeZone],
-    technical_zones: &[crate::technical::TechnicalSpan],
+    technical_zones: &crate::technical::TechnicalSpanIndex,
     markdown_document: bool,
     code_transitions: &[usize],
 ) -> bool {
@@ -85,9 +85,7 @@ fn is_sentence_split_candidate(
         return false;
     };
 
-    if technical_zones.iter().any(|zone| {
-        zone.span.start <= terminal_start && terminal_start < zone.span.end
-    }) {
+    if technical_zones.contains_offset(terminal_start) {
         return false;
     }
 
