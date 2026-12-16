@@ -5,6 +5,16 @@ pub struct Checker {
     detectors: Arc<DetectorRegistry>,
     capabilities: CapabilityRegistry,
     prepared_rules: Arc<crate::detector::PreparedRuleData>,
+    plan_cache: Arc<std::sync::Mutex<Option<Arc<CachedExecutionPlan>>>>,
+    rule_worker_limit: usize,
+}
+
+#[derive(Debug)]
+struct CachedExecutionPlan {
+    filter: RuleFilter,
+    indices: Vec<usize>,
+    summary: ExecutionPlanSummary,
+    trusted_fix_rule_ids: BTreeSet<crate::corpus::RuleId>,
 }
 
 impl Checker {
@@ -63,7 +73,15 @@ impl Checker {
             detectors,
             capabilities,
             prepared_rules,
+            plan_cache: Arc::new(std::sync::Mutex::new(None)),
+            rule_worker_limit: std::thread::available_parallelism().map_or(1, |count| count.get()),
         }
+    }
+
+    /// Limit parallel detector workers for callers that already parallelize documents.
+    pub fn with_rule_worker_limit(mut self, limit: usize) -> Self {
+        self.rule_worker_limit = self.rule_worker_limit.min(limit.max(1));
+        self
     }
 
     pub fn corpus(&self) -> &Corpus {
@@ -88,22 +106,17 @@ impl Checker {
         let summary_before = analysis.summary();
         let suppressions = SuppressionIndex::new(text, analysis.line_index(), &options.suppressions);
         let ctx = DetectorContext::new(&analysis);
-        let plan = self.execution_plan(options);
-        let execution_plan = plan.summary();
-        let trusted_fix_rule_ids = plan
-            .rules
-            .iter()
-            .copied()
-            .filter(|rule| rule.is_trusted_auto_fix_policy())
-            .map(|rule| rule.id.clone())
-            .collect::<BTreeSet<_>>();
+        let plan = self.cached_execution_plan(&options.rule_filter);
+        let rules = plan.indices.iter().map(|&index| &self.corpus.rules()[index]).collect::<Vec<_>>();
+        let execution_plan = plan.summary.clone();
+        let trusted_fix_rule_ids = plan.trusted_fix_rule_ids.clone();
 
         let (mut issues, mut rule_timings, mut rule_debug) = match options.execution_strategy {
             ExecutionStrategy::Serial => {
-                self.run_plan_serial(&plan.rules, &ctx, &suppressions, options.collect_timings, options.debug.enabled)?
+                self.run_plan_serial(&rules, &ctx, &suppressions, options.collect_timings, options.debug.enabled)?
             }
             ExecutionStrategy::DeterministicParallel => {
-                self.run_plan_parallel(&plan.rules, &ctx, &suppressions, options.collect_timings, options.debug.enabled)?
+                self.run_plan_parallel(&rules, &ctx, &suppressions, options.collect_timings, options.debug.enabled)?
             }
         };
 
@@ -169,9 +182,7 @@ impl Checker {
     ) -> Result<(Vec<Issue>, Vec<RuleTiming>, Vec<RuleExecutionDebug>)> {
         use std::sync::atomic::{AtomicUsize, Ordering};
 
-        let workers = std::thread::available_parallelism()
-            .map_or(1, |count| count.get())
-            .min(rules.len());
+        let workers = self.rule_worker_limit.min(rules.len());
         if workers <= 1 {
             return self.run_plan_serial(rules, ctx, suppressions, collect_timings, collect_debug);
         }
@@ -250,18 +261,29 @@ impl Checker {
     }
 
     pub fn execution_plan_summary(&self, options: &CheckOptions) -> ExecutionPlanSummary {
-        self.execution_plan(options).summary()
+        self.cached_execution_plan(&options.rule_filter).summary.clone()
     }
 
     pub fn execution_plan<'a>(&'a self, options: &'a CheckOptions) -> ExecutionPlan<'a> {
-        let mut rules = Vec::new();
+        let plan = self.cached_execution_plan(&options.rule_filter);
+        ExecutionPlan {
+            rules: plan.indices.iter().map(|&index| &self.corpus.rules()[index]).collect(),
+            skipped_rules: plan.summary.skipped_rules.clone(),
+        }
+    }
+
+    fn cached_execution_plan(&self, filter: &RuleFilter) -> Arc<CachedExecutionPlan> {
+        {
+            let cache = self.plan_cache.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            if let Some(plan) = cache.as_ref().filter(|plan| &plan.filter == filter) {
+                return Arc::clone(plan);
+            }
+        }
+        let mut indices = Vec::new();
         let mut skipped_rules = Vec::new();
 
-        for rule in self
-            .corpus
-            .rules()
-            .iter()
-            .filter(move |rule| options.rule_filter.matches(rule))
+        for (index, rule) in self.corpus.rules().iter().enumerate()
+            .filter(|(_, rule)| filter.matches(rule))
         {
             let kind = rule.detector.kind();
             if !self.detectors.contains_kind(kind) {
@@ -281,12 +303,19 @@ impl Checker {
                 continue;
             }
 
-            rules.push(rule);
+            indices.push(index);
         }
 
-        rules.sort_by(|left, right| left.id.cmp(&right.id));
+        indices.sort_by(|&left, &right| self.corpus.rules()[left].id.cmp(&self.corpus.rules()[right].id));
         skipped_rules.sort_by(|left, right| left.rule_id.cmp(&right.rule_id));
-
-        ExecutionPlan { rules, skipped_rules }
+        let rules = indices.iter().map(|&index| &self.corpus.rules()[index]).collect::<Vec<_>>();
+        let trusted_fix_rule_ids = rules.iter().copied()
+            .filter(|rule| rule.is_trusted_auto_fix_policy())
+            .map(|rule| rule.id.clone()).collect();
+        let summary = ExecutionPlan { rules, skipped_rules }.summary();
+        let plan = Arc::new(CachedExecutionPlan { filter: filter.clone(), indices, summary, trusted_fix_rule_ids });
+        // Bound cache memory even when callers supply arbitrarily many filters.
+        *self.plan_cache.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Arc::clone(&plan));
+        plan
     }
 }

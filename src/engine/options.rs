@@ -39,7 +39,7 @@ impl Profile {
     }
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, Eq, PartialEq)]
 pub struct RuleFilter {
     pub profile: Profile,
     pub domains: BTreeSet<Domain>,

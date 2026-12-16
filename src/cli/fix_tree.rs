@@ -94,6 +94,9 @@ fn fix_tree_cmd(args: FixTreeCommandArgs) -> Result<()> {
 
     // Plan and postcondition-check every document before the first write.
     let jobs = jobs.unwrap_or_else(default_tree_jobs);
+    let document_workers = jobs.min(documents.len()).max(1);
+    let cpu_budget = std::thread::available_parallelism().map_or(1, |count| count.get());
+    let checker = checker.with_rule_worker_limit((cpu_budget / document_workers).max(1));
     let fixed = run_tree_document_jobs(&documents, jobs, &|path, text| {
         let checked = checker
             .check_with_options(text, &options)

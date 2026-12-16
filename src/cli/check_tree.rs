@@ -95,6 +95,9 @@ fn check_tree_cmd(args: CheckTreeCommandArgs) -> Result<()> {
     let fail_threshold = fail_on.map(Severity::from);
 
     let jobs = jobs.unwrap_or_else(default_tree_jobs);
+    let document_workers = jobs.min(documents.len()).max(1);
+    let cpu_budget = std::thread::available_parallelism().map_or(1, |count| count.get());
+    let checker = checker.with_rule_worker_limit((cpu_budget / document_workers).max(1));
     let results = run_tree_document_jobs(&documents, jobs, &|path, text| {
         checker
             .check_with_options(text, &options)
