@@ -51,9 +51,9 @@ fn document_stop_words() -> &'static [&'static str] {
 }
 
 fn sentence_index_for_span(span: Span, sentences: &[SentenceSpan]) -> Option<usize> {
-    sentences
-        .iter()
-        .position(|sentence| sentence.start <= span.start && span.end <= sentence.end)
+    // Search by end first to retain the earliest match at a shared boundary.
+    let index = sentences.partition_point(|sentence| sentence.end < span.end);
+    sentences.get(index).filter(|sentence| sentence.start <= span.start).map(|_| index)
 }
 
 fn cross_sentence_facts_from_terms_and_abbreviations(

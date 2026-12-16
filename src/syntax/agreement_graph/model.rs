@@ -33,6 +33,7 @@ impl<'a> AgreementGraphEdge<'a> {
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub struct AgreementGraph<'a> {
     edges: Vec<AgreementGraphEdge<'a>>,
+    by_token: BTreeMap<crate::analysis::TokenIndex, Vec<usize>>,
 }
 
 pub struct AgreementGraphSource<'facts, 'a> {
@@ -89,7 +90,7 @@ impl<'a> AgreementGraph<'a> {
         suppress_comitative_subject_conflicts(&mut edges, tokens, ambiguity, prepositional_scopes);
         suppress_cross_relative_clause_subject_edges(&mut edges, relative_clauses);
         dedup_agreement_edges(&mut edges);
-        Self { edges }
+        Self::from_edges(edges)
     }
 
     pub fn from_morphosyntax(document: &MorphosyntaxDocument<'a>) -> Self {
@@ -98,7 +99,18 @@ impl<'a> AgreementGraph<'a> {
             .iter()
             .filter_map(|relation| agreement_edge_from_relation_without_islands(relation))
             .collect();
-        Self { edges }
+        Self::from_edges(edges)
+    }
+
+    fn from_edges(edges: Vec<AgreementGraphEdge<'a>>) -> Self {
+        let mut by_token = BTreeMap::<_, Vec<usize>>::new();
+        for (index, edge) in edges.iter().enumerate() {
+            by_token.entry(edge.left.token_index).or_default().push(index);
+            if edge.right.token_index != edge.left.token_index {
+                by_token.entry(edge.right.token_index).or_default().push(index);
+            }
+        }
+        Self { edges, by_token }
     }
 
     pub fn edges(&self) -> &[AgreementGraphEdge<'a>] {
@@ -113,9 +125,7 @@ impl<'a> AgreementGraph<'a> {
         &self,
         token_index: crate::analysis::TokenIndex,
     ) -> impl Iterator<Item = &AgreementGraphEdge<'a>> {
-        self.edges.iter().filter(move |edge| {
-            edge.left.token_index == token_index || edge.right.token_index == token_index
-        })
+        self.by_token.get(&token_index).into_iter().flatten().map(|&index| &self.edges[index])
     }
 
     pub fn conflicts_by_kind(

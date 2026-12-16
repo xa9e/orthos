@@ -37,6 +37,7 @@ impl<'a> TokenAmbiguity<'a> {
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub struct AmbiguityModel<'a> {
     token_ambiguities: Vec<TokenAmbiguity<'a>>,
+    by_token: Vec<Option<std::num::NonZeroUsize>>,
 }
 
 impl<'a> AmbiguityModel<'a> {
@@ -50,7 +51,7 @@ impl<'a> AmbiguityModel<'a> {
         tokens: &[Token<'a>],
         analyses_for_token: impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
     ) -> Self {
-        let token_ambiguities = tokens
+        let token_ambiguities: Vec<_> = tokens
             .iter()
             .enumerate()
             .filter(|(_, token)| token.kind == TokenKind::Word || token.kind == TokenKind::Number)
@@ -58,7 +59,11 @@ impl<'a> AmbiguityModel<'a> {
                 token_ambiguity(token_index, token, analyses_for_token(token_index))
             })
             .collect();
-        Self { token_ambiguities }
+        let mut by_token = vec![None; tokens.len()];
+        for (index, item) in token_ambiguities.iter().enumerate() {
+            by_token[item.token_index.get()] = std::num::NonZeroUsize::new(index + 1);
+        }
+        Self { token_ambiguities, by_token }
     }
 
     pub fn token_ambiguities(&self) -> &[TokenAmbiguity<'a>] {
@@ -69,9 +74,8 @@ impl<'a> AmbiguityModel<'a> {
         &self,
         token_index: crate::analysis::TokenIndex,
     ) -> Option<&TokenAmbiguity<'a>> {
-        self.token_ambiguities
-            .iter()
-            .find(|item| item.token_index == token_index)
+        let index = self.by_token.get(token_index.get()).copied().flatten()?.get() - 1;
+        self.token_ambiguities.get(index)
     }
 
     pub fn analyses_for_token(
@@ -112,11 +116,7 @@ fn classify_analyses(analyses: &[crate::morph::MorphAnalysis]) -> AmbiguityClass
         0 => AmbiguityClass::Unanalyzed,
         1 => AmbiguityClass::Unambiguous,
         _ => {
-            let parts_of_speech = analyses
-                .iter()
-                .map(|analysis| analysis.pos)
-                .collect::<BTreeSet<_>>();
-            if parts_of_speech.len() == 1 {
+            if analyses[1..].iter().all(|analysis| analysis.pos == analyses[0].pos) {
                 AmbiguityClass::AmbiguousSamePartOfSpeech
             } else {
                 AmbiguityClass::AmbiguousMultiplePartsOfSpeech

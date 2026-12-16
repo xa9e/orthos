@@ -3,16 +3,13 @@ fn token_range_for_span(
     start: usize,
     end: usize,
 ) -> Option<crate::analysis::TokenRange> {
-    let start_token = tokens
-        .iter()
-        .position(|token| token.span.end > start && token.span.start < end)?;
-    let end_token = tokens
-        .iter()
-        .enumerate()
-        .rev()
-        .find(|(_, token)| token.span.end > start && token.span.start < end)
-        .map(|(idx, _)| idx)?;
-    crate::analysis::TokenRange::from_usize(start_token, end_token)
+    // Tokenizer emits ordered, non-overlapping byte spans.
+    let start_token = tokens.partition_point(|token| token.span.end <= start);
+    let after_last = tokens.partition_point(|token| token.span.start < end);
+    if start_token >= after_last {
+        return None;
+    }
+    crate::analysis::TokenRange::from_usize(start_token, after_last - 1)
 }
 
 fn delimiter_spans(text: &str, pairs: &[DelimiterPair]) -> Vec<(Span, Span, DelimiterPair)> {

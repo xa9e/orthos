@@ -29,6 +29,7 @@ impl SyntacticIsland {
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub struct SyntacticIslandMap {
     islands: Vec<SyntacticIsland>,
+    by_token: Vec<Option<std::num::NonZeroUsize>>,
 }
 
 impl SyntacticIslandMap {
@@ -44,7 +45,17 @@ impl SyntacticIslandMap {
         for (id, island) in islands.iter_mut().enumerate() {
             island.id = id;
         }
-        Self { islands }
+        // Preserve the first matching island in sorted order, even when ranges overlap.
+        let mut by_token = vec![None; tokens.len()];
+        for island in &islands {
+            let index = std::num::NonZeroUsize::new(island.id + 1);
+            for slot in &mut by_token[island.token_range.start().get()..=island.token_range.end().get()] {
+                if slot.is_none() {
+                    *slot = index;
+                }
+            }
+        }
+        Self { islands, by_token }
     }
 
     pub fn islands(&self) -> &[SyntacticIsland] {
@@ -52,7 +63,8 @@ impl SyntacticIslandMap {
     }
 
     pub fn island_for_token(&self, token_index: usize) -> Option<&SyntacticIsland> {
-        self.islands.iter().find(|island| island.contains_token(token_index))
+        let index = self.by_token.get(token_index).copied().flatten()?.get() - 1;
+        self.islands.get(index)
     }
 
     pub fn can_link_tokens(&self, left_token: usize, right_token: usize) -> bool {
@@ -90,12 +102,16 @@ fn push_sentence_islands(
 }
 
 fn push_plain_island(tokens: &[Token<'_>], start: usize, end: usize, out: &mut Vec<SyntacticIsland>) {
-    if start >= end || !span_has_word_token(tokens, start, end) {
+    if start >= end {
         return;
     }
     let Some(token_range) = token_range_for_span(tokens, start, end) else {
         return;
     };
+    if !tokens[token_range.start().get()..=token_range.end().get()]
+        .iter().any(|token| token.kind == TokenKind::Word) {
+        return;
+    }
     out.push(SyntacticIsland {
         id: out.len(),
         span: Span::new(start, end),
@@ -112,7 +128,7 @@ fn push_safe_zone_island(
     zone: PunctuationSafeZone,
     out: &mut Vec<SyntacticIsland>,
 ) {
-    if span.start >= span.end || !span_has_word_token(tokens, span.start, span.end) {
+    if span.start >= span.end {
         return;
     }
     let Some(token_range) = token_range_for_span(tokens, span.start, span.end) else {
@@ -126,6 +142,10 @@ fn push_safe_zone_island(
             (SyntacticIslandKind::DirectSpeech, SuppressionReason::DirectSpeechBoundary)
         }
     };
+    if !tokens[token_range.start().get()..=token_range.end().get()]
+        .iter().any(|token| token.kind == TokenKind::Word) {
+        return;
+    }
     out.push(SyntacticIsland {
         id: out.len(),
         span,
@@ -136,8 +156,3 @@ fn push_safe_zone_island(
     });
 }
 
-fn span_has_word_token(tokens: &[Token<'_>], start: usize, end: usize) -> bool {
-    tokens.iter().any(|token| {
-        token.kind == TokenKind::Word && token.span.end > start && token.span.start < end
-    })
-}
