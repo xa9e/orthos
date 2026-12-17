@@ -21,7 +21,9 @@ public final class OrthosSpellCheckerService extends SpellCheckerService {
         return new RussianSession();
     }
 
-    private static final class RussianSession extends Session {
+    // Package-visible so host tests can supply Android's locale/capability
+    // getters without replacing any of the actual Binder callbacks.
+    static class RussianSession extends Session {
         private static final int MAX_BATCH = 128;
         private int supported;
 

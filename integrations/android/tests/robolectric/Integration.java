@@ -7,9 +7,13 @@ import android.content.ComponentName;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Looper;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.SuggestionSpan;
 import android.view.View;
 import android.view.textservice.SentenceSuggestionsInfo;
 import android.view.textservice.SuggestionsInfo;
+import android.view.textservice.TextInfo;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -102,6 +106,75 @@ public class Integration {
         assertEquals("не знаю", hint.getSuggestionAt(0));
         assertTrue(OrthosSpellCheckerService.check(
                 "известный", attrs, 5, true, new SpellReview.Budget()).isEmpty());
+    }
+
+    // Robolectric has no textservices Binder. Only substitute the two
+    // parameters Android normally supplies when opening a session.
+    private static OrthosSpellCheckerService.RussianSession session(String locale) {
+        var result = new OrthosSpellCheckerService.RussianSession() {
+            @Override public String getLocale() { return locale; }
+            @Override public int getSupportedAttributes() { return ServiceSample.FLAGS; }
+        };
+        result.onCreate();
+        return result;
+    }
+
+    @Test public void sentenceAndWordCallbacksKeepSeparateContextsAndBudgets() {
+        var session = session("ru_RU");
+        String source = "🙂 ты неотвечаеш";
+        TextInfo full = new TextInfo(source, 7, 10);
+        TextInfo alone = new TextInfo("неотвечаеш", 8, 11);
+        TextInfo exact = new TextInfo("незнаю", 9, 12);
+        SentenceSuggestionsInfo[] batch = session.onGetSentenceSuggestionsMultiple(
+                new TextInfo[] {full, alone}, 1);
+        assertEquals(2, batch.length);
+        assertEquals(6, batch[0].getOffsetAt(0));
+        assertEquals(10, batch[0].getLengthAt(0));
+        SuggestionsInfo hint = batch[0].getSuggestionsInfoAt(0);
+        assertEquals(7, hint.getCookie());
+        assertEquals(10, hint.getSequence());
+        assertEquals("не отвечаешь", hint.getSuggestionAt(0));
+        assertEquals(0, batch[1].getSuggestionsInfoAt(0).getSuggestionsAttributes());
+        assertEquals(0, session.onGetSuggestions(full, 1).getSuggestionsCount());
+        assertEquals(0, session.onGetSuggestions(alone, 1).getSuggestionsAttributes());
+        SuggestionsInfo[] words = session.onGetSuggestionsMultiple(
+                new TextInfo[] {new TextInfo("ты"), alone, exact}, 1, false);
+        assertEquals(3, words.length);
+        assertEquals(8, words[1].getCookie());
+        assertEquals(11, words[1].getSequence());
+        assertEquals(0, words[1].getSuggestionsCount());
+        assertEquals("не знаю", words[2].getSuggestionAt(0));
+        assertEquals(0, session("en_US").onGetSuggestions(exact, 1).getSuggestionsAttributes());
+
+        // The shared callback budget is not reset between words. Return a
+        // neutral result with the correct identity once it is exhausted.
+        TextInfo[] many = new TextInfo[65];
+        for (int i = 0; i < many.length; i++) many[i] = new TextInfo("незнаю", 4, i);
+        SuggestionsInfo[] limited = session.onGetSuggestionsMultiple(many, 1, false);
+        assertEquals(65, limited.length);
+        assertEquals("не знаю", limited[63].getSuggestionAt(0));
+        assertEquals(0, limited[64].getSuggestionsAttributes());
+        assertEquals(64, limited[64].getSequence());
+        assertEquals("не знаю", session.onGetSuggestions(exact, 1).getSuggestionAt(0));
+    }
+
+    @Test public void obsoleteUnderlineGetsExactNeutralReplyAfterAcceptance() {
+        SpannableString corrected = new SpannableString("🙂 ты не отвечаешь");
+        int start = 6;
+        SuggestionSpan old = new SuggestionSpan(RuntimeEnvironment.getApplication(),
+                new String[] {"не отвечаешь"}, SuggestionSpan.FLAG_MISSPELLED);
+        corrected.setSpan(old, start, corrected.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        TextInfo input = new TextInfo(corrected, 0, corrected.length(), 53, 97);
+        SentenceSuggestionsInfo cleared = session("ru").onGetSentenceSuggestionsMultiple(
+                new TextInfo[] {input}, 1)[0];
+        assertEquals(1, cleared.getSuggestionsCount());
+        assertEquals(start, cleared.getOffsetAt(0));
+        assertEquals(corrected.length() - start, cleared.getLengthAt(0));
+        SuggestionsInfo neutral = cleared.getSuggestionsInfoAt(0);
+        assertEquals(0, neutral.getSuggestionsAttributes());
+        assertEquals(0, neutral.getSuggestionsCount());
+        assertEquals(53, neutral.getCookie());
+        assertEquals(97, neutral.getSequence());
     }
 
     @Test public void editorRoundTrip() throws Exception {
