@@ -69,6 +69,20 @@ public final class SpellRepliesTest {
         OrthosSpellCheckerService.Reply legacy = new OrthosSpellCheckerService.Reply(-19, 42,
                 OrthosSpellCheckerService.check("Девочка пришёл", TYPO, 1, false, new SpellReview.Budget()));
         check(legacy.sentence(), 0, 0, 14, TYPO, "Девочка пришла");
+        for (String text : new String[]{"спасиибо", "супеер", "демократтия", "классс", "класс"}) {
+            check(reply(text, 5, false).sentence(), 0, 0, 0, 0, null);
+            SuggestionsInfo word = reply(text, 5, true).word();
+            expect(word.getSuggestionsAttributes() == 0 && word.getSuggestionsCount() == 0,
+                    "a repeated letter alone must not trigger an edit: " + text);
+        }
+        reviewed("🧑‍💻 спасиибо, колличество", "колличество", "количество", TYPO);
+        for (String[] pair : new String[][]{
+                {"отделние", "отделение"}, {"докуимент", "документ"}, {"ворпос", "вопрос"}}) {
+            reviewed("🧑‍💻 " + pair[0], pair[0], pair[1], TYPO);
+            SuggestionsInfo word = reply(pair[0], 1, true).word();
+            expect(word.getSuggestionsAttributes() == TYPO && word.getSuggestionsCount() == 1
+                    && pair[1].equals(word.getSuggestionAt(0)), "word review for " + pair[0]);
+        }
         reviewed("🙂 ты неотвечаеш", "неотвечаеш", "не отвечаешь", TYPO);
         reviewed("👋 я отослал докумнеты", "докумнеты", "документы", TYPO);
         reviewed("это олгоритм", "олгоритм", "алгоритм", TYPO);

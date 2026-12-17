@@ -99,12 +99,51 @@ class ProductionLspTests(StdioCase):
 
     async def test_indexed_correction_is_independent_of_previous_text(self):
         await self.start(source=(), env=dict(os.environ, ORTHOS_MORPH_CACHE=str(self.full_cache())))
+        await self.open_document("🙂 Докумнеты")
+        await self.assert_manual_fix(1, span(0, 3, 12), "Документы")
+        await self.change(2, "документы")
+        self.assertEqual(await self.diagnostics(2), [])
+        await self.change(3, "🙂 Докумнеты")
+        await self.assert_manual_fix(3, span(0, 3, 12), "Документы")
+
+    async def test_repeats_do_not_become_actions_after_index_warmup(self):
+        await self.start(source=("--morph-lexicon", self.full_cache()))
         await self.open_document("🙂 Демократтия")
-        await self.assert_manual_fix(1, span(0, 3, 14), "Демократия")
+        self.assertEqual(await self.diagnostics(1), [])
         await self.change(2, "демократия")
         self.assertEqual(await self.diagnostics(2), [])
         await self.change(3, "🙂 Демократтия")
-        await self.assert_manual_fix(3, span(0, 3, 14), "Демократия")
+        self.assertEqual(await self.diagnostics(3), [])
+
+        # Only the independent dictionary entry has a manual action, not
+        # the expressive repeat. A source-wide request must not accept it.
+        await self.change(4, "🙂 спасиибо, колличество")
+        target = span(0, 13, 24)
+        items = await self.assert_manual_fix(4, target, "количество")
+        await self.send("textDocument/codeAction", {
+            "textDocument": {"uri": URI}, "range": target,
+            "context": {"diagnostics": items, "only": ["source.fixAll"]},
+        }, "reject")
+        self.assertEqual((await self.receive())["result"], [])
+        await self.change(5, "🙂 спасиибо, количество")
+        self.assertEqual(await self.diagnostics(5), [])
+
+    async def test_one_edit_typos_have_versioned_source_widths(self):
+        await self.start(source=("--morph-lexicon", self.full_cache()))
+        prefix = "текст\r\n🧑‍💻 "
+        for i, (wrong, right) in enumerate((
+            ("отделние", "отделение"), ("докуимент", "документ"), ("ворпос", "вопрос"),
+        )):
+            version = i * 2 + 1
+            if i == 0:
+                await self.open_document(prefix + wrong)
+            else:
+                await self.change(version, prefix + wrong)
+            # Use the source word's UTF-16 length, even if the replacement
+            # inserts or deletes a letter. The emoji plus space is six units.
+            await self.assert_manual_fix(version, span(1, 6, 6 + len(wrong)), right)
+            await self.change(version + 1, prefix + right)
+            self.assertEqual(await self.diagnostics(version + 1), [])
 
     async def test_review_only_combined_error_is_a_manual_code_action(self):
         await self.start(source=("--morph-lexicon", self.full_cache()))

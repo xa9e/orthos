@@ -200,9 +200,50 @@ fn lexical_repair_is_tappable_but_never_automatic() {
 
 #[test]
 #[ignore = "requires ORTHOS_MORPH_CACHE (full morph-cache-v2)"]
+fn generic_repeats_are_not_edits_and_dictionary_doubles_still_require_a_tap() {
+    production();
+    for profile in [Profile::Chat, Profile::Default, Profile::Strict] {
+        for text in ["Спасиибо!", "Классс!", "Демократтия.", "Супеер!"]
+        {
+            let report = proofread(text, profile, Operation::Check).unwrap();
+            assert_eq!(report["total"], 0, "{text}: {report}");
+            assert_eq!(report["can_fix"], false);
+            let fixed = proofread(text, profile, Operation::Fix).unwrap();
+            assert_eq!(fixed["applied"], 0);
+            assert_eq!(fixed["text"], text);
+        }
+        for (text, right) in [("Колличество.", "Количество"), ("Иммитация.", "Имитация")]
+        {
+            let report = proofread(text, profile, Operation::Check).unwrap();
+            assert_eq!(report["total"], 1, "{text}: {report}");
+            assert_eq!(report["can_fix"], false);
+            let item = &report["issues"][0];
+            assert_eq!(item["replacement"], right);
+            assert_eq!(item["actionable"], true);
+            assert_eq!(item["verified"], false);
+            let fixed = proofread(text, profile, Operation::Fix).unwrap();
+            assert_eq!(fixed["applied"], 0);
+            assert_eq!(fixed["text"], text);
+        }
+    }
+    let source = "🐈 спасиибо, колличество, сабака";
+    let fixed = proofread(source, Profile::Chat, Operation::Fix).unwrap();
+    assert_eq!(fixed["text"], "🐈 спасиибо, колличество, собака");
+    assert_eq!(fixed["applied"], 1);
+    let source = "он бродии";
+    let fixed = proofread(source, Profile::Chat, Operation::Fix).unwrap();
+    assert_eq!(fixed["text"], source);
+    assert_eq!(fixed["applied"], 0);
+}
+
+#[test]
+#[ignore = "requires ORTHOS_MORPH_CACHE (full morph-cache-v2)"]
 fn productive_candidates_require_a_tap_and_never_authorize_bulk_fix() {
     production();
     for (source, selected, replacement) in [
+        ("🧑‍💻 отделние", "отделние", "отделение"),
+        ("🧑‍💻 докуимент", "докуимент", "документ"),
+        ("🧑‍💻 ворпос", "ворпос", "вопрос"),
         ("👋 я отослал докумнеты", "докумнеты", "документы"),
         ("это олгоритм", "олгоритм", "алгоритм"),
         ("🧑‍💻 новая прлграмма работает", "прлграмма", "программа"),

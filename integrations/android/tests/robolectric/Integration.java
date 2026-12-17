@@ -248,6 +248,48 @@ public class Integration {
         assertEquals(97, neutral.getSequence());
     }
 
+    @Test public void repeatsLoseOldUnderlinesButKeepIndependentSpellingActions() throws Exception {
+        String source = "🧑‍💻 спасиибо, колличество";
+        SpannableString marked = new SpannableString(source);
+        int start = source.indexOf("спасиибо");
+        SuggestionSpan obsolete = new SuggestionSpan(RuntimeEnvironment.getApplication(),
+                new String[] {"спасибо"}, SuggestionSpan.FLAG_MISSPELLED);
+        marked.setSpan(obsolete, start, source.indexOf(','), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        TextInfo input = new TextInfo(marked, 0, marked.length(), 42, 77);
+        SentenceSuggestionsInfo result = session("ru").onGetSentenceSuggestionsMultiple(
+                new TextInfo[] {input}, 1)[0];
+        assertEquals(2, result.getSuggestionsCount());
+        int clear = result.getOffsetAt(0) == start ? 0 : 1;
+        assertEquals(start, result.getOffsetAt(clear));
+        assertEquals("спасиибо".length(), result.getLengthAt(clear));
+        assertEquals(0, result.getSuggestionsInfoAt(clear).getSuggestionsAttributes());
+        assertEquals(0, result.getSuggestionsInfoAt(clear).getSuggestionsCount());
+        int keep = 1 - clear;
+        assertEquals(source.indexOf("колличество"), result.getOffsetAt(keep));
+        assertEquals("колличество".length(), result.getLengthAt(keep));
+        SuggestionsInfo hint = result.getSuggestionsInfoAt(keep);
+        assertEquals(RESULT_ATTR_LOOKS_LIKE_TYPO, hint.getSuggestionsAttributes());
+        assertEquals("количество", hint.getSuggestionAt(0));
+
+        var activity = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity launch = activity.get();
+        try {
+            ProofEditor field = launch.findViewById(R.id.editor);
+            LinearLayout issues = launch.findViewById(R.id.issues);
+            field.setText(source);
+            await(() -> issues.getChildCount() == 1);
+            assertEquals(View.GONE, launch.findViewById(R.id.preview).getVisibility());
+            field.setSelection(start + 1);
+            assertEquals(View.GONE, launch.findViewById(R.id.apply_selected).getVisibility());
+            issues.getChildAt(0).findViewById(R.id.apply_one).performClick();
+            assertEquals("🧑‍💻 спасиибо, количество", field.getText().toString());
+            launch.findViewById(R.id.undo).performClick();
+            assertEquals(source, field.getText().toString());
+        } finally {
+            activity.pause().stop().destroy();
+        }
+    }
+
     @Test public void editorRoundTrip() throws Exception {
         Application app = RuntimeEnvironment.getApplication();
         assertEquals("org.orthos.proofreader", app.getPackageName());
