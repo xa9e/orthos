@@ -96,6 +96,8 @@ include!("detector/grammar/collective_numerals_erykh.rs");
 include!("detector/grammar/collective_numerals_erykh_verb.rs");
 include!("detector/orthography/token_maps.rs");
 include!("detector/orthography/tsya_context.rs");
+#[path = "detector/orthography/function_words.rs"]
+mod function_words;
 include!("detector/orthography/spelling.rs");
 include!("detector/orthography/single_edit.rs");
 include!("detector/orthography/productive_edit.rs");

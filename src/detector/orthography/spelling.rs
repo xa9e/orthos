@@ -30,6 +30,14 @@ fn cyrillic_lexicon_typo_basic_detector(
     let mut out = Vec::new();
     let mut review = ProductiveSpellingReview::default();
     for (index, token) in ctx.word_tokens().iter().enumerate() {
+        // Real-word contrasts require their own context, before the ordinary
+        // unknown-word gate. No candidate from the typo search can feed them.
+        if ctx.analysis.productive_spelling.is_some()
+            && let Some(issue) = function_words::review(rule, ctx, index)
+        {
+            out.push(issue);
+            continue;
+        }
         if ctx.analysis.span_overlaps_grammar_opaque(token.span)
             || !eligible_cyrillic_spelling_token(token.text)
             || !ctx.analysis.raw_surface_readings(token.text).is_empty()
