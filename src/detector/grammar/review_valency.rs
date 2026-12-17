@@ -258,7 +258,7 @@ mod review_valency {
             | "обладать"
             | "владеть"
             | "наслаждаться"
-                if ctx.analysis.chat_guards =>
+                if ctx.analysis.is_chat_profile =>
             {
                 Contrast::Instrumental
             }

@@ -195,7 +195,7 @@ fn verb_government_basic_detector(
     message: &str,
 ) -> Result<Vec<Issue>> {
     let reviewed = rule.id == "ru.grammar.verb_government_basic";
-    if ctx.analysis.chat_guards {
+    if ctx.analysis.is_chat_profile {
         return Ok(if reviewed {
             review_valency::issues(rule, ctx, GovernmentFrameKind::Verb)
         } else {
@@ -226,7 +226,7 @@ fn noun_government_expanded_detector(
     ctx: &DetectorContext<'_>,
     message: &str,
 ) -> Result<Vec<Issue>> {
-    let mut issues = if ctx.analysis.chat_guards {
+    let mut issues = if ctx.analysis.is_chat_profile {
         Vec::new()
     } else {
         government_frame_detector(
