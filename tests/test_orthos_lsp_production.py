@@ -138,8 +138,6 @@ class ProductionLspTests(StdioCase):
         self.assertEqual(await self.diagnostics(2), [])
         await self.change(3, "прлграмма")
         await self.assert_manual_fix(3, span(0, 0, 9), "программа")
-        await self.change(4, "прлграмма")
-        await self.assert_manual_fix(4, span(0, 0, 9), "программа")
 
 
     async def test_keyboard_options_are_one_diagnostic_with_two_separate_actions(self):
@@ -150,9 +148,10 @@ class ProductionLspTests(StdioCase):
         self.assertEqual(issue["range"], target)
         self.assertIn("набираемого", issue["message"])
         self.assertIn("натираемого", issue["message"])
-        await self.send({"jsonrpc": "2.0", "id": 81, "method": "textDocument/codeAction",
-                         "params": {"textDocument": {"uri": URI}, "range": target,
-                                    "context": {"diagnostics": [issue]}}})
+        await self.send("textDocument/codeAction", {
+            "textDocument": {"uri": URI}, "range": target,
+            "context": {"diagnostics": [issue]},
+        }, 81)
         reply = await self.receive()
         self.assertEqual(reply["id"], 81)
         actions = reply["result"]

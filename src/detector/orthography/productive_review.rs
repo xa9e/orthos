@@ -48,17 +48,19 @@ struct ProductiveSpellingReview {
 enum ProductiveCorrection {
     Edit(SpellingCandidate),
     Particle(String),
+    KeyboardChoices([String; 2]),
 }
 
 impl ProductiveCorrection {
     fn decide(
-        edit: std::result::Result<Option<SpellingCandidate>, ()>,
+        edit: std::result::Result<Option<EditChoice>, ()>,
         boundary: std::result::Result<Option<String>, ()>,
     ) -> Option<Self> {
         // Err is a veto (ambiguity, an alternative analysis or an incomplete
         // search), not "no candidate". Never accept the first generator hit.
         match (edit, boundary) {
-            (Ok(Some(candidate)), Ok(None)) => Some(Self::Edit(candidate)),
+            (Ok(Some(EditChoice::Single(candidate))), Ok(None)) => Some(Self::Edit(candidate)),
+            (Ok(Some(EditChoice::Ambiguous(choices))), Ok(None)) => Some(Self::KeyboardChoices(choices)),
             (Ok(None), Ok(Some(candidate))) => Some(Self::Particle(candidate)),
             _ => None,
         }
@@ -87,6 +89,7 @@ impl ProductiveCorrection {
                     "Среди проверенных вариантов с одной правкой только этот подтверждён словарём."
                 },
             ),
+            Self::KeyboardChoices(choices) => return keyboard_choice_issue(rule, ctx, token, choices),
             Self::Particle(replacement) => (
                 replacement,
                 "productive_particle_boundary",
@@ -132,6 +135,25 @@ impl ProductiveCorrection {
     }
 }
 
+
+fn keyboard_choice_issue(rule: &Rule, ctx: &DetectorContext<'_>, token: &Token<'_>, choices: &[String; 2]) -> Issue {
+    use crate::syntax::{DiagnosticConflict, DiagnosticFact, DiagnosticProof, DiagnosticProofKind, SyntaxConfidence};
+    let mut issue = mk_issue(rule, ctx, token.span, "Возможно, вы имели в виду:".to_owned(), None);
+    issue.severity = crate::corpus::Severity::Info;
+    issue.alternatives = choices.iter().map(|c| preserve_cyrillic_case(token.text, c)).collect();
+    issue.explanation = Some("Оба варианта есть в словаре. Соседство клавиш не позволяет выбрать один.".to_owned());
+    issue.proof = Some(DiagnosticProof::new(DiagnosticProofKind::LexicalConflict, SyntaxConfidence::Strong)
+        .for_fallback_review(token.span, ctx.text)
+        .with_fact(DiagnosticFact::new("edit_operation", "keyboard_neighbor", None))
+        .with_conflict(DiagnosticConflict {
+            kind: "keyboard_neighbor_choices".to_owned(),
+            expected: issue.alternatives.clone(),
+            observed: vec![token.text.to_owned()],
+            span: token.span,
+        }));
+    issue
+}
+
 impl ProductiveSpellingReview {
     fn propose(
         &mut self,
@@ -157,21 +179,21 @@ impl ProductiveSpellingReview {
         }
         let decision = self.decisions.entry(source).or_insert_with_key(|key| {
             let decision = ProductiveCorrection::decide(
-                productive_edit_candidate(ctx, key),
+                productive_edit_choice(ctx, key),
                 productive_boundary_candidate(ctx, key),
             )?;
             // OpenCorpora also records nonstandard headwords. Never turn
             // «поочериди» into an intermediate error such as «поочереди».
-            let candidate = match &decision {
-                ProductiveCorrection::Edit(c) => &c.surface,
-                ProductiveCorrection::Particle(s) => s,
-            };
-            if ctx.analysis.prepared_rules().is_some_and(|rules| {
-                candidate
-                    .split_whitespace()
-                    .any(|word| rules.invalid_spellings.contains(word))
-            }) {
-                return None;
+            if let Some(rules) = ctx.analysis.prepared_rules() {
+                let invalid = |surface: &str| surface.split_whitespace()
+                    .any(|word| rules.invalid_spellings.contains(word));
+                if match &decision {
+                    ProductiveCorrection::Edit(c) => invalid(&c.surface),
+                    ProductiveCorrection::Particle(s) => invalid(s),
+                    ProductiveCorrection::KeyboardChoices(choices) => choices.iter().any(|s| invalid(s)),
+                } {
+                    return None;
+                }
             }
             Some(decision)
         });
@@ -203,10 +225,10 @@ mod productive_policy_tests {
     #[test]
     fn a_veto_or_two_different_channels_force_keep() {
         let edit = || {
-            Ok(Some(SpellingCandidate {
+            Ok(Some(EditChoice::Single(SpellingCandidate {
                 kind: SpellingEditKind::Transposition,
                 surface: "документы".to_owned(),
-            }))
+            })))
         };
         let boundary = || Ok(Some("ответишь ли".to_owned()));
         assert!(ProductiveCorrection::decide(edit(), boundary()).is_none());
