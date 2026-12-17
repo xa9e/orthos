@@ -4,12 +4,20 @@ if vim.fn.has("nvim-0.11") ~= 1 then
   vim.notify("Для Orthos нужен Neovim 0.11 или новее.", vim.log.levels.ERROR)
   return
 end
-vim.g.loaded_orthos = true
-
 local api, lsp = vim.api, vim.lsp
 local here = vim.fs.dirname(vim.fn.resolve(debug.getinfo(1, "S").source:sub(2)))
 local filetypes = vim.g.orthos_filetypes or { "text", "markdown" }
-local cmd = { here .. "/orthos-lsp.py", "--stdio", "--profile", vim.g.orthos_profile or "default" }
+-- Let the server choose its live profile unless set explicitly for documents.
+local cmd = { here .. "/orthos-lsp.py", "--stdio" }
+if vim.g.orthos_profile then
+  if not vim.tbl_contains({ "chat", "default", "strict" }, vim.g.orthos_profile) then
+    vim.notify("Orthos: укажите профиль chat, default или strict.", vim.log.levels.ERROR)
+    return
+  end
+  vim.list_extend(cmd, { "--profile", vim.g.orthos_profile })
+end
+
+vim.g.loaded_orthos = true
 
 local function attached(buf)
   local id = vim.b[buf].orthos_client_id

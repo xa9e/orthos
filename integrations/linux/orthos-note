@@ -1,13 +1,24 @@
 #!/bin/sh
 # Temporary writing window, with no user plugins, modelines, swap or ShaDa.
 set -eu
-case "${1:-}" in
-  "") ORTHOS_READ_CLIPBOARD=no ;;
-  --clipboard) ORTHOS_READ_CLIPBOARD=yes ;;
-  *) echo "Usage: orthos-note [--clipboard]" >&2; exit 2 ;;
-esac
-if [ "$#" -gt 1 ]; then echo "Usage: orthos-note [--clipboard]" >&2; exit 2; fi
+usage() {
+  echo "Usage: orthos-note [--clipboard] [--profile chat|default|strict]" >&2
+  exit 2
+}
+ORTHOS_READ_CLIPBOARD=no
+ORTHOS_NOTE_PROFILE=
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --clipboard) [ "$ORTHOS_READ_CLIPBOARD" = no ] || usage; ORTHOS_READ_CLIPBOARD=yes ;;
+    --profile)
+      [ -z "$ORTHOS_NOTE_PROFILE" ] || usage
+      case "${2:-}" in chat|default|strict) ORTHOS_NOTE_PROFILE=$2 ;; *) usage ;; esac
+      shift ;;
+    *) usage ;;
+  esac
+  shift
+done
 ORTHOS_NOTE_HOME=$(CDPATH= cd -P -- "$(dirname -- "$0")" && pwd)
-export ORTHOS_NOTE_HOME ORTHOS_READ_CLIPBOARD
+export ORTHOS_NOTE_HOME ORTHOS_READ_CLIPBOARD ORTHOS_NOTE_PROFILE
 exec nvim --clean -n -i NONE --cmd 'set nomodeline noundofile nobackup nowritebackup' \
   -c 'lua dofile(vim.env.ORTHOS_NOTE_HOME .. "/note.lua")'

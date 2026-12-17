@@ -13,6 +13,8 @@ local function clipboard(command, options)
   return result
 end
 
+local profile = vim.env.ORTHOS_NOTE_PROFILE
+if profile and profile ~= "" then vim.g.orthos_profile = profile end
 dofile(vim.env.ORTHOS_NOTE_HOME .. "/orthos.lua")
 if not vim.g.loaded_orthos then return end
 vim.b.orthos_note = true

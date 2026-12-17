@@ -285,7 +285,7 @@ async def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--stdio", action="store_true", help="use stdio (default)")
     parser.add_argument("--binary", default=str(sibling) if sibling.is_file() else "orthos")
-    parser.add_argument("--profile", choices=["default", "strict"], default="default")
+    parser.add_argument("--profile", choices=["chat", "default", "strict"], default="chat", help="default: chat")
     parser.add_argument("--morph-lexicon", help="optional path to an Orthos dictionary")
     parser.add_argument("--debounce-ms", type=int, default=180, help="pause before checking (default 180)")
     parser.add_argument("--max-bytes", type=int, default=262144, help="UTF-8 document limit (default 256 KiB)")

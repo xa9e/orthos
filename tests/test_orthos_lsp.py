@@ -130,10 +130,11 @@ class StdioTests(unittest.IsolatedAsyncioTestCase):
             cls.binary = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")) / "debug/orthos"
         cls.lexicon = os.environ.get("ORTHOS_LSP_LEXICON", ROOT / "data/lexicon/demo_morph.tsv")
 
-    async def start(self, *, versioned=True, binary=None):
+    async def start(self, *, versioned=True, binary=None, profile=None):
         self.process = await asyncio.create_subprocess_exec(
             sys.executable, str(SCRIPT), "--stdio", "--binary", binary or self.binary,
             "--morph-lexicon", self.lexicon, "--debounce-ms", "100", "--max-bytes", "128",
+            *(["--profile", profile] if profile else []),
             stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
         )
         self.addAsyncCleanup(self.stop)
@@ -187,6 +188,41 @@ class StdioTests(unittest.IsolatedAsyncioTestCase):
         await self.send("textDocument/didChange", {
             "textDocument": {"uri": URI, "version": version}, "contentChanges": [{"text": text}],
         })
+
+    async def test_chat_by_default_ignores_case_and_period_but_fixes_the_typo(self):
+        await self.start()
+        text = "если подумать обстрактно"
+        target = span(0, len("если подумать "), len(text))
+        await self.send("textDocument/didOpen", {"textDocument": {
+            "uri": URI, "languageId": "text", "version": 1, "text": text,
+        }})
+        items = await self.diagnostics(1)
+        self.assertEqual([item["range"] for item in items], [target])
+        await self.send("textDocument/codeAction", {
+            "textDocument": {"uri": URI}, "range": target, "context": {"diagnostics": items},
+        }, "typo")
+        actions = (await self.receive())["result"]
+        self.assertEqual(len(actions), 1)
+        self.assertEqual(actions[0]["edit"]["documentChanges"][0]["edits"],
+                         [{"range": target, "newText": "абстрактно"}])
+        await self.change(2, "если подумать абстрактно")
+        self.assertEqual(await self.diagnostics(2), [])
+        await self.change(3, "я знаю")
+        self.assertEqual(await self.diagnostics(3), [])
+
+    async def check_document_formatting(self, profile):
+        await self.start(profile=profile)
+        await self.send("textDocument/didOpen", {"textDocument": {
+            "uri": URI, "languageId": "text", "version": 1, "text": "я знаю",
+        }})
+        rules = {item["code"] for item in await self.diagnostics(1)}
+        self.assertTrue({"ru.orthography.sentence_initial_capital", "ru.punctuation.sentence_terminal"} <= rules)
+
+    async def test_explicit_default_keeps_document_checks(self):
+        await self.check_document_formatting("default")
+
+    async def test_explicit_strict_keeps_document_checks(self):
+        await self.check_document_formatting("strict")
 
     async def test_actual_checker_underlines_changes_and_versioned_edits(self):
         await self.start()

@@ -1,8 +1,8 @@
 -- Executed by test_install.py inside a real, isolated Neovim.
 local api = vim.api
 local note = vim.b.orthos_note
-local before = "🚀 Я незнаю."
-local after = "🚀 Я не знаю."
+local before = "🚀 я незнаю"
+local after = "🚀 я не знаю"
 local selected = false
 local function assert_ui()
   assert(vim.g.loaded_orthos, "package not loaded")
@@ -43,6 +43,7 @@ local function tick()
   elseif step == 1 and underline() then
     assert(vim.fn.mode() == "i", "underline arrived only after leaving Insert")
     assert(api.nvim_get_current_line() == before, "unexpected automatic replacement")
+    assert(#vim.diagnostic.get(0, { lnum = 0 }) == 1, "unexpected formatting complaints")
     api.nvim_input("<Esc>")
     step = 2
   elseif step == 2 and vim.fn.mode() == "n" then

@@ -70,15 +70,15 @@ def uninstall(dry_run, linked):
 def smoke_test(folder):
     # Exercise the actual stream used by the editor before changing any installation.
     run = subprocess.run(
-        [str(folder / "orthos"), "--no-config", "check-jsonl"],
-        input=json.dumps({"version": 1, "id": 1, "text": "Я незнаю."}) + "\n",
+        [str(folder / "orthos"), "check-jsonl", "--no-config", "--profile", "chat"],
+        input=json.dumps({"version": 1, "id": 1, "text": "я незнаю"}) + "\n",
         encoding="utf-8", cwd=folder, capture_output=True, timeout=30,
     )
     if run.returncode:
-        raise SystemExit("Orthos не запустился:\n" + run.stderr.strip())
+        raise SystemExit("Не удалось запустить профиль chat. Обновите бинарник Orthos:\n" + run.stderr.strip())
     result = json.loads(run.stdout)
-    if not any(i.get("replacement") == "не знаю" for i in result.get("issues", [])):
-        raise SystemExit("Orthos не прошёл проверку «Я незнаю.»; установка отменена.")
+    if [i.get("replacement") for i in result.get("issues", [])] != ["не знаю"]:
+        raise SystemExit("Профиль chat не прошёл проверку «я незнаю»; установка отменена.")
     if run.stderr:
         print(run.stderr.strip(), file=sys.stderr)
 
@@ -132,7 +132,7 @@ def main():
         PLUGIN.parent.mkdir(parents=True, exist_ok=True)
         PLUGIN.symlink_to(APP / "orthos.lua")
     if args.neovim or linked:
-        print("Перезапустите Neovim и наберите «Я незнаю.» в .txt или .md. Для замены: Esc, курсор на ошибку, gra.")
+        print("Перезапустите Neovim и наберите «я незнаю» в .txt или .md. Для замены: Esc, курсор на ошибку, gra.")
     print("Команда LSP:", APP / "orthos-lsp.py")
     print("Окно для ввода текста:", APP / "orthos-note")
 
