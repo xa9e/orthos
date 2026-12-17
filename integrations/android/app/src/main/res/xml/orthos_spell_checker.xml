@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<spell-checker xmlns:android="http://schemas.android.com/apk/res/android"
+    android:label="@string/orthos_spell_checker"
+    android:settingsActivity="org.orthos.proofreader.MainActivity">
+    <subtype
+        android:label="@string/orthos_spell_checker_ru"
+        android:languageTag="ru-RU"
+        android:subtypeLocale="ru_RU" />
+</spell-checker>
