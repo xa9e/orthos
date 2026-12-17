@@ -158,3 +158,39 @@ fn modifier_repair_cannot_break_proven_preposition_case() {
         "{issues:?}"
     );
 }
+
+#[test]
+fn demo_keeps_counted_duration_to_the_left_of_spustya() {
+    let checker = checker(false);
+    let mut options = CheckOptions::default();
+    options.rule_filter.profile = Profile::Strict;
+    for text in [
+        "Несколько минут спустя резервная реплика отключился.",
+        "Несколько минут спустя резервная реплика отключилась.",
+        "Пять минут спустя резервная реплика отключилась.",
+        "Минуту спустя резервная реплика отключилась.",
+        "Спустя минуту резервная реплика отключилась.",
+    ] {
+        let issues = checker
+            .check_with_options(text, &options)
+            .unwrap()
+            .into_issues();
+        assert!(
+            !issues
+                .iter()
+                .any(|i| i.rule_id.starts_with("ru.grammar.preposition_")),
+            "{text}: {issues:?}"
+        );
+    }
+    let issues = checker
+        .check_with_options("Спустя минутой резервная реплика отключилась.", &options)
+        .unwrap()
+        .into_issues();
+    assert!(
+        issues
+            .iter()
+            .any(|i| i.rule_id == "ru.grammar.preposition_government_basic"
+                && i.replacement.as_deref() == Some("Спустя минуту")),
+        "{issues:?}"
+    );
+}
