@@ -205,3 +205,48 @@
             assert!(run_detector(&expanded, &ctx(&analysis)).unwrap().is_empty(), "{text}");
         }
     }
+
+    #[test]
+    fn short_participle_review_requires_the_same_passive_inflection_across_sources() {
+        #[derive(Debug)]
+        struct Fixture(MorphLexicon, bool);
+        impl MorphAnalyzer for Fixture {
+            fn analyze(&self, token: &str) -> Vec<MorphAnalysis> {
+                self.0.analyze(token)
+            }
+            fn has_large_opencorpora(&self) -> bool {
+                self.1
+            }
+        }
+        let r = rule(Detector::ShortParticipleSingleNBasic { message: "x".into() });
+        let raw = "выполнено\tвыполнить\tPRTS\tgender=neut|number=sing|adj_form=short|tense=past|voice=pass\t12\t34\topencorpora\n";
+        let check = |external: &str, full: bool| {
+            let lexicon = MorphLexicon::parse_tsv(&format!(
+                "задание\tзадание\tNOUN\tnumber=sing|gender=neut|case=nom\t56\t78\topencorpora\n\
+                 выполнено\tвыполнить\tPRTS\tgender=neut|number=sing|adj_form=short|tense=past\t1\t2\tproject.curated_morph_supplement\n\
+                 {external}"
+            ));
+            let morph = Fixture(lexicon, full);
+            let analysis = AnalysisContext::new("Задание выполненно.", &morph);
+            run_detector(&r, &ctx(&analysis)).unwrap()
+        };
+
+        let issues = check(raw, true);
+        assert_eq!(issues.len(), 1);
+        assert!(issues[0].proof.as_ref().unwrap().is_review_only());
+        assert!(check(raw, false).is_empty());
+        assert!(check("", true).is_empty());
+        for incompatible in [
+            raw.replace("выполнить", "сделать"),
+            raw.replace("voice=pass", "voice=act"),
+            raw.replace("|voice=pass", ""),
+            raw.replace("gender=neut", "gender=fem"),
+            raw.replace("tense=past", "tense=pres"),
+            raw.replace("PRTS", "ADJS"),
+            raw.replace("opencorpora", "other"),
+            format!("{raw}{}", raw.replace("\t12\t", "\t13\t")),
+            format!("{raw}{}", raw.replace("\t34\t", "\t35\t")),
+        ] {
+            assert!(check(&incompatible, true).is_empty(), "{incompatible}");
+        }
+    }
