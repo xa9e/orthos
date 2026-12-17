@@ -255,3 +255,6 @@ impl Reader {
         Ok(Some(hit))
     }
 }
+
+#[cfg(test)]
+mod tests;
