@@ -90,7 +90,9 @@ pub fn apply_editor_issue_replacements(text: &str, issues: CheckedIssues<'_>) ->
             return None;
         }
         verified_fix_authority(issue, trusted.contains(&issue.rule_id)).or_else(|| {
-            issue.proof.as_ref()?
+            issue
+                .proof
+                .as_ref()?
                 .matches_editor_review(text, issue.span, issue.replacement.as_deref()?)
                 .then_some(FixAuthority::EditorReview)
         })
@@ -185,7 +187,11 @@ include!("fix/closure.rs");
 fn verified_fix_authority(issue: &Issue, trusted_rule_policy: bool) -> Option<FixAuthority> {
     // A review-only proof vetoes even an otherwise trusted rule. Merely
     // returning None from actionable() would allow the policy fallback.
-    if issue.proof.as_ref().is_some_and(crate::syntax::DiagnosticProof::is_review_only) {
+    if issue
+        .proof
+        .as_ref()
+        .is_some_and(crate::syntax::DiagnosticProof::is_review_only)
+    {
         return None;
     }
     if let Some(actionable) = issue
