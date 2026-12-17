@@ -86,8 +86,21 @@ impl DiagnosticLedger {
         punctuation_slots: &[PunctuationSlot<'_>],
         document_context: &DocumentContext<'_>,
     ) -> Self {
+        // Standalone graph callers do not supply document-level alternatives.
+        Self::from_facts_with_attachments(
+            agreement_graph, government_frames, punctuation_slots, document_context, |_| None,
+        )
+    }
+
+    fn from_facts_with_attachments(
+        agreement_graph: &AgreementGraph<'_>,
+        government_frames: &[GovernmentFrame<'_>],
+        punctuation_slots: &[PunctuationSlot<'_>],
+        document_context: &DocumentContext<'_>,
+        resolve: impl Fn(&AgreementGraphEdge<'_>) -> Option<NominalAttachmentEvidence>,
+    ) -> Self {
         let mut entries = Vec::new();
-        collect_agreement_entries(agreement_graph, &mut entries);
+        collect_agreement_entries(agreement_graph, &mut entries, resolve);
         collect_government_entries(government_frames, &mut entries);
         collect_punctuation_entries(punctuation_slots, &mut entries);
         collect_document_entries(document_context, &mut entries);
@@ -167,11 +180,17 @@ pub fn document_style_candidates<'a>(
 fn collect_agreement_entries(
     agreement_graph: &AgreementGraph<'_>,
     entries: &mut Vec<DiagnosticLedgerEntry>,
+    resolve: impl Fn(&AgreementGraphEdge<'_>) -> Option<NominalAttachmentEvidence>,
 ) {
     for edge in agreement_graph.edges() {
-        let proof = agreement_edge_proof(edge);
+        let mut proof = agreement_edge_proof(edge);
         if proof.conflict().is_none() && proof.blockers().is_empty() {
             continue;
+        }
+        if edge.kind.is_nominal_attachment() && edge.is_conflict()
+            && let Some(evidence) = resolve(edge)
+        {
+            proof = evidence.annotate_proof(proof, edge.span);
         }
         let kind = match edge.kind {
             AgreementGraphEdgeKind::NumeralHead => DiagnosticLedgerKind::Quantity,

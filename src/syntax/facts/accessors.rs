@@ -165,7 +165,13 @@ impl<'a> LinguisticFactStore<'a> {
 
     pub fn diagnostic_ledger(&self) -> &DiagnosticLedger {
         self.diagnostic_ledger.get_or_init(|| {
-            DiagnosticLedger::from_facts(self.agreement_graph(), self.government_frames(), self.punctuation_slots(), self.document_context())
+            DiagnosticLedger::from_facts_with_attachments(
+                self.agreement_graph(),
+                self.government_frames(),
+                self.punctuation_slots(),
+                self.document_context(),
+                |edge| Some(self.nominal_attachment_evidence(edge)),
+            )
         })
     }
 

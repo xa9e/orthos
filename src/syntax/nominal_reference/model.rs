@@ -131,3 +131,32 @@ impl NominalReferenceIndex {
         support
     }
 }
+
+impl NominalAttachmentEvidence {
+    /// Preserve the local conflict in the ledger, but never label it as an
+    /// emitted candidate when another attachment has vetoed that conclusion.
+    pub(crate) fn annotate_proof(self, proof: DiagnosticProof, span: Span) -> DiagnosticProof {
+        use NominalAttachmentDecision::{Abstain, Accept, ReportAndRepair, ReportOnly};
+        let label = match self.decision {
+            Accept => "accepted",
+            Abstain => "abstained",
+            ReportOnly => "report_only",
+            ReportAndRepair => return proof,
+        };
+        let proof = proof
+            .with_fact(DiagnosticFact::new("nominal_attachment", label, Some(span)))
+            .with_fact(DiagnosticFact::new(
+                "nominal_reference",
+                format!("{:?}", self.source),
+                Some(span),
+            ));
+        if self.decision == ReportOnly {
+            return proof;
+        }
+        let blocker = match self.source {
+            NominalReferenceKind::Lexical => SuppressionReason::ConflictNotProven,
+            _ => SuppressionReason::Coordination,
+        };
+        proof.with_blockers([blocker])
+    }
+}

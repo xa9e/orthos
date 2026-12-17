@@ -100,4 +100,43 @@ mod nominal_attachment_tests {
             );
         }
     }
+
+    #[test]
+    fn ledger_distinguishes_raw_conflicts_from_document_verdicts() {
+        use DiagnosticLedgerStatus::{EmittedCandidate, Suppressed};
+        for (text, status) in [
+            ("Проект и система, которые работают", Suppressed),
+            ("Проект или система, которые работают", Suppressed),
+            ("Проект и система, работающим вместе", EmittedCandidate),
+            ("Система, которые работают", EmittedCandidate),
+        ] {
+            let facts = LinguisticFactStore::new(text, &morph());
+            let raw = facts
+                .agreement_graph()
+                .conflicts()
+                .find(|edge| edge.kind.is_nominal_attachment())
+                .expect(text);
+            let entry = facts
+                .diagnostic_ledger()
+                .entries_by_kind(DiagnosticLedgerKind::Agreement)
+                .find(|entry| entry.span == raw.span)
+                .expect(text);
+            assert_eq!(entry.status(), status, "{text}: {entry:?}");
+            assert_eq!(
+                entry
+                    .proof
+                    .blockers()
+                    .contains(&SuppressionReason::Coordination),
+                status == Suppressed,
+                "{text}"
+            );
+            // Keep the lexical proof inspectable even when another
+            // interpretation vetoes the nearest-noun diagnostic.
+            assert!(entry.proof.conflict().is_some());
+            if facts.nominal_attachment_decision(raw) == NominalAttachmentDecision::ReportOnly {
+                assert!(entry.proof.facts().iter().any(|fact|
+                    fact.key == "nominal_attachment" && fact.value == "report_only"));
+            }
+        }
+    }
 }
