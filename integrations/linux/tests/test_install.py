@@ -275,12 +275,20 @@ vim.cmd("qa!")
         self.assertIn("ORTHOS_DOCUMENT_OK", result)
 
     @unittest.skipUnless(LIVE, "needs real Orthos + OpenCorpora + Neovim")
-    def test_neovim_underlines_only_the_verb_and_offers_one_contextual_form(self):
+    def test_neovim_underlines_only_the_target_and_offers_one_contextual_form(self):
         self.install("--neovim")
-        for phrase, suggestion in [("🙂 он пишкт", "пишет"), ("🙂 они пишкт", "пишут"),
-                                   ("🙂 надо учится", "учиться"), ("Он снова учиться", "учится")]:
+        for phrase, wrong, suggestion in [
+            ("🙂 он пишкт", "пишкт", "пишет"),
+            ("🙂 они пишкт", "пишкт", "пишут"),
+            ("🙂 надо учится", "учится", "учиться"),
+            ("Он снова учиться", "учиться", "учится"),
+            ("🙂 Редактор открыл новую статью, который мы вчера подготовили для журнала.", "который", "которую"),
+            ("🙂 Я хочу, что бы ты пришёл.", "что бы", "чтобы"),
+            ("Чтобы ты ни выбрал, я тебя поддержу.", "Чтобы", "Что бы"),
+        ]:
             with self.subTest(phrase=phrase):
-                self.env.update(ORTHOS_TEST_BEFORE=phrase, ORTHOS_TEST_SUGGESTION=suggestion)
+                self.env.update(ORTHOS_TEST_BEFORE=phrase, ORTHOS_TEST_WRONG=wrong,
+                                ORTHOS_TEST_SUGGESTION=suggestion)
                 output = self.command("nvim", "--headless", "-n", "-i", "NONE", "чат.txt",
                                       "-c", "lua dofile(vim.env.NVIM_TEST)")
                 self.assertIn("ORTHOS_LIVE_OK", output)

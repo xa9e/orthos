@@ -63,6 +63,14 @@ public final class EditorReviewTest {
         expect(mixed.canFix && "ты неотвечаеш, собака".equals(mixed.preview()),
                 "bulk preview must leave review-only suggestions alone");
 
+        Review combined = Review.check("Я то письмо отправил вчера. Я хочу, что бы ты пришёл. Сабака здесь.",
+                Review.Mode.CHAT);
+        expect(combined.total == 2 && combined.canFix
+                && "Я то письмо отправил вчера. Я хочу, что бы ты пришёл. Собака здесь.".equals(combined.preview()),
+                "the preview must skip a valid object and a manual clause correction");
+        expect(Review.check("Материалы доступны зимой.", Review.Mode.STRICT).total == 0,
+                "a time adjunct is not an adjective complement");
+
         Review pair = Review.check("наьираемого", Review.Mode.CHAT);
         expect(!pair.canFix && pair.total == 1 && pair.issues[0].replacement == null
                 && pair.issues[0].choices.length == 2, "a tie is not a default edit");

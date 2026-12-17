@@ -3,8 +3,13 @@ local api = vim.api
 local note = vim.b.orthos_note
 local before = vim.env.ORTHOS_TEST_BEFORE or "🚀 я незнаю"
 local suggestion = vim.env.ORTHOS_TEST_SUGGESTION or "не знаю"
-local prefix = assert(before:match("^.* "))
-local after = prefix .. suggestion
+-- Corrections can target a phrase in the middle of a line. Neovim extmarks
+-- use byte offsets (including after emoji); Lua's string.find does too.
+local wrong = vim.env.ORTHOS_TEST_WRONG or assert(before:match("[^ ]+$"))
+local first, last = before:find(wrong, 1, true)
+assert(first, "missing test span")
+local prefix = before:sub(1, first - 1)
+local after = prefix .. suggestion .. before:sub(last + 1)
 local selected = false
 local function assert_ui()
   assert(vim.g.loaded_orthos, "package not loaded")
@@ -21,7 +26,7 @@ end
 local function underline()
   for _, mark in ipairs(api.nvim_buf_get_extmarks(0, -1, 0, -1, { details = true })) do
     local details = mark[4]
-    if mark[2] == 0 and mark[3] == #prefix and details.end_col == #before
+    if mark[2] == 0 and mark[3] == #prefix and details.end_col == last
       and tostring(details.hl_group):match("DiagnosticUnderline") then
       return true
     end
