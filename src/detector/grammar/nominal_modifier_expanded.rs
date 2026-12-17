@@ -415,10 +415,12 @@ fn relative_pronoun_owns_clause_slot(
     }) {
         return true;
     }
-    // A putative modifier edge can already be narrowed to accusative.
-    // Do not let that competing projection erase the genitive reading.
-    let raw = ctx.analysis.raw_surface_readings(ctx.tokens()[index].text);
-    if let Some(comma) = fronted_relative_clause_comma(ctx, index, &raw)
+    // Clause ownership needs the role witness, not a unique antecedent.
+    // A competing modifier edge must not erase the genitive reading.
+    let comma = ctx.fact_store().fronted_relative_witness(index)
+        .map(|witness| witness.comma_index)
+        .or_else(|| sparse_fronted_relative_comma(ctx, index));
+    if let Some(comma) = comma
         && let Some(head) = crate::syntax::previous_non_space_token(ctx.tokens(), comma)
         && !ctx.text[ctx.tokens()[head].span.end..ctx.tokens()[comma].span.start]
             .contains(['\n', '\r'])

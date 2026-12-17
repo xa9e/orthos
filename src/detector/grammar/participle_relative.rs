@@ -88,180 +88,161 @@ fn relative_pronoun_antecedent_agreement_expanded_detector(
     ctx: &DetectorContext<'_>,
     message: &str,
 ) -> Result<Vec<Issue>> {
-    let tokens = ctx.tokens();
-    let basic_relative_spans = ctx
-        .fact_store()
-        .agreement_graph()
-        .edges()
-        .iter()
-        .filter(|edge| edge.kind == AgreementGraphEdgeKind::RelativePronounAntecedent)
-        .map(|edge| (edge.left.token.span.start, edge.left.token.span.end))
-        .collect::<BTreeSet<_>>();
+    use crate::syntax::{DiagnosticFact, SuppressionReason};
+
+    let facts = ctx.fact_store();
     let mut out = Vec::new();
-
-    for relative_index in 0..tokens.len() {
-        let relative_token = &tokens[relative_index];
-        if relative_token.kind != TokenKind::Word
-            || basic_relative_spans.contains(&(relative_token.span.start, relative_token.span.end))
-        {
+    for word in facts.ambiguity().token_ambiguities() {
+        if !word.analyses.iter().any(|a| {
+            a.lemma == "который" && a.pos.can_modify_noun()
+                && a.features.case == Some(crate::morph::Case::Genitive)
+        }) {
             continue;
         }
-        let relative_analyses = ctx
-            .morph
-            .analyze(relative_token.text)
-            .into_iter()
-            .filter(|analysis| analysis.lemma == "который" && analysis.pos.can_modify_noun())
-            .collect::<Vec<_>>();
-        let Some(comma_index) =
-            fronted_relative_clause_comma(ctx, relative_index, &relative_analyses)
-        else {
-            continue;
-        };
-        let Some((antecedent_index, antecedent_analyses)) =
-            expanded_relative_antecedent_before(ctx, comma_index)
-        else {
-            continue;
-        };
-        let span = Span::new(tokens[antecedent_index].span.start, relative_token.span.end);
-        let constraint = crate::syntax::MorphosyntacticConstraint::Agreement(
-            crate::morph::feature_unification_agreement_check(
-                crate::morph::AgreementRelationKind::RelativePronounAntecedent,
-                &antecedent_analyses,
-                &relative_analyses,
-            ),
-        );
-        let edge = crate::syntax::AgreementGraphEdge {
-            kind: AgreementGraphEdgeKind::RelativePronounAntecedent,
-            left: crate::syntax::MorphosyntacticTerm {
-                token_index: crate::analysis::TokenIndex::new(relative_index),
-                token: relative_token.clone(),
-                role: crate::syntax::MorphosyntacticRole::RelativePronoun,
-                analyses: relative_analyses,
-            },
-            right: crate::syntax::MorphosyntacticTerm {
-                token_index: crate::analysis::TokenIndex::new(antecedent_index),
-                token: tokens[antecedent_index].clone(),
-                role: crate::syntax::MorphosyntacticRole::Antecedent,
-                analyses: antecedent_analyses,
-            },
-            span,
-            constraint,
-            confidence: crate::syntax::SyntaxConfidence::Strong,
-            blockers: Vec::new(),
-        };
-        if edge.is_conflict()
-            && let Some(issue) = agreement_conflict_issue(rule, ctx, message, &edge)
+        let index = word.token_index.get();
+        let witness = facts.fronted_relative_witness(index);
+        let (edge, evidence) = if let Some(witness) = witness
+            && let Some(edge) = facts.fronted_relative_edge(&witness)
         {
-            out.push(issue);
+            (edge, Some(witness))
+        } else if let Some(edge) = sparse_fronted_relative_edge(ctx, index, witness) {
+            (edge, None)
+        } else {
+            continue;
+        };
+        if !edge.is_conflict() {
+            continue;
         }
+        let Some(mut issue) = agreement_conflict_issue(rule, ctx, message, &edge) else {
+            continue;
+        };
+        if let Some(witness) = evidence {
+            let predicate = &ctx.tokens()[witness.predicate_index];
+            issue.proof = issue.proof.map(|proof| {
+                proof
+                    .with_fact(DiagnosticFact::new(
+                        "relative_role", "fronted_genitive", Some(word.token.span),
+                    ))
+                    .with_fact(DiagnosticFact::new(
+                        "fronted_nominal_role", witness.front_role.as_str(),
+                        Some(ctx.tokens()[witness.front_index].span),
+                    ))
+                    .with_fact(DiagnosticFact::new(
+                        "relative_predicate", predicate.text, Some(predicate.span),
+                    ))
+            });
+        } else {
+            // Missing dictionary evidence can sustain the old warning,
+            // never a choice of target case, inflection or automatic edit.
+            issue.replacement = None;
+            issue.proof = issue.proof.map(|proof| {
+                proof
+                    .with_fact(DiagnosticFact::new(
+                        "relative_evidence", "sparse_lexicon", Some(edge.span),
+                    ))
+                    .with_blockers([SuppressionReason::UnknownMorphology])
+            });
+        }
+        out.push(issue);
     }
-
     Ok(out)
 }
 
-/// In `модуль, код которого инженер проверил`, the relative pronoun
-/// occupies the genitive slot after `код`. Clause ownership does not
-/// require the stronger proof of a unique antecedent needed for a fix.
-fn fronted_relative_clause_comma(
-    ctx: &DetectorContext<'_>,
-    relative_index: usize,
-    relative_analyses: &[crate::morph::MorphAnalysis],
-) -> Option<usize> {
-    if !relative_analyses.iter().any(|analysis| {
-        analysis.lemma == "который"
-            && analysis.pos.can_modify_noun()
-            && analysis.features.case == Some(crate::morph::Case::Genitive)
-    }) {
-        return None;
-    }
-    let comma = expanded_relative_fronting_comma(ctx, relative_index)?;
-    (expanded_relative_fronted_nominal_is_proven(ctx, comma, relative_index)
-        && expanded_relative_has_clause_body_after(ctx, relative_index))
-        .then_some(comma)
+fn sparse_fronted_relative_edge<'a>(
+    ctx: &DetectorContext<'a>,
+    index: usize,
+    witness: Option<crate::syntax::FrontedRelativeWitness>,
+) -> Option<crate::syntax::AgreementGraphEdge<'a>> {
+    let head = if let Some(witness) = witness {
+        // The known clause has no unique lexical head. Do not try a
+        // second parse; only the legacy single unknown plural is eligible.
+        expanded_relative_surface_plural_antecedent_before(ctx, witness.comma_index)?
+    } else {
+        let comma = sparse_fronted_relative_comma(ctx, index)?;
+        crate::syntax::resolve_fronted_relative_antecedent_before(ctx.tokens(), comma, &|i| {
+            ctx.analysis.analyses_for_token_index(crate::analysis::TokenIndex::new(i)).to_vec()
+        })
+        .or_else(|| expanded_relative_surface_plural_antecedent_before(ctx, comma))?
+    };
+    let relative = ctx.analysis.analyses_for_token_index(crate::analysis::TokenIndex::new(index))
+        .iter()
+        .filter(|a| a.lemma == "который" && a.pos.can_modify_noun())
+        .cloned()
+        .collect();
+    ctx.fact_store().fronted_agreement_edge(index, head, relative)
 }
 
-fn expanded_relative_fronting_comma(
+/// Legacy sparse-lexicon fallback only. An unknown Cyrillic front or an
+/// unknown predicate in a bounded phrase may preserve a warning; a rejected
+/// parse of fully known words must not get a second chance here.
+fn sparse_fronted_relative_comma(
     ctx: &DetectorContext<'_>,
     relative_index: usize,
 ) -> Option<usize> {
     let tokens = ctx.tokens();
-    let mut words = 0usize;
+    let readings = |i| ctx.analysis.analyses_for_token_index(crate::analysis::TokenIndex::new(i));
+    if !readings(relative_index).iter().any(|a| {
+        a.lemma == "который" && a.pos.can_modify_noun()
+            && a.features.case == Some(crate::morph::Case::Genitive)
+    }) {
+        return None;
+    }
+    let mut words = 0;
+    let mut nominal = false;
+    let mut unknown_front = false;
+    let mut comma = None;
     for index in (0..relative_index).rev() {
         let token = &tokens[index];
-        if token.kind == TokenKind::Whitespace {
-            if token.text.contains(['\n', '\r']) {
-                return None;
+        match token.kind {
+            TokenKind::Whitespace if !token.text.contains(['\n', '\r']) => continue,
+            TokenKind::Punctuation if token.text == "," && nominal => {
+                comma = Some(index);
+                break;
             }
-            continue;
+            TokenKind::Word if words < 3 => {}
+            _ => return None,
         }
-        if token.kind == TokenKind::Punctuation {
-            return (token.text == "," && (1..=4).contains(&words)).then_some(index);
-        }
-        if token.kind != TokenKind::Word {
-            return None;
-        }
-        if words == 0
-            && (crate::morph::is_known_russian_preposition(token.text)
-                || ctx
-                    .morph
-                    .analyze(token.text)
-                    .iter()
-                    .any(|analysis| analysis.pos == PartOfSpeech::Preposition))
+        let analyses = readings(index);
+        if words == 0 && (crate::morph::is_known_russian_preposition(token.text)
+            || analyses.iter().any(|a| a.pos == PartOfSpeech::Preposition))
         {
             return None;
         }
         words += 1;
-        if words > 4 {
+        if analyses.is_empty() && expanded_relative_unknown_cyrillic_word(token.text) {
+            nominal = true;
+            unknown_front = true;
+        } else if analyses.iter().any(|a| a.pos == PartOfSpeech::Noun) {
+            nominal = true;
+        } else if !analyses.iter().any(|a| a.pos.can_modify_noun() || a.pos == PartOfSpeech::Numeral) {
             return None;
+        }
+    }
+    let comma = comma?;
+    let mut body_words = 0;
+    let mut unknown_body = false;
+    for (index, token) in tokens.iter().enumerate().skip(relative_index + 1) {
+        match token.kind {
+            TokenKind::Whitespace if !token.text.contains(['\n', '\r']) => continue,
+            TokenKind::Punctuation if matches!(token.text, "," | "." | ";" | ":") => {
+                return unknown_body.then_some(comma);
+            }
+            TokenKind::Word if body_words < 6 => {}
+            _ => return None,
+        }
+        body_words += 1;
+        let analyses = readings(index);
+        if analyses.iter().any(|a| a.pos == PartOfSpeech::Verb) {
+            return unknown_front.then_some(comma);
+        }
+        if analyses.is_empty() {
+            if !expanded_relative_unknown_cyrillic_word(token.text) {
+                return None;
+            }
+            unknown_body = true;
         }
     }
     None
-}
-
-fn expanded_relative_fronted_nominal_is_proven(
-    ctx: &DetectorContext<'_>,
-    comma_index: usize,
-    relative_index: usize,
-) -> bool {
-    let mut words = 0usize;
-    let mut nominal_evidence = false;
-    for token in &ctx.tokens()[comma_index + 1..relative_index] {
-        if token.kind == TokenKind::Whitespace {
-            if token.text.contains(['\n', '\r']) {
-                return false;
-            }
-            continue;
-        }
-        if token.kind != TokenKind::Word {
-            return false;
-        }
-        words += 1;
-        if words > 3 {
-            return false;
-        }
-        let analyses = ctx.analysis.raw_surface_readings(token.text).into_owned();
-        if analyses.is_empty() {
-            if !expanded_relative_unknown_cyrillic_word(token.text) {
-                return false;
-            }
-            nominal_evidence = true;
-            continue;
-        }
-        if analyses
-            .iter()
-            .any(|analysis| analysis.pos == PartOfSpeech::Noun)
-        {
-            nominal_evidence = true;
-            continue;
-        }
-        if !analyses
-            .iter()
-            .any(|analysis| analysis.pos.can_modify_noun() || analysis.pos == PartOfSpeech::Numeral)
-        {
-            return false;
-        }
-    }
-    words > 0 && nominal_evidence
 }
 
 fn expanded_relative_unknown_cyrillic_word(text: &str) -> bool {
@@ -270,21 +251,6 @@ fn expanded_relative_unknown_cyrillic_word(text: &str) -> bool {
         && text
             .chars()
             .all(|ch| ch.is_alphabetic() || ch == 'ё' || ch == 'Ё')
-}
-
-fn expanded_relative_antecedent_before(
-    ctx: &DetectorContext<'_>,
-    comma_index: usize,
-) -> Option<(usize, Vec<crate::morph::MorphAnalysis>)> {
-    let tokens = ctx.tokens();
-    if let Some(resolved) =
-        crate::syntax::resolve_fronted_relative_antecedent_before(tokens, comma_index, &|index| {
-            ctx.morph.analyze(tokens[index].text)
-        })
-    {
-        return Some(resolved);
-    }
-    expanded_relative_surface_plural_antecedent_before(ctx, comma_index)
 }
 
 fn expanded_relative_surface_plural_antecedent_before(
@@ -353,44 +319,4 @@ fn expanded_relative_surface_proves_plural(ctx: &DetectorContext<'_>, text: &str
                     && analysis.features.case == Some(crate::morph::Case::Nominative)
             })
         })
-}
-
-fn expanded_relative_has_clause_body_after(
-    ctx: &DetectorContext<'_>,
-    relative_index: usize,
-) -> bool {
-    let mut words = 0usize;
-    let mut unknown_cyrillic = false;
-    for token in &ctx.tokens()[relative_index + 1..] {
-        if token.kind == TokenKind::Whitespace {
-            if token.text.contains(['\n', '\r']) {
-                return false;
-            }
-            continue;
-        }
-        if token.kind == TokenKind::Punctuation {
-            return words > 0 && unknown_cyrillic && matches!(token.text, "," | "." | ";" | ":");
-        }
-        if token.kind != TokenKind::Word {
-            return false;
-        }
-        words += 1;
-        if words > 6 {
-            return false;
-        }
-        let analyses = ctx.analysis.raw_surface_readings(token.text).into_owned();
-        if analyses
-            .iter()
-            .any(|analysis| analysis.pos == PartOfSpeech::Verb)
-        {
-            return true;
-        }
-        if analyses.is_empty() {
-            if !expanded_relative_unknown_cyrillic_word(token.text) {
-                return false;
-            }
-            unknown_cyrillic = true;
-        }
-    }
-    false
 }
