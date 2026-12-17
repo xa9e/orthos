@@ -130,5 +130,17 @@ class ProductionLspTests(StdioCase):
         self.assertEqual(await self.diagnostics(2), [])
 
 
+    async def test_nearby_key_action_is_local_and_versioned_after_zwj_emoji(self):
+        await self.start(source=("--morph-lexicon", self.full_cache()))
+        await self.open_document("маркер\r\n🧑‍💻 новая прлграмма работает")
+        await self.assert_manual_fix(1, span(1, 12, 21), "программа")
+        await self.change(2, "маркер\r\n🧑‍💻 новая программа работает")
+        self.assertEqual(await self.diagnostics(2), [])
+        await self.change(3, "наьираемого")
+        self.assertEqual(await self.diagnostics(3), [])
+        await self.change(4, "прлграмма")
+        await self.assert_manual_fix(4, span(0, 0, 9), "программа")
+
+
 if __name__ == "__main__":
     unittest.main()

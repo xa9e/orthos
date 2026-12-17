@@ -38,6 +38,13 @@ def main(apk):
         require(expected in badging, expected)
     manifest = run(tools / "aapt2", "dump", "xmltree", "--file", "AndroidManifest.xml", apk)
     require("E: uses-permission" not in manifest, "unexpected runtime or install permission")
+    # Android also binds privileged services by declaration, not uses-permission.
+    # Inferring adjacent letters from text must not add an IME or accessibility service.
+    require(manifest.count("E: service ") == 1, "expected only the spell-check service")
+    for forbidden in ("android.permission.BIND_INPUT_METHOD", "android.view.InputMethod",
+                      "android.permission.BIND_ACCESSIBILITY_SERVICE",
+                      "android.accessibilityservice.AccessibilityService"):
+        require(forbidden not in manifest, f"unexpected service: {forbidden}")
     for expected in (".OrthosApplication", ".MainActivity", ".OrthosSpellCheckerService", "android.intent.category.LAUNCHER", "android.intent.action.PROCESS_TEXT",
                      "android.intent.action.SEND", "android.service.textservice.SpellCheckerService",
                      "android.view.textservice.scs", "android.permission.BIND_TEXT_SERVICE"):

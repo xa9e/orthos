@@ -72,6 +72,8 @@ public final class SpellRepliesTest {
         reviewed("🙂 ты неотвечаеш", "неотвечаеш", "не отвечаешь", TYPO);
         reviewed("👋 я отослал докумнеты", "докумнеты", "документы", TYPO);
         reviewed("это олгоритм", "олгоритм", "алгоритм", TYPO);
+        reviewed("🧑‍💻 новая прлграмма работает", "прлграмма", "программа", TYPO);
+        reviewed("📲 новая клавратура работает", "клавратура", "клавиатура", TYPO);
         reviewed("сможешли ты", "сможешли", "сможешь ли", TYPO);
         reviewed("🙂 он ответилбы раньше", "ответилбы", "ответил бы", TYPO);
         reviewed("😅 согласно приказа", "приказа", "приказу", GRAMMAR);
@@ -86,6 +88,15 @@ public final class SpellRepliesTest {
             check(reply(fragment, 1, false).sentence(), 0, 0, 0, 0, null);
         }
         check(reply("неотвечаеш", 1, true).sentence(), 0, 0, 0, 0, null);
+        check(reply("прлграмма", 1, true).sentence(), 0, 0, 9, TYPO, "программа");
+        // A raw-word callback may not replace just a substring. No adjacent-key
+        // guess for a valid form, a tie between two neighbours or a handle.
+        for (String text : new String[] {"новая прлграмма", "программа", "наьираемого",
+                "набираемого", "натираемого", "@прлграмма", "клавратура.txt"}) {
+            SuggestionsInfo word = reply(text, 1, true).word();
+            expect(word.getSuggestionsAttributes() == 0 && word.getSuggestionsCount() == 0,
+                    "unwanted raw-word correction: " + text);
+        }
         check(reply("ты недосыпаеш", 1, false).sentence(), 0, 0, 0, 0, null);
         check(reply("Я не знаю ответа.", 5, false).sentence(), 0, 0, 0, 0, null);
         check(reply("", 0, false).sentence(), 0, 0, 0, 0, null);

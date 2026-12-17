@@ -170,6 +170,31 @@ public class Integration {
         assertEquals("не знаю", session.onGetSuggestions(exact, 1).getSuggestionAt(0));
     }
 
+    @Test public void nearbyKeySuggestionsNeedOnlyTextAndRespectTheCallbackShape() {
+        var session = session("ru_RU");
+        TextInfo input = new TextInfo("🧑‍💻 новая прлграмма работает", 16, 41);
+        SentenceSuggestionsInfo sentence = session.onGetSentenceSuggestionsMultiple(
+                new TextInfo[] {input}, 1)[0];
+        assertEquals(1, sentence.getSuggestionsCount());
+        assertEquals(12, sentence.getOffsetAt(0)); // The ZWJ emoji occupies five UTF-16 units.
+        assertEquals(9, sentence.getLengthAt(0));
+        SuggestionsInfo chosen = sentence.getSuggestionsInfoAt(0);
+        assertEquals(16, chosen.getCookie());
+        assertEquals(41, chosen.getSequence());
+        assertEquals(RESULT_ATTR_LOOKS_LIKE_TYPO, chosen.getSuggestionsAttributes());
+        assertEquals("программа", chosen.getSuggestionAt(0));
+
+        TextInfo word = new TextInfo("прлграмма", 17, 42);
+        assertEquals("программа", session.onGetSuggestions(word, 1).getSuggestionAt(0));
+        assertEquals(0, session.onGetSuggestions(input, 1).getSuggestionsCount());
+        assertEquals(0, session.onGetSuggestions(new TextInfo("наьираемого"), 1)
+                .getSuggestionsAttributes());
+        SuggestionsInfo underline = session.onGetSuggestions(word, 0);
+        assertEquals(RESULT_ATTR_LOOKS_LIKE_TYPO, underline.getSuggestionsAttributes());
+        assertEquals(0, underline.getSuggestionsCount());
+        assertEquals(0, session("en_US").onGetSuggestions(word, 1).getSuggestionsAttributes());
+    }
+
     @Test public void obsoleteUnderlineGetsExactNeutralReplyAfterAcceptance() {
         SpannableString corrected = new SpannableString("🙂 ты не отвечаешь");
         int start = 6;

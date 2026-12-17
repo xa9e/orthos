@@ -205,6 +205,8 @@ fn productive_candidates_require_a_tap_and_never_authorize_bulk_fix() {
     for (source, selected, replacement) in [
         ("👋 я отослал докумнеты", "докумнеты", "документы"),
         ("это олгоритм", "олгоритм", "алгоритм"),
+        ("🧑‍💻 новая прлграмма работает", "прлграмма", "программа"),
+        ("📲 новая клавратура работает", "клавратура", "клавиатура"),
         ("сможешли ты", "сможешли", "сможешь ли"),
         ("🙂 он ответилбы раньше", "ответилбы", "ответил бы"),
         ("😅 согласно приказа", "приказа", "приказу"),
@@ -225,6 +227,9 @@ fn productive_candidates_require_a_tap_and_never_authorize_bulk_fix() {
         assert_eq!(fix["applied"], 0);
         assert_eq!(fix["text"], source);
     }
+    let keyboard = proofread("прлграмма, сабака", Profile::Chat, Operation::Fix).unwrap();
+    assert_eq!(keyboard["applied"], 1);
+    assert_eq!(keyboard["text"], "прлграмма, собака");
     let source = "я отослал докумнеты, сабака";
     let mixed = proofread(source, Profile::Chat, Operation::Fix).unwrap();
     assert_eq!(mixed["applied"], 1);
