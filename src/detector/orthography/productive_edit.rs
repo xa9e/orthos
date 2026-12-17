@@ -6,7 +6,9 @@
 // the word) can only veto. Distinct matching *surfaces*, not the number or
 // order of readings, determine competition. The caller owns span/case guards,
 // per-document deduplication and the request budget.
-const PRODUCTIVE_EDIT_PROBES: usize = 128;
+// Bounded even on a 20-letter token with six physical neighbours per
+// character. The caller independently caps distinct OOVs per request.
+const PRODUCTIVE_EDIT_PROBES: usize = 256;
 
 struct EditSearch<'a> {
     morph: &'a dyn MorphAnalyzer,
@@ -17,6 +19,30 @@ struct EditSearch<'a> {
 }
 
 impl EditSearch<'_> {
+    fn veto_key_alternatives(
+        &mut self,
+        letters: &[char],
+        pivot: usize,
+    ) -> std::result::Result<(), ()> {
+        use crate::keyboard::{adjacent, neighbors};
+        // When typing two nearby keys in succession either can be skipped.
+        // Check both gaps adjoining the suspected hit; e.g. дрожашему
+        // admits not only дрожащему but also дрожавшему.
+        for gap in pivot..=pivot + 1 {
+            for &c in neighbors(letters[gap]) {
+                self.probe(gap, 0, &[c], None)?;
+            }
+            if gap > 0 {
+                for &c in neighbors(letters[gap - 1]) {
+                    if !adjacent(letters[gap], c) {
+                        self.probe(gap, 0, &[c], None)?;
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
     fn probe(
         &mut self,
         index: usize,
@@ -40,7 +66,7 @@ impl EditSearch<'_> {
             return Ok(());
         }
         let kind = operation.ok_or(())?;
-        if self.found.is_some() || !eligible_edit_readings(s, &readings) {
+        if self.found.is_some() || !eligible_edit_readings(s, &readings, kind) {
             return Err(());
         }
         self.found = Some((
@@ -54,7 +80,11 @@ impl EditSearch<'_> {
     }
 }
 
-fn eligible_edit_readings(surface: &str, readings: &[crate::morph::MorphAnalysis]) -> bool {
+fn eligible_edit_readings(
+    surface: &str,
+    readings: &[crate::morph::MorphAnalysis],
+    kind: SpellingEditKind,
+) -> bool {
     use crate::morph::Grammeme;
     let mut ordinary = false;
     for reading in readings {
@@ -91,6 +121,12 @@ fn eligible_edit_readings(surface: &str, readings: &[crate::morph::MorphAnalysis
         {
             continue;
         }
+        // Long, uninflected interjections (пожалуйста) are also evidenced
+        // words. Do not extend this to arbitrary short colloquial particles.
+        ordinary |= kind == SpellingEditKind::KeyboardNeighbor
+            && reading.pos == PartOfSpeech::Interjection
+            && surface.len() >= 14
+            && reading.lemma == surface;
         ordinary |= matches!(
             reading.pos,
             PartOfSpeech::Noun
@@ -127,7 +163,9 @@ fn productive_edit_candidate(
         left: PRODUCTIVE_EDIT_PROBES,
         found: None,
     };
-    use SpellingEditKind::{ExtraLetter, MissingLetter, Substitution, Transposition};
+    use SpellingEditKind::{
+        ExtraLetter, KeyboardNeighbor, MissingLetter, Substitution, Transposition,
+    };
     for (i, &c) in letters.iter().enumerate() {
         // Do not infer inflections or append the final letter as the user types.
         let internal = i + 2 < n;
@@ -141,8 +179,17 @@ fn productive_edit_candidate(
             'ь' => Some('ъ'),
             _ => paired_voicing_consonant(c),
         };
+        // Adjacent keys are evidence in their own right, not a reason to
+        // mutate a known word or accept one of two equally plausible taps.
+        // Keep nonphysical spelling cues and their inflection guards intact.
         if let Some(r) = replacement {
             search.probe(i, 1, &[r], internal.then_some(Substitution))?;
+        }
+        for &r in crate::keyboard::neighbors(c) {
+            if Some(r) == replacement {
+                continue;
+            }
+            search.probe(i, 1, &[r], internal.then_some(KeyboardNeighbor))?;
         }
         if let Some(d) = next.filter(|&d| d != c) {
             search.probe(i, 2, &[d, c], internal.then_some(Transposition))?;
@@ -193,6 +240,12 @@ fn productive_edit_candidate(
         let kind = candidate.kind;
         for i in 0..n {
             search.probe(i, 1, &[], None)?;
+        }
+        // A skipped key can masquerade as a substitution. In particular,
+        // «предагать» may lack л after д; the fact that л and д are next
+        // to each other should not turn it into «прелагать».
+        if kind == KeyboardNeighbor {
+            search.veto_key_alternatives(&letters, pivot)?;
         }
         // A transposition can also be a missing letter (промжете,
         // разработчки). In particular, look for vowel gaps and the start

@@ -15,6 +15,7 @@ mod productive_edit_tests {
     fn productive_edits_are_not_licensed_by_the_demo() {
         let model = MorphLexicon::demo();
         for word in [
+            "заседагие",
             "олгоритм",
             "докумнеты",
             "обстрактно",
@@ -62,6 +63,18 @@ mod productive_edit_tests {
             let model = IndexedMorphAnalyzer::open(&path, false, limit).unwrap();
             assert!(model.has_large_opencorpora());
             for (bad, good, kind) in [
+                ("заседагие", "заседание", SpellingEditKind::KeyboardNeighbor),
+                (
+                    "клавратура",
+                    "клавиатура",
+                    SpellingEditKind::KeyboardNeighbor,
+                ),
+                ("програима", "программа", SpellingEditKind::KeyboardNeighbor),
+                (
+                    "пожклуйста",
+                    "пожалуйста",
+                    SpellingEditKind::KeyboardNeighbor,
+                ),
                 ("обстрактно", "абстрактно", Substitution),
                 ("олгоритм", "алгоритм", Substitution),
                 ("розработчики", "разработчики", Substitution),
@@ -78,6 +91,12 @@ mod productive_edit_tests {
                 assert_eq!(find(&model, good), None, "{good}");
             }
             for word in [
+                "наьираемого", // набираемого / натираемого
+                "совещанте",   // совещание / совещанье
+                "предагать",   // прелагать / предлагать
+                "приветик",
+                "читаеп",
+                "знаеу",
                 "созвона",
                 "пересборки",
                 "трассиров",
