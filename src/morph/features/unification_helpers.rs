@@ -1,116 +1,3 @@
-fn unify_typed_sets<T>(
-    feature: AgreementFeatureKind,
-    left: &BTreeSet<T>,
-    right: &BTreeSet<T>,
-    empty_is_compatible: bool,
-) -> FeatureUnificationStep
-where
-    T: Ord + std::fmt::Debug,
-{
-    let left_values = describe_typed_set(left);
-    let right_values = describe_typed_set(right);
-    let intersection = left.intersection(right).map(|value| format!("{value:?}")).collect::<Vec<_>>();
-    let status = if left.is_empty() || right.is_empty() {
-        if empty_is_compatible {
-            FeatureUnificationStatus::Compatible
-        } else {
-            FeatureUnificationStatus::Unknown
-        }
-    } else if intersection.is_empty() {
-        FeatureUnificationStatus::Conflict
-    } else {
-        FeatureUnificationStatus::Compatible
-    };
-    FeatureUnificationStep {
-        feature,
-        left_values,
-        right_values,
-        intersection,
-        status,
-        note: None,
-    }
-}
-
-fn unify_case_sets(
-    left: &BTreeSet<Case>,
-    right: &BTreeSet<Case>,
-) -> FeatureUnificationStep {
-    let left_values = describe_typed_set(left);
-    let right_values = describe_typed_set(right);
-    let mut intersection = Vec::new();
-    let mut used_secondary_equivalence = false;
-    for left_case in left {
-        for right_case in right {
-            if case_compatibility(Some(*left_case), Some(*right_case))
-                != MorphCompatibility::Compatible
-            {
-                continue;
-            }
-            if left_case == right_case {
-                intersection.push(format!("{left_case:?}"));
-            } else {
-                used_secondary_equivalence = true;
-                intersection.push(format!("{left_case:?} ~ {right_case:?}"));
-            }
-        }
-    }
-    intersection.sort();
-    intersection.dedup();
-    let status = if left.is_empty() || right.is_empty() {
-        FeatureUnificationStatus::Unknown
-    } else if intersection.is_empty() {
-        FeatureUnificationStatus::Conflict
-    } else {
-        FeatureUnificationStatus::Compatible
-    };
-    FeatureUnificationStep {
-        feature: AgreementFeatureKind::Case,
-        left_values,
-        right_values,
-        intersection,
-        status,
-        note: used_secondary_equivalence.then(|| {
-            "secondary case inherits primary agreement (loc2→loct, gen2→gent)".to_owned()
-        }),
-    }
-}
-
-fn unify_gender_sets(
-    left: &BTreeSet<Gender>,
-    right: &BTreeSet<Gender>,
-) -> FeatureUnificationStep {
-    let left_values = describe_typed_set(left);
-    let right_values = describe_typed_set(right);
-    let mut intersection = left
-        .intersection(right)
-        .map(|value| format!("{value:?}"))
-        .collect::<Vec<_>>();
-    if intersection.is_empty() && (!left.is_empty() && !right.is_empty()) {
-        if left.contains(&Gender::Common) {
-            intersection.extend(right.iter().map(|value| format!("{value:?}")));
-        } else if right.contains(&Gender::Common) {
-            intersection.extend(left.iter().map(|value| format!("{value:?}")));
-        }
-        intersection.sort();
-        intersection.dedup();
-    }
-    let status = if left.is_empty() || right.is_empty() {
-        FeatureUnificationStatus::Unknown
-    } else if intersection.is_empty() {
-        FeatureUnificationStatus::Conflict
-    } else {
-        FeatureUnificationStatus::Compatible
-    };
-    FeatureUnificationStep {
-        feature: AgreementFeatureKind::Gender,
-        left_values,
-        right_values,
-        intersection,
-        status,
-        note: None,
-    }
-}
-
 fn unknown_step(feature: AgreementFeatureKind, note: &str) -> FeatureUnificationStep {
     FeatureUnificationStep {
         feature,
@@ -133,13 +20,6 @@ fn not_applicable_step(feature: AgreementFeatureKind, note: &str) -> FeatureUnif
     }
 }
 
-fn describe_typed_set<T>(values: &BTreeSet<T>) -> Vec<String>
-where
-    T: std::fmt::Debug,
-{
-    values.iter().map(|value| format!("{value:?}")).collect()
-}
-
 fn describe_values(values: &[String]) -> String {
     if values.is_empty() {
         "∅".to_owned()
@@ -154,27 +34,52 @@ fn can_unify_as_nominal_modifier(analysis: &MorphAnalysis) -> bool {
         && !matches!(analysis.features.adjective_form, Some(AdjectiveForm::Short))
 }
 
-fn can_be_unified_subject(analysis: &MorphAnalysis) -> bool {
-    matches!(analysis.pos, PartOfSpeech::Noun | PartOfSpeech::Pronoun | PartOfSpeech::Numeral)
-        && !matches!(analysis.features.case, Some(case) if case != Case::Nominative)
-}
+impl ReadingConstraint {
+    fn step(self) -> FeatureUnificationStep {
+        use AgreementFeatureKind as F;
+        let mut step = match self {
+            Self::Case(a, b) => self.typed_step(F::Case, a, b),
+            Self::Number(a, b) => self.typed_step(F::Number, a, b),
+            Self::Gender(a, b) => self.typed_step(F::Gender, a, b),
+            Self::Person(a, b) => self.typed_step(F::Person, a, b),
+            Self::Animacy(a, b) => self.typed_step(F::Animacy, a, b),
+        };
+        if step.status == FeatureUnificationStatus::Compatible {
+            match self {
+                Self::Case(Some(a), Some(b)) if a != b => {
+                    step.intersection = vec![format!("{a:?} ~ {b:?}")];
+                    step.note = Some(
+                        "secondary case inherits primary agreement (loc2→loct, gen2→gent)"
+                            .to_owned(),
+                    );
+                }
+                Self::Gender(Some(Gender::Common), _) => {
+                    step.intersection.clone_from(&step.right_values)
+                }
+                _ => step.intersection.clone_from(&step.left_values),
+            }
+        }
+        step
+    }
 
-fn can_be_unified_predicate(analysis: &MorphAnalysis) -> bool {
-    analysis.supports_subject_predicate_agreement()
-}
-
-fn should_unify_gender_for_nominal_agreement(
-    left_numbers: &BTreeSet<Number>,
-    right_numbers: &BTreeSet<Number>,
-) -> bool {
-    left_numbers.is_empty()
-        || right_numbers.is_empty()
-        || left_numbers.contains(&Number::Singular)
-        || right_numbers.contains(&Number::Singular)
-}
-
-fn predicate_gender_is_relevant(predicate_candidates: &[&MorphAnalysis]) -> bool {
-    predicate_candidates
-        .iter()
-        .any(|analysis| analysis.requires_subject_gender_agreement())
+    fn typed_step<T: std::fmt::Debug>(
+        self,
+        feature: AgreementFeatureKind,
+        left: Option<T>,
+        right: Option<T>,
+    ) -> FeatureUnificationStep {
+        let describe = |value: Option<T>| value.into_iter().map(|v| format!("{v:?}")).collect();
+        FeatureUnificationStep {
+            feature,
+            left_values: describe(left),
+            right_values: describe(right),
+            intersection: Vec::new(),
+            status: match self.compatibility() {
+                MorphCompatibility::Compatible => FeatureUnificationStatus::Compatible,
+                MorphCompatibility::Incompatible => FeatureUnificationStatus::Conflict,
+                MorphCompatibility::Unknown => FeatureUnificationStatus::Unknown,
+            },
+            note: None,
+        }
+    }
 }

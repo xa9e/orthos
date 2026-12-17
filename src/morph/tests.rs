@@ -15,6 +15,7 @@ mod tests {
     include!("tests/technical_lexicon.rs");
     include!("tests/agreement_government.rs");
     include!("tests/agreement_animacy.rs");
+    include!("tests/reading_support.rs");
     include!("tests/preposition_inventory.rs");
     include!("tests/clitics_cache.rs");
     include!("tests/compatibility_models.rs");

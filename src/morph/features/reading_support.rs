@@ -66,8 +66,22 @@ fn evaluate_agreement_readings(
         RelativePronounAntecedent if is_left => a.pos == PartOfSpeech::Noun,
         RelativePronounAntecedent => a.lemma == "который" && a.pos.can_modify_noun(),
     };
+    // Dominance is a same-side scan. Do it at most once per reading, not
+    // once per pair. A single candidate cannot have a dominating sibling.
+    let right_mask = (relation == AdjectiveNoun && right.len() > 1 && left.len() > 1).then(|| {
+        right
+            .iter()
+            .map(|a| eligible(a, right, false))
+            .collect::<Vec<_>>()
+    });
     for lhs in left.iter().filter(|a| eligible(a, left, true)) {
-        for rhs in right.iter().filter(|a| eligible(a, right, false)) {
+        for (i, rhs) in right.iter().enumerate() {
+            if !right_mask
+                .as_ref()
+                .map_or_else(|| eligible(rhs, right, false), |mask| mask[i])
+            {
+                continue;
+            }
             let pair = ReadingPair::new(relation, lhs, rhs);
             let verdict = pair.compatibility();
             match verdict {
@@ -116,12 +130,17 @@ impl ReadingPair {
             AdjectiveNoun => {
                 let accusative =
                     l.case == Some(Case::Accusative) && r.case == Some(Case::Accusative);
+                // Missing animacy is meaningful only when the modifier can
+                // inflect for it. Preserve explicit dictionary contrasts.
+                let checks_animacy = l.number == Some(Number::Plural)
+                    || (l.number == Some(Number::Singular) && l.gender == Some(Gender::Masculine))
+                    || (l.animacy.is_some() && r.animacy.is_some());
                 Self([
                     Some(C::Case(l.case, r.case)),
                     number,
                     None,
                     if plural { None } else { gender },
-                    accusative.then_some(C::Animacy(l.animacy, r.animacy)),
+                    (accusative && checks_animacy).then_some(C::Animacy(l.animacy, r.animacy)),
                 ])
             }
             RelativePronounAntecedent => {
