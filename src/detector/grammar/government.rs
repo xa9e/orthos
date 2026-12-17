@@ -194,19 +194,31 @@ fn verb_government_basic_detector(
     ctx: &DetectorContext<'_>,
     message: &str,
 ) -> Result<Vec<Issue>> {
+    let reviewed = rule.id == "ru.grammar.verb_government_basic";
+    if ctx.analysis.chat_guards {
+        return Ok(if reviewed {
+            review_valency::issues(rule, ctx, GovernmentFrameKind::Verb)
+        } else {
+            Vec::new()
+        });
+    }
     let model_source_id = match rule.id.as_str() {
         "ru.grammar.verb_government_basic" => Some("project.verb_government_seed"),
         "ru.grammar.verb_government_expanded" => Some("project.verb_government_expanded"),
         _ => None,
     };
-    government_frame_detector(
+    let mut issues = government_frame_detector(
         rule,
         ctx,
         message,
         GovernmentFrameKind::Verb,
         GovernmentSpanShape::Any,
         model_source_id,
-    )
+    )?;
+    if reviewed {
+        issues.extend(review_valency::issues(rule, ctx, GovernmentFrameKind::Verb));
+    }
+    Ok(issues)
 }
 
 fn noun_government_expanded_detector(
@@ -214,14 +226,22 @@ fn noun_government_expanded_detector(
     ctx: &DetectorContext<'_>,
     message: &str,
 ) -> Result<Vec<Issue>> {
-    government_frame_detector(
-        rule,
-        ctx,
-        message,
-        GovernmentFrameKind::Noun,
-        GovernmentSpanShape::Any,
-        None,
-    )
+    let mut issues = if ctx.analysis.chat_guards {
+        Vec::new()
+    } else {
+        government_frame_detector(
+            rule,
+            ctx,
+            message,
+            GovernmentFrameKind::Noun,
+            GovernmentSpanShape::Any,
+            None,
+        )?
+    };
+    if rule.id == "ru.grammar.noun_government_expanded" {
+        issues.extend(review_valency::issues(rule, ctx, GovernmentFrameKind::Noun));
+    }
+    Ok(issues)
 }
 
 fn short_adjective_government_basic_detector(
@@ -262,6 +282,7 @@ enum GovernmentSpanShape {
 }
 
 include!("review_dative.rs");
+include!("review_valency.rs");
 
 fn government_frame_detector(
     rule: &Rule,

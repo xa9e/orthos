@@ -66,6 +66,11 @@ fn matches_chat_rule(rule: &Rule) -> bool {
             | Detector::PrepositionGovernmentBasic { .. }
             | Detector::PrepositionNominalGroupGovernmentBasic { .. },
         ) => true,
+        // Only the closed contrast list, not the document valency detectors.
+        (Domain::Grammar, Detector::VerbGovernmentBasic { .. }) =>
+            rule.id == "ru.grammar.verb_government_basic",
+        (Domain::Grammar, Detector::NounGovernmentExpanded { .. }) =>
+            rule.id == "ru.grammar.noun_government_expanded",
         (
             Domain::Orthography | Domain::Grammar,
             Detector::ConfusableTokens { .. }

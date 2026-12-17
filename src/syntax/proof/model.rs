@@ -250,6 +250,8 @@ impl DiagnosticProof {
 
     pub(crate) const REVIEW_DATIVE_FORM: &str = "preposition_dative_form";
 
+    pub(crate) const REVIEW_VALENCY_FORM: &str = "valency_complement_form";
+
     /// Require one exact replacement, still bound to the checked source.
     /// Ordinary government proofs compare case labels on a whole phrase,
     /// not a single reviewed noun form, and remain ineligible here.
@@ -262,7 +264,7 @@ impl DiagnosticProof {
         };
         let supported = self.kind == DiagnosticProofKind::LexicalConflict
             || (self.kind == DiagnosticProofKind::GovernmentConflict
-                && conflict.kind == Self::REVIEW_DATIVE_FORM
+                && matches!(conflict.kind.as_str(), Self::REVIEW_DATIVE_FORM | Self::REVIEW_VALENCY_FORM)
                 && scope.span.start < span.start
                 && scope.span.end == span.end);
         supported && self.strong_unblocked()

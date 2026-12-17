@@ -1,0 +1,17 @@
+# Additional frames for reviewed contrasts only. Unlike the main seed these
+# never license a generic conflict on an arbitrary post-verbal noun.
+# lemma	complement_kind	preposition	cases	source_id	note
+сослаться	prepositional_object	на	acc	project.verb_government_review	source or justification
+описать	direct_object		acc	project.verb_government_review	description content
+описывать	direct_object		acc	project.verb_government_review	description content
+обсудить	direct_object		acc	project.verb_government_review	discussion topic
+обсуждать	direct_object		acc	project.verb_government_review	discussion topic
+затронуть	direct_object		acc	project.verb_government_review	topic raised
+затрагивать	direct_object		acc	project.verb_government_review	topic raised
+уделить	direct_object		dat	project.verb_government_review	recipient of attention, only with an explicit attention object
+уделять	direct_object		dat	project.verb_government_review	recipient of attention, only with an explicit attention object
+разобраться	prepositional_object	в	prep	project.verb_government_review	topic understood
+разбираться	prepositional_object	в	prep	project.verb_government_review	topic understood
+предупредить	prepositional_object	о	prep	project.verb_government_review	event anticipated
+предупреждать	prepositional_object	о	prep	project.verb_government_review	event anticipated
+заведовать	direct_object		ins	project.verb_government_review	managed entity
