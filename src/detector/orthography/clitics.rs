@@ -291,6 +291,10 @@ fn negated_verb_spacing_basic_detector(
         let Some(suggestion) = split_negated_verb_candidate(token.text, ctx.morph) else {
             continue;
         };
+        // Match lexical token maps: discussing an error is not making it.
+        if ctx.analysis.is_metalinguistic_quote(token.span) {
+            continue;
+        }
         out.push(mk_issue(
             rule,
             ctx,

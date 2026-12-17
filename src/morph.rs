@@ -1,4 +1,4 @@
-use crate::text::{has_cyrillic, has_latin, lower_ru, morph_lookup_key, uppercase_first};
+use crate::text::{has_cyrillic, has_latin, lower_ru, morph_lookup_key};
 use std::collections::{BTreeSet, HashMap};
 use std::fmt;
 use std::fs;
