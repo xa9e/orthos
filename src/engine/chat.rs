@@ -31,8 +31,27 @@ impl ChatGuards {
             // Never infer an unknown subject from its suffix in a fragment:
             // «ладно договорились» and «чем занят» are ordinary chat.
             Detector::SubjectPredicateAgreementExpanded { .. } => {
-                let first = surface.split_whitespace().next().unwrap_or("");
-                !ctx.analysis.raw_surface_readings(first).iter().any(|a| {
+                let mut words = surface.split_whitespace();
+                let subject = words.next().unwrap_or("");
+                let predicate = words.next_back().unwrap_or("");
+                let readings = ctx.analysis.raw_surface_readings(subject);
+                // After a personal pronoun even «тут», «сразу», «лишь»
+                // look like finite verbs by suffix alone. Require a real
+                // predicate reading for this diagnostic-only fallback.
+                if issue.replacement.is_none()
+                    && readings.iter().any(|a| a.pos == PartOfSpeech::Pronoun)
+                    && !ctx
+                        .analysis
+                        .raw_surface_readings(predicate)
+                        .iter()
+                        .any(|a| {
+                            a.pos == PartOfSpeech::Verb
+                                && a.features.verb_form == Some(crate::morph::VerbForm::Finite)
+                        })
+                {
+                    return true;
+                }
+                !readings.iter().any(|a| {
                     matches!(a.pos, PartOfSpeech::Noun | PartOfSpeech::Pronoun)
                         && a.features.case == Some(Case::Nominative)
                 })
