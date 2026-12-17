@@ -108,6 +108,34 @@ dir="${XDG_DATA_HOME:-$HOME/.local/share}/orthos/proofreader"
 Перезапустите редактор. Для уже установленного словаря можно перед запуском
 редактора задать `ORTHOS_MORPH_CACHE=/полный/путь/opencorpora.bincache`.
 
+### Helix
+
+В `~/.config/helix/languages.toml` укажите абсолютный путь из установщика
+вместо `/home/me/…`. Если язык уже настроен, добавьте `"orthos"` к
+существующему списку `language-servers`, чтобы сохранить другие серверы.
+Не дублируйте секции.
+
+```toml
+[language-server.orthos]
+command = "/home/me/.local/share/orthos/proofreader/orthos-lsp.py"
+args = ["--stdio"]
+
+[[language]]
+name = "markdown"
+language-servers = ["orthos"]
+
+[[language]]
+name = "text"
+scope = "text.plain"
+file-types = ["txt"]
+language-servers = ["orthos"]
+```
+
+Проверьте `hx --health markdown` и `hx --health text`. В новом сеансе откройте
+`hx заметка.md`, нажмите `i` и наберите «Я незнаю.». Для замены нажмите
+`Esc`, наведите курсор на подчёркивание, затем `Space`, `a` и `Enter` на
+нужном варианте. [Настройка серверов в Helix](https://docs.helix-editor.com/languages.html#language-server-configuration).
+
 ## Из исходников и удаление
 
 Из корня репозитория:
@@ -133,7 +161,7 @@ python3 "$dir/install.py" --uninstall
 
 Изменённые файлы установщик не заменяет. Пользовательские настройки, отдельный
 словарь и другие установки CLI останутся на месте. Если сами добавили строки
-в конфиг Sway или `dofile` в Neovim, уберите их вручную.
+в конфиг Sway, Helix или `dofile` в Neovim, уберите их вручную.
 
 Справка: [встроенный LSP Neovim](https://neovim.io/doc/user/lsp/),
 [отображение диагностики](https://neovim.io/doc/user/diagnostic/),
