@@ -32,6 +32,22 @@ public final class SpellRepliesTest {
                 "incorrect suggestion");
     }
 
+    private static void reviewed(String source, String wrong, String right, int attribute) {
+        int position = source.indexOf(wrong);
+        expect(position >= 0, "missing fixture span");
+        SentenceSuggestionsInfo shown = reply(source, 1, false).sentence();
+        expect(shown.getSuggestionsCount() == 1, "one span for " + source);
+        check(shown, 0, position, wrong.length(), attribute, right);
+        check(reply(source, 0, false).sentence(), 0, position, wrong.length(), attribute, null);
+        // Simulate Android replacing the exact advertised range after a tap.
+        int begin = shown.getOffsetAt(0);
+        int end = begin + shown.getLengthAt(0);
+        String next = source.substring(0, begin)
+                + shown.getSuggestionsInfoAt(0).getSuggestionAt(0) + source.substring(end);
+        expect(next.equals(source.replace(wrong, right)), "tap changed surrounding text");
+        check(reply(next, 1, false).sentence(), 0, 0, 0, 0, null);
+    }
+
     public static void main(String[] args) {
         check(reply("незнаю", 1, false).sentence(), 0, 0, 0, 0, null);
         if (!NativeProofreader.openDictionary(System.getenv("ORTHOS_MORPH_CACHE"))) {
@@ -53,11 +69,22 @@ public final class SpellRepliesTest {
         OrthosSpellCheckerService.Reply legacy = new OrthosSpellCheckerService.Reply(-19, 42,
                 OrthosSpellCheckerService.check("Девочка пришёл", TYPO, 1, false, new SpellReview.Budget()));
         check(legacy.sentence(), 0, 0, 14, TYPO, "Девочка пришла");
-        String review = "🙂 ты неотвечаеш";
-        int offset = review.indexOf("неотвечаеш");
-        check(reply(review, 1, false).sentence(), 0, offset, "неотвечаеш".length(),
-                TYPO, "не отвечаешь");
-        check(reply(review, 0, false).sentence(), 0, offset, "неотвечаеш".length(), TYPO, null);
+        reviewed("🙂 ты неотвечаеш", "неотвечаеш", "не отвечаешь", TYPO);
+        reviewed("👋 я отослал докумнеты", "докумнеты", "документы", TYPO);
+        reviewed("это олгоритм", "олгоритм", "алгоритм", TYPO);
+        reviewed("сможешли ты", "сможешли", "сможешь ли", TYPO);
+        reviewed("🙂 он ответилбы раньше", "ответилбы", "ответил бы", TYPO);
+        reviewed("😅 согласно приказа", "приказа", "приказу", GRAMMAR);
+        reviewed("вопреки прогнозов", "прогнозов", "прогнозам", GRAMMAR);
+        expect(reply("приказа", 1, true).word().getSuggestionsAttributes() == 0,
+                "the noun alone has no governing preposition");
+        SuggestionsInfo typo = reply("докумнеты", 1, true).word();
+        expect(typo.getSuggestionsAttributes() == TYPO && typo.getSuggestionsCount() == 1
+                && "документы".equals(typo.getSuggestionAt(0)), "unambiguous raw word");
+        for (String fragment : new String[] {"докумен", "алгорит", "спутнки", "врутли", "мокбы",
+                "@докумнеты", "докумнеты.txt", "я отослал докум", "согласно графика"}) {
+            check(reply(fragment, 1, false).sentence(), 0, 0, 0, 0, null);
+        }
         check(reply("неотвечаеш", 1, true).sentence(), 0, 0, 0, 0, null);
         check(reply("ты недосыпаеш", 1, false).sentence(), 0, 0, 0, 0, null);
         check(reply("Я не знаю ответа.", 5, false).sentence(), 0, 0, 0, 0, null);

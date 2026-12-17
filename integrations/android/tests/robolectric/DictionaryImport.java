@@ -61,6 +61,16 @@ public class DictionaryImport {
             await(() -> next.findViewById(R.id.preview_panel).getVisibility() == View.VISIBLE);
             next.findViewById(R.id.apply).performClick();
             assertEquals("я не знаю", text.getText().toString());
+
+            // This non-alias correction needs the freshly imported full index.
+            // The preview is not a way to accept review-only suggestions.
+            text.setText("👋 я отослал докумнеты");
+            await(() -> next.findViewById(R.id.apply_one) != null);
+            assertEquals(View.GONE, next.findViewById(R.id.preview).getVisibility());
+            View accept = next.findViewById(R.id.apply_one);
+            assertEquals(View.VISIBLE, accept.getVisibility());
+            accept.performClick();
+            assertEquals("👋 я отослал документы", text.getText().toString());
         } finally {
             controller.pause().stop().destroy();
         }

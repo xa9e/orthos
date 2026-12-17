@@ -197,3 +197,36 @@ fn lexical_repair_is_tappable_but_never_automatic() {
     assert_eq!(mixed["applied"], 1);
     assert_eq!(mixed["text"], "ты неотвечаеш, собака");
 }
+
+#[test]
+#[ignore = "requires ORTHOS_MORPH_CACHE (full morph-cache-v2)"]
+fn productive_candidates_require_a_tap_and_never_authorize_bulk_fix() {
+    production();
+    for (source, selected, replacement) in [
+        ("👋 я отослал докумнеты", "докумнеты", "документы"),
+        ("это олгоритм", "олгоритм", "алгоритм"),
+        ("сможешли ты", "сможешли", "сможешь ли"),
+        ("🙂 он ответилбы раньше", "ответилбы", "ответил бы"),
+        ("😅 согласно приказа", "приказа", "приказу"),
+        ("вопреки прогнозов", "прогнозов", "прогнозам"),
+    ] {
+        let report = proofread(source, Profile::Chat, Operation::Check).unwrap();
+        assert_eq!(report["total"], 1, "{source}: {report}");
+        assert_eq!(report["can_fix"], false);
+        let item = &report["issues"][0];
+        let (prefix, _) = source.split_once(selected).unwrap();
+        let offset = prefix.encode_utf16().count();
+        assert_eq!(item["start"], offset);
+        assert_eq!(item["end"], offset + selected.encode_utf16().count());
+        assert_eq!(item["actionable"], true);
+        assert_eq!(item["verified"], false);
+        assert_eq!(item["replacement"], replacement);
+        let fix = proofread(source, Profile::Chat, Operation::Fix).unwrap();
+        assert_eq!(fix["applied"], 0);
+        assert_eq!(fix["text"], source);
+    }
+    let source = "я отослал докумнеты, сабака";
+    let mixed = proofread(source, Profile::Chat, Operation::Fix).unwrap();
+    assert_eq!(mixed["applied"], 1);
+    assert_eq!(mixed["text"], "я отослал докумнеты, собака");
+}

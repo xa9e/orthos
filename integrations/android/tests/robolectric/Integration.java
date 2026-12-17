@@ -146,6 +146,18 @@ public class Integration {
         assertEquals("не знаю", words[2].getSuggestionAt(0));
         assertEquals(0, session("en_US").onGetSuggestions(exact, 1).getSuggestionsAttributes());
 
+        TextInfo clause = new TextInfo("😅 согласно приказа", 53, 88);
+        SentenceSuggestionsInfo grammar = session.onGetSentenceSuggestionsMultiple(
+                new TextInfo[] {clause}, 1)[0];
+        assertEquals(clause.getText().indexOf("приказа"), grammar.getOffsetAt(0));
+        assertEquals("приказа".length(), grammar.getLengthAt(0));
+        SuggestionsInfo noun = grammar.getSuggestionsInfoAt(0);
+        assertEquals(android.os.Build.VERSION.SDK_INT < 31 ? RESULT_ATTR_LOOKS_LIKE_TYPO
+                : RESULT_ATTR_LOOKS_LIKE_GRAMMAR_ERROR, noun.getSuggestionsAttributes());
+        assertEquals("приказу", noun.getSuggestionAt(0));
+        assertEquals(0, session.onGetSuggestions(new TextInfo("приказа"), 1)
+                .getSuggestionsAttributes());
+
         // The shared callback budget is not reset between words. Return a
         // neutral result with the correct identity once it is exhausted.
         TextInfo[] many = new TextInfo[65];
@@ -264,7 +276,7 @@ public class Integration {
             ProofEditor field = launch.findViewById(R.id.editor);
             LinearLayout issues = launch.findViewById(R.id.issues);
             View accept = launch.findViewById(R.id.apply_selected);
-            field.setText("ты неотвечаеш");
+            field.setText("вот докумнеты");
             await(() -> issues.getChildCount() == 1);
             assertEquals(View.GONE, launch.findViewById(R.id.preview).getVisibility());
             field.setSelection(5);
@@ -272,10 +284,10 @@ public class Integration {
             field.setSelection(0);
             assertEquals(View.GONE, accept.getVisibility());
             accept.performClick();
-            assertEquals("ты неотвечаеш", field.getText().toString());
+            assertEquals("вот докумнеты", field.getText().toString());
             field.setSelection(5);
             accept.performClick();
-            assertEquals("ты не отвечаешь", field.getText().toString());
+            assertEquals("вот документы", field.getText().toString());
             assertEquals(View.GONE, accept.getVisibility());
 
             choose(launch, Review.Mode.STRICT);
