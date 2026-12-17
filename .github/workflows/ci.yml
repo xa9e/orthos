@@ -68,6 +68,9 @@ jobs:
           .venv/bin/python -m pip install --disable-pip-version-check --requirement requirements-dev.txt
 
       - name: Python tests
+        env:
+          ORTHOS_LSP_BINARY: ${{ github.workspace }}/target/debug/orthos
+          ORTHOS_TEST_PRODUCTION_CACHE: ${{ github.workspace }}/data/lexicon/opencorpora.bincache
         run: .venv/bin/python -m pytest -q
 
       - name: Repository health
