@@ -6,8 +6,8 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import sys
-from asyncio.subprocess import PIPE
 from contextlib import suppress
 from dataclasses import dataclass, field
 from operator import itemgetter
@@ -129,16 +129,16 @@ class Server:
         self.tasks = set()
         self.initialized = self.shutdown = self.can_fix = self.warned = False
         self.command = [options.binary, "check-jsonl", "--no-config", "--profile", options.profile]
-        if not options.debug_lexicon:
-            self.command.extend(["--require-production", "--require-indexes"])
-        if lexicon := options.morph_lexicon or options.debug_lexicon:
-            self.command.extend(["--morph-lexicon", lexicon])
+        self.command += (["--morph-lexicon", options.debug_lexicon] if options.debug_lexicon
+                         else ["--require-production", "--require-indexes"])
+        self.stream = dict(stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, limit=MAX_FRAME,
+                           env=dict(os.environ, ORTHOS_MORPH_CACHE=options.morph_lexicon) if options.morph_lexicon else None)
         self.process, self.serial, self.active = None, 0, None
         self.lock = asyncio.Lock()
 
     async def check(self, text: str) -> list:
         if self.process is None or self.process.returncode is not None:
-            self.process = await asyncio.create_subprocess_exec(*self.command, stdin=PIPE, stdout=PIPE, limit=MAX_FRAME)
+            self.process = await asyncio.create_subprocess_exec(*self.command, **self.stream)
         self.serial += 1
         self.process.stdin.write(encode({"version": 1, "id": self.serial, "text": text}) + b"\n")
         await self.process.stdin.drain()

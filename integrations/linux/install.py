@@ -69,7 +69,7 @@ def uninstall(dry_run, linked):
         print("Интеграция не установлена.")
 
 
-def dictionary_ready(folder):
+def dictionary_state(folder):
     # Test the detached copy, not the binary in a checkout: discovery is
     # relative to the executable and its dictionary won't be copied with it.
     run = subprocess.run(
@@ -79,15 +79,17 @@ def dictionary_ready(folder):
     try:
         report = json.loads(run.stdout)
         path = Path(report["path"])
-        ready = (report["production_ready"] is True and report["indexes_ready"] is True)
+        production, indexes, full = report["production_ready"], report["indexes_ready"], report["full_opencorpora"]
+        if not all(isinstance(flag, bool) for flag in (production, indexes, full)):
+            raise ValueError("Invalid dictionary status")
     except (ValueError, TypeError, KeyError):
-        raise SystemExit("Нужен актуальный Orthos с поддержкой morph-status и профиля chat.") from None
+        raise SystemExit("Обновите Orthos: нужен morph-status с полем full_opencorpora и профиль chat.") from None
     if not path.is_absolute():
         raise SystemExit("Задайте абсолютный путь в ORTHOS_MORPH_CACHE или ORTHOS_HOME.")
-    if ready and not run.returncode:
+    if full and production and indexes and not run.returncode:
         print("Полный словарь и индексы:", path)
-        return True
-    if ready or run.returncode != 1:
+        return "ready"
+    if full or run.returncode not in (0, 1):
         raise SystemExit("Не удалось проверить словарь Orthos: " + run.stderr.strip())
     # morph-install writes the per-user cache, not an explicit override.
     if path != DATA / "orthos/lexicon/opencorpora.bincache" and (
@@ -98,11 +100,12 @@ def dictionary_ready(folder):
             "Проверьте ORTHOS_MORPH_CACHE и ORTHOS_HOME. Чтобы установить словарь "
             "пользователя, снимите переопределения и повторите с --install-dictionary."
         )
-    return False
+    return "partial" if production and indexes else "missing"
 
 
 def ensure_dictionary(folder, allow_download):
-    if dictionary_ready(folder):
+    state = dictionary_state(folder)
+    if state == "ready":
         return
     if not allow_download:
         raise SystemExit(
@@ -110,8 +113,12 @@ def ensure_dictionary(folder, allow_download):
             "Повторите установку с --install-dictionary или выполните «orthos morph-install».\n" + DOWNLOAD
         )
     print(DOWNLOAD, flush=True)
-    result = subprocess.run([str(folder / "orthos"), "morph-install"], cwd=folder)
-    if result.returncode or not dictionary_ready(folder):
+    command = [str(folder / "orthos"), "morph-install"]
+    if state == "partial":
+        # A leftover release marker can make the native installer skip a tiny indexed cache.
+        command.append("--force")
+    result = subprocess.run(command, cwd=folder)
+    if result.returncode or dictionary_state(folder) != "ready":
         raise SystemExit("Словарь OpenCorpora не готов. Установка интеграции отменена.")
 
 

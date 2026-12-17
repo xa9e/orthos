@@ -56,8 +56,11 @@ nvim заметка.txt
 
 ```sh
 dir="${XDG_DATA_HOME:-$HOME/.local/share}/orthos/proofreader"
-"$dir/orthos" morph-status --require-production --require-indexes
+"$dir/orthos" morph-status --format json --require-production --require-indexes
 ```
+
+Проверьте `"full_opencorpora": true`: одних индексов недостаточно, их можно
+создать и для маленького словаря. Если поля нет, обновите бинарник Orthos.
 
 Чтобы вернуться к стандартному расположению, уберите переопределения
 `ORTHOS_HOME` и `ORTHOS_MORPH_CACHE`, запустите `"$dir/orthos" morph-install`

@@ -1,6 +1,8 @@
 """Desktop release checks, including the actual long-lived indexed JSONL worker."""
 
+import asyncio
 import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -41,6 +43,18 @@ class ProductionLspTests(StdioCase):
     async def test_explicit_demo_rejected_outside_debug(self):
         await self.start(source=("--morph-lexicon", ROOT / "data/lexicon/demo_morph.tsv"))
         await self.assert_unavailable()
+
+    async def test_explicit_indexed_demo_cannot_bypass_production_policy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp) / "opencorpora.bincache"
+            await asyncio.to_thread(subprocess.run, [
+                self.binary, "compile-lexicon", "--input", ROOT / "data/lexicon/demo_morph.tsv",
+                "--output", cache, "--with-indexes",
+            ], check=True, capture_output=True)
+            # A leftover version marker and two valid indexes don't prove vocabulary size.
+            Path(str(cache) + ".version").write_text("morph-cache-v2\n")
+            await self.start(source=("--morph-lexicon", cache))
+            await self.assert_unavailable()
 
     async def test_debug_must_be_explicit_and_visible(self):
         await self.start(source=("--debug-lexicon", ROOT / "data/lexicon/demo_morph.tsv"))

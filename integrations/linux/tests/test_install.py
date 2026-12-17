@@ -19,6 +19,12 @@ ENGINE = r"""
 echo "$1" >> "$HOME/calls"
 if [ "$1" = morph-install ]; then
   [ ! -f "$HOME/offline" ] || exit 1
+  if [ -f "$HOME/partial" ]; then
+    [ "$*" = "morph-install --force" ] || exit 32
+    touch "$HOME/forced"
+  else
+    [ "$#" = 1 ] || exit 33
+  fi
   [ -f "$HOME/broken" ] || touch "$HOME/ready"
   exit 0
 fi
@@ -26,8 +32,10 @@ case "$*" in *"--require-production --require-indexes"*) ;; *) exit 31 ;; esac
 if [ "$1" = morph-status ]; then
   ready=false
   if [ -f "$HOME/ready" ]; then ready=true; fi
-  printf '{"path":"%s","production_ready":%s,"indexes_ready":%s}\n' \
-    "$XDG_DATA_HOME/orthos/lexicon/opencorpora.bincache" "$ready" "$ready"
+  full=$ready
+  if [ -f "$HOME/partial" ] && [ ! -f "$HOME/forced" ]; then full=false; fi
+  printf '{"path":"%s","production_ready":%s,"indexes_ready":%s,"full_opencorpora":%s}\n' \
+    "$XDG_DATA_HOME/orthos/lexicon/opencorpora.bincache" "$ready" "$ready" "$full"
   [ "$ready" = true ]
   exit
 fi
@@ -125,11 +133,26 @@ class Install(unittest.TestCase):
         self.install("--uninstall")
         self.assertFalse(self.app.exists())
 
+    def test_indexed_but_partial_dictionary_is_not_a_production_install(self):
+        (self.path / "ready").touch()
+        (self.path / "partial").touch()
+        self.assertIn("OpenCorpora", self.install("--neovim", *self.fake, succeeds=False))
+        self.assertFalse(self.plugin.is_symlink())
+        self.assertFalse(self.app.exists())
+        self.install("--install-dictionary", "--neovim", *self.fake)
+        self.assertTrue((self.path / "forced").exists())
+        self.assertTrue(self.plugin.is_symlink())
+
     @unittest.skipUnless(BINARY.is_file(), "build orthos or set ORTHOS_BIN")
     def test_real_missing_and_explicit_demo_never_enable_plugin(self):
         self.env.pop("ORTHOS_MORPH_CACHE", None)
         self.assertIn("morph-install", self.install("--neovim", succeeds=False))
         self.env["ORTHOS_MORPH_CACHE"] = str(SOURCE.parents[1] / "data/lexicon/demo_morph.tsv")
+        self.assertIn("ORTHOS_MORPH_CACHE", self.install("--neovim", "--install-dictionary", succeeds=False))
+        compiled = self.path / "opencorpora.bincache"
+        self.command(BINARY, "compile-lexicon", "--input", self.env["ORTHOS_MORPH_CACHE"],
+                     "--output", compiled, "--with-indexes")
+        self.env["ORTHOS_MORPH_CACHE"] = str(compiled)
         self.assertIn("ORTHOS_MORPH_CACHE", self.install("--neovim", "--install-dictionary", succeeds=False))
         self.assertFalse(self.plugin.is_symlink())
         self.assertFalse(self.app.exists())
