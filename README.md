@@ -8,6 +8,11 @@ Orthos is a fast, rule-first Russian proofreader written in Rust. It checks spel
 
 It is usable as a CLI today: check one file, lint a documentation tree, feed text through STDIN, emit JSON for tooling, or apply only fixes that Orthos can prove safe.
 
+
+## Live editor integration
+
+Use [Orthos live proofreading](integrations/README.md) on Android or in a Linux editor. Android uses the optional system spell checker, and Linux uses local LSP diagnostics.
+
 ## Quick start
 
 Requirements: Rust 1.91+, Cargo, Git, and Bash. The dictionary installer does not need external `curl`, `zstd`, or checksum tools. Some JSON examples use `jq`.
