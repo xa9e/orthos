@@ -70,4 +70,34 @@ mod nominal_attachment_tests {
         assert_eq!(result.reason, NominalAttachmentReason::AmbiguousTarget);
         assert_eq!(result.source, NominalReferenceKind::Additive);
     }
+
+    #[test]
+    fn group_number_requires_a_live_reading_of_the_same_head() {
+        use crate::morph::MorphCompatibility::{Compatible, Incompatible, Unknown};
+        for (text, expected) in [
+            ("Проект и система, которые работают", Compatible),
+            ("Проект или система, которые работают", Unknown),
+            ("Система, которые работают", Incompatible),
+        ] {
+            let facts = LinguisticFactStore::new(text, &morph());
+            let edge = facts
+                .agreement_graph()
+                .edges()
+                .iter()
+                .find(|edge| edge.kind.is_nominal_attachment())
+                .expect(text);
+            let index = facts.nominal_references();
+            let head = &edge.right;
+            assert_eq!(
+                index.plural_support(head.token_index, &head.analyses),
+                expected
+            );
+            let mut unrelated = head.analyses.clone();
+            unrelated[0].lemma = "омоним".to_owned();
+            assert_eq!(
+                index.plural_support(head.token_index, &unrelated),
+                Incompatible
+            );
+        }
+    }
 }

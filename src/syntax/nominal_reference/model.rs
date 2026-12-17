@@ -107,10 +107,18 @@ impl NominalReferenceIndex {
     pub fn plural_support(
         &self,
         head: crate::analysis::TokenIndex,
+        readings: &[crate::morph::MorphAnalysis],
     ) -> crate::morph::MorphCompatibility {
         use crate::morph::MorphCompatibility::{Compatible, Incompatible, Unknown};
         let mut support = Incompatible;
         for candidate in self.for_head(head) {
+            if !candidate
+                .head_readings
+                .iter()
+                .any(|noun| readings.contains(noun))
+            {
+                continue;
+            }
             match candidate.kind {
                 NominalReferenceKind::Additive | NominalReferenceKind::SharedHead => {
                     return Compatible;
