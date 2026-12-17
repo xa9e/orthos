@@ -231,11 +231,11 @@ fn relative_clause_subject<'a>(
     });
     let mut evidence = RelativeClauseSubject::Absent;
     let end = (predicate_index + 6).min(tokens.len());
-    for index in relative_index + 1..end {
-        if relative_role_boundary(&tokens[index]) {
+    for (index, token) in tokens.iter().enumerate().take(end).skip(relative_index + 1) {
+        if relative_role_boundary(token) {
             break;
         }
-        if index == predicate_index || tokens[index].kind != TokenKind::Word {
+        if index == predicate_index || token.kind != TokenKind::Word {
             continue;
         }
         let candidate = readings(index);
