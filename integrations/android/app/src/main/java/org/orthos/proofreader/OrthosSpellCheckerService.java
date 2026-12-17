@@ -71,7 +71,8 @@ public final class OrthosSpellCheckerService extends SpellCheckerService {
         if (supported == 0 || !budget.take(raw)) return Collections.emptyList();
         try {
             String text = raw.toString();
-            JSONObject result = new JSONObject(NativeProofreader.check(text, false));
+            // The editor can supply a single word or an unfinished sentence.
+            JSONObject result = new JSONObject(NativeProofreader.checkFragment(text));
             if (!result.getBoolean("ok")) return Collections.emptyList();
             SpellReview review = new SpellReview(text, supported, limit, word);
             JSONArray issues = result.getJSONArray("issues");
