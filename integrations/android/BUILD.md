@@ -60,7 +60,7 @@ python3 integrations/android/pack-dictionary.py ./full-v2 orthos-opencorpora-v2.
 
 ## Публичная раздача
 
-Кнопка **Страница словаря** в публичном APK открывает релиз
+Кнопка **Словарь на GitHub** в публичном APK открывает релиз
 [morph-cache-v2](https://github.com/xa9e/orthos/releases/tag/morph-cache-v2).
 Если в списке **Assets** есть `orthos-opencorpora-v2.zip`, его можно
 скачать на Android и импортировать без сборки. Не путайте пакет словаря
