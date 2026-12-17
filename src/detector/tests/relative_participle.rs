@@ -71,6 +71,23 @@
     }
 
     #[test]
+    fn a_missing_genitive_in_the_paradigm_cannot_license_an_accusative_repair() {
+        let r = rule(Detector::RelativePronounAntecedentAgreementExpanded { message: "x".into() });
+        let morph = MorphLexicon::parse_tsv(
+            "система\tсистема\tNOUN\tgender=fem|number=sing|case=nom|animacy=inan\n\
+             код\tкод\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
+             код\tкод\tNOUN\tgender=masc|number=sing|case=acc|animacy=inan\n\
+             которого\tкоторый\tADJF\tgender=masc|number=sing|case=gen|adj_form=full\n\
+             которую\tкоторый\tADJF\tgender=fem|number=sing|case=acc|adj_form=full\n\
+             хранится\tхраниться\tVERB\tnumber=sing|person=3|tense=pres|mood=ind|intr\n",
+        );
+        let analysis = AnalysisContext::new("Система, код которого хранится", &morph);
+        let issues = run_detector(&r, &ctx(&analysis)).unwrap();
+        assert_eq!(issues.len(), 1);
+        assert!(issues[0].replacement.is_none(), "{issues:?}");
+    }
+
+    #[test]
     fn expanded_relative_pronoun_detector_handles_sparse_nested_technical_context() {
         let r = rule(Detector::RelativePronounAntecedentAgreementExpanded { message: "x".into() });
         let morph = MorphLexicon::parse_tsv(

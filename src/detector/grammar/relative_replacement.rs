@@ -38,6 +38,7 @@ fn relative_pronoun_antecedent_replacement(
     )
     .flatten();
     let mut candidates = BTreeSet::new();
+    let mut has_genitive_target = false;
     for candidate in ctx.morph.analyses_for_lemma(&observed.lemma) {
         if candidate.lemma != observed.lemma
             || !candidate.pos.can_modify_noun()
@@ -64,9 +65,17 @@ fn relative_pronoun_antecedent_replacement(
         {
             continue;
         }
+        has_genitive_target |= candidate.features.case == Some(crate::morph::Case::Genitive);
         candidates.insert(match_case(edge.left.token.text, &candidate.form));
     }
-    if candidates.len() != 1 {
+    // An incomplete dictionary can leave a single accusative candidate
+    // for a genitive/accusative homonym. A fronted nominal still needs a
+    // supported genitive surface; absence of alternatives is not a proof.
+    if candidates.len() != 1
+        || (!has_genitive_target
+            && observed_cases.contains(&crate::morph::Case::Genitive)
+            && ctx.fact_store().fronted_relative_witness(edge.left.token_index.get()).is_some())
+    {
         return None;
     }
     Some(replace_token_inside_span(
