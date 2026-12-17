@@ -86,18 +86,24 @@ def test(stage, args):
          f"{tools / 'core-lambda-stubs.jar'}:{android}", "-d", classes,
          *(MAIN / "java").rglob("*.java"), *(stage / "java").rglob("*.java")])
     cp = os.pathsep.join(map(str, (classes, *jars, android)))
-    run([*JAVAC, "-classpath", cp, "-d", classes, HERE / "Integration.java"])
+    run([*JAVAC, "-classpath", cp, "-d", classes, HERE / "Integration.java",
+         HERE / "DictionaryImport.java"])
     for api in args.api:
         # Isolate class loaders: one JNI library can only be loaded once in a process.
         print(f"Robolectric API {api}", flush=True)
-        run(["java", f"-Dorthos.test.storage={storage}", "-Xmx1g", "-Djava.awt.headless=true", f"-Djava.io.tmpdir={stage}",
+        java = ["java", f"-Dorthos.test.storage={storage}", "-Xmx1g", "-Djava.awt.headless=true", f"-Djava.io.tmpdir={stage}",
              f"-Djava.library.path={host / 'release'}", f"-Drobolectric.enabledSdks={api}",
              "-Drobolectric.offline=true", f"-Drobolectric.dependency.dir={CACHE}",
-             "-cp", cp, "org.junit.runner.JUnitCore", "org.orthos.proofreader.Integration"])
+             "-cp", cp, "org.junit.runner.JUnitCore"]
+        run([*java, "org.orthos.proofreader.Integration"])
+        if args.pack:
+            run([java[0], f"-Dorthos.test.pack={args.pack.resolve()}", *java[1:],
+                 "org.orthos.proofreader.DictionaryImport"])
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--pack", type=Path, help="test a real import too (needs 1.1 GB scratch)")
     parser.add_argument("--download", action="store_true", help="fetch missing test artifacts (~700 MiB)")
     parser.add_argument("--api", type=int, choices=(26, 35, 36), nargs="+", default=[35])
     with tempfile.TemporaryDirectory() as staging:
