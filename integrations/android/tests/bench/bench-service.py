@@ -92,7 +92,7 @@ def main():
         parser.error("--runs must be positive")
     bench = Path(__file__).resolve().parent
     src = bench.parents[1] / "app/src/main/java/org/orthos/proofreader"
-    classes = ["SpellReview", "NativeProofreader", "OrthosSpellCheckerService"]
+    classes = ["SpellReview", "Review", "NativeProofreader", "OrthosSpellCheckerService"]
     with tempfile.TemporaryDirectory() as stage:
         subprocess.run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main",
                         "-proc:none", "-encoding", "UTF-8", "-d", stage, "-cp", args.android_all,

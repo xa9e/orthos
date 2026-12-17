@@ -188,7 +188,10 @@ public class Integration {
         assertEquals("программа", session.onGetSuggestions(word, 1).getSuggestionAt(0));
         assertEquals(0, session.onGetSuggestions(input, 1).getSuggestionsCount());
         assertEquals(0, session.onGetSuggestions(new TextInfo("наьираемого"), 1)
-                .getSuggestionsAttributes());
+                .getSuggestionsCount());
+        SuggestionsInfo tie = session.onGetSuggestions(new TextInfo("наьираемого"), 2);
+        assertEquals(2, tie.getSuggestionsCount());
+        assertEquals(RESULT_ATTR_LOOKS_LIKE_TYPO, tie.getSuggestionsAttributes());
         SuggestionsInfo underline = session.onGetSuggestions(word, 0);
         assertEquals(RESULT_ATTR_LOOKS_LIKE_TYPO, underline.getSuggestionsAttributes());
         assertEquals(0, underline.getSuggestionsCount());
@@ -289,6 +292,50 @@ public class Integration {
             field.setText("Я уже отвечаю.");
             fresh.performClick();
             assertEquals("Я уже отвечаю.", field.getText().toString());
+        } finally {
+            activity.pause().stop().destroy();
+        }
+    }
+
+    @Test public void anAmbiguousKeyNeedsAnExplicitChoiceInTheCurrentDraft() throws Exception {
+        var activity = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity launch = activity.get();
+        try {
+            ProofEditor field = launch.findViewById(R.id.editor);
+            LinearLayout issues = launch.findViewById(R.id.issues);
+            String source = "🙂 проверка наьираемого текста";
+            field.setText(source);
+            await(() -> issues.getChildCount() == 1);
+            View card = issues.getChildAt(0);
+            assertEquals(View.GONE, launch.findViewById(R.id.preview).getVisibility());
+            assertEquals(View.GONE, card.findViewById(R.id.apply_one).getVisibility());
+            LinearLayout choices = card.findViewById(R.id.choices);
+            assertEquals(2, choices.getChildCount());
+            assertEquals(launch.getString(R.string.did_you_mean),
+                    ((TextView) card.findViewById(R.id.message)).getText().toString());
+            TextView first = (TextView) choices.getChildAt(0);
+            TextView second = (TextView) choices.getChildAt(1);
+            String a = first.getText().toString(), b = second.getText().toString();
+            assertTrue(java.util.Arrays.asList(a, b).containsAll(
+                    java.util.Arrays.asList("набираемого", "натираемого")));
+            first.performClick();
+            assertEquals(source.replace("наьираемого", a), field.getText().toString());
+            launch.findViewById(R.id.undo).performClick();
+            await(() -> issues.getChildCount() == 1);
+            second.performClick(); // Obsolete card, identical text but a new revision.
+            assertEquals(source, field.getText().toString());
+            field.setSelection(13);
+            LinearLayout selection = launch.findViewById(R.id.selected_choices);
+            assertEquals(2, selection.getChildCount());
+            View old = selection.getChildAt(1);
+            field.setSelection(0);
+            old.performClick();
+            assertEquals(source, field.getText().toString());
+            field.setSelection(13);
+            selection.getChildAt(1).performClick();
+            assertEquals(source.replace("наьираемого", b), field.getText().toString());
+            assertEquals(23, field.getSelectionEnd());
+            assertEquals(View.GONE, selection.getVisibility());
         } finally {
             activity.pause().stop().destroy();
         }

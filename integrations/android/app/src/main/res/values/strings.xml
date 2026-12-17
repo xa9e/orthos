@@ -71,6 +71,8 @@
     <string name="preview_hint">Сверьте результат с оригиналом. Варианты, требующие отдельного подтверждения, сюда не входят.</string>
     <string name="preview_none">Для этих замечаний нет автоматических правок. Текст не изменён.</string>
     <string name="preview_failed">Не удалось подготовить правки. Исходный текст сохранён в редакторе.</string>
+    <string name="did_you_mean">Вероятно, вы имели в виду:</string>
+    <string name="use_choice">Заменить «%1$s» на «%2$s»</string>
     <string name="apply_one">Применить эту правку</string>
     <string name="apply_one_label">Применить правку: %1$s</string>
     <string name="apply">Применить в редакторе</string>

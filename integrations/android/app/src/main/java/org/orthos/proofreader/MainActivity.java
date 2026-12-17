@@ -93,8 +93,9 @@ public final class MainActivity extends Activity {
         editor.onInspect(issue -> {
             TextView inspector = findViewById(R.id.inspector);
             inspector.setVisibility(issue == null ? View.GONE : View.VISIBLE);
-            if (issue != null) inspector.setText(label(issue) + "\n" + issue.message);
-            bindSuggestion(findViewById(R.id.apply_selected), review, issue);
+            if (issue != null) inspector.setText(label(issue) + "\n" + description(issue));
+            bindSuggestion(findViewById(R.id.apply_selected), findViewById(R.id.selected_choices),
+                    review, issue);
         });
         editor.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
@@ -432,21 +433,42 @@ public final class MainActivity extends Activity {
         reveal(editor);
     }
 
-    private void bindSuggestion(Button button, Review snapshot, Review.Issue issue) {
-        boolean available = snapshot != null && !snapshot.truncated
-                && issue != null && issue.replacement != null;
-        button.setVisibility(available ? View.VISIBLE : View.GONE);
-        button.setContentDescription(available ? getString(R.string.apply_one_label, label(issue)) : null);
-        button.setOnClickListener(available ? v -> {
-            // The user picked exactly this rechecked candidate, not a bulk
-            // action. Never replay a detached card, even after an undo to the
-            // same text. Editing also invalidates any pending bulk preview.
-            if (snapshot != review || snapshot.mode != profile
-                    || !snapshot.source.contentEquals(editor.getText())) return;
-            editor.getText().replace(issue.start, issue.end, issue.replacement);
-            editor.setSelection(issue.start + issue.replacement.length());
-            rememberEdit(snapshot.source);
-        } : null);
+    private String description(Review.Issue issue) {
+        return issue.choices.length == 2 ? getString(R.string.did_you_mean) : issue.message;
+    }
+
+    private void accept(Review snapshot, Review.Issue issue, String replacement) {
+        // Exact revision, not merely equal text after undo or a profile change.
+        if (snapshot != review || snapshot.mode != profile
+                || !snapshot.source.contentEquals(editor.getText())) return;
+        editor.getText().replace(issue.start, issue.end, replacement);
+        editor.setSelection(issue.start + replacement.length());
+        rememberEdit(snapshot.source);
+    }
+
+    private void bindSuggestion(Button button, LinearLayout choices,
+                                Review snapshot, Review.Issue issue) {
+        boolean live = snapshot != null && !snapshot.truncated && issue != null;
+        boolean single = live && issue.replacement != null;
+        button.setVisibility(single ? View.VISIBLE : View.GONE);
+        button.setContentDescription(single ? getString(R.string.apply_one_label, label(issue)) : null);
+        button.setOnClickListener(single ? v -> accept(snapshot, issue, issue.replacement) : null);
+        choices.removeAllViews();
+        boolean pair = live && issue.choices.length == 2;
+        choices.setVisibility(pair ? View.VISIBLE : View.GONE);
+        if (!pair) return;
+        // Same visual weight, no preselected candidate. Stack on narrow screens.
+        for (String value : issue.choices) {
+            Button option = new Button(this);
+            option.setSaveEnabled(false);
+            option.setText(value);
+            option.setContentDescription(getString(R.string.use_choice, issue.fragment, value));
+            option.setOnClickListener(v -> {
+                if (option.getParent() == choices) accept(snapshot, issue, value);
+            });
+            choices.addView(option, LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+        }
     }
 
     private void showMore() {
@@ -458,8 +480,9 @@ public final class MainActivity extends Activity {
             Review.Issue issue = snapshot.issues[i];
             View card = getLayoutInflater().inflate(R.layout.issue, issues, false);
             ((TextView) card.findViewById(R.id.fragment)).setText(label(issue));
-            ((TextView) card.findViewById(R.id.message)).setText(issue.message);
-            bindSuggestion(card.findViewById(R.id.apply_one), snapshot, issue);
+            ((TextView) card.findViewById(R.id.message)).setText(description(issue));
+            bindSuggestion(card.findViewById(R.id.apply_one), card.findViewById(R.id.choices),
+                    snapshot, issue);
             card.setOnClickListener(v -> {
                 if (snapshot != review) return;
                 editor.requestFocus();

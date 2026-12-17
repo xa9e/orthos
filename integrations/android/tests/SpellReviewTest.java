@@ -59,8 +59,8 @@ public final class SpellReviewTest {
         expect(r.marks.size() == 2, "one result per target, not one per sentence");
         SpellReview.Mark first = r.marks.get(0);
         expect("Сабака".equals(text.substring(first.start, first.end))
-                && "Собака".equals(first.replacement) && first.attributes == TYPO, "correct slot");
-        expect(r.marks.get(1).replacement == null, "unverified replacement");
+                && "Собака".equals(first.options[0]) && first.attributes == TYPO, "correct slot");
+        expect(r.marks.get(1).options.length == 0, "unverified replacement");
         r.clearPrevious(3, 9);
         r.clearPrevious(10, 15);
         expect(r.marks.size() == 3 && r.marks.get(2).attributes == 0, "clear only stale range");
@@ -70,15 +70,23 @@ public final class SpellReviewTest {
         expect(single.marks.isEmpty(), "word API must not replace the entire input with one word");
         SpellReview legacy = new SpellReview("Они пришёл", TYPO, 0, false);
         legacy.add(AGREE, "warning", 0, 10, true, "Они пришли");
-        expect(legacy.marks.get(0).attributes == TYPO && legacy.marks.get(0).replacement == null,
+        expect(legacy.marks.get(0).attributes == TYPO && legacy.marks.get(0).options.length == 0,
                 "legacy editor, zero suggestions requested");
+
+        for (int limit : new int[]{0, 1, 2, 5}) {
+            SpellReview tie = new SpellReview("наьираемого", TYPO, limit, true);
+            tie.add(SPELL, "info", 0, 11, false, null, new String[]{"набираемого", "натираемого"});
+            expect(tie.marks.size() == 1 && tie.marks.get(0).attributes == TYPO
+                    && tie.marks.get(0).options.length == (limit < 2 ? 0 : 2),
+                    "one target; never select one of two equally valid options");
+        }
 
         String gap = "Новый сервер который работает";
         for (int end : new int[] {12, 13}) {
             SpellReview p = new SpellReview(gap, GRAMMAR, 1, false);
             p.add(COMMA, "warning", 12, end, true, end == 12 ? "," : ", ");
             SpellReview.Mark mark = p.marks.get(0);
-            String fixed = gap.substring(0, mark.start) + mark.replacement + gap.substring(mark.end);
+            String fixed = gap.substring(0, mark.start) + mark.options[0] + gap.substring(mark.end);
             expect(mark.start == 6 && mark.attributes == GRAMMAR
                     && "Новый сервер, который работает".equals(fixed), "exact gap edit");
         }

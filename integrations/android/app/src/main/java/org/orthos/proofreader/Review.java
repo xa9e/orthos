@@ -61,11 +61,36 @@ final class Review {
         return fixed;
     }
 
+    // Native exports a pair only after checking both alternatives against the same
+    // source. Never turn an incomplete list or a duplicate into a single answer.
+    static String[] alternatives(JSONObject entry) throws JSONException {
+        JSONArray values = entry.optJSONArray("alternatives");
+        if (values == null || values.length() != 2 || !entry.isNull("replacement")
+                || entry.optBoolean("verified") || entry.optBoolean("actionable")) {
+            return SpellReview.NO_CHOICES;
+        }
+        String[] pair = new String[2];
+        int width = entry.getInt("end") - entry.getInt("start");
+        if (width <= 0 || width > 32) return SpellReview.NO_CHOICES;
+        for (int i = 0; i < pair.length; i++) {
+            Object value = values.get(i);
+            if (!(value instanceof String)) return SpellReview.NO_CHOICES;
+            pair[i] = (String) value;
+            if (pair[i].length() != width) return SpellReview.NO_CHOICES;
+            for (int j = 0; j < width; j++) {
+                char c = pair[i].charAt(j);
+                if ((c < 'А' || c > 'я') && c != 'ё' && c != 'Ё') return SpellReview.NO_CHOICES;
+            }
+        }
+        return pair[0].equals(pair[1]) ? SpellReview.NO_CHOICES : pair;
+    }
+
     static final class Issue {
         final int start;
         final int end;
         final String fragment;
         final String replacement;
+        final String[] choices;
         final String message;
 
         Issue(String source, JSONObject entry) throws JSONException {
@@ -81,6 +106,9 @@ final class Review {
             // its result. A plain hint or an identical string is not an edit.
             long size = candidate == null ? 0 : source.length() - (end - start) + (long) candidate.length();
             replacement = size > 0 && size <= LIMIT && !fragment.equals(candidate) ? candidate : null;
+            String[] pair = alternatives(entry);
+            choices = pair.length == 2 && !fragment.equals(pair[0]) && !fragment.equals(pair[1])
+                    ? pair : SpellReview.NO_CHOICES;
             message = entry.getString("message");
         }
 

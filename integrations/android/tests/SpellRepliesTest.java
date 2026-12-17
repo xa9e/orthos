@@ -90,12 +90,30 @@ public final class SpellRepliesTest {
         check(reply("неотвечаеш", 1, true).sentence(), 0, 0, 0, 0, null);
         check(reply("прлграмма", 1, true).sentence(), 0, 0, 9, TYPO, "программа");
         // A raw-word callback may not replace just a substring. No adjacent-key
-        // guess for a valid form, a tie between two neighbours or a handle.
-        for (String text : new String[] {"новая прлграмма", "программа", "наьираемого",
+        // guess for a valid form or a handle.
+        for (String text : new String[] {"новая прлграмма", "программа", "@наьираемого",
                 "набираемого", "натираемого", "@прлграмма", "клавратура.txt"}) {
             SuggestionsInfo word = reply(text, 1, true).word();
             expect(word.getSuggestionsAttributes() == 0 && word.getSuggestionsCount() == 0,
                     "unwanted raw-word correction: " + text);
+        }
+        String pair = "🙂 проверка наьираемого текста";
+        for (int limit : new int[] {0, 1, 2, 5}) {
+            SentenceSuggestionsInfo sentence = reply(pair, limit, false).sentence();
+            expect(sentence.getSuggestionsCount() == 1 && sentence.getOffsetAt(0) == 12
+                    && sentence.getLengthAt(0) == 11, "one underline for two choices");
+            for (SuggestionsInfo options : new SuggestionsInfo[]{sentence.getSuggestionsInfoAt(0),
+                    reply("наьираемого", limit, true).word()}) {
+                expect(options.getCookie() == -19 && options.getSequence() == 42, "tie identity");
+                expect(options.getSuggestionsAttributes() == TYPO, "not a recommended correction");
+                expect(options.getSuggestionsCount() == (limit < 2 ? 0 : 2), "tie budget");
+                if (limit >= 2) {
+                    java.util.List<String> words = java.util.Arrays.asList(
+                            options.getSuggestionAt(0), options.getSuggestionAt(1));
+                    expect(words.contains("набираемого") && words.contains("натираемого"),
+                            "both choices or neither");
+                }
+            }
         }
         check(reply("ты недосыпаеш", 1, false).sentence(), 0, 0, 0, 0, null);
         check(reply("Я не знаю ответа.", 5, false).sentence(), 0, 0, 0, 0, null);

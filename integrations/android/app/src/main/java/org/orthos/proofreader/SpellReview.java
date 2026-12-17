@@ -9,6 +9,7 @@ import java.util.Locale;
 
 /** One immutable input, never shared between callbacks. All indices are UTF-16, not UTF-8. */
 final class SpellReview {
+    static final String[] NO_CHOICES = new String[0];
     static final int MAX_SENTENCE = 2048;
     static final int MAX_MARKS = 16;
     static final int MAX_WORDS = 512;
@@ -65,28 +66,27 @@ final class SpellReview {
 
     static final class Mark {
         final int start, end, attributes;
-        final String replacement;
+        final String[] options;
 
-        Mark(int start, int end, int attributes, String replacement) {
+        Mark(int start, int end, int attributes, String[] options) {
             this.start = start;
             this.end = end;
             this.attributes = attributes;
-            this.replacement = replacement;
+            this.options = options;
         }
     }
 
     final List<Mark> marks = new ArrayList<>();
     private final String text;
     private final int supported;
-    private final boolean offerReplacement;
+    private final int limit;
     private final boolean wholeWord;
 
     SpellReview(String text, int supported, int limit, boolean wholeWord) {
         this.text = text;
         this.supported = supported;
-        // There is at most one actionable replacement per (offset, length). The limit
-        // does not cap the number of distinct underlines in a sentence.
-        this.offerReplacement = limit > 0;
+        // The limit applies per mark, not to the number of underlines in a sentence.
+        this.limit = limit;
         this.wholeWord = wholeWord;
     }
 
@@ -96,7 +96,15 @@ final class SpellReview {
     }
 
     void add(String rule, String severity, int start, int end, boolean actionable, String candidate) {
-        if (marks.size() >= MAX_MARKS || !("error".equals(severity) || "warning".equals(severity))
+        add(rule, severity, start, end, actionable, candidate, SpellReview.NO_CHOICES);
+    }
+
+    void add(String rule, String severity, int start, int end, boolean actionable, String candidate,
+             String[] choices) {
+        boolean pair = choices.length == 2 && !actionable && candidate == null
+                && rule.startsWith("ru.orthography.");
+        if (marks.size() >= MAX_MARKS || !("error".equals(severity) || "warning".equals(severity)
+                || (pair && "info".equals(severity)))
                 || !boundary(start) || !boundary(end) || end < start) return;
         int attributes;
         if (rule.startsWith("ru.orthography.")) {
@@ -128,12 +136,19 @@ final class SpellReview {
         for (Mark mark : marks) {
             if (start < mark.end && end > mark.start) return;
         }
-        if (!offerReplacement || !actionable || candidate == null || candidate.length() > MAX_REPLACEMENT
+        if (pair) {
+            // Truncating a tie to the first option would manufacture a recommendation.
+            boolean both = limit >= 2 && !choices[0].equals(original) && !choices[1].equals(original);
+            marks.add(new Mark(start, end, attributes, both ? choices : SpellReview.NO_CHOICES));
+            return;
+        }
+        if (limit < 1 || !actionable || candidate == null || candidate.length() > MAX_REPLACEMENT
                 || candidate.trim().isEmpty() || candidate.equals(original)
                 || candidate.indexOf('\n') >= 0 || candidate.indexOf('\r') >= 0) {
             candidate = null;
         }
-        marks.add(new Mark(start, end, attributes, candidate));
+        marks.add(new Mark(start, end, attributes,
+                candidate == null ? SpellReview.NO_CHOICES : new String[] {candidate}));
     }
 
     // AOSP TextView clears an obsolete error only on an exactly matching neutral span.
@@ -142,6 +157,6 @@ final class SpellReview {
         for (Mark mark : marks) {
             if (start == mark.start && end == mark.end) return;
         }
-        marks.add(new Mark(start, end, 0, null));
+        marks.add(new Mark(start, end, 0, SpellReview.NO_CHOICES));
     }
 }

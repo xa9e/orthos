@@ -120,15 +120,45 @@ fn proofread(text: &str, profile: Profile, operation: Operation) -> Result<Value
         Some([single]) => single.applied(),
         _ => &[],
     };
+    // A mutually exclusive pair is not a fix plan. Recheck both choices on
+    // this source and consume the same bounded fallback budget as singles.
+    let mut budget = if truncated {
+        0
+    } else {
+        MAX_LIVE_EDITS.saturating_sub(alternatives.len())
+    };
     let mut issues = Vec::with_capacity(total.min(MAX_ISSUES));
-    for issue in checked.issues().iter().take(MAX_ISSUES) {
+    for (index, issue) in checked.issues().iter().take(MAX_ISSUES).enumerate() {
         let (start, end) = cursor.range(text, issue.span.start, issue.span.end)?;
         let actionable = alternatives.iter().any(|edit| {
             edit.span == issue.span
                 && edit.rule_id == issue.rule_id
                 && issue.replacement.as_ref() == Some(&edit.replacement)
         });
-        issues.push(json!({
+        let mut choices = checked.checked_issues().review_alternatives(text, index);
+        if choices.len() == 2 && budget >= 2 {
+            budget -= 2;
+            // Same-length Cyrillic substitutions leave all byte offsets stable.
+            // Reject the pair rather than silently promote its surviving member.
+            let valid = choices.iter().all(|word| {
+                if word.len() != issue.span.end - issue.span.start {
+                    return false;
+                }
+                let mut next = text.to_owned();
+                next.replace_range(issue.span.start..issue.span.end, word);
+                check(&next).is_ok_and(|result| {
+                    result.issues().iter().all(|other| {
+                        other.span.end <= issue.span.start || other.span.start >= issue.span.end
+                    })
+                })
+            });
+            if !valid {
+                choices = &[];
+            }
+        } else {
+            choices = &[];
+        }
+        let mut item = json!({
             "rule_id": issue.rule_id,
             "severity": issue.severity,
             "message": issue.message,
@@ -139,7 +169,11 @@ fn proofread(text: &str, profile: Profile, operation: Operation) -> Result<Value
             "actionable": actionable,
             "suggestion": issue.suggestion,
             "explanation": issue.explanation,
-        }));
+        });
+        if !choices.is_empty() {
+            item["alternatives"] = json!(choices);
+        }
+        issues.push(item);
     }
     Ok(json!({
         "ok": true, "issues": issues, "total": total,

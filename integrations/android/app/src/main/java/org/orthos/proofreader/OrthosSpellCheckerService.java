@@ -84,10 +84,11 @@ public final class OrthosSpellCheckerService extends SpellCheckerService {
                 for (int i = 0; i < issues.length() && review.marks.size() < SpellReview.MAX_MARKS; i++) {
                     JSONObject issue = issues.getJSONObject(i);
                     boolean actionable = issue.optBoolean("actionable", false);
-                    if (actionable != (pass == 0)) continue;
+                    String[] choices = Review.alternatives(issue);
+                    if ((actionable || choices.length == 2) != (pass == 0)) continue;
                     review.add(issue.getString("rule_id"), issue.getString("severity"),
                             issue.getInt("start"), issue.getInt("end"), actionable,
-                            issue.isNull("replacement") ? null : issue.getString("replacement"));
+                            issue.isNull("replacement") ? null : issue.getString("replacement"), choices);
                 }
             }
             if (!word && raw instanceof Spanned && !result.getBoolean("truncated")
@@ -120,8 +121,7 @@ public final class OrthosSpellCheckerService extends SpellCheckerService {
         }
 
         private SuggestionsInfo suggestion(SpellReview.Mark mark) {
-            String[] options = mark != null && mark.replacement != null
-                    ? new String[] {mark.replacement} : new String[0];
+            String[] options = mark == null ? SpellReview.NO_CHOICES : mark.options;
             return new SuggestionsInfo(mark == null ? 0 : mark.attributes, options, cookie, sequence);
         }
 
