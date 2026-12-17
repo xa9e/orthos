@@ -32,6 +32,20 @@ FIXTURE = """\
 """
 
 
+PRODUCTION_WORDS = """
+    абонемент аэропорт акварель альтернатива атмосфера библиотека благополучие великодушие
+    велосипед вертолёт вежливость воспитание восприятие времяпрепровождение география государство
+    гражданство демократия доказательство документ доставка дружба животное журналистика
+    законодательство заявление здоровье здание знание идеология изобретение инструмент искусство
+    история компьютер корабль коридор культура лечение личность математика медицина механизм
+    мнение наблюдение университет общество образование обязательство организация ответственность
+    парашют переписка поездка победа политика помощь поступление преподаватель профессия проверка
+    путешествие работа развитие результат решение свобода самолёт сообщение соглашение
+    сотрудничество совесть специалист строительство творчество телефон технология уважение
+    удивление улица учебник фотография человек чемпионат экономика электричество энергия явление
+""".split()
+
+
 class IndexedHistoryTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -142,18 +156,7 @@ class IndexedHistoryTests(unittest.TestCase):
     def test_production_generated_duplicate_matrix(self):
         # Generate inputs, not a list of known errors. The old streaming backend
         # fixed 88/88 only if every correct word had already crossed the wire.
-        words = """
-            абонемент аэропорт акварель альтернатива атмосфера библиотека благополучие великодушие
-            велосипед вертолёт вежливость воспитание восприятие времяпрепровождение география государство
-            гражданство демократия доказательство документ доставка дружба животное журналистика
-            законодательство заявление здоровье здание знание идеология изобретение инструмент искусство
-            история компьютер корабль коридор культура лечение личность математика медицина механизм
-            мнение наблюдение университет общество образование обязательство организация ответственность
-            парашют переписка поездка победа политика помощь поступление преподаватель профессия проверка
-            путешествие работа развитие результат решение свобода самолёт сообщение соглашение
-            сотрудничество совесть специалист строительство творчество телефон технология уважение
-            удивление улица учебник фотография человек чемпионат экономика электричество энергия явление
-        """.split()
+        words = PRODUCTION_WORDS
         typos = []
         for word in words:
             middle = len(word) // 2
@@ -175,3 +178,29 @@ class IndexedHistoryTests(unittest.TestCase):
                         self.assert_fix(issues, text, expected[text])
                     else:
                         self.assertEqual(issues, [], text)
+
+    @unittest.skipUnless("ORTHOS_TEST_PRODUCTION_CACHE" in os.environ, "requires the full OpenCorpora release")
+    def test_production_all_positions_lines_match_reversed_jsonl(self):
+        # Repeating either half of an existing double gives the same input.
+        variants = {word[:i] + letter + word[i:]: word
+                    for word in PRODUCTION_WORDS for i, letter in enumerate(word)}
+        self.assertEqual(len(variants), 806)
+        # OpenCorpora v2: «компьютерр» is also genitive plural of
+        # «компьютерра». A dictionary-only rule must abstain here.
+        self.assertEqual(variants["компьютерр"], "компьютер")
+        texts = sorted(variants)
+        flags = ["--no-curated-morph-supplement", "--rule-id", DUPLICATE]
+        output = subprocess.run(
+            [self.binary, "check-lines", *self.options, *flags, "--max-cached-morph-forms", "1",
+             "--execution-strategy", "deterministic-parallel"],
+            cwd=ROOT, input="\n".join(texts) + "\n", capture_output=True, encoding="utf-8", timeout=30)
+        self.assertEqual(output.returncode, 0, output.stderr)
+        rows = [json.loads(line) for line in output.stdout.splitlines()]
+        self.assertEqual(len(rows), len(texts))
+        reversed_rows = self.stream(texts[::-1], *flags)
+        for text, issues, other in zip(texts, rows, reversed(reversed_rows)):
+            self.assertEqual(issues, other, text)
+            if text == "компьютерр":
+                self.assertEqual(issues, [], text)
+            else:
+                self.assert_fix(issues, text, variants[text])
