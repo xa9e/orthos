@@ -63,6 +63,8 @@ python3 scripts/eval/production_v8.py \
 set -- --baseline /path/to/orthos-0.8 --orthos /path/to/candidate \
   --morph-lexicon /path/to/opencorpora.bincache
 python3 scripts/eval/production_gsd.py "$@" --gsd /path/to/ru_gsd-ud-test.conllu > gsd.json
+python3 scripts/eval/production_gsd.py "$@" --gsd /path/to/ru_gsd-ud-test.conllu \
+  --orthography > spelling.json
 python3 scripts/eval/production_v7.py "$@" --ruspellru /path/to/test.json \
   --audit-fixes --without-maps --no-regressions > typos.json
 python3 scripts/eval/production_graph.py "$@" --with-supplement > graph.json
@@ -70,6 +72,17 @@ python3 scripts/eval/production_graph.py "$@" --with-supplement > graph.json
 
 601 исходная фраза UD Russian GSD не считается безошибочной: сравниваются
 изменения поведения. 85 искусственных искажений восстанавливаются по
-оригиналу; несколько могут относиться к одной фразе. В RUSpellRU ошибки
-набора и контроль повторов оцениваются отдельно. Ни одна из этих выборок
-не суммируется со школьной серией.
+оригиналу; несколько могут относиться к одной фразе.
+
+Отдельный запуск с `--orthography` не меняет эти 85 заданий. Из тех же
+601 фразы выбраны 107 исходных текстов и создано 117 искажений:
+
+- 19 инфинитивов лишаются мягкого знака, а в 87 личных формах третьего
+  лица он добавляется. Исходное окончание должно соответствовать
+  грамматической разметке UD; случаи расхождения не используются как эталон.
+- Восемь союзов «чтобы» разделены на два слова. В трёх составных
+  предлогах «в течение» (связь `fixed`) изменена последняя буква.
+  Это проверка двух конкретных конструкций, не всех служебных слов.
+
+В RUSpellRU ошибки набора и контроль повторов оцениваются отдельно.
+Ни одна из внешних выборок не суммируется со школьной серией.
