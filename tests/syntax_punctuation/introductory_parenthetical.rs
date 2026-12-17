@@ -66,6 +66,46 @@ fn expanded_introductory_repairs_only_proven_side_of_takim_obrazom() {
 }
 
 #[test]
+fn takim_obrazom_does_not_borrow_the_subordinate_clause_comma() {
+    for text in [
+        "Настройте сервер таким образом, чтобы он работал без сбоев.",
+        "Всё сложилось таким образом, что мы остались дома.",
+        "Поступите таким образом, как мы договорились.",
+        "Размести лампу таким образом, чтоб свет падал слева.",
+    ] {
+        let issues = expanded_introductory_issues(text);
+        assert!(issues.is_empty(), "text={text:?}, issues={issues:?}");
+    }
+
+    // The parenthetical reading still needs an opening comma before a regular predicate.
+    let text = "Мы таким образом, получаем результат.";
+    let issues = expanded_introductory_issues(text);
+    assert_eq!(issues.len(), 1, "issues={issues:?}");
+    assert_eq!(issues[0].span.start, "Мы".len());
+    assert_eq!(issues[0].span.end, "Мы ".len());
+    assert_eq!(issues[0].replacement.as_deref(), Some(", "));
+}
+
+#[test]
+fn subordinate_repair_does_not_trigger_a_second_parenthetical_fix() {
+    let checker = checker();
+    let options = strict_options();
+    let text = "Они работали таким образом чтобы все успели.";
+    let checked = checker.check_with_options(text, &options).unwrap();
+    let planned = orthos::apply_verified_issue_replacements(text, checked.checked_issues());
+    let fixed =
+        orthos::retain_postcondition_safe_fix_closure(text, &checked, planned, |candidate| {
+            checker.check_with_options(candidate, &options)
+        })
+        .unwrap();
+    assert_eq!(
+        fixed.text(),
+        "Они работали таким образом, чтобы все успели."
+    );
+    assert_eq!(fixed.applied_count(), 1);
+}
+
+#[test]
 fn expanded_introductory_distinguishes_enumerative_nakonets_from_temporal_adverb() {
     assert!(expanded_introductory_issues("Поезд наконец пришёл.").is_empty());
     assert!(

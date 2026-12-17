@@ -275,6 +275,16 @@ fn introductory_marker_role(
     }
 
     if canonical == "таким образом" {
+        // In "настройте таким образом, чтобы ..." the comma can introduce
+        // a subordinate clause, not close a parenthetical. It cannot by
+        // itself justify inserting another comma before the manner phrase.
+        if matches!(closing, Some(IntroductoryBoundaryState::Present(_)))
+            && next.is_some_and(|word| {
+                matches!(lower_ru(word.text).as_str(), "чтобы" | "чтоб" | "что" | "как")
+            })
+        {
+            return IntroductoryMarkerRole::Skip;
+        }
         return if comma_evidence {
             IntroductoryMarkerRole::Introductory
         } else {
