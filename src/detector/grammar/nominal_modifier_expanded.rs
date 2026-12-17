@@ -415,6 +415,11 @@ fn relative_pronoun_owns_clause_slot(
     }) {
         return true;
     }
+    // In "отчёт о которой инженер проверил", the preposition owns
+    // the relative. Leave any actual modifier of the subject untouched.
+    if ctx.fact_store().nested_prepositional_relative(index).is_some() {
+        return true;
+    }
     // Clause ownership needs the role witness, not a unique antecedent.
     // A competing modifier edge must not erase the genitive reading.
     let comma = ctx.fact_store().fronted_relative_witness(index)

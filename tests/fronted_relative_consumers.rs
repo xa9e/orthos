@@ -125,3 +125,26 @@ fn missing_front_or_predicate_morphology_never_authorizes_edits() {
         );
     }
 }
+
+#[test]
+fn a_nested_preposition_owns_the_relative_but_not_the_subject_modifier() {
+    let corpus = Corpus::load_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("rules")).unwrap();
+    let checker = Checker::new(corpus);
+    let mut options = CheckOptions::default();
+    options.rule_filter.profile = Profile::Strict;
+    for subject in ["инженер", "новый инженер", "новая инженер"] {
+        let input = format!("Система, отчёт о которой {subject} проверил, обновилась.");
+        let result = checker.check_with_options(&input, &options).unwrap();
+        let plan = apply_verified_issue_replacements(&input, result.checked_issues());
+        if subject == "новая инженер" {
+            let [issue] = result.issues() else {
+                panic!("{input}: {:?}", result.issues())
+            };
+            assert_eq!(&input[issue.span.start..issue.span.end], subject);
+            assert_eq!(plan.text(), input.replace(subject, "новый инженер"));
+        } else {
+            assert!(result.issues().is_empty(), "{input}: {:?}", result.issues());
+            assert_eq!(plan.text(), input);
+        }
+    }
+}
