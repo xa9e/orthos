@@ -58,10 +58,28 @@ fn adjacent_particle_host(
                 if found.is_some() || i == 0 || i >= stem.len() || probe.starts_with("не") {
                     return Err(());
                 }
-                found = Some(probe.clone());
+                found = Some((probe.clone(), i));
             }
         }
         probe.replace_range(i..i + 2, &raw[i..i + 2]);
     }
-    Ok(found)
+    let Some((host, pivot)) = found else {
+        return Ok(None);
+    };
+    // «предагалбы» admits both «прелагал» and a skipped neighbour
+    // («предлагал»). Only on a hit, veto nearby insertions in both gaps
+    // surrounding the suspected key (at most 2 × 2 × 6 further probes).
+    // The initial letter and the verb ending cannot be edited above.
+    for gap in [pivot, pivot + 2] {
+        for adjacent in raw[gap - 2..gap + 2].chars() {
+            for &extra in crate::keyboard::neighbors(adjacent) {
+                probe.insert(gap, extra);
+                if !morph.analyze(&probe).is_empty() {
+                    return Err(());
+                }
+                probe.remove(gap);
+            }
+        }
+    }
+    Ok(Some(host))
 }
