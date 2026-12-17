@@ -111,3 +111,65 @@ impl RelativeAlternativeConflictDebugEntry {
             .collect()
     }
 }
+
+/// The fronted nominal's role is independent of the relative's antecedent.
+/// A witness can protect a genitive reading even when no edge can be built.
+#[derive(Debug, Clone, Eq, PartialEq, Serialize, Deserialize)]
+pub struct FrontedRelativeDebugEntry {
+    pub comma_token: usize,
+    pub front_token: usize,
+    pub relative_token: usize,
+    pub predicate_token: usize,
+    pub front_role: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub subject_token: Option<usize>,
+    /// Distinct cases of the relative token *after* contextual pruning.
+    pub retained_cases: Vec<crate::morph::Case>,
+    /// Cases that reach the synthetic edge. They need not exhaust the token readings.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attachment_cases: Vec<crate::morph::Case>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub attachment: Option<NominalAttachmentDebugEntry>,
+}
+
+impl FrontedRelativeDebugEntry {
+    fn collect_from(store: &LinguisticFactStore<'_>, limits: DebugLimits) -> Vec<Self> {
+        if limits.max_fact_items == 0 {
+            return Vec::new();
+        }
+        store
+            .fronted_relative_witnesses()
+            .iter()
+            .take(limits.max_fact_items)
+            .map(|witness| {
+                let index = crate::analysis::TokenIndex::new(witness.relative_index);
+                let edge = store.fronted_relative_edge(witness);
+                Self {
+                    comma_token: witness.comma_index,
+                    front_token: witness.front_index,
+                    relative_token: witness.relative_index,
+                    predicate_token: witness.predicate_index,
+                    front_role: witness.front_role.as_str().to_owned(),
+                    subject_token: witness.subject_index,
+                    retained_cases: Self::cases(store.ambiguity().analyses_for_token(index)),
+                    attachment_cases: edge
+                        .as_ref()
+                        .map(|edge| Self::cases(&edge.left.analyses))
+                        .unwrap_or_default(),
+                    attachment: edge
+                        .as_ref()
+                        .map(|edge| NominalAttachmentDebugEntry::from_edge(store, edge)),
+                }
+            })
+            .collect()
+    }
+
+    fn cases(readings: &[MorphAnalysis]) -> Vec<crate::morph::Case> {
+        readings
+            .iter()
+            .filter_map(|reading| reading.features.case)
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .collect()
+    }
+}

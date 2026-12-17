@@ -21,6 +21,7 @@ fn checker() -> Checker {
         "которых\tкоторый\tADJ\tnumber=plur|case=acc|animacy=anim|adj_form=full\n",
         "инженер\tинженер\tNOUN\tgender=masc|number=sing|case=nom|animacy=anim\n",
         "проверил\tпроверить\tVERB\tgender=masc|number=sing|tense=past|verb_form=finite|tran\n",
+        "проверили\tпроверить\tVERB\tnumber=plur|tense=past|verb_form=finite|tran\n",
         "изменились\tизмениться\tVERB\tnumber=plur|tense=past|verb_form=finite|intr\n",
         "работают\tработать\tVERB\tnumber=plur|person=3|verb_form=finite|intr\n",
         "система\tсистема\tNOUN\tgender=fem|number=sing|case=nom|animacy=inan\n",
@@ -64,6 +65,24 @@ fn reports_and_proofs_do_not_depend_on_whether_relative_evidence_is_requested() 
     opts.execution_strategy = ExecutionStrategy::DeterministicParallel;
     let parallel = checker.check_with_options(&text, &opts).unwrap();
     assert_eq!(serial.issues(), parallel.issues());
+
+    let serial_facts = serial
+        .debug
+        .as_ref()
+        .unwrap()
+        .analysis
+        .fact_store
+        .as_ref()
+        .unwrap();
+    let parallel_facts = parallel.debug.unwrap().analysis.fact_store.unwrap();
+    assert_eq!(
+        serial_facts.fronted_relatives,
+        parallel_facts.fronted_relatives
+    );
+    assert_eq!(
+        serial_facts.relative_alternative_conflicts,
+        parallel_facts.relative_alternative_conflicts
+    );
 
     opts.debug.include_fact_store = false;
     let reduced = checker.check_with_options(&text, &opts).unwrap();
@@ -155,4 +174,116 @@ fn two_refutations_match_the_proof_without_selecting_an_antecedent() {
             .relative_alternative_conflicts
             .is_empty()
     );
+}
+
+#[test]
+fn fronted_role_does_not_choose_the_antecedent_or_prune_the_genitive() {
+    use orthos::Case::{Accusative, Genitive};
+
+    let checker = checker();
+    let text = format!(
+        "{OBJECT} {SUBJECT} Система описывает параметры, код которых инженер проверил. \
+         Сервер и клиент, код которых проверили, работают."
+    );
+    let result = checker.check_with_options(&text, &options()).unwrap();
+    let analysis = result.debug.unwrap().analysis;
+    let facts = analysis.fact_store.unwrap();
+    let [object, subject, ambiguous_head, implicit] = facts.fronted_relatives.as_slice() else {
+        panic!("{:?}", facts.fronted_relatives);
+    };
+    let token = |index: usize| &analysis.tokens[index].text;
+    assert_eq!(object.front_role, "direct_object");
+    assert_eq!(token(object.comma_token), ",");
+    assert_eq!(token(object.front_token), "код");
+    assert_eq!(token(object.subject_token.unwrap()), "инженер");
+    assert_eq!(token(object.predicate_token), "проверил");
+    assert!(object.retained_cases.contains(&Genitive));
+    assert!(object.retained_cases.contains(&Accusative));
+    assert_eq!(object.attachment_cases, [Genitive]);
+    assert_eq!(subject.front_role, "subject");
+    assert_eq!(subject.subject_token, Some(subject.front_token));
+    assert_eq!(token(subject.front_token), "адреса");
+    assert_eq!(token(subject.predicate_token), "изменились");
+    assert_eq!(implicit.front_role, "unresolved");
+    assert!(implicit.subject_token.is_none());
+    for fronted in [object, subject, implicit] {
+        assert_eq!(token(fronted.relative_token), "которых");
+        assert!(fronted.retained_cases.contains(&Genitive));
+        let edge = fronted.attachment.as_ref().unwrap();
+        assert_eq!(edge.dependent_token, fronted.relative_token);
+        assert_eq!(token(edge.head_token), "клиент");
+        assert_eq!(edge.source, "Additive");
+        assert_eq!(edge.decision, "Accept");
+        assert!(
+            !facts
+                .nominal_attachments
+                .iter()
+                .any(|e| e.dependent_token == fronted.relative_token)
+        );
+    }
+    // The same direct-object role survives *without* a unique antecedent.
+    assert_eq!(ambiguous_head.front_role, object.front_role);
+    assert_eq!(ambiguous_head.retained_cases, object.retained_cases);
+    assert!(ambiguous_head.attachment.is_none());
+    assert!(ambiguous_head.attachment_cases.is_empty());
+}
+
+#[test]
+fn v20_lists_are_independently_bounded_and_optional_even_without_token_dumps() {
+    let checker = checker();
+    let text = format!("{OBJECT} {CONFLICT} {SUBJECT} {CONFLICT}");
+    let mut opts = options();
+    opts.debug.include_tokens = false;
+    opts.debug.limits.max_fact_items = 1;
+    let result = checker.check_with_options(&text, &opts).unwrap();
+    let debug = result.debug.as_ref().unwrap();
+    assert_eq!(debug.schema_version, 20);
+    let mut old = serde_json::to_value(debug).unwrap();
+    let object = old["analysis"]["fact_store"].as_object_mut().unwrap();
+    let names = ["fronted_relatives", "relative_alternative_conflicts"];
+    for key in names {
+        let entries = object.remove(key).unwrap();
+        assert_eq!(entries.as_array().unwrap().len(), 1);
+        assert!(entries.to_string().is_ascii());
+    }
+    let old: orthos::DebugReport = serde_json::from_value(old).unwrap();
+    let facts = old.analysis.fact_store.unwrap();
+    assert!(facts.fronted_relatives.is_empty());
+    assert!(facts.relative_alternative_conflicts.is_empty());
+
+    opts.debug.limits.max_fact_items = 0;
+    let hidden = checker.check_with_options(&text, &opts).unwrap();
+    assert_eq!(hidden.issues(), result.issues());
+    let json = serde_json::to_value(hidden.debug.unwrap().analysis.fact_store.unwrap()).unwrap();
+    assert!(names.iter().all(|key| json.get(key).is_none()));
+}
+
+#[test]
+fn a_fronted_diagnostic_cites_the_exact_role_witness_that_licensed_its_edge() {
+    let text = "Система, код которых инженер проверил.";
+    let result = checker().check_with_options(text, &options()).unwrap();
+    let analysis = &result.debug.as_ref().unwrap().analysis;
+    let facts = analysis.fact_store.as_ref().unwrap();
+    let witness = &facts.fronted_relatives[0];
+    let edge = witness.attachment.as_ref().unwrap();
+    let issue = result
+        .issues()
+        .iter()
+        .find(|i| i.rule_id == "ru.grammar.relative_pronoun_antecedent_agreement_expanded")
+        .unwrap();
+    assert_eq!(issue.span, edge.span);
+    let proof = issue.proof.as_ref().unwrap();
+    for (key, value, index) in [
+        ("relative_role", "fronted_genitive", witness.relative_token),
+        (
+            "fronted_nominal_role",
+            witness.front_role.as_str(),
+            witness.front_token,
+        ),
+        ("relative_predicate", "проверил", witness.predicate_token),
+    ] {
+        assert!(proof.facts().iter().any(|fact| fact.key == key
+            && fact.value == value
+            && fact.span == Some(analysis.tokens[index].span)));
+    }
 }
