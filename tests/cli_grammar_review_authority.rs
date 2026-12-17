@@ -87,4 +87,15 @@ fn chat_selection_does_not_grant_automatic_grammar_authority() {
             assert_eq!(command("fix", &bad, cache, rule, override_status), bad);
         }
     }
+    let clean = "Мы руководили целую неделю.";
+    let rule = "ru.grammar.verb_government_basic";
+    for override_status in [false, true] {
+        let request = json!({"version": 1, "id": 8, "text": clean}).to_string() + "\n";
+        let observed = command("check-jsonl", &request, cache, rule, override_status);
+        assert_eq!(
+            serde_json::from_str::<Value>(&observed).unwrap()["issues"],
+            json!([])
+        );
+        assert_eq!(command("fix", clean, cache, rule, override_status), clean);
+    }
 }
