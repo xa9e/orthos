@@ -85,18 +85,43 @@ where
     found
 }
 
+/// A clause can establish case independently of attachment. Keep a
+/// licensed plural rather than copying the number of the last noun. An
+/// unresolved disjunction or mixed readings cannot authorize a rewrite.
+/// Accusative animacy of a group is not proven by the final noun alone.
+fn relative_role_target_number(
+    ctx: &DetectorContext<'_>,
+    clause: &crate::syntax::RelativeClauseCandidate<'_>,
+    expected_case: crate::morph::Case,
+) -> Option<crate::morph::Number> {
+    use crate::morph::{Case, MorphCompatibility, Number};
+
+    let pronoun = &clause.relative_pronoun.analyses;
+    let antecedent = &clause.antecedent;
+    if pronoun.iter().any(|a| a.features.number == Some(Number::Plural)) {
+        match ctx
+            .fact_store()
+            .nominal_references()
+            .plural_support(antecedent.token_index, &antecedent.analyses)
+        {
+            MorphCompatibility::Compatible => {
+                return (expected_case != Case::Accusative
+                    && pronoun.iter().all(|a| a.features.number == Some(Number::Plural)))
+                    .then_some(Number::Plural);
+            }
+            MorphCompatibility::Unknown => return None,
+            MorphCompatibility::Incompatible => {}
+        }
+    }
+    unique_value(antecedent.analyses.iter().map(|a| a.features.number))
+}
+
 fn relative_pronoun_role_case_replacement(
     ctx: &DetectorContext<'_>,
     clause: &crate::syntax::RelativeClauseCandidate<'_>,
     expected_case: crate::morph::Case,
 ) -> Option<String> {
-    let expected_number = unique_value(
-        clause
-            .antecedent
-            .analyses
-            .iter()
-            .map(|analysis| analysis.features.number),
-    )?;
+    let expected_number = relative_role_target_number(ctx, clause, expected_case)?;
     let expected_gender = match expected_number {
         crate::morph::Number::Singular => Some(unique_value(
             clause

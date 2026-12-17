@@ -17,7 +17,7 @@ fn relative_pronoun_case_role_basic_detector(
             .iter()
             .filter_map(|analysis| analysis.features.case)
             .collect::<BTreeSet<_>>();
-        let animacy_conflict = relative_accusative_animacy_conflict(clause, expected_case);
+        let animacy_conflict = relative_accusative_animacy_conflict(ctx, clause, expected_case);
         if observed_cases.is_empty()
             || (observed_cases.contains(&expected_case) && animacy_conflict.is_none())
         {
@@ -94,19 +94,14 @@ fn relative_pronoun_case_role_proof(
 }
 
 fn relative_accusative_animacy_conflict(
+    ctx: &DetectorContext<'_>,
     clause: &crate::syntax::RelativeClauseCandidate<'_>,
     expected_case: crate::morph::Case,
 ) -> Option<(crate::morph::Animacy, BTreeSet<crate::morph::Animacy>)> {
     if expected_case != crate::morph::Case::Accusative {
         return None;
     }
-    let expected_number = unique_value(
-        clause
-            .antecedent
-            .analyses
-            .iter()
-            .map(|analysis| analysis.features.number),
-    )?;
+    let expected_number = relative_role_target_number(ctx, clause, expected_case)?;
     let animacy_sensitive = expected_number == crate::morph::Number::Plural
         || (expected_number == crate::morph::Number::Singular
             && unique_value(
