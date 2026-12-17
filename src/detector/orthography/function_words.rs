@@ -6,7 +6,7 @@
 use super::{DetectorContext, Issue, Rule, Span, match_case, mk_issue, negation_protected};
 use crate::morph::{
     AdjectiveForm, Animacy, Case, Grammeme, Mood, MorphAnalysis, MorphCompatibility, Number,
-    PartOfSpeech as Pos, VerbForm, gender_compatibility, subject_predicate_compatibility,
+    PartOfSpeech as Pos, gender_compatibility, subject_predicate_compatibility,
 };
 use crate::syntax::{
     DiagnosticConflict, DiagnosticFact, DiagnosticProof, DiagnosticProofKind, SyntaxConfidence,
@@ -374,76 +374,8 @@ fn equivalent_object(ctx: &DetectorContext<'_>, i: usize) -> Option<Frame> {
     })
 }
 
-fn purpose(ctx: &DetectorContext<'_>, i: usize) -> Option<Frame> {
-    let before = i.checked_sub(1)?;
-    let negative = ctx.word_tokens().get(i + 2)?.text == "не";
-    let last = i + 2 + usize::from(negative);
-    if !has(ctx, last, |v| {
-        v.pos == Pos::Verb && v.features.verb_form == Some(VerbForm::Infinitive)
-    }) {
-        return None;
-    }
-    // Exclude indirect questions («не знаю, что бы купить») and free
-    // relatives. Require an action of motion or an overt accusative object
-    // of a concrete preventive action, not just a following infinitive.
-    let first = if has(ctx, before, |v| {
-        v.pos == Pos::Verb
-            && v.features.mood.is_some()
-            && matches!(
-                v.lemma.as_str(),
-                "прийти"
-                    | "приехать"
-                    | "прилететь"
-                    | "приходить"
-                    | "уйти"
-                    | "выйти"
-                    | "уехать"
-                    | "подойти"
-                    | "отойти"
-                    | "вернуться"
-                    | "зайти"
-                    | "встать"
-                    | "остановиться"
-                    | "остаться"
-            )
-    }) {
-        before
-    } else if negative {
-        (i.saturating_sub(3)..before).find(|&verb| {
-            has(ctx, verb, |v| {
-                v.pos == Pos::Verb
-                    && v.features.mood.is_some()
-                    && v.has_grammeme(Grammeme::Transitive)
-                    && matches!(
-                        v.lemma.as_str(),
-                        "взять"
-                            | "брать"
-                            | "надеть"
-                            | "принести"
-                            | "купить"
-                            | "закрыть"
-                            | "открыть"
-                            | "выключить"
-                            | "включить"
-                            | "сохранить"
-                            | "поставить"
-                            | "записать"
-                            | "захватить"
-                    )
-            }) && noun_group(ctx, verb + 1, Case::Accusative, |_| true) == Some(before)
-        })?
-    } else {
-        return None;
-    };
-    Some(Frame {
-        first,
-        last,
-        comma_after: Some(before),
-        replacement: "чтобы",
-        reading: "purpose_infinitive",
-        explanation: "Здесь инфинитив обозначает цель действия. Союз «чтобы» пишется слитно.",
-    })
-}
+#[path = "function_word_clauses.rs"]
+mod clauses;
 
 fn safe(ctx: &DetectorContext<'_>, frame: &Frame, scope: Span) -> bool {
     if scope.end - scope.start > 256
@@ -515,11 +447,15 @@ pub(super) fn review(rule: &Rule, ctx: &DetectorContext<'_>, i: usize) -> Option
             preposition(ctx, i, words[i + 1].text)?
         }
         "тоже" => equivalent_object(ctx, i)?,
-        "что" if words.get(i + 1)?.text == "бы" => purpose(ctx, i)?,
+        "что" if words.get(i + 1)?.text == "бы" => clauses::join(ctx, i)?,
+        "чтобы" | "Чтобы" => clauses::split(ctx, i)?,
         _ => return None,
     };
     let scope = Span::new(words[frame.first].span.start, words[frame.last].span.end);
-    let last = if token.text == "тоже" { i } else { i + 1 };
+    let last = match token.text {
+        "тоже" | "чтобы" | "Чтобы" => i,
+        _ => i + 1,
+    };
     let span = Span::new(token.span.start, words[last].span.end);
     if !safe(ctx, &frame, scope)
         || !frame.replacement.split_whitespace().all(|form| {
