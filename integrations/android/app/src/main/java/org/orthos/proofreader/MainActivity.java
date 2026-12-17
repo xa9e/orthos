@@ -1,0 +1,396 @@
+package org.orthos.proofreader;
+
+import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipDescription;
+import android.content.ClipboardManager;
+import android.content.Intent;
+import android.content.res.Configuration;
+import android.graphics.Insets;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.PersistableBundle;
+import android.text.Editable;
+import android.text.InputFilter;
+import android.text.TextWatcher;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.Switch;
+import android.widget.TextView;
+import android.widget.Toast;
+
+public final class MainActivity extends Activity {
+    // Leave room in the saved-state Binder transaction, even with a full undo snapshot.
+    private static final int MAX_DRAFT = 65_536;
+    private static final int PAGE = 8;
+
+    private final ReviewWorker jobs = new ReviewWorker();
+    private SystemChecker systemChecker;
+    private ProofEditor editor;
+    private Switch strict;
+    private TextView status;
+    private LinearLayout issues;
+    private Button preview;
+    private Button check;
+    private ScrollView scroll;
+    private boolean external;
+    private String returnOriginal;
+    private Review review;
+    private String fixed;
+    private String undo;
+    private boolean restorePreview;
+
+    @Override protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        setResult(RESULT_CANCELED);
+        setContentView(R.layout.activity_main);
+        editor = findViewById(R.id.editor);
+        strict = findViewById(R.id.strict);
+        issues = findViewById(R.id.issues);
+        status = findViewById(R.id.status);
+        check = findViewById(R.id.check);
+        preview = findViewById(R.id.preview);
+        scroll = findViewById(R.id.scroll);
+        adaptWindow();
+
+        String incoming = readIncoming();
+        if (external) {
+            show(R.id.setup, false);
+            show(R.id.setup_limit, false);
+            TextView note = findViewById(R.id.return_note);
+            note.setText(returnOriginal == null ? R.string.copy_note : R.string.return_note);
+            note.setVisibility(View.VISIBLE);
+        } else {
+            systemChecker = new SystemChecker(this);
+        }
+
+        // Reject oversized paste as a unit instead of silently accepting a prefix.
+        editor.setFilters(new InputFilter[]{(source, start, end, dest, left, right) -> {
+            if (dest.length() - (right - left) + (end - start) <= MAX_DRAFT) return null;
+            toast(R.string.too_large);
+            return dest.subSequence(left, right);
+        }});
+        if (saved != null) {
+            editor.setText(saved.getString("text", ""));
+            editor.setSelection(saved.getInt("start"), saved.getInt("end"));
+            strict.setChecked(saved.getBoolean("strict"));
+            undo = saved.getString("undo");
+            restorePreview = saved.getBoolean("preview");
+        } else {
+            editor.setText(incoming);
+        }
+        editor.onInspect(issue -> {
+            TextView inspector = findViewById(R.id.inspector);
+            inspector.setVisibility(issue == null ? View.GONE : View.VISIBLE);
+            if (issue != null) inspector.setText(label(issue) + "\n" + issue.message);
+        });
+        editor.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override public void afterTextChanged(Editable s) {
+                undo = null;
+                restorePreview = false;
+                changed();
+            }
+        });
+        strict.setOnCheckedChangeListener((button, value) -> {
+            restorePreview = false;
+            changed();
+        });
+        check.setOnClickListener(v -> {
+            hideKeyboard();
+            checkNow();
+        });
+        findViewById(R.id.demo).setOnClickListener(v -> {
+            if (editor.length() == 0) editor.setText(R.string.demo_text);
+        });
+        findViewById(R.id.copy).setOnClickListener(v -> copy());
+        findViewById(R.id.show_more).setOnClickListener(v -> showMore());
+        findViewById(R.id.return_text).setOnClickListener(v -> returnText());
+        preview.setOnClickListener(v -> previewFix());
+        findViewById(R.id.apply).setOnClickListener(v -> {
+            if (fixed == null || review == null || !review.source.contentEquals(editor.getText())) return;
+            String before = review.source;
+            editor.setText(fixed);
+            undo = before;
+            show(R.id.undo, true);
+            reveal(editor);
+        });
+        findViewById(R.id.dismiss).setOnClickListener(v -> {
+            closePreview();
+            reveal(editor);
+        });
+        findViewById(R.id.undo).setOnClickListener(v -> {
+            if (undo == null) return;
+            editor.setText(undo);
+            toast(R.string.undone);
+            reveal(editor);
+        });
+        changed();
+    }
+
+    private void adaptWindow() {
+        if (Build.VERSION.SDK_INT >= 35) {
+            scroll.setOnApplyWindowInsetsListener((view, window) -> {
+                Insets insets = window.getInsets(WindowInsets.Type.systemBars()
+                        | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                view.setPadding(insets.left, insets.top, insets.right, insets.bottom);
+                return window;
+            });
+            scroll.requestApplyInsets();
+        }
+        float density = getResources().getDisplayMetrics().density;
+        findViewById(R.id.content).addOnLayoutChangeListener((view, l, t, r, b, ol, ot, or, ob) -> {
+            int side = Math.max(Math.round(20 * density), (r - l - Math.round(680 * density)) / 2);
+            if (view.getPaddingLeft() != side) {
+                view.setPadding(side, view.getPaddingTop(), side, view.getPaddingBottom());
+            }
+        });
+        Configuration config = getResources().getConfiguration();
+        if (config.screenWidthDp < 350 || config.fontScale > 1.2f) {
+            show(R.id.subtitle, false);
+            LinearLayout actions = findViewById(R.id.actions);
+            actions.setOrientation(LinearLayout.VERTICAL);
+            for (int i = 0; i < actions.getChildCount(); i++) {
+                actions.getChildAt(i).setLayoutParams(new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+            }
+        }
+    }
+
+    private String readIncoming() {
+        Intent intent = getIntent();
+        boolean processing = Intent.ACTION_PROCESS_TEXT.equals(intent.getAction());
+        external = processing || Intent.ACTION_SEND.equals(intent.getAction());
+        if (!external) return "";
+        try {
+            CharSequence text = intent.getCharSequenceExtra(
+                    processing ? Intent.EXTRA_PROCESS_TEXT : Intent.EXTRA_TEXT);
+            if (!processing && text == null && intent.getClipData() != null
+                    && intent.getClipData().getItemCount() == 1) {
+                // Only plain content explicitly shared with the Activity. Never dereference a URI.
+                text = intent.getClipData().getItemAt(0).getText();
+            }
+            if (text == null || text.length() == 0 || text.length() > MAX_DRAFT) {
+                toast(text != null && text.length() > MAX_DRAFT ? R.string.too_large : R.string.missing);
+                return "";
+            }
+            String plain = text.toString();
+            if (processing && getCallingActivity() != null
+                    && !intent.getBooleanExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)) {
+                returnOriginal = plain;
+            }
+            return plain;
+        } catch (RuntimeException malformed) {
+            toast(R.string.missing);
+            return "";
+        }
+    }
+
+    private void returnText() {
+        String text = editor.getText().toString();
+        if (returnOriginal == null || text.isEmpty() || returnOriginal.equals(text) || fixed != null) return;
+        setResult(RESULT_OK, new Intent().putExtra(Intent.EXTRA_PROCESS_TEXT, text));
+        finish();
+    }
+
+    private void copy() {
+        try {
+            ClipData clip = ClipData.newPlainText(getString(R.string.app_name), editor.getText().toString());
+            if (Build.VERSION.SDK_INT >= 33) {
+                PersistableBundle extras = new PersistableBundle();
+                extras.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true);
+                clip.getDescription().setExtras(extras);
+            }
+            getSystemService(ClipboardManager.class).setPrimaryClip(clip);
+            if (Build.VERSION.SDK_INT < 33) toast(R.string.copied);
+        } catch (RuntimeException unavailable) {
+            toast(R.string.copy_failed);
+        }
+    }
+
+    private void changed() {
+        jobs.cancel();
+        review = null;
+        closePreview();
+        issues.removeAllViews();
+        show(R.id.show_more, false);
+        editor.clearMarks();
+        int length = editor.length();
+        boolean ready = length > 0 && length <= Review.LIMIT;
+        show(R.id.demo, !external && length == 0);
+        show(R.id.strict_note, strict.isChecked());
+        show(R.id.undo, undo != null);
+        show(R.id.return_text, returnOriginal != null);
+        findViewById(R.id.return_text).setEnabled(returnOriginal != null && length > 0
+                && !returnOriginal.contentEquals(editor.getText()));
+        findViewById(R.id.copy).setEnabled(length > 0);
+        check.setEnabled(ready);
+        TextView counter = findViewById(R.id.count);
+        counter.setText(getString(R.string.count, length, Review.LIMIT));
+        counter.setTextColor(getColor(length > Review.LIMIT ? R.color.alert : R.color.muted));
+        if (length > Review.LIMIT) {
+            message(getString(R.string.too_long, Review.LIMIT), true);
+        } else {
+            status.setVisibility(View.GONE);
+            if (ready) jobs.debounce(this::checkNow);
+        }
+    }
+
+    private void checkNow() {
+        String source = editor.getText().toString();
+        boolean mode = strict.isChecked();
+        if (source.isEmpty() || source.length() > Review.LIMIT) return;
+        check.setEnabled(false);
+        review = null;
+        closePreview();
+        issues.removeAllViews();
+        show(R.id.show_more, false);
+        editor.clearMarks();
+        message(getString(R.string.running), false);
+        jobs.submit(() -> Review.check(source, mode), result -> {
+            check.setEnabled(true);
+            review = result;
+            editor.showMarks(review);
+            if (review.total == 0) message(getString(R.string.clean), false);
+            else if (review.truncated) {
+                message(getString(R.string.truncated, review.issues.length, review.total), false);
+            } else message(getString(R.string.issues, review.total), false);
+            showMore();
+            show(R.id.preview, review.canFix);
+            if (restorePreview && review.canFix) previewFix();
+            restorePreview = false;
+        }, unavailable -> {
+            check.setEnabled(true);
+            message(getString(unavailable ? R.string.engine_missing : R.string.failed), true);
+        });
+    }
+
+    private void previewFix() {
+        Review snapshot = review;
+        if (snapshot == null || !snapshot.canFix) return;
+        hideKeyboard();
+        check.setEnabled(false);
+        preview.setText(R.string.running);
+        preview.setEnabled(false);
+        jobs.submit(snapshot::preview, result -> {
+            check.setEnabled(true);
+            preview.setText(R.string.preview);
+            preview.setEnabled(true);
+            show(R.id.preview, false);
+            if (result.equals(snapshot.source)) {
+                message(getString(R.string.preview_none), false);
+                return;
+            }
+            fixed = result;
+            TextView output = findViewById(R.id.preview_text);
+            output.setText(fixed);
+            show(R.id.preview_panel, true);
+            show(R.id.return_text, false);
+            reveal(findViewById(R.id.preview_panel));
+        }, unavailable -> {
+            closePreview();
+            check.setEnabled(true);
+            message(getString(unavailable ? R.string.engine_missing : R.string.preview_failed), true);
+        });
+    }
+
+    private void closePreview() {
+        if (fixed != null) {
+            fixed = null;
+            ((TextView) findViewById(R.id.preview_text)).setText("");
+        }
+        show(R.id.preview_panel, false);
+        show(R.id.return_text, returnOriginal != null);
+        preview.setEnabled(true);
+        preview.setText(R.string.preview);
+        show(R.id.preview, review != null && review.canFix);
+    }
+
+    private String label(Review.Issue issue) {
+        String before = Review.Issue.visible(issue.fragment);
+        if (issue.replacement == null) {
+            return before.isEmpty() ? getString(R.string.at_position, issue.start + 1)
+                    : getString(R.string.quote, before);
+        }
+        String after = Review.Issue.visible(issue.replacement);
+        if (before.isEmpty()) return getString(R.string.insert, after);
+        if (after.isEmpty()) return getString(R.string.delete, before);
+        return getString(R.string.to, before, after);
+    }
+
+    private void showMore() {
+        Review snapshot = review;
+        if (snapshot == null) return;
+        int from = issues.getChildCount();
+        int until = Math.min(snapshot.issues.length, from + PAGE);
+        for (int i = from; i < until; i++) {
+            Review.Issue issue = snapshot.issues[i];
+            View card = getLayoutInflater().inflate(R.layout.issue, issues, false);
+            ((TextView) card.findViewById(R.id.fragment)).setText(label(issue));
+            ((TextView) card.findViewById(R.id.message)).setText(issue.message);
+            card.setOnClickListener(v -> {
+                if (snapshot != review) return;
+                editor.requestFocus();
+                editor.setSelection(issue.start, issue.end);
+                reveal(editor);
+            });
+            issues.addView(card);
+        }
+        show(R.id.show_more, until < snapshot.issues.length);
+    }
+
+    private void message(String text, boolean error) {
+        status.setVisibility(View.VISIBLE);
+        status.setTextColor(getColor(error ? R.color.alert : R.color.ink));
+        status.setText(text);
+    }
+
+    private void toast(int id) {
+        Toast.makeText(this, id, Toast.LENGTH_LONG).show();
+    }
+
+    private void show(int id, boolean visible) {
+        findViewById(id).setVisibility(visible ? View.VISIBLE : View.GONE);
+    }
+
+    private void reveal(View target) {
+        scroll.post(() -> {
+            if (target.isShown()) scroll.smoothScrollTo(0, target.getTop());
+        });
+    }
+
+    private void hideKeyboard() {
+        InputMethodManager ime = getSystemService(InputMethodManager.class);
+        if (ime != null) ime.hideSoftInputFromWindow(editor.getWindowToken(), 0);
+    }
+
+    @Override protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putString("text", editor.getText().toString());
+        out.putInt("start", Math.max(0, editor.getSelectionStart()));
+        out.putInt("end", Math.max(0, editor.getSelectionEnd()));
+        out.putBoolean("strict", strict.isChecked());
+        out.putBoolean("preview", fixed != null);
+        out.putString("undo", undo);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (systemChecker != null) systemChecker.refresh();
+    }
+
+    @Override protected void onStop() {
+        if (systemChecker != null) systemChecker.stop();
+        super.onStop();
+    }
+
+    @Override protected void onDestroy() {
+        jobs.close();
+        super.onDestroy();
+    }
+}

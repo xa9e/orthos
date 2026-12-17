@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="page">#F6F8F7</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="feature">#DFF2E9</color>
+    <color name="ink">#162F2B</color>
+    <color name="muted">#48625C</color>
+    <color name="stroke">#CADAD3</color>
+    <color name="primary">#00634F</color>
+    <color name="on_primary">#FFFFFF</color>
+    <color name="faded">#65766F</color>
+    <color name="on_faded">#EBF3EF</color>
+    <color name="alert">#AD3339</color>
+    <color name="icon_bg">#00634F</color>
+    <color name="ripple">#4000B08A</color>
+    <color name="ripple_button">#40FFFFFF</color>
+</resources>

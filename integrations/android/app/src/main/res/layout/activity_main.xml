@@ -1,0 +1,254 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/scroll"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/page"
+    android:fillViewport="true"
+    android:importantForAutofill="noExcludeDescendants"
+    android:importantForContentCapture="noExcludeDescendants">
+
+    <LinearLayout
+        android:id="@+id/content"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="20dp"
+        android:paddingEnd="20dp"
+        android:paddingTop="20dp"
+        android:paddingBottom="28dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical">
+            <ImageView
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/mark" />
+            <TextView
+                style="@style/Heading"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_marginStart="12dp"
+                android:textSize="28sp"
+                android:text="@string/app_name" />
+            <TextView
+                style="@style/Body"
+                android:layout_width="wrap_content"
+                android:id="@+id/subtitle"
+                android:maxWidth="130dp"
+                android:gravity="end"
+                android:textSize="14sp"
+                android:text="@string/offline" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/setup"
+            style="@style/Panel"
+            android:background="@drawable/feature">
+            <TextView
+                android:id="@+id/setup_title"
+                style="@style/Heading"
+                android:text="@string/setup_title" />
+            <TextView
+                android:id="@+id/setup_body"
+                style="@style/Body"
+                android:layout_marginTop="6dp"
+                android:text="@string/setup_body" />
+            <TextView
+                android:id="@+id/setup_unknown"
+                style="@style/Body"
+                android:layout_marginTop="6dp"
+                android:visibility="gone"
+                android:text="@string/setup_unknown" />
+            <Button
+                android:id="@+id/settings"
+                style="@style/PrimaryAction"
+                android:layout_marginTop="12dp"
+                android:text="@string/settings" />
+            <Button
+                android:id="@+id/test_service"
+                style="@style/Action"
+                android:visibility="gone"
+                android:text="@string/test_service" />
+            <TextView
+                android:id="@+id/service_feedback"
+                style="@style/Body"
+                android:visibility="gone"
+                android:accessibilityLiveRegion="polite" />
+        </LinearLayout>
+        <TextView
+            android:id="@+id/setup_limit"
+            style="@style/Body"
+            android:layout_marginTop="10dp"
+            android:textSize="14sp"
+            android:text="@string/setup_limit" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="center_vertical">
+            <TextView
+                style="@style/Heading"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:labelFor="@id/editor"
+                android:text="@string/editor_title" />
+            <Button
+                android:id="@+id/demo"
+                style="@style/Action"
+                android:layout_width="wrap_content"
+                android:text="@string/demo" />
+        </LinearLayout>
+        <TextView
+            android:id="@+id/return_note"
+            style="@style/Body"
+            android:layout_marginBottom="10dp"
+            android:visibility="gone" />
+        <org.orthos.proofreader.ProofEditor
+            android:id="@+id/editor"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minLines="4"
+            android:maxLines="9"
+            android:padding="15dp"
+            android:gravity="top|start"
+            android:inputType="textMultiLine|textCapSentences|textNoSuggestions"
+            android:imeOptions="flagNoPersonalizedLearning|flagNoExtractUi"
+            android:saveEnabled="false"
+            android:scrollbars="vertical"
+            android:background="@drawable/editor"
+            android:textColor="@color/ink"
+            android:textColorHint="@color/muted"
+            android:textSize="18sp"
+            android:lineSpacingExtra="4dp"
+            android:hint="@string/editor_hint" />
+        <TextView
+            android:id="@+id/inspector"
+            style="@style/Body"
+            android:background="@drawable/feature"
+            android:layout_marginTop="6dp"
+            android:padding="12dp"
+            android:visibility="gone" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical">
+            <Switch
+                android:id="@+id/strict"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:minHeight="48dp"
+                android:saveEnabled="false"
+                android:textColor="@color/ink"
+                android:switchPadding="6dp"
+                android:textSize="15sp"
+                android:text="@string/strict" />
+            <TextView
+                android:id="@+id/count"
+                style="@style/Body"
+                android:layout_width="wrap_content"
+                android:layout_marginStart="16dp"
+                android:textSize="14sp" />
+        </LinearLayout>
+        <TextView
+            android:id="@+id/strict_note"
+            style="@style/Body"
+            android:layout_marginBottom="10dp"
+            android:visibility="gone"
+            android:text="@string/strict_note" />
+        <LinearLayout
+            android:id="@+id/actions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical">
+            <Button
+                android:id="@+id/check"
+                style="@style/PrimaryAction"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:text="@string/check" />
+            <Button
+                android:id="@+id/copy"
+                style="@style/Action"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:text="@string/copy" />
+        </LinearLayout>
+        <Button
+            android:id="@+id/undo"
+            style="@style/Action"
+            android:visibility="gone"
+            android:text="@string/undo" />
+        <Button
+            android:id="@+id/return_text"
+            style="@style/PrimaryAction"
+            android:layout_marginTop="8dp"
+            android:visibility="gone"
+            android:text="@string/return_text" />
+
+        <TextView
+            android:id="@+id/status"
+            style="@style/Body"
+            android:layout_marginTop="12dp"
+            android:textColor="@color/ink"
+            android:accessibilityLiveRegion="polite"
+            android:visibility="gone" />
+        <Button
+            android:id="@+id/preview"
+            style="@style/Action"
+            android:visibility="gone"
+            android:text="@string/preview" />
+        <LinearLayout
+            android:id="@+id/preview_panel"
+            style="@style/Panel"
+            android:visibility="gone">
+            <TextView style="@style/Heading" android:text="@string/preview_title" />
+            <TextView
+                android:id="@+id/preview_text"
+                style="@style/Body"
+                android:textSize="18sp"
+                android:textColor="@color/ink"
+                android:layout_marginTop="12dp"
+                android:textIsSelectable="true"
+                android:saveEnabled="false" />
+            <TextView
+                style="@style/Body"
+                android:layout_marginTop="12dp"
+                android:text="@string/preview_hint" />
+            <Button
+                android:id="@+id/apply"
+                style="@style/PrimaryAction"
+                android:layout_marginTop="12dp"
+                android:text="@string/apply" />
+            <Button
+                android:id="@+id/dismiss"
+                style="@style/Action"
+                android:text="@string/dismiss" />
+        </LinearLayout>
+        <LinearLayout
+            android:id="@+id/issues"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+        <Button
+            android:id="@+id/show_more"
+            style="@style/Action"
+            android:visibility="gone"
+            android:text="@string/show_more" />
+        <TextView
+            style="@style/Body"
+            android:layout_marginTop="20dp"
+            android:textSize="14sp"
+            android:text="@string/coverage" />
+        <TextView
+            style="@style/Body"
+            android:layout_marginTop="8dp"
+            android:textSize="14sp"
+            android:text="@string/share_help" />
+    </LinearLayout>
+</ScrollView>
