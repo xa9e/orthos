@@ -2,6 +2,32 @@ fn consolidate_equivalent_issues(issues: &mut Vec<Issue>) -> BTreeMap<crate::cor
     issues.sort_by_key(|issue| (issue.span.start, issue.span.end, issue.rule_id.clone()));
 
     let mut consolidated_by_rule = BTreeMap::new();
+    // Both lists are sorted by start. A phrase or contextual construction
+    // can cover only part of a generic spelling proposal: same-span dedup
+    // alone would leave conflicting alternatives in the editor. Count the
+    // loser before normal consolidation so debug and timing rows agree.
+    let fallback = |issue: &Issue| issue.proof.as_ref()
+        .is_some_and(crate::syntax::DiagnosticProof::is_fallback_review);
+    if issues.iter().any(fallback) {
+        let blockers = issues.iter()
+            .filter(|i| !fallback(i) && i.replacement.is_some() && i.span.start < i.span.end)
+            .map(|i| i.span)
+            .collect::<Vec<_>>();
+        let mut next = blockers.iter().peekable();
+        issues.retain(|issue| {
+            if !fallback(issue) {
+                return true;
+            }
+            while next.peek().is_some_and(|span| span.end <= issue.span.start) {
+                next.next();
+            }
+            if next.peek().is_some_and(|span| span.start < issue.span.end) {
+                *consolidated_by_rule.entry(issue.rule_id.clone()).or_insert(0) += 1;
+                return false;
+            }
+            true
+        });
+    }
     let mut retained: Vec<Issue> = Vec::with_capacity(issues.len());
     let mut same_span_start = 0usize;
 

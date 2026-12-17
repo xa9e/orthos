@@ -126,7 +126,7 @@ fn review_negated_verb(
             DiagnosticProofKind::LexicalConflict,
             SyntaxConfidence::Strong,
         )
-        .for_editor_review(scope, &ctx.text[scope.start..scope.end])
+        .for_editor_review(scope, ctx.text)
         .with_fact(DiagnosticFact::new(
             "subject_2sg",
             subject.text,

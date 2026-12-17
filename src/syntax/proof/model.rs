@@ -150,6 +150,30 @@ impl ActionableDiagnosticProof {
 struct ReviewScope {
     span: Span,
     source: String,
+    adjacent: [Option<char>; 4],
+    priority: ReviewPriority,
+}
+
+#[derive(Debug, Copy, Clone, Eq, PartialEq)]
+enum ReviewPriority {
+    Contextual,
+    Fallback,
+}
+
+impl ReviewScope {
+    // A token left unchanged can become part of @name, a longer word or
+    // a dotted file name during typing. Include the dot and its neighbour,
+    // preserving start/end of input, without copying the entire document.
+    fn adjacent(text: &str, span: Span) -> [Option<char>; 4] {
+        let mut before = text[..span.start].chars().rev();
+        let mut after = text[span.end..].chars();
+        [before.next(), before.next(), after.next(), after.next()]
+    }
+
+    fn matches(&self, text: &str) -> bool {
+        text.get(self.span.start..self.span.end) == Some(self.source.as_str())
+            && Self::adjacent(text, self.span) == self.adjacent
+    }
 }
 
 /// Runtime diagnostic evidence produced by Orthos analysis.
@@ -196,10 +220,26 @@ impl DiagnosticProof {
 
     /// A contextual correction can be well supported without being safe to
     /// apply in bulk. Keep that distinction even on a normally trusted rule.
-    pub(crate) fn for_editor_review(mut self, span: Span, source: &str) -> Self {
+    pub(crate) fn for_editor_review(self, span: Span, text: &str) -> Self {
+        self.with_review_scope(span, text, ReviewPriority::Contextual)
+    }
+
+    /// A speculative spelling edit must also yield to corrections supplied
+    /// by a more specific rule on any overlapping part of the input.
+    pub(crate) fn for_fallback_review(self, span: Span, text: &str) -> Self {
+        self.with_review_scope(span, text, ReviewPriority::Fallback)
+    }
+
+    pub(crate) fn is_fallback_review(&self) -> bool {
+        self.review_scope.as_ref().is_some_and(|scope| scope.priority == ReviewPriority::Fallback)
+    }
+
+    fn with_review_scope(mut self, span: Span, text: &str, priority: ReviewPriority) -> Self {
         self.review_scope = Some(Box::new(ReviewScope {
             span,
-            source: source.to_owned(),
+            source: text[span.start..span.end].to_owned(),
+            adjacent: ReviewScope::adjacent(text, span),
+            priority,
         }));
         self.with_fact(DiagnosticFact::new("edit_policy", "review_only", Some(span)))
     }
@@ -222,7 +262,7 @@ impl DiagnosticProof {
             && scope.span.start <= span.start
             && span.start < span.end
             && span.end <= scope.span.end
-            && text.get(scope.span.start..scope.span.end) == Some(scope.source.as_str())
+            && scope.matches(text)
             && conflict.span == span
             && text.get(span.start..span.end) == Some(observed.as_str())
             && !replacement.is_empty()

@@ -61,6 +61,31 @@ mod tests {
     }
 
     #[test]
+    fn specific_corrections_own_their_span_even_when_fallback_has_a_proof() {
+        let text = "тест строка текст";
+        let target = crate::issue::Span::new("тест ".len(), "тест строка".len());
+        let mut fallback = proven_quantity_issue("ru.test.fallback", Some("замена"));
+        fallback.span = target;
+        fallback.proof = Some(crate::syntax::DiagnosticProof::new(
+            crate::syntax::DiagnosticProofKind::LexicalConflict,
+            crate::syntax::SyntaxConfidence::Strong,
+        ).for_fallback_review(target, text));
+        for (start, end, blocked) in [
+            (0, target.start, false), (target.end, text.len(), false),
+            (0, target.end, true), (target.start + 2, text.len(), true),
+            (target.start, target.end, true), (0, text.len(), true),
+        ] {
+            let mut exact = proven_quantity_issue("ru.test.specific", Some("другая замена"));
+            exact.span = crate::issue::Span::new(start, end);
+            exact.proof = None;
+            let mut issues = vec![fallback.clone(), exact];
+            let counts = consolidate_equivalent_issues(&mut issues);
+            assert_eq!(issues.iter().any(|i| i.rule_id == "ru.test.fallback"), !blocked);
+            assert_eq!(counts.get("ru.test.fallback").copied().unwrap_or(0), usize::from(blocked));
+        }
+    }
+
+    #[test]
     fn default_profile_skips_heuristic_style_and_advanced_rules() {
         let issues = checker()
             .check("Я знаю что он придёт. Открылась свободная вакансия. красивый машина")

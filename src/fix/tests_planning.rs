@@ -143,7 +143,7 @@ false_positive_risk: {risk}
         let checked = CheckedIssues::from_slice_for_internal_use(&items, &trusted);
         assert_eq!(apply_verified_issue_replacements(text, checked).text(), text);
         assert_eq!(apply_editor_issue_replacements(text, checked).text(), "ты замена");
-        for stale in ["мы слово", "ты снова", "", "ты с"] {
+        for stale in ["мы слово", "ты снова", "", "ты с", "ты словом", "ты слово.ру"] {
             assert!(apply_editor_issue_replacements(stale, checked).applied().is_empty());
         }
         items[0].replacement = Some("другое".to_owned());
