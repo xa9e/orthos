@@ -100,6 +100,8 @@ include!("detector/orthography/spelling.rs");
 include!("detector/orthography/single_edit.rs");
 include!("detector/orthography/productive_edit.rs");
 include!("detector/orthography/particle_boundary.rs");
+include!("detector/orthography/keyboard_constraints.rs");
+include!("detector/orthography/contextual_keyboard_review.rs");
 include!("detector/orthography/productive_review.rs");
 include!("detector/orthography/technical_compounds.rs");
 include!("detector/orthography/clitics.rs");

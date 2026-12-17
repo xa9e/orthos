@@ -42,7 +42,16 @@ const PRODUCTIVE_REVIEW_WORDS: usize = 16;
 
 #[derive(Default)]
 struct ProductiveSpellingReview {
-    decisions: HashMap<String, Option<ProductiveCorrection>>,
+    // Context is intentionally absent from the cached result. The same typo
+    // after «он» and «они» may have different winners in one document.
+    decisions: HashMap<String, ProductiveProposalSet>,
+
+}
+
+struct ProductiveProposalSet {
+    ordinary: Option<ProductiveCorrection>,
+    allow_short: bool,
+    contextual_pair: std::cell::OnceCell<Option<[String; 2]>>,
 }
 
 enum ProductiveCorrection {
@@ -178,28 +187,50 @@ impl ProductiveSpellingReview {
         {
             return None;
         }
-        let decision = self.decisions.entry(source).or_insert_with_key(|key| {
-            let decision = ProductiveCorrection::decide(
-                productive_edit_choice(ctx, key),
-                productive_boundary_candidate(ctx, key),
-            )?;
-            // OpenCorpora also records nonstandard headwords. Never turn
-            // «поочериди» into an intermediate error such as «поочереди».
-            if let Some(rules) = ctx.analysis.prepared_rules() {
-                let invalid = |surface: &str| surface.split_whitespace()
-                    .any(|word| rules.invalid_spellings.contains(word));
-                if match &decision {
-                    ProductiveCorrection::Edit(c) => invalid(&c.surface),
-                    ProductiveCorrection::Particle(s) => invalid(s),
-                    ProductiveCorrection::KeyboardChoices(choices) => choices.iter().any(|s| invalid(s)),
-                } {
-                    return None;
+        let proposal = self.decisions.entry(source.clone()).or_insert_with_key(|key| {
+            let edit = productive_edit_choice(ctx, key);
+            let boundary = productive_boundary_candidate(ctx, key);
+            // A veto from either channel means we did NOT prove that these
+            // interpretations were absent. Don't bypass it via context.
+            let allow_short = matches!((&edit, &boundary), (Ok(None), Ok(None)))
+                && matches!(key.len(), 10 | 12);
+            let ordinary = ProductiveCorrection::decide(edit, boundary).filter(|candidate| {
+                // OpenCorpora includes some nonstandard spellings.
+                match candidate {
+                    ProductiveCorrection::Edit(c) => valid_review_surface(ctx, &c.surface),
+                    ProductiveCorrection::Particle(s) => valid_review_surface(ctx, s),
+                    ProductiveCorrection::KeyboardChoices(c) => c.iter().all(|s| valid_review_surface(ctx, s)),
                 }
-            }
-            Some(decision)
+            });
+            ProductiveProposalSet { ordinary, allow_short, contextual_pair: std::cell::OnceCell::new() }
         });
-        decision.as_ref().map(|c| c.issue(rule, ctx, token))
+        if (proposal.allow_short || matches!(proposal.ordinary, Some(ProductiveCorrection::KeyboardChoices(_))))
+            && let Some(context) = keyboard_verb_context(ctx, index)
+        {
+            let pair = match &proposal.ordinary {
+                Some(ProductiveCorrection::KeyboardChoices(choices)) => Some(choices),
+                _ if proposal.allow_short => proposal.contextual_pair
+                    .get_or_init(|| contextual_keyboard_pair(ctx, &source).ok().flatten()
+                        .filter(|choices| choices.iter().all(|s| valid_review_surface(ctx, s))))
+                    .as_ref(),
+                _ => None,
+            };
+            if let Some(choices) = pair
+                && let Some(issue) = review_contextual_keyboard_choice(rule, ctx, token, &context, choices)
+            {
+                return Some(issue);
+            }
+        }
+        // Retain preexisting equally ranked long-word choices when grammar
+        // cannot prove a unique winner; never publish a context-only short pair.
+        proposal.ordinary.as_ref().map(|c| c.issue(rule, ctx, token))
     }
+}
+
+fn valid_review_surface(ctx: &DetectorContext<'_>, surface: &str) -> bool {
+    ctx.analysis.prepared_rules().is_none_or(|rules| {
+        surface.split_whitespace().all(|word| !rules.invalid_spellings.contains(word))
+    })
 }
 
 fn productive_surface_safe(ctx: &DetectorContext<'_>, token: &Token<'_>, index: usize) -> bool {
