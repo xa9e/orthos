@@ -173,3 +173,36 @@ punctuation checks are omitted only for examples that are explicitly fragments
 rather than complete sentences; all other cross-rule diagnostics remain fatal.
 Use `--domain grammar` for a fast morphology-focused gate or omit it for the
 whole strict corpus.
+
+## Russian keyboard proximity
+
+Compare releases against a full indexed OpenCorpora cache:
+
+```sh
+python3 scripts/eval/production_keyboard.py \
+  --orthos ./target/release/orthos --baseline /path/to/previous/orthos \
+  --morph-lexicon "$ORTHOS_MORPH_CACHE" --audit-fixes --without-maps \
+  --sample 512 --no-regressions > keyboard.json
+```
+
+The [handwritten chat challenge](../testdata/fixtures/eval/keyboard_chat.tsv)
+contains 64 single-key slips and 8 separate fused particle probes. Paired
+correct messages and seven literal wrappers per typo count as controls,
+not extra positives. In `manual.candidate.chat.groups.one_key`, `exact`
+means a unique replacement with the exact byte range. `includes_expected`
+means a validated two-choice response contains the target **without**
+an implicit winner. Do not pool these as unique hits. Ambiguity controls
+can also return `valid_pair` for distinct dictionary forms at the same
+key position. The manual regression gate requires both alternatives for
+«наьираемого», rejects newly bad edits and lost successes, and checks
+automatic previews if requested. Table exclusion repeats the manual tests.
+
+The optional synthetic probe measures source recovery, not field precision.
+Starting at RLI3 bucket 41,179, `--sample 512` generates 512 unknown forms
+per length (5–6, 7–12, 13–20) and position (last two vs. all earlier)
+combination. Known mutations are controls. Contrasts cover truncation,
+dropped letters, extra neighbor keys, swaps and distant substitutions.
+`changes_by_group` separates new outcomes from inherited alerts. Synthetic
+results are not release gates. On Linux, add `--passes 3` for alternating
+CLI runs of single and 32-OOV requests with a 256-form cache. These are not
+phone measurements.
