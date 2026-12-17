@@ -52,6 +52,22 @@ class ConversionTests(unittest.TestCase):
         self.assertEqual(fixes[0][2], {"range": span(0, 3, 3), "newText": ","})
         self.assertEqual(LSP["diagnostics"]("Дом где", [{**issue, "replacement": None}])[1], [])
 
+    def test_same_range_stale_diagnostic_cannot_pick_a_different_action(self):
+        issue = {"rule_id": "key", "message": "Опечатка", "severity": "warning",
+                 "span": {"start": 7, "end": 17}, "replacement": "пишут"}
+        current, fixes = LSP["diagnostics"]("они пишкт", [issue])
+        previous, _ = LSP["diagnostics"]("она пишкт", [{**issue, "replacement": "пишет"}])
+        doc = LSP["Document"](version=2, fixes=fixes)
+        params = {"range": span(0, 4, 9), "context": {"diagnostics": previous}}
+        self.assertEqual(doc.actions(URI, params), [])
+        # Clients can request fixes by cursor only, or include unrelated diagnostics.
+        for shown in ([], current, [{**previous[0], "source": "Other"}]):
+            params["context"]["diagnostics"] = shown
+            [action] = doc.actions(URI, params)
+            [edit] = action["edit"]["documentChanges"]
+            self.assertEqual(edit["textDocument"]["version"], 2)
+            self.assertEqual(edit["edits"], [{"range": params["range"], "newText": "пишут"}])
+
 
 class OrderingTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):

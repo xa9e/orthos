@@ -128,12 +128,25 @@ class Document:
     skipped: bool = False
 
     def actions(self, uri: str, params: dict) -> list:
-        only = params.get("context", {}).get("only")
+        context = params.get("context", {})
+        only = context.get("only")
         if only is not None and "quickfix" not in only:
             return []
+
+        # An editor can still show the previous diagnostic after a context
+        # edit. The same word/range may now have a *different* correction.
+        # Only narrow down current fixes; never build edits from client data.
+        def key(diagnostic):
+            area = diagnostic["range"]
+            return (point(area["start"]), point(area["end"]), diagnostic["code"], diagnostic["message"])
+
+        shown = {key(d) for d in context.get("diagnostics", [])
+                 if d.get("source") == "Orthos" and "code" in d}
         start, end = point(params["range"]["start"]), point(params["range"]["end"])
         result = []
         for item, title, edit in self.fixes:
+            if shown and key(item) not in shown:
+                continue
             left, right = point(item["range"]["start"]), point(item["range"]["end"])
             if not (left <= start <= right if start == end else left < end and start < right):
                 continue
