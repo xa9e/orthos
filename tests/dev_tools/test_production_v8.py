@@ -85,3 +85,33 @@ def test_new_auto_authority_is_distinct_from_removing_an_existing_error():
         "new_or_changed_auto", "review_only_applied"}
     assert "new_wrong_offer" in v8.compare(one(c), one(c, dict(
         issue(c, "оплатили", None), alternatives=["неверно", "тоже неверно"])))
+
+
+def test_v9_contrasts_frozen_separately_from_the_two_earlier_suites(monkeypatch):
+    assert set(v8.load_suites(False)[1]) == {"school", "holdout"}
+    paths, suites = v8.load_suites(True)
+    cases = suites["v9"]
+    assert v8.school.sha(paths["v9"]) == "44160f7d9737c1e4de4ca292ad954ab3ff922f4d2a86cd0cc9e291f26c5515fc"
+    assert Counter(c.kind for c in cases) == {"paired": 84, "adapted": 80, "contrast": 80}
+    assert {s for c in cases for s in c.corrected} == {c.text for c in cases if c.kind == "paired"}
+    monkeypatch.setattr(v8, "V9_FIXTURE", v8.FIXTURE)
+    with pytest.raises(ValueError, match="Overlapping"):
+        v8.load_suites(True)
+
+
+def test_pair_check_requires_every_answer_to_remain_quiet_and_unmodified():
+    source = subject()
+    controls = [c for c in v8.school.load_cases(v8.FIXTURE) if c.text in source.corrected]
+    assert len(controls) > 1
+    cases = [source, *controls]
+    issues = {c.id: [] for c in cases}
+    issues[source.id] = [issue(source, "за ", "")]
+    rows = v8.score(cases, issues, {})["rows"]
+    assert v8.paired_results(cases, rows) == {"total": 1, "exact": 1, "safe_exact": 1, "unsafe": {}}
+
+    last = controls[-1]
+    issues[last.id] = [issue(last, last.text, None)]
+    rows = v8.score(cases, issues, {source.id: v8.digest("wrong"), last.id: v8.digest("also wrong")})["rows"]
+    stats = v8.paired_results(cases, rows)
+    assert stats["exact"] == 1 and stats["safe_exact"] == 0
+    assert stats["unsafe"] == {source.id: ["bulk_on_answer", "signal_on_answer", "unexpected_bulk_on_source"]}

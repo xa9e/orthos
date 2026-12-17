@@ -17,6 +17,7 @@ else:
     import production_school as school
 
 FIXTURE = school.FIXTURE.with_name("v8_grammar.tsv")
+V9_FIXTURE = FIXTURE.with_name("v9_grammar.tsv")
 EXACT_OFFER = {"exact", "exact_with_other"}
 BLOCK = {"lost_exact", "lost_offer", "lost_choice", "new_clean_signal",
          "new_wrong_offer", "new_collateral", "new_or_changed_auto", "review_only_applied"}
@@ -173,6 +174,48 @@ def run(binary, cache, suites, profiles):
     return report
 
 
+def load_suites(with_v9):
+    paths = {"school": school.FIXTURE, "holdout": FIXTURE}
+    if with_v9:
+        paths["v9"] = V9_FIXTURE
+    suites = {}
+    seen = set()
+    for name, path in paths.items():
+        cases = school.load_cases(path)
+        texts = {c.text for c in cases}
+        if seen.intersection(texts):
+            raise ValueError(f"Overlapping grammar suites: {name}")
+        seen.update(texts)
+        suites[name] = cases
+    return paths, suites
+
+
+def paired_results(cases, rows):
+    """Would the exact suggestion leave *every* valid variant alone on a second pass?"""
+    controls = {c.text: rows[c.id] for c in cases if c.kind == "paired"}
+    unsafe = {}
+    total = exact = 0
+    for case in cases:
+        if not case.answers:
+            continue
+        total += 1
+        issue = rows[case.id]
+        if issue["result"] != "exact":
+            continue
+        exact += 1
+        reasons = set()
+        if issue["bulk"] == "unexpected":
+            reasons.add("unexpected_bulk_on_source")
+        for text in case.corrected:
+            if controls[text]["result"] != "quiet":
+                reasons.add("signal_on_answer")
+            if controls[text]["bulk"] != "unchanged":
+                reasons.add("bulk_on_answer")
+        if reasons:
+            unsafe[case.id] = sorted(reasons)
+    return {"total": total, "exact": exact, "safe_exact": exact - len(unsafe), "unsafe": unsafe}
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--orthos", type=Path, required=True)
@@ -180,17 +223,20 @@ def main():
     cli.add_argument("--morph-lexicon", type=Path, required=True)
     cli.add_argument("--without-maps", action="store_true", help="also run the map ablation")
     cli.add_argument("--no-regressions", action="store_true", help="fail on item-level regressions")
+    cli.add_argument("--with-v9", action="store_true",
+                     help="add the frozen 0.9 contrasts and per-suite paired checks")
     args = cli.parse_args()
-    paths = {"school": school.FIXTURE, "holdout": FIXTURE}
-    suites = {name: school.load_cases(path) for name, path in paths.items()}
-    if {c.text for c in suites["school"]} & {c.text for c in suites["holdout"]}:
-        raise ValueError("Overlap between historical suite and grammar holdout")
+    paths, suites = load_suites(args.with_v9)
     profiles = ["chat", "strict"]
     if args.without_maps:
         profiles.extend(["chat_without_maps", "strict_without_maps"])
     report = {"fixture_sha256": {name: school.sha(path) for name, path in paths.items()}}
     for label, binary in (("baseline", args.baseline), ("candidate", args.orthos)):
         report[label] = run(binary, args.morph_lexicon, suites, profiles)
+        if args.with_v9:
+            for name, cases in suites.items():
+                for data in report[label][name].values():
+                    data["paired"] = paired_results(cases, data["rows"])
     if report["baseline"]["morphology"] != report["candidate"]["morphology"]:
         raise ValueError("Morphology differs across A/B runs")
     failed = False
