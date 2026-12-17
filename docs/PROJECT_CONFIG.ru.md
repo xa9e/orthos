@@ -73,7 +73,7 @@ JSON отдельно показывает raw `config`, встроенные `d
 
 ```yaml
 version: 1
-profile: strict             # default | strict | typography-only | grammar-research
+profile: strict             # default | chat | strict | typography-only | grammar-research
 fail_on: warning            # info | warning | error
 
 domains: [grammar]          # domain-filter по умолчанию

@@ -116,6 +116,9 @@ Profiles are first-stage gates. Other filters are applied on top.
 `default`:
 : implemented conservative checks only. Excludes planned/research rules, style-only rules, advanced/expert/heuristic levels, and tags such as `demo`, `experimental`, `research`, `roadmap`, and `strict-only`.
 
+`chat`:
+: a subset of `default` for messages. Only selected families of spelling, fixed-expression and agreement detectors run. No punctuation, typography, casing, general single-letter substitution search or style checks. Before consolidation the chat guards protect mentions, addresses and identifiers, and require lexical support for selected heuristics. These abstentions contribute to debug suppression counts. The profile grants no extra auto-fix authority.
+
 `strict`:
 : all implemented rules, including style, heuristic, typography, and demo morphology checks.
 

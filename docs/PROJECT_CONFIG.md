@@ -72,7 +72,7 @@ obtain the exact bundled JSON Schema with `orthos config-schema`:
 
 ```yaml
 version: 1
-profile: strict             # default | strict | typography-only | grammar-research
+profile: strict             # default | chat | strict | typography-only | grammar-research
 fail_on: warning            # info | warning | error
 
 domains: [grammar]          # optional default domain filter

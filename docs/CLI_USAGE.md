@@ -61,6 +61,7 @@ The JSON plan summary includes selected/skipped counts, selected rule metadata, 
 Profiles are a first-stage rule gate. Additional domain, severity, status, and rule-id filters are applied after the selected profile.
 
 - `default` — implemented rules considered conservative for normal use. It excludes planned/research rules, style-only checks, advanced demo rules, and heuristic checks unless explicitly requested.
+- `chat` — messages and unfinished phrases. Checks common spelling and selected agreement errors without requiring initial capitals or final punctuation. Use the ordinary profile for document formatting.
 - `strict` — all implemented rules, including style, advanced demo, typography, and heuristic checks.
 - `typography-only` — implemented typography-domain rules only.
 - `grammar-research` — research grammar rules only. Current research/manual rules may document future work and produce no issues until a detector exists.
@@ -69,6 +70,7 @@ Examples:
 
 ```bash
 cargo run -- check examples/bad.txt --rules rules --profile default
+printf 'я незнаю' | cargo run -- fix --profile chat  # я не знаю
 cargo run -- check examples/bad.txt --rules rules --profile strict
 cargo run -- check examples/bad.txt --rules rules --profile typography-only
 cargo run -- list-rules --rules rules --profile grammar-research

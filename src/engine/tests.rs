@@ -131,4 +131,85 @@ mod tests {
             .iter()
             .any(|issue| issue.rule_id == "ru.punctuation.no_space_before_mark"));
     }
+
+    #[test]
+    fn chat_plan_selects_low_noise_rules_before_running_the_checker() {
+        let checker = checker();
+        let mut options = CheckOptions::default();
+        options.rule_filter.profile = Profile::Chat;
+        let rules = checker.selected_rules(&options).collect::<Vec<_>>();
+        assert!(rules.iter().all(|rule| {
+            rule.is_default_safe() && matches!(rule.domain, Domain::Orthography | Domain::Grammar)
+        }));
+        assert!(rules.iter().any(|rule| rule.id == "ru.orthography.ne_common_confusables"));
+        for id in [
+            "ru.orthography.sentence_initial_capital",
+            "ru.punctuation.sentence_terminal",
+            "ru.orthography.technical_name_canonical_casing",
+            "ru.orthography.cyrillic_single_substitution",
+            "ru.grammar.repeated_word",
+        ] {
+            assert!(!rules.iter().any(|rule| rule.id == id), "{id}");
+        }
+
+        // A single long-running checker can alternate between all profiles.
+        for profile in [Profile::Default, Profile::Chat, Profile::Strict, Profile::Chat] {
+            options.rule_filter.profile = profile;
+            let result = checker.check_with_options("как дела", &options).unwrap();
+            assert_eq!(result.issues().is_empty(), profile == Profile::Chat);
+        }
+    }
+
+    #[test]
+    fn chat_abstains_on_fragments_names_and_identifiers_but_checks_nearby_words() {
+        let checker = checker();
+        let mut options = CheckOptions::default();
+        options.rule_filter.profile = Profile::Chat;
+        for text in [
+            "ну да  да))", "ладно договорились", "чем занят", "чисто для примера",
+            "еду в Шымкент", "нас пять человек", "Github и Postgresql",
+            "слово «незнаю» написано слитно", "#незнаю @незнаю", "НеЗнаю",
+            "тест+незнаю@пример.рф", "/tmp/незнаю.cfg", "незнаю.json",
+            "незнаю42 42незнаю", "https://example.org/незнаю", "`незнаю`",
+            "я не знаю", "он учится", "надо учиться", "девочка пришла",
+        ] {
+            let result = checker.check_with_options(text, &options).unwrap();
+            assert!(result.issues().is_empty(), "{text}: {:?}", result.issues());
+        }
+        for (text, expected) in [
+            ("🐈 @незнаю,незнаю", "🐈 @незнаю,не знаю"),
+            ("#незнаю я незнаю", "#незнаю я не знаю"),
+            ("посмотри `незнаю` и вобщем", "посмотри `незнаю` и в общем"),
+            ("он сказал: «незнаю»", "он сказал: «не знаю»"),
+            ("Сабака вошла в подезд", "Собака вошла в подъезд"),
+            ("Девочка пришёл", "Девочка пришла"),
+        ] {
+            let result = checker.check_with_options(text, &options).unwrap();
+            let fixed = crate::apply_verified_issue_replacements(text, result.checked_issues());
+            assert_eq!(fixed.text(), expected, "{text}: {:?}", result.issues());
+            assert!(checker.check_with_options(expected, &options).unwrap().issues().is_empty());
+        }
+    }
+
+    #[test]
+    fn chat_filter_keeps_parallel_results_and_explicit_rule_controls_consistent() {
+        let checker = checker().with_rule_worker_limit(2);
+        let mut options = CheckOptions::default();
+        options.rule_filter.profile = Profile::Chat;
+        options.collect_timings = true;
+        let text = "@незнаю вобщем я незнаю";
+        let serial = checker.check_with_options(text, &options).unwrap();
+        options.execution_strategy = ExecutionStrategy::DeterministicParallel;
+        let parallel = checker.check_with_options(text, &options).unwrap();
+        assert_eq!(serial.issues(), parallel.issues());
+        assert_eq!(parallel.issues().len(), 2);
+        let count: usize = parallel.timings.unwrap().rules.iter().map(|r| r.issue_count).sum();
+        assert_eq!(count, 2);
+
+        let id = crate::RuleId::new("ru.orthography.sentence_initial_capital").unwrap();
+        options.rule_filter.include_rule_ids.insert(id.clone());
+        assert_eq!(checker.check_with_options("текст", &options).unwrap().issues().len(), 1);
+        options.rule_filter.exclude_rule_ids.insert(id);
+        assert!(checker.check_with_options("текст", &options).unwrap().issues().is_empty());
+    }
 }
