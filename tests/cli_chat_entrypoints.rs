@@ -37,6 +37,9 @@ fn run(operation: &str, profile: &str, content: &str) -> Vec<Value> {
         "{}",
         String::from_utf8_lossy(&result.stderr)
     );
+    if operation == "fix" {
+        return vec![serde_json::from_slice(&result.stdout).unwrap()];
+    }
     String::from_utf8(result.stdout)
         .unwrap()
         .lines()
