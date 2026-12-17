@@ -2,6 +2,48 @@ fn subject_predicate_replacement(
     ctx: &DetectorContext<'_>,
     edge: &crate::syntax::AgreementGraphEdge<'_>,
 ) -> Option<String> {
+    let form = subject_predicate_form(ctx, edge)?;
+    Some(replace_token_inside_span(ctx.text, edge.span, edge.right.token.span, &form))
+}
+
+/// Pronoun agreement across a modal particle is an inferred role. Offer
+/// the exact verb to an editor, but never let this newly recovered edge
+/// authorize a bulk correction of the verb or the surrounding phrase.
+fn modal_predicate_review(
+    rule: &Rule,
+    ctx: &DetectorContext<'_>,
+    message: &str,
+    edge: &crate::syntax::AgreementGraphEdge<'_>,
+) -> Option<Issue> {
+    use crate::syntax::{DiagnosticConflict, DiagnosticProof};
+
+    if edge.kind != AgreementGraphEdgeKind::SubjectPredicate
+        || !(edge.left.token_index.get() + 1..edge.right.token_index.get())
+            .any(|i| crate::syntax::modal_li_at(ctx.tokens(), i))
+    {
+        return None;
+    }
+
+    let verb = &edge.right.token;
+    let form = subject_predicate_form(ctx, edge);
+    let mut proof = agreement_edge_proof(edge).for_editor_review(edge.span, ctx.text);
+    if let Some(replacement) = &form {
+        proof = proof.with_conflict(DiagnosticConflict {
+            kind: DiagnosticProof::REVIEW_MODAL_PREDICATE.to_owned(),
+            expected: vec![replacement.clone()],
+            observed: vec![verb.text.to_owned()],
+            span: verb.span,
+        });
+    }
+    let mut issue = mk_issue(rule, ctx, verb.span, message.to_owned(), form);
+    issue.proof = Some(proof);
+    Some(issue)
+}
+
+fn subject_predicate_form(
+    ctx: &DetectorContext<'_>,
+    edge: &crate::syntax::AgreementGraphEdge<'_>,
+) -> Option<String> {
     if edge.kind == AgreementGraphEdgeKind::SubjectPredicate
         && subject_has_conflicting_modifier(ctx, edge)
     {
@@ -33,12 +75,7 @@ fn subject_predicate_replacement(
     if candidates.len() != 1 {
         return None;
     }
-    Some(replace_token_inside_span(
-        ctx.text,
-        edge.span,
-        edge.right.token.span,
-        &candidates.into_iter().next()?,
-    ))
+    candidates.into_iter().next()
 }
 
 /// «Появились яркие пятно» can be fixed at the noun instead. The

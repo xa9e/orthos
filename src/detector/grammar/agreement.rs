@@ -97,6 +97,10 @@ fn subject_predicate_order_expanded_detector(
         {
             continue;
         }
+        if let Some(review) = modal_predicate_review(rule, ctx, message, &edge) {
+            out.push(review);
+            continue;
+        }
         let mut issue = mk_issue(rule, ctx, edge.span, message.to_owned(), None);
         issue.proof = Some(agreement_edge_proof(&edge));
         issue.replacement = subject_predicate_replacement(ctx, &edge);
@@ -154,6 +158,9 @@ fn agreement_conflict_issue(
 
     let shared_head = coordinated_shared_head_span(ctx, edge);
     let issue_span = agreement_diagnostic_span(ctx, edge, shared_head)?;
+    if let Some(review) = modal_predicate_review(rule, ctx, message, edge) {
+        return Some(review);
+    }
     if edge.kind == AgreementGraphEdgeKind::ModifierHead
         && relative_pronoun_owns_clause_slot(ctx, edge.left.token_index.get(), &edge.left.analyses)
     {

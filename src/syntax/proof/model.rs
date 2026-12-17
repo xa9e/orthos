@@ -218,6 +218,8 @@ impl DiagnosticProof {
         }
     }
 
+    pub(crate) const REVIEW_MODAL_PREDICATE: &str = "modal_predicate_form";
+
     /// A contextual correction can be well supported without being safe to
     /// apply in bulk. Keep that distinction even on a normally trusted rule.
     pub(crate) fn for_editor_review(self, span: Span, text: &str) -> Self {
@@ -262,7 +264,11 @@ impl DiagnosticProof {
         let ([observed], [expected]) = (&conflict.observed[..], &conflict.expected[..]) else {
             return false;
         };
-        let supported = self.kind == DiagnosticProofKind::LexicalConflict
+        let modal_predicate = self.kind == DiagnosticProofKind::AgreementConflict
+            && conflict.kind == Self::REVIEW_MODAL_PREDICATE
+            && scope.span.start < span.start
+            && scope.span.end == span.end;
+        let supported = modal_predicate || self.kind == DiagnosticProofKind::LexicalConflict
             || (self.kind == DiagnosticProofKind::GovernmentConflict
                 && matches!(conflict.kind.as_str(), Self::REVIEW_DATIVE_FORM | Self::REVIEW_VALENCY_FORM)
                 && scope.span.start < span.start
