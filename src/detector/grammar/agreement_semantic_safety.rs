@@ -27,3 +27,53 @@ fn semantic_gender_predicate_is_allowed(edge: &crate::syntax::AgreementGraphEdge
         crate::morph::subject_allows_semantic_gender_agreement(analysis, predicate_gender)
     })
 }
+
+/// The nominal projection of a token is not necessarily its role in a chat.
+/// Reject only the spurious subject edge, not a competing real subject.
+fn chat_subject_has_competing_role(
+    ctx: &DetectorContext<'_>,
+    edge: &crate::syntax::AgreementGraphEdge<'_>,
+) -> bool {
+    use crate::morph::{Case, MorphCompatibility, subject_predicate_agreement_check};
+
+    let word = edge.left.token.text;
+    if !ctx.analysis.chat_guards || !matches!(word, "ли" | "ЛИ" | "это" | "ЭТО") {
+        return false;
+    }
+    let index = edge.left.token_index.get();
+    let Some(mut previous) = expanded_previous_plain_word(ctx.tokens(), index) else {
+        return false;
+    };
+    if matches!(word, "ли" | "ЛИ") {
+        // In addition to a conjunction, OpenCorpora has the name Ли. Don't
+        // turn «вряд ли буду» into «вряд ли будет», or blacklist the name.
+        return matches!(lower_ru(previous.text).as_str(), "вряд" | "навряд" | "едва");
+    }
+
+    // «Вы это [уже] видели?» has a personal subject compatible with the
+    // predicate and an accusative object. The same applies to «вы уже это…».
+    if edge.left.token_index >= edge.right.token_index
+        || !ctx.analysis.raw_surface_readings(word).iter().any(|a| {
+            matches!(a.pos, PartOfSpeech::Pronoun | PartOfSpeech::Adjective)
+                && a.features.case == Some(Case::Accusative)
+        })
+    {
+        return false;
+    }
+    if previous.text == "уже" {
+        let Some(pronoun) = expanded_previous_plain_word(ctx.tokens(), index - 2) else {
+            return false;
+        };
+        previous = pronoun;
+    }
+    ctx.analysis.raw_surface_readings(previous.text).iter().any(|a| {
+        a.pos == PartOfSpeech::Pronoun
+            && a.features.case == Some(Case::Nominative)
+            && a.features.person.is_some()
+            && edge.right.analyses.iter().any(|verb| {
+                verb.pos == PartOfSpeech::Verb
+                    && subject_predicate_agreement_check(a, verb).compatibility
+                        == MorphCompatibility::Compatible
+            })
+    })
+}
