@@ -262,3 +262,34 @@ fn tied_keys_are_never_promoted_to_a_single_fix() {
     assert_eq!(mixed["text"], "наьираемого, собака");
     assert_eq!(mixed["applied"], 1);
 }
+
+#[test]
+#[ignore = "requires ORTHOS_MORPH_CACHE (full morph-cache-v2)"]
+fn contextual_key_repairs_are_local_manual_edits_not_word_cache_entries() {
+    production();
+    for (text, expected) in [
+        ("🙂 он пишкт", "пишет"),
+        ("🙂 они пишкт", "пишут"),
+        ("🙂 она пишкт", "пишет"),
+    ] {
+        let report = proofread(text, Profile::Chat, Operation::Check).unwrap();
+        assert_eq!(report["total"], 1, "{text}: {report}");
+        assert_eq!(report["can_fix"], false);
+        let issue = &report["issues"][0];
+        let end = text.encode_utf16().count();
+        assert_eq!(issue["start"], end - "пишкт".encode_utf16().count());
+        assert_eq!(issue["end"], end);
+        assert_eq!(issue["replacement"], expected);
+        assert!(issue["alternatives"].is_null());
+        assert_eq!(issue["actionable"], true);
+        assert_eq!(issue["verified"], false);
+        let result = proofread(text, Profile::Chat, Operation::Fix).unwrap();
+        assert_eq!(result["applied"], 0);
+        assert_eq!(result["text"], text);
+    }
+    let isolated = proofread("пишкт", Profile::Chat, Operation::Check).unwrap();
+    assert_eq!(isolated["total"], 0);
+    let mixed = proofread("они пишкт, сабака", Profile::Chat, Operation::Fix).unwrap();
+    assert_eq!(mixed["text"], "они пишкт, собака");
+    assert_eq!(mixed["applied"], 1);
+}

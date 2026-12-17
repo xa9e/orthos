@@ -275,6 +275,17 @@ vim.cmd("qa!")
         self.assertIn("ORTHOS_DOCUMENT_OK", result)
 
     @unittest.skipUnless(LIVE, "needs real Orthos + OpenCorpora + Neovim")
+    def test_neovim_underlines_only_the_mistyped_verb_and_offers_one_agreeing_form(self):
+        self.install("--neovim")
+        for phrase, suggestion in [("🙂 он пишкт", "пишет"), ("🙂 они пишкт", "пишут")]:
+            with self.subTest(phrase=phrase):
+                self.env.update(ORTHOS_TEST_BEFORE=phrase, ORTHOS_TEST_SUGGESTION=suggestion)
+                output = self.command("nvim", "--headless", "-n", "-i", "NONE", "чат.txt",
+                                      "-c", "lua dofile(vim.env.NVIM_TEST)")
+                self.assertIn("ORTHOS_LIVE_OK", output)
+                self.assertFalse((self.path / "чат.txt").exists())
+
+    @unittest.skipUnless(LIVE, "needs real Orthos + OpenCorpora + Neovim")
     def test_underlines_before_insert_leave_and_explicit_repair(self):
         self.install("--neovim")
         output = self.command("nvim", "--headless", "-n", "-i", "NONE", "новая заметка.txt",

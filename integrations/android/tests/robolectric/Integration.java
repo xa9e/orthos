@@ -198,6 +198,37 @@ public class Integration {
         assertEquals(0, session("en_US").onGetSuggestions(word, 1).getSuggestionsAttributes());
     }
 
+    @Test public void sentenceSuggestionsUseOnlyTheirOwnPronoun() {
+        var session = session("ru_RU");
+        TextInfo singular = new TextInfo("🙂 он пишкт", 43, 51);
+        TextInfo plural = new TextInfo("🙂 они пишкт", 43, 52);
+        TextInfo alone = new TextInfo("пишкт", 43, 53);
+        SentenceSuggestionsInfo[] replies = session.onGetSentenceSuggestionsMultiple(
+                new TextInfo[] {singular, plural, alone}, 5);
+        assertEquals(3, replies.length);
+        for (int i = 0; i < 2; i++) {
+            assertEquals(1, replies[i].getSuggestionsCount());
+            SuggestionsInfo hint = replies[i].getSuggestionsInfoAt(0);
+            assertEquals(43, hint.getCookie());
+            assertEquals(51 + i, hint.getSequence());
+            assertEquals(RESULT_ATTR_LOOKS_LIKE_TYPO, hint.getSuggestionsAttributes());
+            assertEquals(1, hint.getSuggestionsCount());
+            assertEquals(6 + i, replies[i].getOffsetAt(0));
+            assertEquals(5, replies[i].getLengthAt(0));
+            assertEquals(i == 0 ? "пишет" : "пишут", hint.getSuggestionAt(0));
+        }
+        SuggestionsInfo neutral = replies[2].getSuggestionsInfoAt(0);
+        assertEquals(43, neutral.getCookie());
+        assertEquals(53, neutral.getSequence());
+        assertEquals(0, neutral.getSuggestionsCount());
+        assertEquals(0, neutral.getSuggestionsAttributes());
+        // A keyboard that sends isolated words has not supplied a sentence.
+        SuggestionsInfo[] words = session.onGetSuggestionsMultiple(
+                new TextInfo[] {new TextInfo("они"), alone}, 5, true);
+        assertEquals(0, words[1].getSuggestionsCount());
+        assertEquals(0, words[1].getSuggestionsAttributes());
+    }
+
     @Test public void obsoleteUnderlineGetsExactNeutralReplyAfterAcceptance() {
         SpannableString corrected = new SpannableString("🙂 ты не отвечаешь");
         int start = 6;
@@ -292,6 +323,33 @@ public class Integration {
             field.setText("Я уже отвечаю.");
             fresh.performClick();
             assertEquals("Я уже отвечаю.", field.getText().toString());
+        } finally {
+            activity.pause().stop().destroy();
+        }
+    }
+
+    @Test public void changingOnlyThePronounInvalidatesAnOldSuggestion() throws Exception {
+        var activity = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity launch = activity.get();
+        try {
+            ProofEditor field = launch.findViewById(R.id.editor);
+            LinearLayout issues = launch.findViewById(R.id.issues);
+            field.setText("🙂 она пишкт");
+            await(() -> issues.getChildCount() == 1);
+            View old = issues.getChildAt(0).findViewById(R.id.apply_one);
+            assertTrue(old.getContentDescription().toString().contains("пишет"));
+            assertEquals(View.GONE, launch.findViewById(R.id.preview).getVisibility());
+            // The highlighted fragment AND its offsets stay identical.
+            field.getText().replace(5, 6, "и");
+            await(() -> issues.getChildCount() == 1);
+            View current = issues.getChildAt(0).findViewById(R.id.apply_one);
+            assertTrue(current.getContentDescription().toString().contains("пишут"));
+            old.performClick();
+            assertEquals("🙂 они пишкт", field.getText().toString());
+            current.performClick();
+            assertEquals("🙂 они пишут", field.getText().toString());
+            launch.findViewById(R.id.undo).performClick();
+            assertEquals("🙂 они пишкт", field.getText().toString());
         } finally {
             activity.pause().stop().destroy();
         }

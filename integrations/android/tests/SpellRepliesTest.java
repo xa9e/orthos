@@ -74,6 +74,14 @@ public final class SpellRepliesTest {
         reviewed("это олгоритм", "олгоритм", "алгоритм", TYPO);
         reviewed("🧑‍💻 новая прлграмма работает", "прлграмма", "программа", TYPO);
         reviewed("📲 новая клавратура работает", "клавратура", "клавиатура", TYPO);
+        reviewed("🙂 он пишкт", "пишкт", "пишет", TYPO);
+        reviewed("🙂 они пишкт", "пишкт", "пишут", TYPO);
+        check(reply("пишкт", 5, true).sentence(), 0, 0, 0, 0, null);
+        String repeated = "🙂 он пишкт, они пишкт";
+        SentenceSuggestionsInfo contextual = reply(repeated, 5, false).sentence();
+        expect(contextual.getSuggestionsCount() == 2, "different subjects in the same request");
+        check(contextual, 0, repeated.indexOf("пишкт"), 5, TYPO, "пишет");
+        check(contextual, 1, repeated.lastIndexOf("пишкт"), 5, TYPO, "пишут");
         reviewed("сможешли ты", "сможешли", "сможешь ли", TYPO);
         reviewed("🙂 он ответилбы раньше", "ответилбы", "ответил бы", TYPO);
         reviewed("😅 согласно приказа", "приказа", "приказу", GRAMMAR);

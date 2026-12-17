@@ -90,10 +90,12 @@ class ProductionLspTests(StdioCase):
         action = reply["result"][0]
         self.assertEqual(action["kind"], "quickfix")
         self.assertNotIn("command", action)
+        self.assertNotIn("isPreferred", action)
         self.assertEqual(action["edit"]["documentChanges"], [{
             "textDocument": {"uri": URI, "version": version},
             "edits": [{"range": target, "newText": replacement}],
         }])
+        return items
 
     async def test_indexed_correction_is_independent_of_previous_text(self):
         await self.start(source=(), env=dict(os.environ, ORTHOS_MORPH_CACHE=str(self.full_cache())))
@@ -139,6 +141,26 @@ class ProductionLspTests(StdioCase):
         await self.change(3, "прлграмма")
         await self.assert_manual_fix(3, span(0, 0, 9), "программа")
 
+
+    async def test_context_changes_only_the_versioned_verb_suggestion(self):
+        await self.start(source=("--morph-lexicon", self.full_cache()))
+        await self.open_document("🙂 он пишкт")
+        await self.assert_manual_fix(1, span(0, 6, 11), "пишет")
+        target = span(0, 7, 12)
+        await self.change(2, "🙂 они пишкт")
+        previous = await self.assert_manual_fix(2, target, "пишут")
+        await self.change(3, "🙂 она пишкт")
+        current = await self.assert_manual_fix(3, target, "пишет")
+        # The old diagnostic still addresses the exact same UTF-16 range.
+        for context in ({"diagnostics": previous}, {"diagnostics": current, "only": ["source.fixAll"]}):
+            await self.send("textDocument/codeAction", {
+                "textDocument": {"uri": URI}, "range": target, "context": context,
+            }, "reject")
+            self.assertEqual((await self.receive())["result"], [])
+        await self.change(4, "🙂 она пишет")
+        self.assertEqual(await self.diagnostics(4), [])
+        await self.change(5, "пишкт")
+        self.assertEqual(await self.diagnostics(5), [])
 
     async def test_keyboard_options_are_one_diagnostic_with_two_separate_actions(self):
         await self.start(source=("--morph-lexicon", self.full_cache()))

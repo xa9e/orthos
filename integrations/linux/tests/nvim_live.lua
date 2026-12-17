@@ -1,8 +1,10 @@
 -- Executed by test_install.py inside a real, isolated Neovim.
 local api = vim.api
 local note = vim.b.orthos_note
-local before = "🚀 я незнаю"
-local after = "🚀 я не знаю"
+local before = vim.env.ORTHOS_TEST_BEFORE or "🚀 я незнаю"
+local suggestion = vim.env.ORTHOS_TEST_SUGGESTION or "не знаю"
+local prefix = assert(before:match("^.* "))
+local after = prefix .. suggestion
 local selected = false
 local function assert_ui()
   assert(vim.g.loaded_orthos, "package not loaded")
@@ -19,7 +21,7 @@ end
 local function underline()
   for _, mark in ipairs(api.nvim_buf_get_extmarks(0, -1, 0, -1, { details = true })) do
     local details = mark[4]
-    if mark[2] == 0 and mark[3] == 8 and details.end_col == 20
+    if mark[2] == 0 and mark[3] == #prefix and details.end_col == #before
       and tostring(details.hl_group):match("DiagnosticUnderline") then
       return true
     end
@@ -28,9 +30,9 @@ end
 
 -- Act like a user who selects one entry from the native code-action menu.
 vim.ui.select = function(entries, opts, choose)
-  assert(not selected and opts.kind == "codeaction")
+  assert(not selected and opts.kind == "codeaction" and #entries == 1)
   local title = opts.format_item(entries[1])
-  assert(title:find("не знаю", 1, true), title)
+  assert(title:find(suggestion, 1, true), title)
   selected = true
   choose(entries[1], 1)
 end
@@ -47,7 +49,7 @@ local function tick()
     api.nvim_input("<Esc>")
     step = 2
   elseif step == 2 and vim.fn.mode() == "n" then
-    api.nvim_win_set_cursor(0, { 1, 8 })
+    api.nvim_win_set_cursor(0, { 1, #prefix })
     api.nvim_input(note and "<F3>" or "gra")
     step = 3
   elseif step == 3 and selected and api.nvim_get_current_line() == after
