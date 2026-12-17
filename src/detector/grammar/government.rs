@@ -324,6 +324,13 @@ fn government_frame_detector(
         if !frame.is_conflict() {
             continue;
         }
+        if kind == GovernmentFrameKind::Adjective
+            && manner_before_agreeing_participle(
+                ctx, frame.governor.token_index.get(), frame.dependent.token_index.get(),
+            )
+        {
+            continue;
+        }
         if !government_frame_matches_span_shape(frame, ctx.tokens(), shape) {
             continue;
         }

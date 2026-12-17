@@ -219,6 +219,54 @@ fn personal_subject_matches(
     }
 }
 
+/// «Доступно изложенная теория помогает»: the first word can describe
+/// the participle rather than govern the noun or agree with it. Even a
+/// productive -о form without its own dictionary adverb must not take
+/// over if the same nominative already agrees with a finite predicate.
+fn manner_before_agreeing_participle(
+    ctx: &DetectorContext<'_>,
+    candidate: usize,
+    head: usize,
+) -> bool {
+    use crate::morph::{AdjectiveForm, Case, Gender, MorphCompatibility};
+
+    let tokens = ctx.tokens();
+    if candidate + 4 != head
+        || expanded_next_plain_word(tokens, candidate) != Some(candidate + 2)
+        || expanded_next_plain_word(tokens, candidate + 2) != Some(head)
+        || !tokens[candidate].text.ends_with(['о', 'О'])
+    {
+        return false;
+    }
+    let readings = ctx.analysis.raw_surface_readings(tokens[candidate].text);
+    if !readings.iter().any(|a| {
+        a.pos == PartOfSpeech::Adjective
+            && a.features.adjective_form == Some(AdjectiveForm::Short)
+            && a.features.gender == Some(Gender::Neuter)
+    }) {
+        return false;
+    }
+    let modifiers = ctx.analysis.raw_surface_readings(tokens[candidate + 2].text);
+    let nouns = ctx.analysis.raw_surface_readings(tokens[head].text);
+    nouns.iter().any(|n| {
+        n.pos == PartOfSpeech::Noun && n.features.case == Some(Case::Nominative)
+            && modifiers.iter().any(|m| {
+                m.pos == PartOfSpeech::Participle
+                    && m.features.adjective_form == Some(AdjectiveForm::Full)
+                    && crate::morph::adj_noun_agreement_check(m, n).compatibility
+                        == MorphCompatibility::Compatible
+            })
+            && (readings.iter().any(|a| a.pos == PartOfSpeech::Adverb)
+                || expanded_next_plain_word(tokens, head).is_some_and(|next| {
+                    ctx.analysis.raw_surface_readings(tokens[next].text).iter().any(|v| {
+                        is_finite_agreeing_verb(v)
+                            && crate::morph::subject_predicate_compatibility(n, v)
+                                == MorphCompatibility::Compatible
+                    })
+                }))
+    })
+}
+
 /// In «надежды не было» the singular genitive shares a surface with a
 /// nominative plural. The projected subject only contains the latter. Check
 /// the readings left by contextual disambiguation, not a fresh dictionary
