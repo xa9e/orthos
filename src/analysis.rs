@@ -107,6 +107,7 @@ pub struct AnalysisContext<'a> {
     /// Same plan semantics as the low-noise Chat suppression index. Selecting
     /// individual rules for research does not enable the live Chat policy.
     pub(crate) chat_guards: bool,
+    pub(crate) productive_spelling: Option<&'a crate::detector::ProductiveSpellingPlan>,
 }
 
 impl std::fmt::Debug for AnalysisContext<'_> {
@@ -149,6 +150,7 @@ impl<'a> AnalysisContext<'a> {
             morph,
             prepared_rules: None,
             chat_guards: false,
+            productive_spelling: None,
         }
     }
 

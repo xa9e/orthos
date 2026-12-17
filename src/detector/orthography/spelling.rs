@@ -28,7 +28,8 @@ fn cyrillic_lexicon_typo_basic_detector(
     message: &str,
 ) -> Result<Vec<Issue>> {
     let mut out = Vec::new();
-    for token in ctx.word_tokens() {
+    let mut review = ProductiveSpellingReview::default();
+    for (index, token) in ctx.word_tokens().iter().enumerate() {
         if ctx.analysis.span_overlaps_grammar_opaque(token.span)
             || !eligible_cyrillic_spelling_token(token.text)
             || !ctx.analysis.raw_surface_readings(token.text).is_empty()
@@ -38,6 +39,9 @@ fn cyrillic_lexicon_typo_basic_detector(
         let candidate = unique_known_duplicate_collapse(ctx, token.text)
             .or_else(|| curated_cyrillic_typo_candidate(ctx, token.text));
         let Some(candidate) = candidate else {
+            if let Some(issue) = review.propose(rule, ctx, token, index) {
+                out.push(issue);
+            }
             continue;
         };
         // A doubled н whose unique correction is a proven short passive participle

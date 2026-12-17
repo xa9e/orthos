@@ -5,6 +5,13 @@ fn cyrillic_single_substitution_detector(
     ctx: &DetectorContext<'_>,
     message: &str,
 ) -> Result<Vec<Issue>> {
+    // With full morphology the wider search owns both the proposal and the
+    // KEEP decision. This narrower legacy heuristic must not turn an ambiguous
+    // or review-only result into a bulk fix in Default/Strict. It remains
+    // available when explicitly selected on its own for comparison.
+    if ctx.analysis.productive_spelling.is_some() {
+        return Ok(Vec::new());
+    }
     let sentence_initial_words = single_substitution_sentence_initial_word_starts(ctx);
     let mut candidate_cache = HashMap::<String, BTreeSet<String>>::new();
     let mut out = Vec::new();

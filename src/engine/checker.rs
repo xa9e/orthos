@@ -15,6 +15,7 @@ struct CachedExecutionPlan {
     indices: Vec<usize>,
     summary: ExecutionPlanSummary,
     trusted_fix_rule_ids: BTreeSet<crate::corpus::RuleId>,
+    productive_spelling: Option<crate::detector::ProductiveSpellingPlan>,
 }
 
 impl Checker {
@@ -113,8 +114,9 @@ impl Checker {
         let summary_before = analysis.summary();
         let suppressions = SuppressionIndex::new(text, analysis.line_index(), options);
         analysis.chat_guards = suppressions.chat.is_some();
-        let ctx = DetectorContext::new(&analysis);
         let plan = self.cached_execution_plan(&options.rule_filter);
+        analysis.productive_spelling = plan.productive_spelling.as_ref();
+        let ctx = DetectorContext::new(&analysis);
         let rules = plan.indices.iter().map(|&index| &self.corpus.rules()[index]).collect::<Vec<_>>();
         let execution_plan = plan.summary.clone();
         let trusted_fix_rule_ids = plan.trusted_fix_rule_ids.clone();
@@ -322,8 +324,13 @@ impl Checker {
         let trusted_fix_rule_ids = rules.iter().copied()
             .filter(|rule| rule.is_trusted_auto_fix_policy())
             .map(|rule| rule.id.clone()).collect();
+        let productive_spelling = crate::detector::ProductiveSpellingPlan::for_rules(
+            &rules, &self.prepared_rules, self.morph.as_ref(),
+        );
         let summary = ExecutionPlan { rules, skipped_rules }.summary();
-        let plan = Arc::new(CachedExecutionPlan { filter: filter.clone(), indices, summary, trusted_fix_rule_ids });
+        let plan = Arc::new(CachedExecutionPlan {
+            filter: filter.clone(), indices, summary, trusted_fix_rule_ids, productive_spelling,
+        });
         // Bound cache memory even when callers supply arbitrarily many filters.
         *self.plan_cache.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Arc::clone(&plan));
         plan
