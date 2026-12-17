@@ -13,6 +13,7 @@ pub mod engine;
 pub mod fix;
 pub mod issue;
 pub(crate) mod keyboard;
+pub(crate) mod lexical_lattice;
 pub mod morph;
 pub mod syntax;
 pub mod technical;
