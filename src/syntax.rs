@@ -50,6 +50,7 @@ include!("syntax/morphosyntax/antecedent_resolution.rs");
 include!("syntax/morphosyntax/postpositive_participle.rs");
 include!("syntax/morphosyntax/expanded_participle.rs");
 include!("syntax/morphosyntax/relative_pronoun.rs");
+include!("syntax/relative_clauses/fronted.rs");
 include!("syntax/relative_clauses/role.rs");
 include!("syntax/relative_clauses/model.rs");
 include!("syntax/relative_clauses/coordination.rs");
