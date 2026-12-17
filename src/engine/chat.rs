@@ -24,6 +24,10 @@ impl ChatGuards {
             || ctx.analysis.span_overlaps_technical(span)
             || ctx.analysis.is_metalinguistic_quote(span)
             || chat_word_mention(prefix)
+            || (matches!(
+                rule.detector,
+                Detector::ConfusableTokens { .. } | Detector::CyrillicLexiconTypoBasic { .. }
+            ) && chat_unsafe_word_edges(ctx.text, span))
         {
             return true;
         }
@@ -71,13 +75,26 @@ fn chat_word_mention(prefix: &str) -> bool {
         return false;
     };
     let word = before
-        .trim_end()
+        .trim_end_matches([' ', '\t', ':'])
         .rsplit(|c: char| !c.is_alphabetic())
         .next()
         .unwrap_or("");
     matches!(
         lower_ru(word).as_str(),
-        "слово" | "слова" | "слове" | "написание" | "опечатка" | "ошибка"
+        "слово"
+            | "слова"
+            | "слове"
+            | "написание"
+            | "опечатка"
+            | "ошибка"
+            | "фраза"
+            | "фразу"
+            | "фразе"
+            | "пример"
+            | "примере"
+            | "выражение"
+            | "выражения"
+            | "вариант"
     )
 }
 
@@ -106,4 +123,52 @@ fn chat_identifiers(text: &str) -> Vec<Range<usize>> {
         start = end + ch.len_utf8();
     }
     ranges
+}
+
+/// Keep local token diagnostics out of things like «модуль.ключ», tags,
+/// assignments and marked-up word examples. Ordinary quoted speech and a
+/// final sentence period still allow proofreading.
+pub(crate) fn chat_unsafe_word_edges(text: &str, span: crate::issue::Span) -> bool {
+    let (Some(left), Some(right)) = (text.get(..span.start), text.get(span.end..)) else {
+        return true;
+    };
+    let attached = |c: char| {
+        matches!(c,
+        '+' | '=' | '-' | '‐' | '‑' | '\'' | '’' | '\u{300}'..='\u{36f}' | '\u{200b}'..='\u{200d}')
+    };
+    if left.chars().next_back().is_some_and(attached)
+        || right.chars().next().is_some_and(attached)
+        || left.ends_with("::")
+        || right.starts_with("::")
+        || right.starts_with("()")
+        || (left.ends_with('<') && right.starts_with('>'))
+        || left
+            .strip_suffix('.')
+            .and_then(|s| s.chars().next_back())
+            .is_some_and(char::is_alphanumeric)
+        || right
+            .strip_prefix('.')
+            .and_then(|s| s.chars().next())
+            .is_some_and(char::is_alphanumeric)
+    {
+        return true;
+    }
+    if !left.ends_with(['«', '“', '„', '"', '‘']) {
+        return false;
+    }
+    if chat_word_mention(left) {
+        return true;
+    }
+    let Some(after) = right.strip_prefix(['»', '”', '“', '"', '’']) else {
+        return false;
+    };
+    let cue = after
+        .trim_start_matches([' ', '\t'])
+        .split(|c: char| !c.is_alphabetic())
+        .next()
+        .unwrap_or("");
+    matches!(
+        lower_ru(cue).as_str(),
+        "пишется" | "написано" | "написан" | "написана"
+    )
 }
