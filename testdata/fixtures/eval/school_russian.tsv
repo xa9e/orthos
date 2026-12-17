@@ -1,0 +1,119 @@
+id	band	topic	source	template
+n01	5-7	ne_verb	gramota-ne	Охрана {непускала|не пускала} посетителей через боковой вход.
+n02	5-7	ne_verb	gramota-ne	Курьер ушёл, {недождавшись|не дождавшись} ответа.
+n03	5-7	ne_verb	gramota-ne	Я {неуспела|не успела} предупредить соседей.
+n04	5-7	ne_verb	gramota-ne	Я {недочитал|не дочитал} записку до конца: её забрали.
+n05	5-7	ne_verb	gramota-ne	В походе мы постоянно {не доедали|недоедали}: еды на всех не хватало.
+n06	5-7	ne_verb	gramota-ne	Он {не годовал|негодовал} из-за отмены встречи.
+v01	5-7	tsya	gramota-tsya	Письмо может {потерятся|потеряться} при пересылке.
+v02	5-7	tsya	gramota-tsya	До вечера число заявок {удвоиться|удвоится}.
+v03	5-7	tsya	gramota-tsya	Устройство должно {включится|включиться} автоматически.
+v04	5-7	tsya	gramota-tsya	Документы {храняться|хранятся} у секретаря.
+v05	5-7	tsya	gramota-tsya	К вечеру льдина {расколеться|расколется} под своим весом.
+v06	5-7	tsya	gramota-tsya	Проверь, когда {закроються|закроются} кассы.
+p01	5-7	particles_and_hyphens	fipi-oge-spelling	Ты {врядли|вряд ли} успеешь на пересадку.
+p02	5-7	particles_and_hyphens	fipi-oge-spelling	На пороге стоял {ктото|кто-то} в сером плаще.
+p03	5-7	particles_and_hyphens	fipi-oge-spelling	В ведомости {почемуто|почему-то} нет нашей фамилии.
+p04	5-7	particles_and_hyphens	fipi-oge-spelling	Рисунок остался {попрежнему|по-прежнему} чётким.
+p05	5-7	particles_and_hyphens	fipi-oge-spelling	Можно {либыло|ли было} вернуть билеты вчера?
+p06	5-7	particles_and_hyphens	fipi-oge-spelling	{Кое кто|Кое-кто} из зрителей вернулся за перчатками.
+h01	8-9	n_nn	gramota-nn	На блюде лежала {жаренная|жареная} рыба без гарнира.
+h02	10-11	n_nn	edsoo-10-29	Из кухни принесли картошку, {жареную|жаренную} на углях.
+h03	8-9	n_nn	gramota-nn	В ученическом докладе собраны {провереные|проверенные} сведения.
+h04	8-9	n_nn	gramota-nn	Нам прислали {уточнёный|уточнённый} график.
+h05	10-11	n_nn	edsoo-10-29	Витрины были {очищенны|очищены} от пыли.
+h06	8-9	n_nn	gramota-nn	С берега доносился {стекляный|стеклянный} звон сосулек.
+b01	8-9	function_words	fipi-oge-spelling	{В течении|В течение} недели мы не включали печь.
+b02	8-9	function_words	fipi-oge-spelling	Камни виднелись {в течение|в течении} реки у берега.
+b03	8-9	function_words	fipi-oge-spelling	{В следствии|Вследствие} поломки трамваи задержались.
+b04	8-9	function_words	fipi-oge-spelling	Мы договорились {на счёт|насчёт} завтрашней сдачи ключей.
+b05	8-9	function_words	fipi-oge-spelling	Он хотел сделать {тоже|то же}, что и остальные.
+b06	8-9	function_words	fipi-oge-spelling	Возьми сменную обувь, {что бы|чтобы} не испачкать пол.
+g01	8-9	preposition_case	fipi-oge-norms	Согласно {расписания|расписанию}, электричка приходит в восемь.
+g02	8-9	preposition_case	fipi-oge-norms	Семена взошли вопреки {прогноза|прогнозу}.
+g03	8-9	preposition_case	fipi-oge-norms	Команда успела благодаря {поддержки|поддержке} коллег.
+g04	8-9	preposition_case	fipi-oge-norms	Лодка пошла наперекор {течения|течению}.
+g05	8-9	preposition_case	fipi-oge-norms	По {прибытию|прибытии} на станцию позвоните дежурному.
+g06	8-9	preposition_case	fipi-oge-norms	По {окончанию|окончании} опыта проверьте датчик.
+s01	8-9	subject_agreement	fipi-oge-norms	Участники встречи {согласовал|согласовали} время отъезда.
+s02	8-9	subject_agreement	fipi-oge-norms	Новая остановка автобусов {появился|появилась} на схеме.
+s03	8-9	subject_agreement	fipi-oge-norms	Окно в подсобке {остался|осталось} открытым.
+s04	8-9	subject_agreement	fipi-oge-norms	Все, кто дежурил в ночь на пятницу, {получил|получили} отгул.
+s05	8-9	subject_agreement	fipi-oge-norms	Большая часть этих заявок {отклонён|отклонена} комиссией.
+s06	8-9	subject_agreement	fipi-oge-norms	Среди коробок около двери {стояла|стояли} старые чемоданы.
+a01	8-9	nominal_agreement	fipi-oge-norms	Мы обменялись {короткими записки|короткими записками}.
+a02	8-9	nominal_agreement	fipi-oge-norms	На стол поставили {горячий тарелку|горячую тарелку}.
+a03	8-9	nominal_agreement	fipi-oge-norms	На стене появились {яркие пятно|яркие пятна} от проектора.
+a04	8-9	nominal_agreement	fipi-oge-norms	Побродили по {соседней дворам|соседним дворам}.
+a05	8-9	nominal_agreement	fipi-oge-norms	Сравните {обе|оба} отчёта перед отправкой.
+a06	8-9	nominal_agreement	fipi-oge-norms	Дом украсили флажками {зелёная цвета|зелёного цвета}.
+r01	10-11	participle_agreement	fipi-ege-syntax	Курьер вёз документы, {подписанного|подписанные} директором.
+r02	10-11	participle_agreement	fipi-ege-syntax	Взяли только посылки, {помеченной|помеченные} красным.
+r03	10-11	participle_agreement	fipi-ege-syntax	Расскажите о странах, {посещёнными|посещённых} вами за год.
+r04	10-11	participle_agreement	fipi-ege-syntax	Нам показали подвал, {залитую|залитый} дождевой водой.
+r05	10-11	participle_agreement	fipi-ege-syntax	Утром мы нашли доски, {упавшей|упавшие} за сараем.
+r06	10-11	participle_agreement	fipi-ege-syntax	Менеджер связался с поставщиками, {нарушившим|нарушившими} сроки договора.
+m01	10-11	numerals_and_forms	fipi-ege-morph	До города осталось около {пятиста|пятисот} километров.
+m02	10-11	numerals_and_forms	fipi-ege-morph	Библиотека располагает {четырестами|четырьмястами} словарями.
+m03	10-11	numerals_and_forms	fipi-ege-morph	Лишние тетради лежат в {обоих|обеих} тумбах.
+m04	10-11	numerals_and_forms	fipi-ege-morph	Эта дорога {более короче|короче;более короткая}, чем объездная.
+m05	10-11	numerals_and_forms	fipi-ege-morph	Мама сказала: «{Ехай|Поезжай} по шоссе».
+m06	10-11	numerals_and_forms	fipi-ege-morph	В комнате стояла пара {креслов|кресел}.
+u01	10-11	verb_government	edsoo-11-8	Мы не могли {оплатить за связь|оплатить связь;заплатить за связь} из-за сбоя.
+u02	10-11	verb_government	edsoo-11-8	Редактор {уделил мало внимания к деталям|уделил мало внимания деталям;обратил мало внимания на детали}.
+u03	10-11	verb_government	edsoo-11-8	Докладчик сослался {о решении|на решение} комиссии.
+u04	10-11	verb_government	edsoo-11-8	Ведущий подробно описал {о событиях|события} этой ночи.
+u05	10-11	verb_government	edsoo-11-8	Помогите мне разобраться {этот вопрос|в этом вопросе}.
+u06	10-11	verb_government	edsoo-11-8	Она предупредила коллег {за перенос|о переносе} семинара.
+k01	10-11	relative_agreement	edsoo-9-119	Это прибор, показания {которую|которого} записаны в журнале.
+k02	10-11	relative_agreement	edsoo-9-119	Завтра привезут краски, {который|которые} мы заказали.
+k03	10-11	relative_agreement	edsoo-9-119	Мы нашли письма, адресатов {которого|которых} давно разыскивали.
+k04	10-11	relative_agreement	edsoo-9-119	Нам досталось место, доступ к {которого|которому} перекрыли утром.
+k05	10-11	relative_agreement	edsoo-9-119	В списке есть имя сотрудницы, с {которым|которой} я разговаривал.
+k06	10-11	relative_agreement	edsoo-9-119	Это папка, в {которого|которой} хранятся старые письма.
+ok01	5-7	ne_verb	gramota-ne	Я не доела пирог до конца.
+ok02	5-7	ne_verb	gramota-ne	Молодые птицы недоедали всю зиму.
+ok03	5-7	tsya	gramota-tsya	Тебе удастся с ними договориться.
+ok04	5-7	tsya	gramota-tsya	Мне кажется, они собираются вернуться.
+ok05	5-7	particles_and_hyphens	fipi-oge-spelling	«То давно, то недавно» было названием рассказа.
+ok06	5-7	particles_and_hyphens	fipi-oge-spelling	Мы наконец-то встретились кое с кем из соседей.
+ok07	8-9	n_nn	gramota-nn	На складе осталась крашеная фанера.
+ok08	10-11	n_nn	edsoo-10-29	На складе осталась крашенная вчера фанера.
+ok09	8-9	function_words	fipi-oge-spelling	В связи с переездом проверьте деньги на счёте.
+ok10	8-9	function_words	fipi-oge-spelling	В продолжении сказки появятся два новых героя.
+ok11	8-9	preposition_case	fipi-oge-norms	Писать можно по приезде или во время поездки.
+ok12	8-9	preposition_case	fipi-oge-norms	Уверенности не было ни в прогнозе, ни в расписании.
+ok13	8-9	subject_agreement	fipi-oge-norms	В папке лежало пять новых анкет.
+ok14	8-9	subject_agreement	fipi-oge-norms	Пять участников разошлись по разным комнатам.
+ok15	8-9	nominal_agreement	fipi-oge-norms	Два молодых редактора закончили правку.
+ok16	8-9	nominal_agreement	fipi-oge-norms	Мы купили две новые крышки.
+ok17	10-11	participle_agreement	fipi-ege-syntax	Обсудим меру, предложенную авторами отчёта.
+ok18	10-11	participle_agreement	fipi-ege-syntax	Файлы проекта, проверенные перед отправкой, лежат в архиве.
+ok19	10-11	numerals_and_forms	fipi-ege-morph	Обе встречи перенесены на конец месяца.
+ok20	10-11	numerals_and_forms	fipi-ege-morph	Мне не хватило трёхсот рублей.
+ok21	10-11	verb_government	edsoo-11-8	Каждый сам платит за дорогу.
+ok22	10-11	verb_government	edsoo-11-8	Ученик интересовался деталями эксперимента.
+ok23	10-11	relative_agreement	edsoo-9-119	На проверку ушёл документ, приложение к которому обновили.
+ok24	10-11	relative_agreement	edsoo-9-119	Вернули книгу, автора которой я хорошо знаю.
+rt01	10-11	tsya	rozental-2001	Пруд едва начинает {дымится|дымиться}.
+rt02	10-11	tsya	rozental-2001	{Учится|Учиться} никогда не поздно.
+rt03	10-11	noun_endings	rozental-2001	Чайки бродят по {отмеле|отмели} у пристани.
+rt04	10-11	noun_endings	rozental-2001	Склад находился на {отшибу|отшибе} от трасс.
+rt05	10-11	ne_verb	rozental-2001	Мне {не здоровится|нездоровится}.
+rt06	10-11	noun_endings	rozental-2001	По {возможносте|возможности} отправьте документы сегодня.
+ed801	8-9	nominal_agreement	edsoo-8-1	В вагоне не осталось {свободного мест|свободных мест;свободного места}.
+ed802	8-9	nominal_agreement	edsoo-8-1	Ветер сорвал крышу с {соседний|соседней} беседки.
+ed803	8-9	subject_agreement	edsoo-8-1	На экране {мелькнула|мелькнуло} знакомое название.
+ed901	8-9	relative_agreement	edsoo-9-2	Это зал, {который|которым} заведует наш сосед.
+ed902	8-9	relative_agreement	edsoo-9-2	На стене висит карта, по {которую|которой} мы сверяем маршрут.
+ed903	8-9	relative_agreement	edsoo-9-2	Наконец вернулись друзья, с {которых|которыми} мы ходили в горы.
+ed1001	10-11	numerals_and_forms	edsoo-10-2	Каждую осень они {ездиют|ездят} в заповедник.
+ed1002	10-11	n_nn	edsoo-10-3	Все заявки {рассмотренны|рассмотрены} комиссией.
+ed1003	10-11	ne_participle	edsoo-10-3	В папке лежал {непрочитанный|не прочитанный} мной отчёт.
+ed1101	10-11	verb_government	edsoo-11-2	Сестра заведует {мастерскую|мастерской}.
+ed1102	10-11	verb_government	edsoo-11-2	Мой брат дорожит {эту дружбу|этой дружбой}.
+ed1103	10-11	preposition_case	edsoo-11-2	Вопреки {предсказаний|предсказаниям} синоптиков утром выпал снег.
+okEd8	8-9	nominal_agreement	edsoo-8-1	На площади не осталось свободных скамеек.
+okEd9	8-9	relative_agreement	edsoo-9-2	Это зал, который арендует наш сосед.
+okEd10	10-11	ne_participle	edsoo-10-3	В папке лежал непрочитанный отчёт.
+okEd11	10-11	verb_government	edsoo-11-2	Мой брат ценит эту дружбу.
