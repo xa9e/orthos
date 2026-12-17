@@ -31,6 +31,17 @@ public final class SpellReviewTest {
         for (int i = 0; i < 64; i++) expect(budget.take("Я"), "short batch");
         expect(!budget.take("Я"), "exhausted call budget");
 
+        StringBuilder dense = new StringBuilder();
+        while (dense.length() < 2048) dense.append("я ");
+        budget = new SpellReview.Budget();
+        expect(!budget.take(dense), "pathologically dense fragment");
+        expect(!budget.take(dense.subSequence(0, 2 * SpellReview.MAX_WORDS + 1)), "one word too many");
+        expect(budget.take(dense.subSequence(0, 2 * SpellReview.MAX_WORDS)), "word boundary accepted");
+        expect(budget.take(dense.subSequence(0, 350)), "ordinary editor window");
+        StringBuilder paragraph = new StringBuilder();
+        while (paragraph.length() < 2048) paragraph.append("если подумать абстрактно, я не знаю ответа ");
+        expect(budget.take(paragraph.subSequence(0, 2048)), "normal paragraph at the length limit");
+
         String text = "🐈 Сабака вошла в подезд.";
         SpellReview r = new SpellReview(text, TYPO | GRAMMAR, 1, false);
         r.add(SPELL, "error", 1, 2, true, "л");

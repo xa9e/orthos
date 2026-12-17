@@ -11,6 +11,7 @@ import java.util.Locale;
 final class SpellReview {
     static final int MAX_SENTENCE = 2048;
     static final int MAX_MARKS = 16;
+    static final int MAX_WORDS = 512;
     private static final int MAX_REPLACEMENT = 160;
     private static final int ERRORS = RESULT_ATTR_LOOKS_LIKE_GRAMMAR_ERROR | RESULT_ATTR_LOOKS_LIKE_TYPO;
 
@@ -34,6 +35,10 @@ final class SpellReview {
             }
             for (int i = 0; i < text.length(); i++) {
                 if (russian(text.charAt(i))) {
+                    // A dense run of tiny words can cost far more than a normal
+                    // paragraph of the same length. Reject the whole request, not
+                    // an arbitrary prefix. Ordinary editor windows skip the scan.
+                    if (text.length() > 2 * MAX_WORDS && tooDense(text)) return false;
                     calls--;
                     units -= text.length();
                     return true;
@@ -41,6 +46,17 @@ final class SpellReview {
             }
             return false;
         }
+    }
+
+    private static boolean tooDense(CharSequence text) {
+        int words = 0;
+        boolean inside = false;
+        for (int i = 0; i < text.length(); i++) {
+            boolean word = Character.isLetterOrDigit(text.charAt(i));
+            if (word && !inside && ++words > MAX_WORDS) return true;
+            inside = word;
+        }
+        return false;
     }
 
     private static boolean russian(char c) {
