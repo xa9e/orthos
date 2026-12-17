@@ -220,3 +220,51 @@ fn the_editor_rechecks_the_controller_and_explicit_filters_keep_document_semanti
         );
     }
 }
+
+/// Extra pairs written after the first implementation, not a precision
+/// estimate for running text. Abstention on ambiguous inputs is deliberate;
+/// a wrong edit, bulk change or warning on a clean counterpart is not.
+#[test]
+#[ignore = "requires full OpenCorpora; set ORTHOS_TEST_PRODUCTION_CACHE"]
+fn paired_dative_panel_measures_exact_editor_edits_and_clean_counterparts() {
+    let pairs = include_str!("../testdata/fixtures/practical/chat_dative_pairs.tsv")
+        .lines()
+        .filter(|line| !line.starts_with('#'))
+        .map(|line| line.split_once('\t').expect("input and correction"))
+        .collect::<Vec<_>>();
+    assert_eq!(pairs.len(), 58);
+    let options = chat();
+    for supplement in [false, true] {
+        let checker = production(supplement);
+        let check = |s: &str| checker.check_with_options(s, &options);
+        let mut hits = 0;
+        for &(text, expected) in &pairs {
+            assert_ne!(text, expected);
+            let clean = check(expected).unwrap();
+            assert!(
+                clean.issues().is_empty(),
+                "{expected}: {:?}",
+                clean.issues()
+            );
+            let checked = check(text).unwrap();
+            if checked.issues().is_empty() {
+                continue;
+            }
+            let [issue] = checked.issues() else {
+                panic!("{text}: {:?}", checked.issues())
+            };
+            assert!(issue.rule_id == DIRECT || issue.rule_id == GROUP, "{text}");
+            assert!(issue.proof.as_ref().unwrap().is_review_only());
+            let automatic = apply_verified_issue_replacements(text, checked.checked_issues());
+            assert_eq!(automatic.text(), text);
+            let editor = apply_editor_issue_replacements(text, checked.checked_issues());
+            let safe =
+                retain_postcondition_safe_fix_closure(text, &checked, editor, check).unwrap();
+            assert_eq!(safe.text(), expected, "{text}");
+            assert_eq!((safe.stage_count(), safe.applied_count()), (1, 1));
+            hits += 1;
+        }
+        eprintln!("dative panel: supplement={supplement} {hits}/58 exact, 58/58 clean");
+        assert!(hits >= 48, "only {hits}/58 exact");
+    }
+}
