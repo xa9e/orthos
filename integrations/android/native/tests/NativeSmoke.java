@@ -45,7 +45,8 @@ public final class NativeSmoke {
         expect(NativeProofreader.checkFragment("Девочка пришёл"), "\"verified\":true", "Девочка пришла");
         expect(NativeProofreader.check("Новый важный книга.", true), "\"can_fix\":true", "\"verified\":false");
         expect(NativeProofreader.fix("Новый важный книга.", true), "Новая важная книга.");
-        expect(NativeProofreader.check("Надо учится.", true), "\"can_fix\":false", "\"verified\":false");
+        expect(NativeProofreader.check("Надо учится.", true), "\"can_fix\":false", "\"verified\":false",
+            "\"actionable\":true", "\"replacement\":\"учиться\"");
         expect(NativeProofreader.fix("Надо учится.", true), "\"changed\":false");
         expect(NativeProofreader.checkFragment("ты неотвечаеш"), "не отвечаешь",
             "\"actionable\":true", "\"verified\":false", "\"can_fix\":false");

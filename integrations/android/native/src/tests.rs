@@ -75,16 +75,24 @@ fn nested_agreement_requires_the_complete_verified_closure() {
 
 #[test]
 #[ignore = "requires ORTHOS_MORPH_CACHE (full morph-cache-v2)"]
-fn low_confidence_hint_is_not_an_android_suggestion_or_an_automatic_fix() {
+fn manual_review_and_legacy_hints_are_distinct_and_neither_allows_bulk_edits() {
     production();
-    let text = "Надо учится.";
-    let response = proofread(text, Profile::Strict, Operation::Check).unwrap();
-    assert_eq!(response["issues"][0]["replacement"], "учиться");
-    assert_eq!(response["issues"][0]["verified"], false);
-    assert_eq!(response["can_fix"], false);
-    let result = proofread(text, Profile::Strict, Operation::Fix).unwrap();
-    assert_eq!(result["changed"], false);
-    assert_eq!(result["text"], text);
+    // Only the dictionary-backed infinitive has a manual edit proof.
+    for (text, replacement, actionable) in [
+        ("Надо учится.", "учиться", true),
+        ("По приезду домой.", "По приезде", false),
+    ] {
+        let response = proofread(text, Profile::Strict, Operation::Check).unwrap();
+        assert_eq!(response["total"], 1, "{text}: {response}");
+        let issue = &response["issues"][0];
+        assert_eq!(issue["replacement"], replacement);
+        assert_eq!(issue["actionable"], actionable);
+        assert_eq!(issue["verified"], false);
+        assert_eq!(response["can_fix"], false);
+        let result = proofread(text, Profile::Strict, Operation::Fix).unwrap();
+        assert_eq!(result["changed"], false);
+        assert_eq!(result["text"], text);
+    }
 }
 
 #[test]

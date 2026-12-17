@@ -534,7 +534,17 @@ public class Integration {
 
             choose(launch, Review.Mode.STRICT);
             field.setText("Надо учится.");
-            await(() -> issues.getChildCount() > 0);
+            await(() -> issues.getChildCount() == 1);
+            field.setSelection(7);
+            assertEquals(View.VISIBLE, accept.getVisibility());
+            assertEquals(View.GONE, launch.findViewById(R.id.preview).getVisibility());
+            assertEquals("Надо учится.", field.getText().toString());
+            accept.performClick();
+            assertEquals("Надо учиться.", field.getText().toString());
+
+            // A raw legacy hint without a review proof must still be inert.
+            field.setText("По приезду домой.");
+            await(() -> issues.getChildCount() == 1);
             field.setSelection(7);
             assertEquals(View.GONE, accept.getVisibility());
             assertEquals(View.GONE, issues.getChildAt(0).findViewById(R.id.apply_one).getVisibility());

@@ -79,7 +79,10 @@ public final class EditorReviewTest {
         for (Review.Issue issue : multi.issues) {
             expect(!"Новая важный книга".equals(issue.replacement), "hide intermediate edit");
         }
-        Review unsafe = Review.check("Надо учится.", Review.Mode.STRICT);
+        Review infinitive = Review.check("Надо учится.", Review.Mode.STRICT);
+        expect(!infinitive.canFix && infinitive.total == 1 && "учиться".equals(infinitive.issues[0].replacement),
+                "dictionary-backed infinitive must be offered, not applied");
+        Review unsafe = Review.check("По приезду домой.", Review.Mode.STRICT);
         expect(!unsafe.canFix && unsafe.issues[0].replacement == null, "a hint is not a verified fix");
 
         StringBuilder longText = new StringBuilder();

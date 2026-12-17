@@ -115,6 +115,13 @@ public final class SpellRepliesTest {
         reviewOnly("🙂 Мы обсудили о поездке.", "о поездке", "поездку", GRAMMAR);
         reviewOnly("🙂 Это проект, которому мы гордимся.", "которому", "которым", GRAMMAR);
         reviewOnly("Задание выполненно вовремя.", "выполненно", "выполнено", TYPO);
+        reviewOnly("Устройство должно включится автоматически.", "включится", "включиться", TYPO);
+        reviewOnly("Он снова учиться.", "учиться", "учится", TYPO);
+        reviewOnly("Позвони в течении 15 минут.", "в течении", "в течение", TYPO);
+        reviewOnly("Это река, который впадает в озеро.", "который", "которая", GRAMMAR);
+        for (String text : new String[]{"Трамвайный маршрут изменили утром.", "Сейчас ему не спится."}) {
+            check(reply(text, 1, false).sentence(), 0, 0, 0, 0, null);
+        }
         expect(reply("приказа", 1, true).word().getSuggestionsAttributes() == 0,
                 "the noun alone has no governing preposition");
         SuggestionsInfo typo = reply("докумнеты", 1, true).word();
