@@ -183,7 +183,12 @@ fn unique_head<'a>(
                     || (r.features.gender.is_some() && r.features.gender == a.features.gender))
         })
     };
-    if !agrees_with_observed(selected)
+    // A preposition already fixes the local role, so gender/number is the
+    // only evidence separating these two attachments. With a bare relative,
+    // the local predicate or object slot can distinguish them independently.
+    if previous_adjacent_word_index(tokens, relative)
+        .is_some_and(|p| crate::morph::is_known_russian_preposition(tokens[p].text))
+        && !agrees_with_observed(selected)
         && matrix.is_some_and(|subject| {
             subject < head
                 && raw(subject).iter().any(|a| {
