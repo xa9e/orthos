@@ -38,7 +38,13 @@ fn enforce_cli_morph_requirements(
     if !require_production && !require_indexes && require_release.is_none() {
         return Ok(());
     }
+    let discovered = morph_lexicon.is_none();
     let report = build_morph_status_report(morph_lexicon, include_curated_supplement);
     require_morph_status(&report, require_production, require_indexes)?;
+    if discovered && !report.full_opencorpora {
+        anyhow::bail!(
+            "the discovered cache is not full OpenCorpora; run `orthos morph-install` and check ORTHOS_MORPH_CACHE"
+        );
+    }
     require_morph_release(&report, require_release)
 }

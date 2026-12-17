@@ -3,6 +3,7 @@ struct MorphStatusReport {
     backend: &'static str,
     production_ready: bool,
     indexes_ready: bool,
+    full_opencorpora: bool,
     path: String,
     discovery: &'static str,
     explicit_path: bool,
@@ -76,6 +77,12 @@ fn build_morph_status_report(
     };
 
     let indexes_ready = is_binary_cache && index_current && lemma_index_current;
+    // Valid RLM2/index headers alone do not distinguish a compiled demo
+    // from the official morphology release. The indexed reader can inspect
+    // the source and entry counts without reading the dictionary into RAM.
+    let full_opencorpora = production_ready && indexes_ready
+        && orthos::morph::IndexedMorphAnalyzer::open(&path, false, 0)
+            .is_ok_and(|analyzer| orthos::MorphAnalyzer::has_large_opencorpora(&analyzer));
     let release_tag = if is_binary_cache && exists {
         read_morph_release_tag(&path)
     } else {
@@ -104,6 +111,7 @@ fn build_morph_status_report(
         backend,
         production_ready,
         indexes_ready,
+        full_opencorpora,
         path: path.display().to_string(),
         discovery,
         explicit_path,
