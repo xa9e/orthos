@@ -48,6 +48,31 @@ fn inline_code_spans(text: &str) -> Vec<TechnicalSpan> {
     out
 }
 
+/// Protect quoted config entries pasted inline, not every quotation. A bare
+/// Russian speech introducer (`он написал: "…"`) is deliberately not a key.
+/// The value must close on the same line. Escaped quotes stay inside it.
+fn quoted_assignment_spans(text: &str) -> Vec<TechnicalSpan> {
+    if !text.contains(['=', ':']) || !text.contains(['"', '\'']) {
+        return Vec::new();
+    }
+    static PAIR: Lazy<regex::Regex> = Lazy::new(|| {
+        regex::Regex::new(concat!(
+            r#"(?m)(?:^|[\t ,;{])("#,
+            r#"(?:[a-zA-Z_а-яА-ЯЁё][a-zA-Z_а-яА-ЯЁё0-9.-]*[\t ]*="#,
+            r#"|[a-zA-Z_][a-zA-Z_0-9.-]*[\t ]*:"#,
+            r#"|(?:"[^"\r\n]+"|'[^'\r\n]+')[\t ]*[:=])"#,
+            r#"[\t ]*(?:"(?:[^"\\\r\n]|\\[^\r\n])*"|'(?:[^'\\\r\n]|\\[^\r\n])*'))"#,
+        )).expect("valid quoted assignment regex")
+    });
+    PAIR.captures_iter(text)
+        .filter_map(|captures| captures.get(1))
+        .map(|entry| TechnicalSpan {
+            span: Span::new(entry.start(), entry.end()),
+            kind: TechnicalSpanKind::InlineCode,
+        })
+        .collect()
+}
+
 // A bare question-mark operator followed by an actual prose separator
 // is notation, not a sentence terminal. Protect only the operator byte;
 // the descriptive noun and the following prose separator remain checkable.

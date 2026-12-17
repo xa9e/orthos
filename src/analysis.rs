@@ -10,6 +10,7 @@ use crate::syntax::{LinguisticFactStore, MorphosyntaxDocument};
 use crate::technical::{TechnicalSpan, TechnicalSpanIndex, technical_spans};
 use crate::text::{LineIndex, Token, TokenKind, tokenize};
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
@@ -91,6 +92,7 @@ pub struct AnalysisContext<'a> {
     line_index: LineIndex<'a>,
     token_cache: OnceLock<Vec<Token<'a>>>,
     word_token_cache: OnceLock<Vec<Token<'a>>>,
+    exact_word_key_cache: OnceLock<Vec<Cow<'a, str>>>,
     morph_analysis_cache: OnceLock<TokenMorphAnalysisCache>,
     surface_cache: OnceLock<SurfaceReadingCache<'a>>,
     morphosyntax_cache: OnceLock<MorphosyntaxDocument<'a>>,
@@ -131,6 +133,7 @@ impl<'a> AnalysisContext<'a> {
             line_index: LineIndex::new(text),
             token_cache: OnceLock::new(),
             word_token_cache: OnceLock::new(),
+            exact_word_key_cache: OnceLock::new(),
             morph_analysis_cache: OnceLock::new(),
             surface_cache: OnceLock::new(),
             morphosyntax_cache: OnceLock::new(),
@@ -185,6 +188,26 @@ impl<'a> AnalysisContext<'a> {
                     .collect()
             })
             .as_slice()
+    }
+
+    /// All exact token maps share this view. Do not strip joiners or digits:
+    /// matching `обст'рактно` as `обстрактно` would silently erase punctuation.
+    /// Lowercase chat messages borrow the original text without per-word copies.
+    pub(crate) fn exact_word_keys(&self) -> impl Iterator<Item = (&Token<'a>, &str)> {
+        let words = self.word_tokens();
+        let keys = self.exact_word_key_cache.get_or_init(|| {
+            words
+                .iter()
+                .map(|token| {
+                    if token.text.chars().any(char::is_uppercase) {
+                        Cow::Owned(crate::text::lower_ru(token.text))
+                    } else {
+                        Cow::Borrowed(token.text)
+                    }
+                })
+                .collect()
+        });
+        words.iter().zip(keys.iter().map(Cow::as_ref))
     }
 
     pub(crate) fn lowercase_text(&self) -> &crate::text::LowercaseText {

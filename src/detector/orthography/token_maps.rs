@@ -121,10 +121,11 @@ fn token_map_detector(
 ) -> Result<Vec<Issue>> {
     let replacements = prepared_replacement_map(ctx, forms);
     let mut out = Vec::new();
-    for token in ctx.word_tokens() {
-        let normalized = normalize_word(token.text);
-        if let Some(replacement) = replacements.get(&normalized) {
-            if ctx.analysis.is_metalinguistic_quote(token.span) {
+    for (token, key) in ctx.analysis.exact_word_keys() {
+        if let Some(replacement) = replacements.get(key) {
+            if ctx.analysis.span_overlaps_grammar_opaque(token.span)
+                || ctx.analysis.is_metalinguistic_quote(token.span)
+            {
                 continue;
             }
             let fixed = match_case(token.text, replacement);

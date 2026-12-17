@@ -38,6 +38,7 @@ include!("technical/lexical.rs");
 
 pub fn technical_spans(text: &str, tokens: &[Token<'_>]) -> Vec<TechnicalSpan> {
     let mut spans = inline_code_spans(text);
+    spans.extend(quoted_assignment_spans(text));
     spans.extend(markdown_front_matter_spans(text));
     spans.extend(markdown_html_comment_spans(text));
     spans.extend(markdown_fenced_code_spans(text));
