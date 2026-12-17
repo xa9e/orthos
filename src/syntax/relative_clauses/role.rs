@@ -5,12 +5,16 @@ fn infer_relative_pronoun_clause_role(
     predicate_index: usize,
     predicate_analyses: &[crate::morph::MorphAnalysis],
 ) -> RelativePronounClauseRole {
+    let readings = |index| ambiguity.analyses_for_token(crate::analysis::TokenIndex::new(index));
+    if bounded_relative_predicate(tokens, relative_index, readings) != Some(predicate_index) {
+        return RelativePronounClauseRole::Unresolved;
+    }
     local_relative_pronoun_role(
         tokens,
         relative_index,
         predicate_index,
         predicate_analyses,
-        |index| ambiguity.analyses_for_token(crate::analysis::TokenIndex::new(index)),
+        readings,
         &SYNTAX_VERB_GOVERNMENT,
     )
 }
@@ -28,10 +32,10 @@ fn local_relative_pronoun_role<'a>(
     use crate::morph::{Case, PartOfSpeech};
     use RelativePronounClauseRole::{DirectObject, GovernedObject, Subject, Unresolved};
 
-    if tokens[relative_index + 1..predicate_index]
-        .iter()
-        .any(relative_role_boundary)
-    {
+    // In "код которых инженер проверил" the noun owns the object
+    // slot; the pronoun depends on the noun, not the verb. Even a
+    // syncretic front is reason to abstain, never to force genitive.
+    if fronted_relative_witness(tokens, relative_index, &readings).is_some() {
         return Unresolved;
     }
     if let Some(preposition) = previous_non_whitespace_index(tokens, relative_index)
@@ -52,6 +56,14 @@ fn local_relative_pronoun_role<'a>(
             is_relative_pronoun_reading(analysis) && analysis.features.case == Some(case)
         })
     };
+    // Unknown or unsupported material in a front is not a positive
+    // witness. Still, it prevents proving the relative alone fills the slot.
+    if has_case(Case::Genitive)
+        && previous_adjacent_word_index(tokens, relative_index)
+            .is_some_and(|index| recent_comma_before(tokens, index, 4).is_some())
+    {
+        return Unresolved;
+    }
     let frame = relative_bare_frame(predicate_analyses, verbs);
     let subject = relative_clause_subject(
         tokens,

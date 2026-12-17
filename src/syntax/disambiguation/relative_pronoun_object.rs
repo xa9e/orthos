@@ -17,7 +17,8 @@ fn apply_relative_pronoun_projection(
         {
             continue;
         }
-        let Some(predicate_idx) = relative_projection_predicate(tokens, readings, relative_idx)
+        let Some(predicate_idx) =
+            bounded_relative_predicate(tokens, relative_idx, |i| readings[i].as_slice())
         else {
             continue;
         };
@@ -68,20 +69,4 @@ fn apply_relative_pronoun_projection(
             |_| explanation.to_owned(),
         );
     }
-}
-
-/// Never skip an intervening predicate in search of a transitive one.
-fn relative_projection_predicate(
-    tokens: &[Token<'_>],
-    readings: &[Vec<crate::morph::MorphAnalysis>],
-    relative_idx: usize,
-) -> Option<usize> {
-    tokens
-        .iter()
-        .enumerate()
-        .skip(relative_idx + 1)
-        .take_while(|(_, token)| !relative_role_boundary(token))
-        .filter(|(_, token)| token.kind == TokenKind::Word)
-        .take(5)
-        .find_map(|(index, _)| analyses_prove_predicate(&readings[index]).then_some(index))
 }

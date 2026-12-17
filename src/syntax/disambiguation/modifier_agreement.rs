@@ -129,12 +129,15 @@ fn modifier_is_relative_pronoun_after_clause_boundary(
 ) -> bool {
     if !readings[modifier_index]
         .iter()
-        .any(|analysis| analysis.lemma == "который" && analysis.pos.can_modify_noun())
+        .any(is_relative_pronoun_reading)
     {
         return false;
     }
     let Some(previous) = previous_non_whitespace_index(tokens, modifier_index) else {
         return false;
     };
-    tokens[previous].kind == TokenKind::Punctuation && tokens[previous].text == ","
+    // In "код которой модели используют" the singular genitive of
+    // модели cannot erase its plural nominative reading as the subject.
+    (tokens[previous].kind == TokenKind::Punctuation && tokens[previous].text == ",")
+        || fronted_relative_witness(tokens, modifier_index, |i| readings[i].as_slice()).is_some()
 }
