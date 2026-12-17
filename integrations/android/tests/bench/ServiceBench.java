@@ -101,6 +101,10 @@ public final class ServiceBench {
         int max = SpellReview.MAX_SENTENCE;
         run("normal_limit", 3, PARAGRAPH.repeat(max / PARAGRAPH.length() + 1).substring(0, max));
         snapshot("after_limit");
+        // 512 short words should still be checked; twice that density is
+        // deliberately rejected by the service before calling the engine.
+        run("dense_512", 1, "я ".repeat(512));
+        snapshot("after_dense_512");
         run("dense_limit", 1, "я ".repeat(max / 2));
         snapshot("after_dense");
     }
