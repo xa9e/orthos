@@ -216,7 +216,10 @@ public final class MainActivity extends Activity {
         } else {
             int message;
             switch (state) {
-                case MISSING: message = R.string.dictionary_intro; break;
+                case MISSING:
+                    message = getString(R.string.dictionary_download_url).isEmpty()
+                            ? R.string.dictionary_release_intro : R.string.dictionary_intro;
+                    break;
                 case NO_SPACE: message = R.string.dictionary_space; break;
                 case BAD_PACK: message = R.string.dictionary_invalid; break;
                 case DAMAGED: message = R.string.dictionary_damaged; break;

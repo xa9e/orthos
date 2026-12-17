@@ -65,9 +65,10 @@ public class Integration {
         return address == null ? "" : address;
     }
 
-    private static String expectedDictionaryLink(Activity activity) {
+    private static String expectedDictionaryLink() {
         String address = configuredDictionaryLink();
-        return address.isEmpty() ? activity.getString(R.string.dictionary_release_url) : address;
+        // Pin the public destination independently of the resource used by the app.
+        return address.isEmpty() ? "https://github.com/xa9e/orthos/releases/tag/morph-cache-v2" : address;
     }
 
     @Test @Config(application = OrthosApplication.class)
@@ -82,8 +83,15 @@ public class Integration {
             assertEquals(View.VISIBLE, launch.findViewById(R.id.dictionary_pick).getVisibility());
             Button link = launch.findViewById(R.id.dictionary_download);
             assertEquals(View.VISIBLE, link.getVisibility());
-            assertEquals(launch.getString(configuredDictionaryLink().isEmpty()
-                    ? R.string.dictionary_release : R.string.dictionary_download), link.getText().toString());
+            String intro = ((TextView) launch.findViewById(R.id.dictionary_body)).getText().toString();
+            assertTrue(intro.contains("orthos-opencorpora-v2.zip"));
+            if (configuredDictionaryLink().isEmpty()) {
+                assertEquals("Словарь на GitHub", link.getText().toString());
+                assertTrue(intro.contains(".zst") && intro.contains("Source code (zip)"));
+            } else {
+                assertEquals(launch.getString(R.string.dictionary_download), link.getText().toString());
+                assertFalse(intro.contains("Source code"));
+            }
             assertTrue(link.isEnabled() && link.isFocusable() && link.isClickable());
             assertNull(Shadows.shadowOf(launch).peekNextStartedActivityForResult());
             link.performClick();
@@ -92,7 +100,7 @@ public class Integration {
             assertEquals(Intent.ACTION_VIEW, browser.intent.getAction());
             assertTrue(browser.intent.hasCategory(Intent.CATEGORY_BROWSABLE));
             assertEquals("https", browser.intent.getScheme());
-            assertTrue("outgoing URL including its full query", expectedDictionaryLink(launch)
+            assertTrue("outgoing URL including its full query", expectedDictionaryLink()
                     .equals(browser.intent.getDataString()));
             assertNull(browser.intent.getExtras());
             assertNull(browser.intent.getClipData());
@@ -134,7 +142,7 @@ public class Integration {
             assertEquals("не заменять до нажатия", clipboard.getPrimaryClip().getItemAt(0).getText());
             dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
             Shadows.shadowOf(Looper.getMainLooper()).idle();
-            assertTrue("only the link is copied", expectedDictionaryLink(launch)
+            assertTrue("only the link is copied", expectedDictionaryLink()
                     .contentEquals(clipboard.getPrimaryClip().getItemAt(0).getText()));
             assertEquals("черновик", field.getText().toString());
         } finally {
