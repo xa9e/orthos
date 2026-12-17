@@ -58,6 +58,7 @@ fn subject_predicate_edge_is_reportable(
 ) -> bool {
     !subject_has_competing_role(ctx, edge)
         && !intervening_predicate_licenses_reflexive_infinitive(ctx, edge)
+        && !competing_accusative_group(ctx, edge)
         && !infinitive_licenses_object(ctx, edge)
         && !earlier_head_allows_genitive_tail(ctx, edge)
         && !negative_existential_allows_genitive(ctx, edge)

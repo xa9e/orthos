@@ -13,7 +13,7 @@ fn instrumental_group_can_be_time_adjunct(group: &ResolvedNominalGroupCandidate<
                 "утро" | "день" | "вечер" | "ночь" | "весна" | "лето" | "осень" | "зима")
             && group.modifiers().iter().all(|modifier| {
                 modifier.analyses().iter().any(|a| {
-                    a.features.case == Some(Case::Instrumental)
+                    a.pos.can_modify_noun() && a.features.case == Some(Case::Instrumental)
                         && crate::morph::can_agree_as_adj_noun(a, head)
                 })
             })

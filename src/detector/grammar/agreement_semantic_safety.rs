@@ -97,6 +97,128 @@ fn subject_has_competing_role(
     })
 }
 
+/// A projected nominative may be an object before or after its verb.
+/// A role veto uses unpruned forms: project preference can hide the
+/// accusative, the verb's transitivity or the noun in «поселение готов».
+/// It cannot create a replacement for a different edge.
+fn competing_accusative_group(
+    ctx: &DetectorContext<'_>,
+    edge: &crate::syntax::AgreementGraphEdge<'_>,
+) -> bool {
+    use crate::morph::{Case, Grammeme};
+
+    let tokens = ctx.tokens();
+    let noun = edge.left.token_index.get();
+    let predicate = edge.right.token_index.get();
+    if noun >= predicate {
+        return false;
+    }
+    let transitive = |v: &crate::morph::MorphAnalysis| {
+        is_finite_agreeing_verb(v)
+            && v.has_grammeme(Grammeme::Transitive)
+            && !v.has_grammeme(Grammeme::Intransitive)
+    };
+    let right = ctx.analysis.raw_surface_readings(edge.right.token.text);
+    let verb = right.iter().any(transitive);
+    // After an accusative object, a putative short predicate can
+    // instead be a genitive dependent of that noun.
+    let genitive_tail = !verb
+        && edge.right.analyses.iter().any(is_inflectable_short_predicate)
+        && expanded_next_plain_word(tokens, noun) == Some(predicate)
+        && right.iter().any(|a| {
+            a.pos == PartOfSpeech::Noun && a.features.case == Some(Case::Genitive)
+                && !a.has_grammeme(Grammeme::Abbreviation)
+        });
+    if !verb && !genitive_tail {
+        return false;
+    }
+
+    let left = ctx.analysis.raw_surface_readings(edge.left.token.text);
+    // The negative pronoun has its own genitive alternant. «Ничего
+    // не добавил» permits an implicit personal subject as well.
+    if verb && noun + 4 == predicate
+        && expanded_next_plain_word(tokens, noun) == Some(noun + 2)
+        && expanded_previous_plain_word(tokens, predicate).is_some_and(|t| lower_ru(t.text) == "не")
+        && left.iter().any(|a| {
+            a.pos == PartOfSpeech::Pronoun && a.lemma == "ничто"
+                && a.features.case == Some(Case::Genitive)
+        })
+    {
+        return true;
+    }
+
+    left.iter().any(|object| {
+        if object.pos != PartOfSpeech::Noun
+            || object.features.case != Some(Case::Accusative)
+            || object.has_grammeme(Grammeme::Abbreviation)
+            || !edge.left.analyses.iter().any(|a| a.pos == object.pos && a.lemma == object.lemma)
+        {
+            return false;
+        }
+        // Cross at most two modifiers, each agreeing with this same
+        // accusative reading. Punctuation and newlines stop the walk.
+        let mut start = noun;
+        for _ in 0..=2 {
+            let Some(previous) = expanded_previous_plain_word(tokens, start) else {
+                return false;
+            };
+            let prior = ctx.analysis.raw_surface_readings(previous.text);
+            if genitive_tail && prior.iter().any(transitive) {
+                return true;
+            }
+            if verb && !crate::morph::is_known_russian_preposition(previous.text)
+                && !token_is_inside_actionable_prepositional_scope(ctx, previous)
+                && prior.iter().any(|subject| {
+                    right.iter().any(|v| transitive(v) && personal_subject_matches(subject, v))
+                })
+            {
+                return true;
+            }
+            if !prior.iter().any(|a| {
+                a.pos.can_modify_noun() && a.features.case == Some(Case::Accusative)
+                    && crate::morph::can_agree_as_adj_noun(a, object)
+            }) {
+                return false;
+            }
+            start -= 2;
+        }
+        false
+    })
+}
+
+/// «Я это письмо отправила» has a personal subject but no dictionary
+/// gender on «я». In the past, first/second-person pronouns constrain
+/// number only. An animate nominative can also support this reading.
+fn personal_subject_matches(
+    subject: &crate::morph::MorphAnalysis,
+    verb: &crate::morph::MorphAnalysis,
+) -> bool {
+    use crate::morph::{Animacy, Case, Grammeme, MorphCompatibility, Person, Tense};
+    if subject.features.case != Some(Case::Nominative)
+        || subject.features.number.is_none()
+        || subject.features.number != verb.features.number
+    {
+        return false;
+    }
+    match subject.pos {
+        PartOfSpeech::Pronoun if subject.features.person.is_some() => {
+            (verb.features.tense == Some(Tense::Past)
+                && matches!(subject.features.person, Some(Person::First | Person::Second)))
+                || crate::morph::subject_predicate_compatibility(subject, verb)
+                    == MorphCompatibility::Compatible
+        }
+        PartOfSpeech::Noun if subject.features.animacy == Some(Animacy::Animate)
+            && !subject.has_grammeme(Grammeme::Abbreviation) => {
+            crate::morph::subject_predicate_compatibility(subject, verb)
+                == MorphCompatibility::Compatible
+                || verb.features.gender.is_some_and(|gender| {
+                    crate::morph::subject_allows_semantic_gender_agreement(subject, gender)
+                })
+        }
+        _ => false,
+    }
+}
+
 /// In «надежды не было» the singular genitive shares a surface with a
 /// nominative plural. The projected subject only contains the latter. Check
 /// the readings left by contextual disambiguation, not a fresh dictionary
@@ -116,8 +238,8 @@ fn negative_existential_allows_genitive(
                 Some(Tense::Future) => verb.features.person == Some(Person::Third),
                 _ => false,
             }
-    }) || !expanded_previous_plain_word(ctx.tokens(), edge.right.token_index.get())
-        .is_some_and(|previous| lower_ru(previous.text) == "не")
+    }) || expanded_previous_plain_word(ctx.tokens(), edge.right.token_index.get())
+        .is_none_or(|previous| lower_ru(previous.text) != "не")
     {
         return false;
     }
