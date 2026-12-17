@@ -14,13 +14,27 @@ fn the_same_spelling_has_distinct_review_winners_and_never_an_automatic_fix() {
     let mut options = CheckOptions::default();
     options.rule_filter.profile = Profile::Chat;
     for (source, expected, edits) in [
-        ("🙂 он пишкт. они пишкт", "🙂 он пишет. они пишут", ["пишет", "пишут"]),
-        ("они пишкт. он пишкт", "они пишут. он пишет", ["пишут", "пишет"]),
+        (
+            "🙂 он пишкт. они пишкт",
+            "🙂 он пишет. они пишут",
+            ["пишет", "пишут"],
+        ),
+        (
+            "они пишкт. он пишкт",
+            "они пишут. он пишет",
+            ["пишут", "пишет"],
+        ),
     ] {
         let checked = checker.check_with_options(source, &options).unwrap();
-        let selected: Vec<_> = checked.issues().iter()
-            .filter(|i| i.proof.as_ref().and_then(|p| p.conflict())
-                .is_some_and(|c| c.kind == "keyboard_neighbor_subject_agreement"))
+        let selected: Vec<_> = checked
+            .issues()
+            .iter()
+            .filter(|i| {
+                i.proof
+                    .as_ref()
+                    .and_then(|p| p.conflict())
+                    .is_some_and(|c| c.kind == "keyboard_neighbor_subject_agreement")
+            })
             .collect();
         assert_eq!(selected.len(), 2, "{:?}", checked.issues());
         for (issue, expected) in selected.iter().zip(edits) {
@@ -28,9 +42,18 @@ fn the_same_spelling_has_distinct_review_winners_and_never_an_automatic_fix() {
             assert_eq!(issue.replacement.as_deref(), Some(expected));
             assert!(issue.proof.as_ref().unwrap().is_review_only());
         }
-        assert_eq!(apply_verified_issue_replacements(source, checked.checked_issues()).text(), source);
-        assert_eq!(apply_editor_issue_replacements(source, checked.checked_issues()).text(), expected);
+        assert_eq!(
+            apply_verified_issue_replacements(source, checked.checked_issues()).text(),
+            source
+        );
+        assert_eq!(
+            apply_editor_issue_replacements(source, checked.checked_issues()).text(),
+            expected
+        );
         let stale = source.replacen("пишкт", "пишем", 1);
-        assert_eq!(apply_editor_issue_replacements(&stale, checked.checked_issues()).text(), &stale);
+        assert_eq!(
+            apply_editor_issue_replacements(&stale, checked.checked_issues()).text(),
+            &stale
+        );
     }
 }
