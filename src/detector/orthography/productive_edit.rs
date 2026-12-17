@@ -81,6 +81,16 @@ fn eligible_edit_readings(surface: &str, readings: &[crate::morph::MorphAnalysis
         {
             return false;
         }
+        // A short participle is a predicate, not a reliable spelling
+        // witness for a nearby unknown noun (после созвона → созвана).
+        // The result is cached by surface, so require independent lexical
+        // evidence rather than borrowing context from another occurrence.
+        if reading.pos == PartOfSpeech::Participle
+            && (reading.features.adjective_form == Some(crate::morph::AdjectiveForm::Short)
+                || reading.has("PRTS"))
+        {
+            continue;
+        }
         ordinary |= matches!(
             reading.pos,
             PartOfSpeech::Noun

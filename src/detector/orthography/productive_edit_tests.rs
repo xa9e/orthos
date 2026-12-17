@@ -78,6 +78,7 @@ mod productive_edit_tests {
                 assert_eq!(find(&model, good), None, "{good}");
             }
             for word in [
+                "созвона",
                 "пересборки",
                 "трассиров",
                 "подрожатель",
