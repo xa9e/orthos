@@ -126,7 +126,7 @@ fi
 if [[ -n "$LINK_DIR" ]]; then
   mkdir -p "$LINK_DIR"
   ln -sfn "$ORTHOS" "$LINK_DIR/orthos"
-  "$LINK_DIR/orthos" validate --no-config >/dev/null
+  "$LINK_DIR/orthos" validate >/dev/null
   printf 'Linked command: %s\n' "$LINK_DIR/orthos"
   case ":${PATH:-}:" in
     *":$LINK_DIR:"*) ;;

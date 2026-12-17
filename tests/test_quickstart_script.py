@@ -83,7 +83,6 @@ def test_quickstart_setup_checks_ignore_project_policy() -> None:
     assert 'MORPH_VERSION=${ORTHOS_MORPH_CACHE_VERSION:-morph-cache-v2}' in text
     assert '--require-release "$MORPH_VERSION"' in text
     assert '--version "$MORPH_VERSION"' in text
-    assert 'validate --no-config' in text
     assert 'ORTHOS_MORPH_CACHE_BASE_URL' in text
     lines = text.splitlines()
     smoke_no_config = next(i for i, line in enumerate(lines) if line.strip() == "--no-config \\")
@@ -115,17 +114,20 @@ mkdir -p "$target/release"
 cat > "$target/release/orthos" <<'EOF'
 #!/bin/sh
 echo "fresh:$1"
+if [ "$1" = validate ]; then echo "$*" > "$VALIDATE_LOG"; fi
 EOF
 chmod +x "$target/release/orthos"
 """
     )
     cargo.chmod(0o755)
+    validate_log = tmp_path / "validate.log"
     result = subprocess.run(
-        [str(script), "--demo"],
+        [str(script), "--demo", "--link-dir", "local bin"],
         cwd=tmp_path,
         env={
             **os.environ,
             "CARGO_TARGET_DIR": str(tmp_path / "shared target"),
+            "VALIDATE_LOG": str(validate_log),
             "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
         },
         text=True,
@@ -135,3 +137,5 @@ chmod +x "$target/release/orthos"
     assert "fresh:doctor" in result.stdout
     assert "fresh:check" in result.stdout
     assert f"Orthos is ready: {binary}" in result.stdout
+    assert (tmp_path / "local bin/orthos").resolve() == binary
+    assert validate_log.read_text().strip() == "validate"
