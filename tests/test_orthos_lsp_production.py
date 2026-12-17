@@ -122,5 +122,13 @@ class ProductionLspTests(StdioCase):
         self.assertEqual(await self.diagnostics(3), [])
 
 
+    async def test_particle_boundary_offers_a_single_versioned_edit(self):
+        await self.start(source=("--morph-lexicon", self.full_cache()))
+        await self.open_document("🙂 он ответилбы раньше")
+        await self.assert_manual_fix(1, span(0, 6, 15), "ответил бы")
+        await self.change(2, "🙂 он ответил бы раньше")
+        self.assertEqual(await self.diagnostics(2), [])
+
+
 if __name__ == "__main__":
     unittest.main()
