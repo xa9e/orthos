@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import subprocess
+import tempfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -122,13 +123,48 @@ def score(cases, output):
 
 def compare(baseline, candidate):
     old, new = baseline["failures"], candidate["failures"]
-    return {
+    delta = {
         "recovered": sorted(old.keys() - new.keys()),
         "regressions": sorted(new.keys() - old.keys()),
         "new_bad_edits": sorted(key for key, item in new.items()
                                 if item["outcome"] in {"wrong", "unexpected_edit", "competing"}
                                 and item != old.get(key)),
     }
+    if "auto" in baseline:
+        before = baseline["auto"]["applied"]
+        after = candidate["auto"]["applied"]
+        unexpected = candidate["auto"]["unexpected"]
+        delta["new_automatic_edits"] = sorted(
+            k for k, v in after.items() if k not in before or (k in unexpected and v != before[k])
+        )
+    return delta
+
+
+def preview_fixes(cases, invoke, *options):
+    """Preview one file per case. No --in-place, and no user files as inputs."""
+    def digest(text):
+        return hashlib.sha256(text.encode()).hexdigest()
+
+    applied, unexpected = {}, []
+    with tempfile.TemporaryDirectory(prefix="orthos-p2-") as directory:
+        pending = {f"{n}.txt": case for n, case in enumerate(cases)}
+        for name, case in pending.items():
+            (Path(directory) / name).write_bytes(case.text.encode())
+        output = invoke("fix-tree", *options, "--quiet", "--format", "jsonl",
+                        "--jobs", "1", directory)
+        for line in output.splitlines():
+            row = json.loads(line)
+            case = pending.pop(Path(row["path"]).name)
+            if row["written"] or row["source_sha256"] != digest(case.text):
+                raise ValueError(f"{case.id}: invalid fix preview")
+            if row["source_sha256"] != row["result_sha256"]:
+                applied[case.id] = row["result_sha256"]
+                correct = case.text.replace(case.target, case.replacement)
+                if case.target == "-" or digest(correct) != row["result_sha256"]:
+                    unexpected.append(case.id)
+        if pending:
+            raise ValueError("missing files in fix-tree preview")
+    return {"total": len(cases), "applied": applied, "unexpected": sorted(unexpected)}
 
 
 def run(binary, args, cases):
@@ -151,22 +187,27 @@ def run(binary, args, cases):
         raise ValueError("expected explicit full, indexed production morphology")
     common = ["--no-config", "--profile", "chat"]
 
-    def check(batch, *extra):
+    def check(batch, *extra, audit=False):
         requests = "".join(json.dumps({"version": 1, "id": c.id, "text": c.text},
                                       ensure_ascii=False) + "\n" for c in batch)
-        return score(batch, invoke("check-jsonl", *common, *production, *extra, requests=requests))
+        options = [*common, *production, *extra]
+        result = score(batch, invoke("check-jsonl", *options, requests=requests))
+        if audit:
+            result["auto"] = preview_fixes(batch, invoke, *options)
+        return result
 
     fields = ("release_tag", "bytes", "index_bytes", "lemma_index_bytes", "full_opencorpora",
               "curated_project_supplement")
     report = {"binary": str(binary), "morphology": {k: status[k] for k in fields},
-              "chat": check(cases)}
+              "chat": check(cases, audit=args.audit_fixes)}
     if args.without_maps:
         rules = json.loads(invoke("list-rules", *common, "--format", "json"))
         excluded = [r["rule_id"] for r in rules if r["detector_kind"] in MAP_KINDS]
         if not excluded:
             raise ValueError("no table rules selected for ablation")
         report["excluded_maps"] = len(excluded)
-        report["without_maps"] = check(cases, "--exclude-rule", ",".join(excluded))
+        report["without_maps"] = check(cases, "--exclude-rule", ",".join(excluded),
+                                       audit=args.audit_fixes)
     if args.variants:
         report["variants"] = check(list(variants(cases)), "--max-cached-morph-forms", "256")
     return report
@@ -181,6 +222,8 @@ def main():
                         help="also use the project supplement, as shipped")
     parser.add_argument("--without-maps", action="store_true",
                         help="repeat with the three exact table detector kinds excluded")
+    parser.add_argument("--audit-fixes", action="store_true",
+                        help="separately preview automatic fixes on the primary fixtures")
     parser.add_argument("--variants", action="store_true", help="also stress casing and literals")
     parser.add_argument("--no-regressions", action="store_true",
                         help="fail on newly failed cases and new bad edits, not retained misses")
@@ -201,8 +244,9 @@ def main():
                 deltas[mode] = compare(result["baseline"][mode], result["candidate"][mode])
         result["comparison"] = deltas
     print(json.dumps(result, ensure_ascii=False, indent=2))
-    return int(args.no_regressions and any(d["regressions"] or d["new_bad_edits"]
-                                           for d in deltas.values()))
+    regression = any(items for d in deltas.values() for key, items in d.items()
+                     if key != "recovered")
+    return int(args.no_regressions and regression)
 
 
 if __name__ == "__main__":

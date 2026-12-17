@@ -34,6 +34,56 @@ the same 20 verbs in 100 case/spacing variants, 260 contexts requiring
 abstention (code, addresses, punctuation, etc.) and 20 corrected phrases.
 These are derived tests, not additional independent observations.
 
+## Chat: single edits and word boundaries (P2)
+
+```bash
+python3 scripts/eval/production_p2.py --orthos target/release/orthos \
+  --baseline /path/to/old/orthos --morph-lexicon data/lexicon/opencorpora.bincache \
+  --without-maps --variants --audit-fixes --no-regressions
+
+python3 scripts/eval/benchmark_indexed_lookup.py target/release/orthos \
+  data/lexicon/opencorpora.bincache --baseline /path/to/old/orthos \
+  --cases 4096 --oov-stream
+```
+
+Use two detached binaries so each uses its own embedded rules. Both must
+accept the same [full OpenCorpora release](MORPHOLOGY_CACHE.md). The first
+command disables the project supplement by default; repeat with
+`--with-supplement` to check the shipping configuration.
+
+- [Primary sample](../testdata/fixtures/eval/production_p2.tsv): 16 each
+  for substitutions, adjacent transpositions, omissions and insertions;
+  24 more require **both** a space and one letter edit. Those 88 form
+  `p2_total`. The challenge deliberately includes unsupported operations.
+- [Particle probes](../testdata/fixtures/eval/production_particles.tsv)
+  test the separate `бы/ли` design (`particles_total`, 32). This second
+  set was written after the intended construction classes were known.
+  Both sets were fixed before scoring the candidate. None of the 120
+  misspellings occurred as whole words at `e9bbe03`. The evaluator checks
+  against RLI3 that each source is unknown and every expected component
+  exists (normalizing case and ё/е).
+- Six known aliases, eight dative cases, and controls (including corrected
+  pairs, informal messages, ambiguous nonwords and protected literals) are
+  separate. Synthetic `--variants` repeat the same 88 sources in two cases
+  and five literal contexts. These are regression probes, not population
+  precision or an ongoing blind test once their results guide fixes.
+
+`exact` requires a single diagnostic with the exact UTF-8 byte span and
+replacement, including case and ё. `--without-maps` additionally replays
+the inputs with the three surface-table detector families disabled; safety
+vetoes may still use their invalid forms. `--audit-fixes` separately
+checks `fix-tree` result hashes on temporary copies of the two fixtures.
+`--no-regressions` rejects lost successes, new wrong suggestions and, with
+the audit, new automatic edits. Retained misses are visible, not fatal.
+
+The second command measures Linux CLI request/response time and process
+memory, not Android performance. It also checks the *same* distinct unknown
+tokens after four rotating mutations, singly and in bursts of 32, prefixed
+with «сегодня». This stress test can hit the per-request work limit; alert
+counts on these artificial messages do **not** measure recall. Warm p95,
+maximum and average process CPU exclude the first request; CPU uses Linux
+process ticks, so use a large sample.
+
 ## Publishing the OpenCorpora cache release
 
 After the code commit and annotated `morph-cache-v2` tag are pushed to GitHub,

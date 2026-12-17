@@ -1,11 +1,13 @@
-from collections import Counter
+import hashlib
 import json
+from collections import Counter
+from pathlib import Path
 
 import pytest
 
 from scripts.eval import benchmark_indexed_lookup as bench
 from scripts.eval.production_p2 import (
-    Case, P2, PARTICLES, compare, load_cases, outcome, score, variants,
+    Case, P2, PARTICLES, compare, load_cases, outcome, preview_fixes, score, variants,
 )
 
 
@@ -100,3 +102,26 @@ def test_stream_reuses_identical_distinct_unknowns_in_full_bursts(tmp_path, monk
     long = [word for doc in items["long_oov"] for word in doc.split()[1:]]
     assert short == long and len(set(short)) == len(short) == 128
     assert known not in short
+
+
+def test_auto_probe_distinguishes_new_edits_from_corrected_multistage_output():
+    cases = [Case("one", "substitute", "олгоритм", "олгоритм", "алгоритм"),
+             Case("two", "clean", "это верно")]
+
+    def digest(s):
+        return hashlib.sha256(s.encode()).hexdigest()
+
+    def preview(*args):
+        assert args[0] == "fix-tree" and "--in-place" not in args
+        return "\n".join(json.dumps({
+            "path": str(f), "source_sha256": digest(f.read_text(encoding="utf-8")),
+            "result_sha256": digest("алгоритм"), "written": False,
+        }) for f in Path(args[-1]).glob("*.txt"))
+
+    actual = preview_fixes(cases, preview)
+    assert actual["unexpected"] == ["two"]
+    previous = {"auto": {"applied": {"one": "earlier wrong fix"}}, "failures": {}}
+    current = {"auto": actual, "failures": {}}
+    assert compare(previous, current)["new_automatic_edits"] == ["two"]
+    with pytest.raises(ValueError):
+        preview_fixes(cases, lambda *_: "")
