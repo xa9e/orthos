@@ -51,6 +51,8 @@ loop: they write diagnostics to STDERR, return exit status `1`, and do not inven
 a protocol response. Once startup succeeds, request-local failures use the JSONL
 error envelope below.
 
+A keyboard-neighbor ambiguity uses the existing proof shape: a single informational diagnostic with no `replacement`, `proof.kind == "lexical_conflict"` and `proof.conflict.kind == "keyboard_neighbor_choices"`. Its two `proof.conflict.expected` strings are equally ranked, mutually exclusive manual choices for the same issue span and document version. Never take the first as a default edit.
+
 ## Request errors
 
 Malformed or unsupported requests produce a correlated error object when an id

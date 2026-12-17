@@ -46,6 +46,8 @@ envelopes и flush происходит после каждого response, по
 STDERR, exit status — `1`, fake protocol response не создаётся. После успешного
 startup request-local failures используют JSONL error envelope ниже.
 
+Для двух слов, одинаково близких по клавишам, используется прежняя структура доказательства: одно информационное замечание без `replacement`, `proof.kind == "lexical_conflict"` и `proof.conflict.kind == "keyboard_neighbor_choices"`. Две строки в `proof.conflict.expected` — равноправные, взаимоисключающие варианты для ручного выбора на том же диапазоне и версии текста. Первый вариант не является исправлением по умолчанию.
+
 ## Request errors
 
 Malformed/unsupported request получает error object; при доступном id он
