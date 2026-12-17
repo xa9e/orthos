@@ -112,5 +112,15 @@ class ProductionLspTests(StdioCase):
         self.assertEqual(await self.diagnostics(2), [])
 
 
+    async def test_government_is_a_targeted_manual_action_in_chat(self):
+        await self.start(source=("--morph-lexicon", self.full_cache()))
+        await self.open_document("🙂 вопреки прогноза всё сработало")
+        await self.assert_manual_fix(1, span(0, 11, 19), "прогнозу")
+        await self.change(2, "🙂 вопреки прогнозу всё сработало")
+        self.assertEqual(await self.diagnostics(2), [])
+        await self.change(3, "вы это видели")
+        self.assertEqual(await self.diagnostics(3), [])
+
+
 if __name__ == "__main__":
     unittest.main()
