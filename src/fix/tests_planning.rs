@@ -150,3 +150,29 @@ false_positive_risk: {risk}
         let checked = CheckedIssues::from_slice_for_internal_use(&items, &trusted);
         assert!(apply_editor_issue_replacements(text, checked).applied().is_empty());
     }
+
+    #[test]
+    fn editor_government_authority_is_restricted_to_a_bound_dative_noun() {
+        use crate::syntax::{DiagnosticConflict, DiagnosticProof, DiagnosticProofKind, SyntaxConfidence};
+
+        let text = "согласно приказа";
+        let target = Span::new("согласно ".len(), text.len());
+        let scope = Span::new(0, text.len());
+        let proof = |kind: &str, scope| {
+            DiagnosticProof::new(DiagnosticProofKind::GovernmentConflict, SyntaxConfidence::Strong)
+                .with_conflict(DiagnosticConflict {
+                    kind: kind.to_owned(),
+                    expected: vec!["приказу".into()],
+                    observed: vec!["приказа".into()],
+                    span: target,
+                })
+                .for_editor_review(scope, text)
+        };
+        let dative = proof(DiagnosticProof::REVIEW_DATIVE_FORM, scope);
+        assert!(dative.matches_editor_review(text, target, "приказу"));
+        assert!(!dative.is_actionable());
+        assert!(!dative.matches_editor_review(text, target, "приказом"));
+        assert!(!proof("case_government", scope).matches_editor_review(text, target, "приказу"));
+        assert!(!proof(DiagnosticProof::REVIEW_DATIVE_FORM, target)
+            .matches_editor_review(text, target, "приказу"));
+    }

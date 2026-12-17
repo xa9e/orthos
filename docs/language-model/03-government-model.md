@@ -84,6 +84,20 @@ The detector is conservative:
 
 Replacement generation is stricter than detection. For the proven distributive shape `по + один + noun`, it narrows the replacement target to dative (`по одной команды` → `по одной команде`). Other polysemous `по` and `в` frames remain without an automatic fix unless context proves one case.
 
+## Chat case suggestions
+
+The regular `chat` profile offers a **noun-only editor suggestion**:
+`согласно приказа` → `приказу`, `вопреки прогнозов` → `прогнозам`.
+These suggestions are not applied by `fix --profile chat`. Selecting a rule
+explicitly by ID invokes the ordinary document rule instead.
+
+The pilot covers genitive in place of dative after `согласно` and `вопреки`.
+It requires full OpenCorpora, a proven government conflict and one inflection
+preserving the lemma and paradigm IDs, number and gender. Ambiguous number
+blocks a suggestion (`согласно решения`) unless one already-dative adjective
+resolves it (`согласно важному решения суда` → `согласно важному решению суда`).
+A change to the governor, modifier or word boundaries invalidates the edit.
+
 ## Why this matters
 
 The old phrase seed is still useful as a baseline, but it cannot scale. `согласно приказа` and `к дом` are not the same surface phrase problem; they are instances of a more general government mechanism. The new layer gives future rules a place to grow without becoming regex soup.
