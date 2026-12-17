@@ -22,11 +22,44 @@ The project therefore uses `split_negated_verb_candidate`:
 
 1. Require a token beginning with `не`.
 2. Do not flag lexicalized exceptions.
-3. Do not flag if the whole token is already a known verbal lexeme.
-4. Strip `не` and ask the morphological analyzer whether the remainder is a verb, participle, or gerund.
-5. Emit `не <verb>` only when the remainder is known.
+3. Keep any known whole word, regardless of its part of speech. For example, `эти небыли` contains a noun.
+4. Require a verb or gerund reading of the remainder. An adjective or participle alone is not enough.
+5. Insert one space, preserving the original case.
 
-This is conservative by design. Unknown words are not guessed.
+### Missing both a space and a soft sign
+
+Splitting `ты неотвечаеш` would leave an unknown form, `отвечаеш`.
+The detector for `ru.orthography.ne_with_common_verbs` tries exactly one
+additional edit: restore the soft sign in `-ешь`, `-ёшь` or `-ишь`, optionally
+before `-ся`. It offers one replacement over the original token: `не отвечаешь`.
+
+- The immediately preceding word must be `ты`. Do not cross punctuation, a line break, code or an identifier.
+- Require full OpenCorpora evidence for both the pronoun and a second-person singular, present or future indicative verb. A suffix match alone is never sufficient.
+- Keep the original if the input, its unsplit remainder, or **the restored whole** is known. For instance, `ты недосыпаеш` must not become `ты не досыпаешь`: the dictionary contains `недосыпаешь`.
+- Reject competing readings. A parenthetical reading of `знаешь` does not compete with a verb in `ты не знаешь`, nor can it establish one.
+
+This is **user choice only**. The JSON proof carries an `edit_policy=review_only`
+fact. CLI `fix` leaves this correction untouched. For editor alternatives use
+`apply_editor_issue_replacements`, then `retain_postcondition_safe_fix_closure`;
+expose only one-stage results against the original text. Plain spacing remains
+a separate operation. Unconfirmed repairs never feed predicate recovery.
+
+### Reproduce the inventory check
+
+```sh
+export ORTHOS_TEST_PRODUCTION_CACHE=/path/to/opencorpora.bincache
+cargo test --locked --test negated_verb_review -- --include-ignored
+cargo test --locked --lib opencorpora_negation_inventory -- --ignored --nocapture
+```
+
+Supply the full cache and both indexes. The second test streams dictionary keys
+independently of indexed lookup and adds `не`, removes the ending's soft sign and
+prepends `ты` for each target form. Of 31,009 such keys (е/ё folded) in
+`morph-cache-v2`, 30,884 produced the exact suggestion, 96 had protected
+whole-word competitors and 29 more led to abstention. None of 2,310 known
+`не`-initial forms with a verb or gerund reading was split. This isolates one
+rule with no supplementary vocabulary. It measures generalization over a
+synthetic template, not precision in everyday messages.
 
 ## Short participle negation
 

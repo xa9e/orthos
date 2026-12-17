@@ -26,11 +26,19 @@ that strong/certain confidence, a conflict payload, and zero blockers were
 checked once. External callers can inspect `is_actionable()`, but cannot obtain
 fix authority at all.
 
-The verified-fix planner no longer asks a boolean `policy_allows` question and
-then forgets why the candidate was admitted. Every admitted candidate carries a
-`FixAuthority` value: unrestricted legacy API, trusted rule policy, or an
-actual actionable proof kind. Proof-only overlap dominance therefore cannot be
-triggered by a weak proof that merely has the right enum tag.
+Every admitted candidate carries a `FixAuthority` value: unrestricted legacy
+API, trusted rule policy, actual actionable proof kind, or explicit editor
+review. Proof-only overlap dominance cannot be triggered by a weak proof that
+merely has the right enum tag.
+
+A strong lexical conflict can still require the user's choice. A private
+`ReviewScope` binds this proposal to its original local text and vetoes both
+automatic proof authority and the fallback to trusted rule metadata. The
+editor planner additionally checks the scope, span, observed text, one exact
+replacement and absence of blockers. The public `edit_policy=review_only` fact
+is explanatory, not authority. Its serialized form cannot recreate that scope.
+An editor should recheck the plan and present only single-stage alternatives;
+unattended edits must use the verified planner instead.
 
 
 

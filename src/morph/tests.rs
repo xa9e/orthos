@@ -19,6 +19,7 @@ mod tests {
     include!("tests/preposition_inventory.rs");
     include!("tests/clitics_cache.rs");
     include!("tests/compatibility_models.rs");
+    include!("tests/negation_inventory.rs");
     include!("tests/participle_features.rs");
     include!("tests/verb_government.rs");
 }
