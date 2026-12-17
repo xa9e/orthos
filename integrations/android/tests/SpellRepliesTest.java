@@ -39,6 +39,11 @@ public final class SpellRepliesTest {
         check(first, 1, 18, 6, TYPO, "подъезд");
         check(reply("Я незнаю ответа.", 1, false).sentence(), 0, 2, 6, TYPO, "не знаю");
         check(reply("Я незнаю ответа.", 0, false).sentence(), 0, 2, 6, TYPO, null);
+        String sample = "😀 если подумать обстрактно";
+        SentenceSuggestionsInfo casual = reply(sample, 1, false).sentence();
+        expect(casual.getSuggestionsCount() == 1, "no document casing or punctuation");
+        check(casual, 0, sample.indexOf("обстрактно"), "обстрактно".length(), TYPO, "абстрактно");
+        check(reply("обстрактно", 1, true).sentence(), 0, 0, "обстрактно".length(), TYPO, "абстрактно");
         check(reply("Девочка пришёл", 1, false).sentence(), 0, 0, 14, GRAMMAR, "Девочка пришла");
         check(reply("Друзья позвал его.", 5, false).sentence(), 0, 0, 13, GRAMMAR, null);
         OrthosSpellCheckerService.Reply legacy = new OrthosSpellCheckerService.Reply(-19, 42,

@@ -116,7 +116,7 @@
             android:maxLines="9"
             android:padding="15dp"
             android:gravity="top|start"
-            android:inputType="textMultiLine|textCapSentences|textNoSuggestions"
+            android:inputType="textMultiLine|textNoSuggestions"
             android:imeOptions="flagNoPersonalizedLearning|flagNoExtractUi"
             android:saveEnabled="false"
             android:scrollbars="vertical"
@@ -143,17 +143,13 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical">
-            <Switch
-                android:id="@+id/strict"
+            <Button
+                android:id="@+id/profile"
+                style="@style/Action"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:minHeight="48dp"
-                android:saveEnabled="false"
-                android:textColor="@color/ink"
-                android:switchPadding="6dp"
-                android:textSize="15sp"
-                android:text="@string/strict" />
+                android:gravity="start|center_vertical"
+                android:saveEnabled="false" />
             <TextView
                 android:id="@+id/count"
                 style="@style/Body"
@@ -162,11 +158,10 @@
                 android:textSize="14sp" />
         </LinearLayout>
         <TextView
-            android:id="@+id/strict_note"
+            android:id="@+id/profile_note"
             style="@style/Body"
             android:layout_marginBottom="10dp"
-            android:visibility="gone"
-            android:text="@string/strict_note" />
+            android:textSize="14sp" />
         <LinearLayout
             android:id="@+id/actions"
             android:layout_width="match_parent"

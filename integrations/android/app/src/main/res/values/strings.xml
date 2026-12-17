@@ -20,9 +20,17 @@
     <string name="editor_title">Редактор</string>
     <string name="editor_hint">Введите или вставьте текст. Ошибки появятся после паузы в наборе.</string>
     <string name="demo">Пример</string>
-    <string name="demo_text">Я незнаю ответа. А ты знаешь ?</string>
-    <string name="strict">Строгий режим</string>
-    <string name="strict_note">В редакторе появятся дополнительные замечания, в том числе по стилю. Они могут быть спорными.</string>
+    <string name="demo_text">я незнаю, как объяснить это обстрактно</string>
+    <string name="profile_label">Режим: %1$s ▾</string>
+    <string name="choose_profile">Режим редактора</string>
+    <string-array name="profiles">
+        <item>Переписка</item>
+        <item>Документ</item>
+        <item>Строгий</item>
+    </string-array>
+    <string name="chat_note">Заметные ошибки без требований к заглавной букве и точке в конце. Так же работает системная проверка.</string>
+    <string name="document_note">В редакторе проверяем также оформление и пунктуацию. Системная проверка остаётся в режиме переписки.</string>
+    <string name="strict_note">Дополнительные замечания по грамматике и стилю могут быть спорными. Этот режим действует только в редакторе.</string>
     <string name="check">Проверить</string>
     <string name="copy">Копировать</string>
     <string name="return_text">Заменить выделение</string>

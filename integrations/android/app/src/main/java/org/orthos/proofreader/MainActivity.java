@@ -1,6 +1,7 @@
 package org.orthos.proofreader;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipDescription;
 import android.content.ClipboardManager;
@@ -19,7 +20,6 @@ import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -31,7 +31,7 @@ public final class MainActivity extends Activity {
     private final ReviewWorker jobs = new ReviewWorker();
     private SystemChecker systemChecker;
     private ProofEditor editor;
-    private Switch strict;
+    private Review.Mode profile = Review.Mode.CHAT;
     private TextView status;
     private LinearLayout issues;
     private Button preview;
@@ -49,7 +49,6 @@ public final class MainActivity extends Activity {
         setResult(RESULT_CANCELED);
         setContentView(R.layout.activity_main);
         editor = findViewById(R.id.editor);
-        strict = findViewById(R.id.strict);
         issues = findViewById(R.id.issues);
         status = findViewById(R.id.status);
         check = findViewById(R.id.check);
@@ -77,9 +76,10 @@ public final class MainActivity extends Activity {
         if (saved != null) {
             editor.setText(saved.getString("text", ""));
             editor.setSelection(saved.getInt("start"), saved.getInt("end"));
-            strict.setChecked(saved.getBoolean("strict"));
+            // Pre-chat releases stored a boolean. A new session always opens in chat mode.
+            profile = Review.Mode.restore(saved.getString("profile"));
             undo = saved.getString("undo");
-            restorePreview = saved.getBoolean("preview");
+            restorePreview = saved.containsKey("profile") && saved.getBoolean("preview");
         } else {
             editor.setText(incoming);
         }
@@ -97,10 +97,8 @@ public final class MainActivity extends Activity {
                 changed();
             }
         });
-        strict.setOnCheckedChangeListener((button, value) -> {
-            restorePreview = false;
-            changed();
-        });
+        renderProfile();
+        findViewById(R.id.profile).setOnClickListener(v -> chooseProfile());
         check.setOnClickListener(v -> {
             hideKeyboard();
             checkNow();
@@ -131,6 +129,32 @@ public final class MainActivity extends Activity {
             reveal(editor);
         });
         changed();
+    }
+
+    private void renderProfile() {
+        Button button = findViewById(R.id.profile);
+        String name = getResources().getStringArray(R.array.profiles)[profile.ordinal()];
+        button.setText(getString(R.string.profile_label, name));
+        TextView note = findViewById(R.id.profile_note);
+        note.setText(profile == Review.Mode.CHAT ? R.string.chat_note
+                : profile == Review.Mode.DOCUMENT ? R.string.document_note : R.string.strict_note);
+    }
+
+    private void chooseProfile() {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.choose_profile)
+                .setSingleChoiceItems(R.array.profiles, profile.ordinal(), (dialog, index) -> {
+                    dialog.dismiss();
+                    Review.Mode next = Review.Mode.values()[index];
+                    if (next == profile) return;
+                    profile = next;
+                    renderProfile();
+                    // Invalidate marks, preview and any late result from the previous profile.
+                    restorePreview = false;
+                    changed();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     private void adaptWindow() {
@@ -235,7 +259,6 @@ public final class MainActivity extends Activity {
         int length = editor.length();
         boolean ready = length > 0 && length <= Review.LIMIT;
         show(R.id.demo, !external && length == 0);
-        show(R.id.strict_note, strict.isChecked());
         show(R.id.undo, undo != null);
         show(R.id.return_text, returnOriginal != null);
         findViewById(R.id.return_text).setEnabled(returnOriginal != null && length > 0
@@ -255,7 +278,7 @@ public final class MainActivity extends Activity {
 
     private void checkNow() {
         String source = editor.getText().toString();
-        boolean mode = strict.isChecked();
+        Review.Mode mode = profile;
         if (source.isEmpty() || source.length() > Review.LIMIT) return;
         check.setEnabled(false);
         review = null;
@@ -386,7 +409,7 @@ public final class MainActivity extends Activity {
         out.putString("text", editor.getText().toString());
         out.putInt("start", Math.max(0, editor.getSelectionStart()));
         out.putInt("end", Math.max(0, editor.getSelectionEnd()));
-        out.putBoolean("strict", strict.isChecked());
+        out.putString("profile", profile.name());
         out.putBoolean("preview", fixed != null);
         out.putString("undo", undo);
     }

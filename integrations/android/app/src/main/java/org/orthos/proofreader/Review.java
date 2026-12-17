@@ -8,15 +8,26 @@ import org.json.JSONObject;
 final class Review {
     static final int LIMIT = 16_384;
 
+    enum Mode {
+        CHAT, DOCUMENT, STRICT;
+
+        static Mode restore(String saved) {
+            for (Mode mode : values()) if (mode.name().equals(saved)) return mode;
+            return CHAT;
+        }
+    }
+
     final String source;
-    final boolean strict;
+    final Mode mode;
     final Issue[] issues;
     final int total;
     final boolean truncated;
     final boolean canFix;
 
-    static Review check(String text, boolean strict) throws JSONException {
-        return new Review(text, strict, result(NativeProofreader.check(text, strict)));
+    static Review check(String text, Mode mode) throws JSONException {
+        String json = mode == Mode.CHAT ? NativeProofreader.checkFragment(text)
+                : NativeProofreader.check(text, mode == Mode.STRICT);
+        return new Review(text, mode, result(json));
     }
 
     private static JSONObject result(String json) throws JSONException {
@@ -25,9 +36,9 @@ final class Review {
         return result;
     }
 
-    Review(String text, boolean strict, JSONObject result) throws JSONException {
+    private Review(String text, Mode mode, JSONObject result) throws JSONException {
         source = text;
-        this.strict = strict;
+        this.mode = mode;
         JSONArray found = result.getJSONArray("issues");
         total = result.getInt("total");
         truncated = result.getBoolean("truncated");
@@ -43,7 +54,9 @@ final class Review {
 
     String preview() throws JSONException {
         if (!canFix) throw new IllegalStateException("No fix plan");
-        String fixed = result(NativeProofreader.fix(source, strict)).getString("text");
+        String json = mode == Mode.CHAT ? NativeProofreader.fixFragment(source)
+                : NativeProofreader.fix(source, mode == Mode.STRICT);
+        String fixed = result(json).getString("text");
         if (fixed.length() > LIMIT || fixed.isEmpty()) throw new JSONException("Invalid result");
         return fixed;
     }

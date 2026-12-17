@@ -2,6 +2,7 @@ package org.orthos.proofreader;
 
 import android.app.Activity;
 import android.app.Application;
+import android.app.AlertDialog;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.os.Looper;
@@ -23,6 +24,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowAlertDialog;
 
 import static android.view.textservice.SuggestionsInfo.RESULT_ATTR_LOOKS_LIKE_GRAMMAR_ERROR;
 import static android.view.textservice.SuggestionsInfo.RESULT_ATTR_LOOKS_LIKE_TYPO;
@@ -74,12 +76,12 @@ public class Integration {
             assertEquals(launch.getString(R.string.demo_text), original);
             await(() -> launch.findViewById(R.id.preview).getVisibility() == View.VISIBLE);
             LinearLayout issues = launch.findViewById(R.id.issues);
-            assertTrue(issues.getChildCount() >= 2);
+            assertEquals(2, issues.getChildCount());
             launch.findViewById(R.id.preview).performClick();
             await(() -> launch.findViewById(R.id.preview_panel).getVisibility() == View.VISIBLE);
             assertEquals(original, field.getText().toString());
             launch.findViewById(R.id.apply).performClick();
-            assertEquals("Я не знаю ответа. А ты знаешь?", field.getText().toString());
+            assertEquals("я не знаю, как объяснить это абстрактно", field.getText().toString());
             launch.findViewById(R.id.undo).performClick();
             assertEquals(original, field.getText().toString());
 
@@ -88,6 +90,40 @@ public class Integration {
             launch.findViewById(R.id.check).performClick();
             field.setText("Это правильно.");
             TextView status = launch.findViewById(R.id.status);
+            await(() -> launch.getString(R.string.clean).contentEquals(status.getText()));
+            assertEquals(0, issues.getChildCount());
+        } finally {
+            activity.pause().stop().destroy();
+        }
+    }
+
+    private static void choose(MainActivity launch, Review.Mode mode) {
+        launch.findViewById(R.id.profile).performClick();
+        AlertDialog picker = ShadowAlertDialog.getLatestAlertDialog();
+        assertTrue(picker.isShowing());
+        Shadows.shadowOf(picker).clickOnItem(mode.ordinal());
+    }
+
+    @Test public void chatIsTheDefaultAndPreviewCannotLeakAcrossProfiles() throws Exception {
+        var activity = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity launch = activity.get();
+        try {
+            ProofEditor field = launch.findViewById(R.id.editor);
+            assertEquals(0, field.getInputType() & android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+            TextView status = launch.findViewById(R.id.status);
+            LinearLayout issues = launch.findViewById(R.id.issues);
+            field.setText("собака");
+            await(() -> launch.getString(R.string.clean).contentEquals(status.getText()));
+            choose(launch, Review.Mode.DOCUMENT);
+            await(() -> issues.getChildCount() == 2);
+            field.setText("Я незнаю ответа.");
+            await(() -> launch.findViewById(R.id.preview).getVisibility() == View.VISIBLE);
+            launch.findViewById(R.id.preview).performClick();
+            await(() -> launch.findViewById(R.id.preview_panel).getVisibility() == View.VISIBLE);
+            choose(launch, Review.Mode.CHAT);
+            assertEquals(View.GONE, launch.findViewById(R.id.preview_panel).getVisibility());
+            assertEquals("Я незнаю ответа.", field.getText().toString());
+            field.setText("я не знаю ответа");
             await(() -> launch.getString(R.string.clean).contentEquals(status.getText()));
             assertEquals(0, issues.getChildCount());
         } finally {

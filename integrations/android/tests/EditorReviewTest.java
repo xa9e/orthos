@@ -33,7 +33,18 @@ public final class EditorReviewTest {
         expect(ServiceSample.evaluate(new SentenceSuggestionsInfo[]{live.sentence()})
                 == ServiceSample.REPLACEMENT, "real service reply has the requested correction");
 
-        Review edit = Review.check("🐈 Сабака вошла в подезд.", false);
+        expect(Review.Mode.restore(null) == Review.Mode.CHAT
+                && Review.Mode.restore("old") == Review.Mode.CHAT
+                && Review.Mode.restore("STRICT") == Review.Mode.STRICT, "mode restore");
+        Review chat = Review.check("если подумать обстрактно, я незнаю", Review.Mode.CHAT);
+        expect(chat.canFix && chat.total == 2 && "обстрактно".equals(chat.issues[0].fragment)
+                && "абстрактно".equals(chat.issues[0].replacement), "only meaningful errors");
+        expect("если подумать абстрактно, я не знаю".equals(chat.preview()),
+                "chat preview must not add capital or period");
+        expect(Review.check("собака", Review.Mode.CHAT).total == 0, "chat has no document boundaries");
+        expect(Review.check("собака", Review.Mode.DOCUMENT).total == 2, "document mode remains available");
+
+        Review edit = Review.check("🐈 Сабака вошла в подезд.", Review.Mode.CHAT);
         expect(edit.canFix && edit.total == 2 && !edit.truncated, "preview available");
         expect(edit.issues[0].start == 3 && edit.issues[0].end == 9
                 && "Сабака".equals(edit.issues[0].fragment)
@@ -41,17 +52,17 @@ public final class EditorReviewTest {
         expect("🐈 Собака вошла в подъезд.".equals(edit.preview()), "real preview");
         expect("🐈 Сабака вошла в подезд.".equals(edit.source), "preview cannot change original");
 
-        Review multi = Review.check("Новый важный книга.", true);
+        Review multi = Review.check("Новый важный книга.", Review.Mode.STRICT);
         expect(multi.canFix && "Новая важная книга.".equals(multi.preview()), "multi-stage plan");
         for (Review.Issue issue : multi.issues) {
             expect(!"Новая важный книга".equals(issue.replacement), "hide intermediate edit");
         }
-        Review unsafe = Review.check("Надо учится.", true);
+        Review unsafe = Review.check("Надо учится.", Review.Mode.STRICT);
         expect(!unsafe.canFix && unsafe.issues[0].replacement == null, "a hint is not a verified fix");
 
         StringBuilder longText = new StringBuilder();
         for (int i = 0; i < 101; i++) longText.append("Сабака. ");
-        Review clipped = Review.check(longText.toString(), false);
+        Review clipped = Review.check(longText.toString(), Review.Mode.CHAT);
         expect(clipped.truncated && !clipped.canFix && clipped.total > clipped.issues.length,
                 "no partial preview");
         try {
