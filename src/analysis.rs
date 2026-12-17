@@ -286,6 +286,9 @@ impl<'a> AnalysisContext<'a> {
         self.morph_analyses().analyses_for_token_index(token_index)
     }
 
+    /// Local relations built from cached raw token readings. This view does
+    /// not run document disambiguation or shared-head retargeting. For the
+    /// relations underlying the agreement graph, use `self.fact_store().morphosyntax()`.
     pub fn morphosyntax(&self) -> &MorphosyntaxDocument<'a> {
         self.morphosyntax_cache.get_or_init(|| {
             MorphosyntaxDocument::from_tokens_with_analyses(self.tokens(), |idx| {

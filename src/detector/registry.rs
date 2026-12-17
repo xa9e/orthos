@@ -252,6 +252,8 @@ impl<'a> DetectorContext<'a> {
         self.analysis.word_tokens()
     }
 
+    /// Local view over raw readings. Rules that need the resolved document
+    /// relations should use `self.fact_store().morphosyntax()` instead.
     pub fn morphosyntax(&self) -> &MorphosyntaxDocument<'a> {
         self.analysis.morphosyntax()
     }
