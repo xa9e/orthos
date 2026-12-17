@@ -147,7 +147,11 @@ impl<'a> LinguisticFactStore<'a> {
 
     pub fn government_frames(&self) -> &[GovernmentFrame<'a>] {
         self.government_frames.get_or_init(|| {
-            government_frames_from_facts(&self.tokens, &self.ambiguity, &self.morphosyntax, &self.islands, &self.clause_boundaries)
+            let mut frames = government_frames_from_facts(
+                &self.tokens, &self.ambiguity, &self.morphosyntax, &self.islands, &self.clause_boundaries,
+            );
+            block_direct_frames_for_fronted_object_subjects(self, &mut frames);
+            frames
         })
     }
 

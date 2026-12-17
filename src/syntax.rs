@@ -118,6 +118,7 @@ include!("syntax/document_context/metalinguistic.rs");
 include!("syntax/government_frames/model.rs");
 include!("syntax/government_frames/model_ref.rs");
 include!("syntax/government_frames/verb.rs");
+include!("syntax/government_frames/relative_ownership.rs");
 include!("syntax/government_frames/verb_recipient.rs");
 include!("syntax/government_frames/verb_adjunct.rs");
 include!("syntax/government_frames/verb_negation.rs");
