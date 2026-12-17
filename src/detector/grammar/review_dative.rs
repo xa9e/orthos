@@ -33,7 +33,8 @@ fn review_dative_noun(
         .iter()
         .any(|a| a.is_opencorpora() && a.pos == PartOfSpeech::Preposition)
         || !head.text.chars().all(|c| matches!(c, 'а'..='я' | 'ё'))
-        || negation_protected(ctx, frame.span)
+        || negation_protected(ctx, scope)
+        || crate::engine::chat_unsafe_word_edges(ctx.text, scope)
     {
         return None;
     }
@@ -146,6 +147,16 @@ fn dative_review_scope(ctx: &DetectorContext<'_>, frame: &GovernmentFrame<'_>) -
             .chars()
             .any(|c| c.is_whitespace() && !matches!(c, ' ' | '\t' | '\u{a0}' | '\u{202f}'))
         || ctx.text[..scope.start].ends_with(['«', '“', '„', '"', '‘'])
+    {
+        return None;
+    }
+    // A reviewed noun must end on a word boundary, not inside an
+    // expression («приказа%20...», «приказа:ключ», «приказа×2»).
+    let tail = &ctx.text[scope.end..];
+    if tail.starts_with(['%', '~', '×'])
+        || tail
+            .strip_prefix(':')
+            .is_some_and(|rest| rest.starts_with(char::is_alphanumeric))
     {
         return None;
     }
