@@ -47,6 +47,31 @@ def load_cases():
     return cases
 
 
+def variants(cases):
+    """Stress the same verbs under different separators, case, and controller scope."""
+    result = []
+    for case in cases:
+        if case.group != "combined":
+            continue
+        for label, prefix in (("tab", "ты\t"), ("nbsp", "ты\u00a0"), ("nnbsp", "ты\u202f"),
+                              ("emoji", "😃 Ты "), ("upper", "ТЫ ")):
+            word = case.target.upper() if label == "upper" else case.target
+            edit = case.replacement.upper() if label == "upper" else case.replacement
+            result.append(Case(label + "-" + case.id, "combined", prefix + word, word, edit))
+        protected = {
+            "person": "мы {}", "alone": "{}", "stop": "ты. {}", "comma": "ты, {}",
+            "newline": "ты\n{}", "tag": "ты #{}", "username": "ты @{}", "code": "`ты {}`",
+            "email": "ты {}@example.ru", "domain": "ты {}.рф", "identifier": "ты {}_сегодня",
+            "mention": "@ты {}", "adverb": "ты уже {}",
+        }
+        for label, template in protected.items():
+            result.append(Case(label + "-" + case.id, "scope",
+                               template.format(case.target), case.target))
+    result.extend(Case("correct-" + c.id, "paired", "Ты " + c.replacement)
+                  for c in cases if c.group == "combined")
+    return result
+
+
 def assess(case, issues):
     """Score one occurrence. Strict success forbids competing or collateral alerts."""
     text = case.text.encode()
@@ -68,8 +93,8 @@ def assess(case, issues):
             # Inspect each alternative, including partial deletions and broad spans.
             window = (text[min(left, start):left] + replacement.encode()
                       + text[right:max(right, end)]).decode().casefold()
-            bare_verb = case.replacement.removeprefix("не ")
-            if not re.search(r"\bне", window) or window in (bare_verb, case.target[2:]):
+            bare_verb = case.replacement.casefold().removeprefix("не ")
+            if not re.search(r"\bне", window) or window in (bare_verb, case.target[2:].casefold()):
                 lost_ne = True
     if case.group in POSITIVES:
         passed = exact and len(issues) == 1
@@ -114,15 +139,21 @@ def run(binary, args, cases):
         [binary, "morph-status", "--format", "json", *production]))
     if not (status["production_ready"] and status["indexes_ready"] and status["explicit_path"]):
         raise ValueError("An explicit, indexed production cache is required")
-    requests = "".join(json.dumps({"version": 1, "id": case.id, "text": case.text},
-                                  ensure_ascii=False) + "\n" for case in cases)
-    output = subprocess.check_output(
-        [binary, "check-jsonl", "--no-config", "--profile", "chat", *production],
-        input=requests, encoding="utf-8")
+
+    def check(batch, *extra):
+        requests = "".join(json.dumps({"version": 1, "id": case.id, "text": case.text},
+                                      ensure_ascii=False) + "\n" for case in batch)
+        output = subprocess.check_output(
+            [binary, "check-jsonl", "--no-config", "--profile", "chat", *production, *extra],
+            input=requests, encoding="utf-8")
+        return score(batch, output)
+
     fields = ("release_tag", "bytes", "index_bytes", "lemma_index_bytes",
               "curated_project_supplement")
-    return {"binary": binary, "morphology": {k: status[k] for k in fields},
-            **score(cases, output)}
+    report = {"binary": binary, "morphology": {k: status[k] for k in fields}, **check(cases)}
+    if args.variants:
+        report["variants"] = check(variants(cases), "--max-cached-morph-forms", "256")
+    return report
 
 
 def main():
@@ -132,6 +163,8 @@ def main():
     parser.add_argument("--morph-lexicon", type=Path, required=True,
                         help="installed morph-cache-v2 .bincache with both indexes")
     parser.add_argument("--no-curated-morph-supplement", action="store_true")
+    parser.add_argument("--variants", action="store_true",
+                        help="also stress casing, scope and literals with a 256-form cache")
     parser.add_argument("--strict", action="store_true",
                         help="fail on any missed correction, competing alert or failed control")
     args = parser.parse_args()
@@ -141,7 +174,9 @@ def main():
         report["baseline"] = run(args.baseline, args, cases)
     report["candidate"] = run(args.orthos, args, cases)
     print(json.dumps(report, ensure_ascii=False, indent=2))
-    return int(args.strict and bool(report["candidate"]["failures"]))
+    result = report["candidate"]
+    failed = result["failures"] or result.get("variants", {}).get("failures")
+    return int(args.strict and bool(failed))
 
 
 if __name__ == "__main__":

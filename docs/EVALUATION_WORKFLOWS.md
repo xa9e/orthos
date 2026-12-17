@@ -29,6 +29,11 @@ other verbs, not real-world chat precision.
 to disable the built-in supplement. This measures `check-jsonl` suggestions,
 not `fix` auto-application.
 
+With `--variants`, a separate process capped at 256 cached forms replays
+the same 20 verbs in 100 case/spacing variants, 260 contexts requiring
+abstention (code, addresses, punctuation, etc.) and 20 corrected phrases.
+These are derived tests, not additional independent observations.
+
 ## Publishing the OpenCorpora cache release
 
 After the code commit and annotated `morph-cache-v2` tag are pushed to GitHub,

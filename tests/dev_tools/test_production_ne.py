@@ -3,7 +3,7 @@ from collections import Counter
 
 import pytest
 
-from scripts.eval.production_ne import Case, assess, load_cases, score
+from scripts.eval.production_ne import Case, assess, load_cases, score, variants
 
 
 def issue(left, right, replacement):
@@ -52,3 +52,16 @@ def test_bad_or_missing_results_do_not_count_as_abstentions():
     for bad in ("", ok + "\n" + ok, json.dumps({"id": "a", "version": 1, "error": "oops"})):
         with pytest.raises(ValueError):
             score([case], bad)
+
+
+def test_stress_variants_keep_the_same_verbs_separate_from_primary_counts():
+    primary = load_cases()
+    stress = variants(primary)
+    assert len(primary) == 110
+    assert len({c.id for c in primary + stress}) == 490
+    assert Counter(c.group for c in stress) == {"combined": 100, "scope": 260, "paired": 20}
+    upper = next(c for c in stress if c.id.startswith("upper-"))
+    assert upper.text.isupper() and upper.replacement.startswith("НЕ ")
+    a, b = len("ТЫ ".encode()), len(upper.text.encode())
+    assert assess(upper, [issue(a, b, upper.replacement)])["passed"]
+    assert assess(upper, [issue(a, b, upper.replacement[3:])])["lost_ne"]
