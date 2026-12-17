@@ -218,4 +218,81 @@ mod relative_pronoun_role_projection_tests {
             RelativePronounClauseRole::Unresolved
         );
     }
+
+    fn role_contrasts() -> MorphLexicon {
+        MorphLexicon::parse_tsv(
+            "студенты\tстудент\tNOUN\tgender=masc|number=plur|case=nom|animacy=anim\n\
+             модели\tмодель\tNOUN\tgender=fem|number=plur|case=nom|animacy=inan\n\
+             модели\tмодель\tNOUN\tgender=fem|number=plur|case=acc|animacy=inan\n\
+             модели\tмодель\tNOUN\tgender=fem|number=sing|case=gen|animacy=inan\n\
+             пределы\tпредел\tNOUN\tgender=masc|number=plur|case=nom|animacy=inan\n\
+             инженер\tинженер\tNOUN\tgender=masc|number=sing|case=nom|animacy=anim\n\
+             которые\tкоторый\tADJF\tnumber=plur|case=nom|adj_form=full\n\
+             которые\tкоторый\tADJF\tnumber=plur|case=acc|adj_form=full|animacy=inan\n\
+             которых\tкоторый\tADJF\tnumber=plur|case=gen|adj_form=full\n\
+             которых\tкоторый\tADJF\tnumber=plur|case=acc|adj_form=full|animacy=anim\n\
+             которым\tкоторый\tADJF\tnumber=plur|case=dat|adj_form=full\n\
+             не\tне\tPRCL\t\n\
+             достиг\tдостичь\tVERB\tVERB|tran|number=sing|gender=masc|tense=past|mood=ind\n\
+             ждал\tждать\tVERB\tVERB|tran|number=sing|gender=masc|tense=past|mood=ind\n\
+             проверил\tпроверить\tVERB\tVERB|tran|number=sing|gender=masc|tense=past|mood=ind\n\
+             проверяют\tпроверять\tVERB\tVERB|tran|number=plur|person=3|tense=pres|mood=ind\n\
+             помогает\tпомогать\tVERB\tVERB|intr|number=sing|person=3|tense=pres|mood=ind\n\
+             работают\tработать\tVERB\tVERB|intr|number=plur|person=3|tense=pres|mood=ind\n",
+        )
+    }
+
+    #[test]
+    fn relative_verb_role_preserves_genitive_against_transitivity() {
+        use crate::morph::Case;
+        use RelativePronounClauseRole::{GovernedObject, Unresolved};
+        let morph = role_contrasts();
+        for (text, role) in [
+            ("Пределы, которых инженер достиг", GovernedObject(Case::Genitive)),
+            ("Пределы, которых достиг инженер", GovernedObject(Case::Genitive)),
+            ("Студенты, которых инженер ждал", Unresolved),
+            ("Модели, которых инженер не проверил", Unresolved),
+        ] {
+            let facts = LinguisticFactStore::new(text, &morph);
+            let clause = facts.relative_clauses().first().expect(text);
+            assert_eq!(clause.relative_role, role, "{text}");
+            assert!(clause.relative_pronoun.analyses.iter().any(|a| {
+                a.features.case == Some(Case::Genitive)
+            }), "{text}");
+            assert!(!facts.disambiguation().eliminations.iter().any(|e| e.form == "которых"), "{text}");
+        }
+    }
+
+    #[test]
+    fn relative_role_requires_an_independent_subject_not_an_object_homonym() {
+        use crate::morph::Case;
+        use RelativePronounClauseRole::{DirectObject, GovernedObject, Subject, Unresolved};
+        let morph = role_contrasts();
+        for (text, role, expected) in [
+            ("Студенты, которые проверяют модели", Unresolved, vec![Case::Nominative, Case::Accusative]),
+            ("Модели, которые проверяют студенты", DirectObject, vec![Case::Accusative]),
+            ("Студенты, которых инженер проверил", DirectObject, vec![Case::Accusative]),
+            ("Студенты, которые работают", Subject, vec![Case::Nominative]),
+            ("Студенты, которым инженер помогает", GovernedObject(Case::Dative), vec![Case::Dative]),
+        ] {
+            let facts = LinguisticFactStore::new(text, &morph);
+            let clause = facts.relative_clauses().first().expect(text);
+            assert_eq!(clause.relative_role, role, "{text}");
+            let cases = clause.relative_pronoun.analyses.iter()
+                .filter_map(|a| a.features.case).collect::<BTreeSet<_>>();
+            assert_eq!(cases, expected.into_iter().collect(), "{text}");
+        }
+    }
+
+    #[test]
+    fn relative_projection_cannot_borrow_a_predicate_or_subject_from_another_paragraph() {
+        let morph = role_contrasts();
+        for text in ["Студенты, которых\n\nинженер проверил", "Студенты, которых проверил\r\n\r\nинженер"] {
+            let facts = LinguisticFactStore::new(text, &morph);
+            assert!(!facts.disambiguation().eliminations.iter().any(|e| e.form == "которых"), "{text}");
+            assert!(facts.relative_clauses().iter().all(|clause| {
+                clause.relative_role == RelativePronounClauseRole::Unresolved
+            }), "{text}");
+        }
+    }
 }
