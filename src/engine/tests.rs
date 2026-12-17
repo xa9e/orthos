@@ -1,3 +1,5 @@
+/// Convenience check using the small demo lexicon. For production use
+/// [`Checker::with_morph_analyzer`] with [`crate::morph::IndexedMorphAnalyzer`].
 pub fn check_text(corpus: Corpus, text: &str) -> Result<Vec<Issue>> {
     Checker::new(corpus).check(text)
 }

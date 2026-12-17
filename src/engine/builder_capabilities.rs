@@ -7,6 +7,8 @@ pub struct CheckerBuilder {
 }
 
 impl CheckerBuilder {
+    /// The default analyzer is a demo fixture. For production, call
+    /// [`Self::with_morph_analyzer`] with a full dictionary before building.
     pub fn new(corpus: Corpus) -> Self {
         Self {
             corpus,

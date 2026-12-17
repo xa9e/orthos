@@ -16,6 +16,22 @@ use directory::{Directory, IndexKind};
 /// The bounded FIFO holds dictionary hits, never arbitrary unknown user text.
 /// If any indexed read fails, `Checker` rejects that and subsequent checks
 /// instead of reporting a false unknown word. Reopen after fixing the files.
+///
+/// ```no_run
+/// use orthos::{Checker, Corpus, MorphAnalyzer, morph::IndexedMorphAnalyzer};
+///
+/// # fn main() -> anyhow::Result<()> {
+/// // The installation must include the matching .idx and .lidx sidecars.
+/// let model = IndexedMorphAnalyzer::open("opencorpora.bincache", true, 256)?;
+/// anyhow::ensure!(model.has_large_opencorpora(), "full OpenCorpora required");
+/// let checker = Checker::with_morph_analyzer(Corpus::load_embedded()?, model);
+/// let issues = checker.check("демократтия")?;
+/// # Ok(())
+/// # }
+/// ```
+///
+/// Direct callers bypassing [`crate::Checker`] must call
+/// [`MorphAnalyzer::check_health`] before interpreting empty results.
 #[derive(Debug)]
 pub struct IndexedMorphAnalyzer {
     reader: Mutex<Reader>,

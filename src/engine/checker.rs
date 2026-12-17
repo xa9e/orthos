@@ -18,6 +18,9 @@ struct CachedExecutionPlan {
 }
 
 impl Checker {
+    /// Uses bundled demo morphology for fixtures and debugging.
+    /// For production use [`IndexedMorphAnalyzer`](crate::morph::IndexedMorphAnalyzer)
+    /// with [`Self::with_morph_analyzer`].
     pub fn new(corpus: Corpus) -> Self {
         Self::builder(corpus).build()
     }
@@ -42,6 +45,8 @@ impl Checker {
         )
     }
 
+    /// Uses demo morphology. To combine custom detectors and a production
+    /// dictionary, set both on [`Self::builder`].
     pub fn with_detector_registry(corpus: Corpus, detectors: DetectorRegistry) -> Self {
         Self::with_components(
             corpus,
@@ -51,6 +56,8 @@ impl Checker {
         )
     }
 
+    /// Uses demo morphology. To combine capabilities and a production
+    /// dictionary, set both on [`Self::builder`].
     pub fn with_capabilities(corpus: Corpus, capabilities: CapabilityRegistry) -> Self {
         Self::with_components(
             corpus,
