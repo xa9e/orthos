@@ -177,6 +177,34 @@ fn independent_case_and_agreement_evidence_authorize_only_one_tap() {
                 "который",
                 "которая",
             ),
+            // A preverbal matrix noun isn't a second member of the NP.
+            (
+                "Когда стало темно, турист заметил высокую башню, который возвышалась над лесом, и достал камеру.",
+                "который",
+                "которая",
+            ),
+            (
+                "По завершении работ комиссия проверила новую станцию, который была построена в сентябре, и открыла движение.",
+                "который",
+                "которая",
+            ),
+            // A second finite subject plus the transitive frame proves
+            // object case. Adjuncts belong to the same editor proof.
+            (
+                "Редактор открыл новую статью, который мы вчера подготовили для журнала.",
+                "который",
+                "которую",
+            ),
+            (
+                "Пока в зале продолжался спор, журналист обнаружил интересные страницы, которая мы читали на прошлой неделе, и вернулся к микрофону.",
+                "которая",
+                "которые",
+            ),
+            (
+                "Когда кончился дождь, сосед нашёл старую фотографию, который я оставил на полке, и отдал её мне.",
+                "который",
+                "которую",
+            ),
         ] {
             let checked = check(text).unwrap();
             let [issue] = checked.issues() else {
@@ -288,6 +316,19 @@ fn abstain_on_competition_partitives_unproved_subjects_and_boundaries() {
             "Это проект, которому мы гордимся.txt",
             "Пример: «Это проект, которому мы гордимся.»",
             "`Это проект, которому мы гордимся.`",
+            "Осенью ребёнок нашёл книгу учителя, который работал в деревне.",
+            "Директор утвердил программу и смету, которые мы составили в отделе.",
+            "Когда наступила ночь, турист заметил башню, которую мы помогли ему найти.",
+            "Пока он работал, сосед купил рыбы, которую мы пожарили вчера.",
+            "Редактор открыл новую статью, который мы вчера попросили автора проверить.",
+            "Редактор открыл новую статью, который мы вчера подготовили для.",
+            "Редактор открыл новую статью, который мы вчера подготовили и отправили.",
+            "Редактор открыл новую статью, который мы вчера подготовили для #журнала.",
+            "Редактор открыл новую статью который мы вчера подготовили для журнала.",
+            "Редактор открыл новую статью, который мы вчера подготовили для журнала.txt",
+            "Редактор открыл новую статью, который мы вчера подготовили для\nжурнала.",
+            "Это причина, которую я помог, по его просьбе, установить.",
+            "Это терапевт, которая выписывает справку.",
         ] {
             let result = checker.check_with_options(text, &chat()).unwrap();
             assert!(
@@ -335,5 +376,36 @@ fn compound_relative_proof_seals_only_the_local_clause_and_never_a_bulk_edit() {
     assert_eq!(
         apply_editor_issue_replacements(&altered, checked.checked_issues()).text(),
         altered
+    );
+}
+
+#[test]
+#[ignore = "requires full OpenCorpora; set ORTHOS_TEST_PRODUCTION_CACHE"]
+fn review_scope_includes_the_proved_object_tail() {
+    let checker = production(true);
+    let text = "Редактор открыл новую статью, который мы вчера подготовили для журнала.";
+    let checked = checker.check_with_options(text, &chat()).unwrap();
+    let [issue] = checked.issues() else {
+        panic!("{:?}", checked.issues())
+    };
+    let proof = issue.proof.as_ref().unwrap();
+    for (key, value) in [
+        ("relative_subject", "мы"),
+        ("relative_clause_tail", "журнала"),
+        ("edit_policy", text.trim_end_matches('.')),
+    ] {
+        let span = proof
+            .facts()
+            .iter()
+            .find(|f| f.key == key)
+            .unwrap()
+            .span
+            .unwrap();
+        assert_eq!(&text[span.start..span.end], value);
+    }
+    let changed = text.replace("журнала", "вечера");
+    assert_eq!(
+        apply_editor_issue_replacements(&changed, checked.checked_issues()).text(),
+        changed
     );
 }

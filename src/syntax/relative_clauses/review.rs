@@ -8,6 +8,7 @@ pub(crate) mod relative_review {
     };
 
     include!("review_subject.rs");
+    include!("review_head.rs");
 
     pub(crate) struct Target {
         pub head: usize,
@@ -49,7 +50,11 @@ pub(crate) mod relative_review {
             return None;
         }
 
-        let (first, head_reading) = unique_head(ctx, head, index)?;
+        let Antecedent {
+            first,
+            reading: head_reading,
+            matrix,
+        } = unique_head(ctx, head, index)?;
         let auxiliary = if prep.is_none() && front.is_none() {
             passive_auxiliary(ctx, index, head_reading)
         } else {
@@ -64,6 +69,18 @@ pub(crate) mod relative_review {
             return None;
         }
         let animacy = head_reading.features.animacy;
+        // The dictionary cannot enumerate all titles usable for a woman
+        // («логопед, которая …»). A biologically possible feminine reading
+        // is a reason to abstain, not evidence for changing the gender.
+        if number == Number::Singular
+            && gender == Some(Gender::Masculine)
+            && animacy == Some(Animacy::Animate)
+            && raw(index)
+                .iter()
+                .any(|r| r.features.gender == Some(Gender::Feminine))
+        {
+            return None;
+        }
         // Never jump past an intervening preposition, conjunction, negation or
         // nested predicate to find a nominative in a different argument slot.
         for i in (index + 2..predicate).step_by(2) {
@@ -96,16 +113,32 @@ pub(crate) mod relative_review {
             )
         } else {
             let (role, subject) = bare_object(ctx, index, predicate)?;
+            let start = predicate.max(subject?);
+            let end = complete_relative_tail(ctx, start, false)?;
+            // A parenthesis can defer the controlling infinitive past
+            // the comma («которую я помог, пока ты спал, написать»).
+            if matches!(role, RelativePronounClauseRole::GovernedObject(_))
+                && raw(predicate)
+                    .iter()
+                    .any(|p| matches!(p.lemma.as_str(), "помочь" | "помогать"))
+                && next_non_whitespace_index(tokens, end).is_some_and(|i| tokens[i].text == ",")
+            {
+                return None;
+            }
+            clause_tail = (end != start).then_some(end);
             (role.expected_case()?, predicate, role.as_str(), subject)
         };
-        // A preceding comma may begin a new finite matrix clause. Only
-        // use this wider window for the positively identified subject.
-        if previous_non_whitespace_index(tokens, first).is_some_and(|i| tokens[i].text == ",")
+        // A comma before the matrix can no longer turn into a list of
+        // antecedents. Do not make the same assumption for a bare noun.
+        if !matrix
+            && previous_non_whitespace_index(tokens, first).is_some_and(|i| tokens[i].text == ",")
             && (case != Case::Nominative || !starts_finite_clause(ctx, first, head))
         {
             return None;
         }
-        let last = predicate.max(subject.or(clause_tail).unwrap_or(predicate));
+        let last = predicate
+            .max(subject.unwrap_or(predicate))
+            .max(clause_tail.unwrap_or(predicate));
         if !facts.islands().can_link_tokens(head, last) || gap_has_newline(tokens, first, last) {
             return None;
         }
@@ -272,7 +305,6 @@ pub(crate) mod relative_review {
         index: usize,
         predicate: usize,
     ) -> Option<(RelativePronounClauseRole, Option<usize>)> {
-        let tokens = ctx.tokens();
         let raw = |i| ctx.analyses_for_token_index(TokenIndex::new(i));
         let predicates = raw(predicate);
         let verb = predicates
@@ -294,21 +326,6 @@ pub(crate) mod relative_review {
         }) {
             return None;
         }
-        // In «книгу, которую я помог купить» the infinitive owns the
-        // object. An independent subject is not sufficient in a chain.
-        let mut tail = predicate;
-        for _ in 0..4 {
-            let Some(i) = following_word_after_plain_gap(tokens, tail) else {
-                break;
-            };
-            if raw(i)
-                .iter()
-                .any(|a| a.features.verb_form == Some(crate::morph::VerbForm::Infinitive))
-            {
-                return None;
-            }
-            tail = i;
-        }
         let frame = relative_bare_frame(predicates, &SYNTAX_VERB_GOVERNMENT);
         let case = match frame {
             RelativeBareFrame::Governed(case) if subject.is_some() => case,
@@ -323,9 +340,7 @@ pub(crate) mod relative_review {
                     && raw(index).iter().any(|a| {
                         is_relative_pronoun_reading(a)
                             && matches!(a.features.case, Some(Case::Nominative | Case::Accusative))
-                    })
-                    && following_word_after_plain_gap(tokens, predicate.max(subject?))
-                        .is_none() =>
+                    }) =>
             {
                 Case::Accusative
             }
@@ -339,134 +354,44 @@ pub(crate) mod relative_review {
         Some((role, subject))
     }
 
-    // No attachment based on the gender of a possibly erroneous relative.
-    // Exclude coordination, possessive chains and competing bare nominals.
-    // A pre-verbal PP cannot supply the post-verbal core argument.
-    fn unique_head<'a>(
-        ctx: &'a AnalysisContext<'_>,
-        head: usize,
-        relative: usize,
-    ) -> Option<(usize, &'a MorphAnalysis)> {
-        let tokens = ctx.tokens();
-        let raw = |i| ctx.analyses_for_token_index(TokenIndex::new(i));
-        let mut first = head;
-        let mut has_predicate = false;
-        for _ in 0..6 {
-            let Some(i) = previous_adjacent_word_index(tokens, first) else {
-                break;
-            };
-            first = i;
-            if is_coordination_conjunction(tokens[i].text)
-                || raw(i).iter().any(|a| a.pos == Pos::Numeral)
-            {
-                return None;
-            }
-            if crate::morph::is_known_russian_preposition(tokens[i].text) {
-                continue;
-            }
-            if raw(i).iter().any(|a| a.pos == Pos::Noun)
-                && !matches!(tokens[i].text, "Я" | "я")
-                && !(has_predicate
-                    && previous_adjacent_word_index(tokens, i).is_some_and(|p| {
-                        crate::morph::is_known_russian_preposition(tokens[p].text)
-                    }))
-            {
-                return None;
-            }
-            has_predicate |= analyses_prove_predicate(raw(i));
-        }
-        if previous_non_whitespace_index(tokens, first)
-            .is_some_and(|i| tokens[i].kind == TokenKind::Number)
-        {
-            return None;
-        }
-        let previous = previous_adjacent_word_index(tokens, head);
-        // Only a locally proved core position can exclude singular genitive
-        // homonyms of plural nominative/accusative (e.g. "прислали открытки").
-        let nominative = previous.is_some_and(|i| matches!(tokens[i].text, "это" | "Это"));
-        let core = previous.is_some_and(|i| {
-            !verb_is_immediately_negated(tokens, i)
-                && raw(i).iter().any(|a| {
-                    a.is_opencorpora()
-                        && a.pos == Pos::Verb
-                        && a.has_grammeme(Grammeme::Transitive)
-                        && a.features.tense.is_some()
-                })
-                && raw(i).iter().all(|a| a.pos == Pos::Verb)
-                && relative_bare_frame(raw(i), &SYNTAX_VERB_GOVERNMENT)
-                    == RelativeBareFrame::Default
-        });
-        // A transfer/consumption verb may license a partitive even in
-        // an affirmative clause (купил рыбы, которую...). Preserve a
-        // supported singular unless a reviewed non-partitive frame rules
-        // it out. Never prefer a plural based on transitivity alone.
-        if core
-            && raw(head).iter().any(|h| {
-                h.pos == Pos::Noun
-                    && h.features.case == Some(Case::Genitive)
-                    && h.features.number == Some(Number::Singular)
-                    && raw(relative).iter().any(|r| {
-                        r.features.number == h.features.number
-                            && r.features.gender == h.features.gender
-                    })
-            })
-            && !raw(previous?)
-                .iter()
-                .filter(|a| a.features.tense.is_some())
-                .all(|a| {
-                    matches!(
-                        a.lemma.as_str(),
-                        "найти"
-                            | "обнаружить"
-                            | "выявить"
-                            | "заметить"
-                            | "проверить"
-                            | "осмотреть"
-                            | "прочитать"
-                            | "исправить"
-                    )
-                })
-        {
-            return None;
-        }
-        let mut heads = raw(head).iter().filter(|a| {
-            a.is_opencorpora()
-                && a.pos == Pos::Noun
-                && (!nominative || a.features.case == Some(Case::Nominative))
-                && (!core || matches!(a.features.case, Some(Case::Nominative | Case::Accusative)))
-        });
-        let selected = heads.next()?;
-        if selected.has_grammeme(Grammeme::ProperName)
-            || crate::morph::is_common_gender_person(selected)
-            || heads.any(|a| {
-                a.lemma != selected.lemma
-                    || a.features.number != selected.features.number
-                    || a.features.gender != selected.features.gender
-                    || a.features.animacy != selected.features.animacy
-            })
-        {
-            return None;
-        }
-        Some((first, selected))
+    fn subject_agrees(s: &MorphAnalysis, p: &MorphAnalysis) -> bool {
+        subject_predicate_pair_is_compatible(s, p)
+            || (s.pos == Pos::Pronoun
+                && s.features.case == Some(Case::Nominative)
+                && matches!(
+                    s.features.person,
+                    Some(crate::morph::Person::First | crate::morph::Person::Second)
+                )
+                && s.features.number == p.features.number
+                && p.features.tense == Some(crate::morph::Tense::Past))
     }
 
     // Independent nominative only. An object homonym (книги), a noun in
     // a prepositional island or an implicit subject cannot prove a case.
+    // Adverbs may occur on either side of the subject, but the words
+    // between it and the predicate may not introduce another argument.
     fn overt_subject(ctx: &AnalysisContext<'_>, index: usize, predicate: usize) -> Option<usize> {
         let tokens = ctx.tokens();
         let raw = |i| ctx.analyses_for_token_index(TokenIndex::new(i));
-        let mut subject = following_word_after_plain_gap(
-            tokens,
-            if index + 2 == predicate {
-                predicate
-            } else {
-                index
-            },
-        )?;
+        let mut subject = following_word_after_plain_gap(tokens, index)?;
+        for _ in 0..3 {
+            if subject == predicate || !adjunct_adverb(raw(subject)) {
+                break;
+            }
+            subject = following_word_after_plain_gap(tokens, subject)?;
+        }
+        if subject == predicate {
+            subject = following_word_after_plain_gap(tokens, predicate)?;
+        }
+        let start = subject;
         if is_reliable_modifier(raw(subject)) {
             subject = following_word_after_plain_gap(tokens, subject)?;
         }
-        if subject < predicate && subject + 2 != predicate {
+        if subject < predicate
+            && !(subject + 2..predicate)
+                .step_by(2)
+                .all(|i| adjunct_adverb(raw(i)))
+        {
             return None;
         }
         let readings = raw(subject);
@@ -482,18 +407,12 @@ pub(crate) mod relative_review {
         (candidates.peek().is_some()
             && candidates.all(|a| {
                 a.features.case == Some(Case::Nominative)
-                    && raw(predicate).iter().any(|p| {
-                        subject_predicate_pair_is_compatible(a, p)
-                            || (a.pos == Pos::Pronoun
-                                && matches!(
-                                    a.features.person,
-                                    Some(
-                                        crate::morph::Person::First | crate::morph::Person::Second
-                                    )
-                                )
-                                && a.features.number == p.features.number
-                                && p.features.tense == Some(crate::morph::Tense::Past))
-                    })
+                    && raw(predicate).iter().any(|p| subject_agrees(a, p))
+                    && (subject == start
+                        || (a.pos == Pos::Noun
+                            && raw(start)
+                                .iter()
+                                .any(|m| crate::morph::can_agree_as_adj_noun(m, a))))
             }))
         .then_some(subject)
     }

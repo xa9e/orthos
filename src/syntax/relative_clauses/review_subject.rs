@@ -81,16 +81,11 @@ fn subject_clause_end(
     predicate: usize,
     head: &MorphAnalysis,
 ) -> Option<usize> {
-    let tokens = ctx.tokens();
     let raw = |i| ctx.analyses_for_token_index(TokenIndex::new(i));
     let preds = raw(predicate);
     if !raw(index)
         .iter()
         .any(|a| is_relative_pronoun_reading(a) && a.features.case == Some(Case::Nominative))
-        || (crate::morph::subject_allows_feminine_semantic_agreement(head)
-            && raw(index)
-                .iter()
-                .any(|a| a.features.gender == Some(Gender::Feminine)))
         || !(auxiliary.unwrap_or(index) + 2..predicate)
             .step_by(2)
             .all(|i| adjunct_adverb(raw(i)))
@@ -117,10 +112,21 @@ fn subject_clause_end(
         }
     }
 
-    // Six words after the predicate at most. Never skip an unknown token,
-    // conjunction, infinitive, competitor or unfinished phrase.
-    let limit = predicate + 2 * 6;
-    let mut end = predicate;
+    complete_relative_tail(ctx, predicate, needs_object)
+}
+
+// Both subject and object readings must consume the tail. In particular,
+// «книгу, которую я помог купить» has a second governor, not an adjunct.
+// A competing noun, conjunction, infinitive or unfinished PP vetoes proof.
+fn complete_relative_tail(
+    ctx: &AnalysisContext<'_>,
+    start: usize,
+    mut needs_object: bool,
+) -> Option<usize> {
+    let tokens = ctx.tokens();
+    let raw = |i| ctx.analyses_for_token_index(TokenIndex::new(i));
+    let limit = start + 2 * 6;
+    let mut end = start;
     while let Some(next) = following_word_after_plain_gap(tokens, end) {
         if next > limit {
             return None;
@@ -164,7 +170,8 @@ fn complement_end(
         noun = following_word_after_plain_gap(ctx.tokens(), noun)?;
     }
     if noun > limit
-        || !raw(noun).iter().all(|a| a.pos == Pos::Noun)
+        // «над лесом»: the adverb homonym cannot satisfy the preposition.
+        || !raw(noun).iter().all(|a| a.pos == Pos::Noun || (prep.is_some() && a.pos == Pos::Adverb))
         || (prep.is_none() && raw(noun).iter().any(is_subject_reading))
     {
         return None;
@@ -173,6 +180,7 @@ fn complement_end(
         .iter()
         .any(|a| {
             a.is_opencorpora()
+                && a.pos == Pos::Noun
                 && a.agreement_signature().is_complete_for_adj_noun()
                 && a.features.case.is_some_and(|case| match prep {
                     Some(p) => {
