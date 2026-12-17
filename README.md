@@ -46,7 +46,7 @@ printf '%s' 'незнаю но если подумать обстрактно' |
 No account; your text stays on your device. Building requires Rust 1.91+.
 Real proofreading requires the full OpenCorpora dictionary. The small lexicon is for tests only.
 
-- **Android:** [system spell checker and APK build](integrations/android/BUILD.md). Chat is the default. Supported text fields can underline errors and offer fixes without changing keyboards.
+- **Android:** [system spell checker and APK build](integrations/android/BUILD.md). Chat is the default. Supported text fields can underline errors and offer fixes without changing keyboards. [Publish the dictionary ZIP to GitHub Releases](integrations/android/PUBLISH_DICTIONARY.md).
 - **Linux:** [live underlines in Neovim and Helix](integrations/linux/README.md). An optional scratchpad works with Wayland/Sway.
 - **Documents and CI:** `orthos check file.md`, `orthos fix file.md` (preview on stdout), [project configuration](docs/PROJECT_CONFIG.md). The CLI's default is unchanged; `strict` checks more.
 

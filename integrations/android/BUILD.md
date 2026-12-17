@@ -60,19 +60,12 @@ python3 integrations/android/pack-dictionary.py ./full-v2 orthos-opencorpora-v2.
 
 ## Публичная раздача
 
-Кнопка **Словарь на GitHub** в публичном APK открывает релиз
-[morph-cache-v2](https://github.com/xa9e/orthos/releases/tag/morph-cache-v2).
-Если в списке **Assets** есть `orthos-opencorpora-v2.zip`, его можно
-скачать на Android и импортировать без сборки. Не путайте пакет словаря
-с автоматически созданным GitHub архивом **Source code (zip)**.
-
-Чтобы подготовить публичный комплект, соберите ZIP по инструкции выше.
-Владелец репозитория может прикрепить готовый ZIP к этому же релизу:
-`gh release upload morph-cache-v2 orthos-opencorpora-v2.zip --repo xa9e/orthos`
-([справка GitHub CLI](https://cli.github.com/manual/gh_release_upload)).
-Команда добавляет ZIP, не заменяет существующие файлы и не требует пуша в
-`main`. Это отдельный шаг публикации. До него на странице релиза доступны
-отдельные исходные части, а не готовый импортируемый ZIP.
+Прикрепите **`orthos-opencorpora-v2.zip`** к Assets существующего релиза
+[`morph-cache-v2`](https://github.com/xa9e/orthos/releases/tag/morph-cache-v2).
+[Инструкция владельцу: как собрать, загрузить и проверить ZIP](PUBLISH_DICTIONARY.md).
+Кнопка **Словарь на GitHub** уже открывает этот релиз: после загрузки
+архива пересобирать APK не нужно. Пуш в `main` и загрузка файла в
+релиз — разные операции.
 
 Для публичного APK оставьте ссылку на релиз:
 `env -u ORTHOS_ANDROID_DICTIONARY_URL ./integrations/android/build-apk.sh`.
