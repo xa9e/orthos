@@ -2,9 +2,11 @@
 """Compare process memory at JNI checkpoints and call CPU/wall time. No phone or network."""
 import argparse
 import json
+import os
 from pathlib import Path
 import platform
 import re
+import struct
 import subprocess
 import tempfile
 
@@ -26,7 +28,27 @@ def memory(pid):
     return counts
 
 
-def run(cmd):
+def churn_samples(cache, destination):
+    """8,192 distinct Russian forms in deterministic RLI3 bucket order."""
+    forms = {}
+    with Path(str(cache) + ".idx").open("rb") as source:
+        if source.read(4) != b"RLI3":
+            raise ValueError("expected official morph-cache-v2 RLI3")
+        # Header + directory. Each record: hash, RLM2 offset, UTF-8 length and key.
+        source.seek(40 + 65536 * 12)
+        while len(forms) < 8192:
+            _, _, size = struct.unpack("<QQI", source.read(20))
+            if not 0 < size <= 4096:
+                raise ValueError("invalid indexed form length")
+            word = source.read(size).decode("utf-8")
+            if re.fullmatch("[а-яё]{4,15}", word):
+                forms[word] = None
+    words = list(forms)
+    destination.write_text("\n".join(" ".join(words[i:i + 4]) for i in range(0, 8192, 4)),
+                           encoding="utf-8")
+
+
+def run(cmd, final_snapshot):
     times, snapshots = {}, {}
     with subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as proc:
         try:
@@ -42,7 +64,7 @@ def run(cmd):
                                        n=int(params[0]), accepted=int(params[1]), candidates=int(params[2]))
                 else:
                     raise ValueError(line)
-            if proc.wait() != 0 or "after_dense" not in snapshots:
+            if proc.wait() != 0 or final_snapshot not in snapshots:
                 raise RuntimeError("incomplete benchmark")
             if snapshots["before_load"]["lib_rss"] or not snapshots["after_cold"]["lib_rss"]:
                 raise RuntimeError("JNI library load not observed at the expected checkpoint")
@@ -57,7 +79,12 @@ def main():
     parser.add_argument("--jni", type=Path, required=True, help="directory with release host .so")
     parser.add_argument("--android-all", type=Path, required=True, help="Android API implementation jar")
     parser.add_argument("--runs", type=int, default=3)
+    parser.add_argument("--churn", action="store_true",
+                        help="exercise eviction on 8192 unique dictionary forms instead of the chat mix")
     args = parser.parse_args()
+    cache = Path(os.environ.get("ORTHOS_MORPH_CACHE", ""))
+    if not cache.is_file():
+        parser.error("Set ORTHOS_MORPH_CACHE to the full v2 opencorpora.bincache")
     if args.runs < 1:
         parser.error("--runs must be positive")
     bench = Path(__file__).resolve().parent
@@ -71,7 +98,12 @@ def main():
         cmd = ["java", "-Xms16m", "-Xmx64m", "-Xss1m", "-XX:+UseSerialGC",
                "-XX:TieredStopAtLevel=1", f"-Djava.library.path={args.jni.resolve()}",
                "-cp", f"{stage}:{args.android_all}", "org.orthos.proofreader.ServiceBench"]
-        print(json.dumps({"arch": platform.machine(), "runs": [run(cmd) for _ in range(args.runs)]},
+        if args.churn:
+            samples = Path(stage) / "samples.txt"
+            churn_samples(cache, samples)
+            cmd.append(samples)
+        final = "after_repeat" if args.churn else "after_dense"
+        print(json.dumps({"arch": platform.machine(), "runs": [run(cmd, final) for _ in range(args.runs)]},
                          indent=2))
 
 

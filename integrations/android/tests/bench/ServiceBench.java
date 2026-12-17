@@ -88,11 +88,29 @@ public final class ServiceBench {
         // SpellReview.Budget rejects it before loading the native library.
         new JSONObject("{\"ok\":true}").getBoolean("ok");
         run("control", 10, "no Russian text");
+        // The sample strings live in the baseline, not in the measured growth.
+        String[] first = null, second = null;
+        if (args.length != 0) {
+            String[] samples = java.nio.file.Files.readAllLines(java.nio.file.Path.of(args[0]))
+                    .toArray(String[]::new);
+            if (samples.length != 2048) throw new AssertionError("incomplete churn fixture");
+            first = Arrays.copyOfRange(samples, 0, 1024);
+            second = Arrays.copyOfRange(samples, 1024, 2048);
+        }
         snapshot("before_load");
         run("cold", 1, "незнаю");
         snapshot("after_cold");
         run("warmup", 100, CHAT);
         snapshot("after_100");
+        if (first != null) {
+            run("first_4096_forms", 1024, first);
+            snapshot("after_first");
+            run("next_4096_forms", 1024, second);
+            snapshot("after_second");
+            run("first_4096_again", 1024, first);
+            snapshot("after_repeat");
+            return;
+        }
         run("clean", 100, "я не знаю");
         run("typo", 100, "незнаю");
         run("chat", 200, CHAT);
