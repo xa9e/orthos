@@ -3,7 +3,6 @@
 **English** | [Русский](CLI_USAGE.ru.md)
 `orthos` keeps command-line behavior deterministic enough for editors, CI, and batch processing. Rule ids are stable; JSON issue output is sorted by byte span, then rule id.
 
-
 ## Basic commands
 ```bash
 orthos doctor
