@@ -55,6 +55,21 @@ fn unique_head<'a>(
         group = i;
     }
     let previous = previous_adjacent_word_index(tokens, group);
+    // Partitive selectors and comitatives may supply the antecedent
+    // themselves. «Каждый из ...» and «мы с ...» do not license
+    // retargeting the relative to the adjacent genitive/instrumental.
+    if let Some(prep) = previous
+        && let Some(selector) = previous_adjacent_word_index(tokens, prep)
+        && match lower_ru(tokens[prep].text).as_str() {
+            "из" | "изо" | "среди" | "средь" => raw(selector).iter().any(|a| {
+                is_full_modifier(a) || matches!(a.pos, Pos::Noun | Pos::Pronoun | Pos::Numeral)
+            }),
+            "с" | "со" => raw(selector).iter().any(is_subject_reading),
+            _ => false,
+        }
+    {
+        return None;
+    }
     let matrix = previous
         .filter(|&i| {
             analyses_prove_predicate(raw(i))
@@ -63,7 +78,20 @@ fn unique_head<'a>(
                     .all(|a| a.pos == Pos::Verb && a.features.tense.is_some())
                 && !verb_is_immediately_negated(tokens, i)
         })
-        .and_then(|i| matrix_start(ctx, i));
+        .and_then(|i| {
+            matrix_start(ctx, i).or_else(|| {
+                // Inversion: «у дороги стояла старая башня». The
+                // intransitive verb agrees with the postposed nominative.
+                (relative_subject_predicate_is_reliable(raw(i))
+                    && raw(head).iter().any(|n| {
+                        n.is_opencorpora()
+                            && n.pos == Pos::Noun
+                            && n.features.case == Some(Case::Nominative)
+                            && raw(i).iter().all(|v| subject_agrees(n, v))
+                    }))
+                .then_some(i)
+            })
+        });
     let first = match matrix {
         Some(subject) => subject,
         None => unambiguous_prefix(ctx, head)?,
@@ -75,7 +103,8 @@ fn unique_head<'a>(
     }
     // Only a locally proved core position can exclude singular genitive
     // homonyms of plural nominative/accusative (e.g. "прислали открытки").
-    let nominative = previous.is_some_and(|i| matches!(tokens[i].text, "это" | "Это"));
+    let nominative =
+        previous.is_some_and(|i| matches!(tokens[i].text, "это" | "Это") || matrix == Some(i));
     let core = previous.is_some_and(|i| {
         !verb_is_immediately_negated(tokens, i)
             && raw(i).iter().any(|a| {
