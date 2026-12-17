@@ -45,8 +45,8 @@ echo "==> Android resources and Java"
 res=$(python3 "$here/dictionary-link-resource.py" "$main/res" "$tmp/configured-res")
 "$tools/aapt2" compile --dir "$res" -o "$tmp/res.zip"
 "$tools/aapt2" link -o "$tmp/base.apk" --manifest "$main/AndroidManifest.xml" \
-  --min-sdk-version "$min" --target-sdk-version 35 --version-code "${ORTHOS_VERSION_CODE:-11}" \
-  --version-name "${ORTHOS_VERSION_NAME:-0.9.0}" -I "$android" -A "$tmp/assets" --java "$tmp/java" "$tmp/res.zip"
+  --min-sdk-version "$min" --target-sdk-version 35 --version-code "${ORTHOS_VERSION_CODE:-12}" \
+  --version-name "${ORTHOS_VERSION_NAME:-0.10.0}" -I "$android" -A "$tmp/assets" --java "$tmp/java" "$tmp/res.zip"
 sources=()
 while IFS= read -r -d '' src; do sources+=("$src"); done < <(find "$main/java" "$tmp/java" -name '*.java' -print0)
 java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -source 8 -target 8 -Xlint:-options \

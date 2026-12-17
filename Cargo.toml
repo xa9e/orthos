@@ -1,6 +1,6 @@
 [package]
 name = "orthos"
-version = "0.9.0"
+version = "0.10.0"
 edition = "2024"
 description = "Rule-first Russian spelling, punctuation and grammar checker"
 license = "AGPL-3.0-or-later"
