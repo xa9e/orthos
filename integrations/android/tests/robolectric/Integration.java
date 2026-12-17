@@ -133,6 +133,7 @@ public class Integration {
             assertTrue(dialog.isShowing());
             assertEquals("не заменять до нажатия", clipboard.getPrimaryClip().getItemAt(0).getText());
             dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
             assertTrue("only the link is copied", expectedDictionaryLink(launch)
                     .contentEquals(clipboard.getPrimaryClip().getItemAt(0).getText()));
             assertEquals("черновик", field.getText().toString());
