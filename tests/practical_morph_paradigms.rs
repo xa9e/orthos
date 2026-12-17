@@ -212,7 +212,7 @@ fn reviewed_adjective_readings_crosscheck_production_cache() {
                 // See docs/MORPHOLOGY_CACHE.md for independent grammar sources.
                 let documented = matches!(
                     (reading.form.as_str(), reading.lemma.as_str()),
-                    ("нашею", "наш") | ("вашею", "ваш") | ("всею", "весь")
+                    ("нашею", "наш") | ("вашею", "ваш") | ("всею", "весь") | ("второю", "второй")
                 ) && reading.features.case == Some(Case::Instrumental)
                     && reading.features.number == Some(Number::Singular)
                     && reading.features.gender == Some(Gender::Feminine)
@@ -235,7 +235,7 @@ fn reviewed_adjective_readings_crosscheck_production_cache() {
         documented_variants,
         missing.len()
     );
-    assert_eq!(checked, 1080);
+    assert_eq!(checked, 1323);
     assert!(
         missing.is_empty(),
         "unmatched readings:\n{}",

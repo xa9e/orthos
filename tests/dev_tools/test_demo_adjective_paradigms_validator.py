@@ -8,8 +8,8 @@ INVENTORY = Path("testdata/fixtures/morph/demo_adjective_paradigms.tsv")
 
 def test_reviewed_paradigms_match_demo():
     lemmas, readings = expected_rows(INVENTORY)
-    assert len(lemmas) == 40
-    assert len(readings) == 1080
+    assert len(lemmas) == 49
+    assert len(readings) == 1323
     assert validate(DEMO, INVENTORY) == []
 
 

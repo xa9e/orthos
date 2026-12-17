@@ -130,7 +130,7 @@ the project code is licensed under AGPL-3.0-or-later.
 
 ## Reviewed demo adjective paradigms
 
-The demo dictionary contains 40 reviewed full paradigms, totaling 1,080
+The demo dictionary contains 49 reviewed full paradigms, totaling 1,323
 explicit readings. The inventory in
 `testdata/fixtures/morph/demo_adjective_paradigms.tsv` is checked by
 `scripts/morph/validate_demo_adjective_paradigms.py`, also invoked by the
@@ -148,9 +148,9 @@ ORTHOS_TEST_PRODUCTION_CACHE=/path/to/opencorpora.bincache cargo test --locked -
 This audit checks normalized form/lemma, POS, case, number, gender and
 noncontradictory animacy. It is a comparison of runtime readings (including
 case-syncretism expansion), not a claim that every raw source record matches.
-Three exact feminine singular instrumental forms absent from the tested
+Four exact feminine singular instrumental forms absent from the tested
 OpenCorpora release remain in the demo inventory as literary variants:
-`нашею`, `вашею`, `всею`. The independent grammatical basis is A. A.
+`нашею`, `вашею`, `всею`, `второю`. For the first three see A. A.
 Kamynina, *Современный русский язык. Морфология* (Moscow, 1999), § 77,
 including the paradigm of `весь` and the declension of `наш/ваш` like
 adjectives with sibilant stems; see
@@ -158,4 +158,8 @@ https://djvu.online/file/bhv9wC2O55th6 .
 The Institute of Philological Studies, St Petersburg State University,
 also describes both feminine instrumental endings -ой/-ей and -ою/-ею:
 https://iphil.ru/imya-prilagatelnoe-imya-chislitelnoe-mestoimenie-13/ .
+The same institute covers ordinal adjectives and their declension:
+https://iphil.ru/imya-prilagatelnoe-imya-chislitelnoe-mestoimenie-3/ .
+See also the explicit feminine instrumental variants `второй` / `второю`
+in [the paradigm for второй](https://ru.wiktionary.org/wiki/второй).
 The test allows only these exact reviewed omissions, not other mismatches.
