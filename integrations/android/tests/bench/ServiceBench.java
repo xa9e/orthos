@@ -41,6 +41,13 @@ public final class ServiceBench {
         run("incomplete", 200, "я отослал докум", "ты сможе", "неотвечаеш", "давай провер",
                 "нам понадоб", "давай провери", "как работает олгор", "а при каких обстоятел");
         snapshot("after_review");
+        // Compare the new paths to the same requests on pre-0.7 JNI builds.
+        // Count requests with a candidate, not the number of alternatives.
+        run("missing", 200, "отделние", "тренровку", "🧑‍💻 отделние", "я пропустил тренровку");
+        run("extra", 200, "докуимент", "фотогрфафию", "я отослал докуимент", "пришли фотогрфафию");
+        run("transpose", 200, "ворпос", "миунт", "у меня ворпос", "через пять миунт");
+        run("repeats", 200, "спасиибо", "супеер", "классс", "демократтия");
+        snapshot("after_single_edits");
         // Distinct unknowns stress candidate lookup instead of warm hits.
         int max = SpellReview.MAX_SENTENCE;
         StringBuilder sequence = new StringBuilder(max);
