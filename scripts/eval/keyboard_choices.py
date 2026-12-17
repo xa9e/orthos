@@ -17,6 +17,20 @@ CHOICES = {"valid_pair", "includes_expected"}
 EXAMPLE = {"натираемого", "набираемого"}
 
 
+def normalized(issue):
+    # Only this conflict kind carries mutually exclusive spelling choices.
+    # Never interpret an arbitrary grammar proof's "expected" as suggestions.
+    proof = issue.get("proof") or {}
+    conflict = proof.get("conflict") or {}
+    if conflict.get("kind") != "keyboard_neighbor_choices":
+        return issue
+    if (proof.get("kind") != "lexical_conflict" or
+            conflict.get("span") != issue.get("span") or
+            issue.get("replacement") is not None or not conflict.get("expected")):
+        raise ValueError("invalid manual keyboard proof")
+    return {**issue, "alternatives": conflict["expected"]}
+
+
 def choice_outcome(case, issues, known):
     """A choice must be one diagnostic, same exact byte range, and two distinct words."""
     if not any(issue.get("alternatives") for issue in issues):
@@ -68,7 +82,7 @@ def score_choices(cases, output, cache):
             return contains(idx, word.lower().replace("ё", "е").encode(), buckets)
 
         for case in cases:
-            issues = rows[case.id]
+            issues = [normalized(i) for i in rows[case.id]]
             result = choice_outcome(case, issues, known)
             groups[case.group].update(["total", result])
             if result in CHOICES:

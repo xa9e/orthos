@@ -60,3 +60,21 @@ def test_nearby_pair_is_not_a_unique_edit_or_a_free_pass_for_bad_controls():
     assert choice_outcome(ambiguous, [options], lambda w: True) == "valid_pair"
     options["alternatives"] = ["бывает", "бывапи"]  # second edit changes another location
     assert choice_outcome(ambiguous, [options], lambda w: True) == "wrong"
+
+
+def test_only_matching_keyboard_proof_is_a_choice():
+    import pytest
+    from scripts.eval.keyboard_choices import normalized
+    span = {"start": 4, "end": 26}
+    options = ["натираемого", "набираемого"]
+    conflict = {"span": span, "kind": "keyboard_neighbor_choices", "expected": options}
+    proof = {"kind": "lexical_conflict", "conflict": conflict}
+    issue = {"span": span, "proof": proof, "replacement": None}
+    assert normalized(issue)["alternatives"] == options
+    assert "alternatives" not in issue
+    other = dict(issue, proof=dict(proof, conflict=dict(conflict, kind="productive_spelling_edit")))
+    assert "alternatives" not in normalized(other)
+    with pytest.raises(ValueError):
+        normalized(dict(issue, replacement=options[0]))
+    with pytest.raises(ValueError):
+        normalized(dict(issue, span={"start": 0, "end": 26}))
