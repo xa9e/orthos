@@ -24,6 +24,7 @@ const MANY_ISSUES: &str = "Замечаний больше 100. Исправьт
 #[derive(Clone, Copy)]
 enum Operation {
     Check,
+    Fragment,
     Fix,
 }
 
@@ -59,6 +60,20 @@ fn proofread(text: &str, strict: bool, operation: Operation) -> Result<Value, &'
     let mut options = CheckOptions::default();
     if strict {
         options.rule_filter.profile = Profile::Strict;
+    }
+    if let Operation::Fragment = operation {
+        // An editor may send a single word or an unfinished sentence. Do not
+        // infer document boundaries; removing these *before* planning also
+        // keeps a capitalization fix from competing with a real misspelling.
+        for rule in [
+            "ru.orthography.sentence_initial_capital",
+            "ru.punctuation.sentence_terminal",
+        ] {
+            options
+                .rule_filter
+                .exclude_rule_ids
+                .insert(rule.parse().map_err(|_| CHECK_FAILED)?);
+        }
     }
     let check = |value: &str| checker.check_with_options(value, &options);
     let checked = check(text).map_err(|_| CHECK_FAILED)?;
@@ -202,3 +217,15 @@ pub extern "system" fn Java_org_orthos_proofreader_NativeProofreader_fix<'local>
 ) -> JString<'local> {
     invoke(env, text, strict, Operation::Fix)
 }
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_orthos_proofreader_NativeProofreader_checkFragment<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    text: JString<'local>,
+) -> JString<'local> {
+    invoke(env, text, false, Operation::Fragment)
+}
+
+#[cfg(test)]
+mod tests;

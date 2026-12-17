@@ -27,6 +27,18 @@ public final class NativeSmoke {
         expect(NativeProofreader.check("\udc00", true), "\"ok\":false");
         expect(NativeProofreader.check("Конечно это риск.", false), "\"total\":0");
         expect(NativeProofreader.fix("Конечно это риск.", true), "Конечно, это риск.");
+        expect(NativeProofreader.checkFragment("собака"), "\"total\":0");
+        expect(NativeProofreader.checkFragment("сабака"), "\"total\":1",
+            "\"verified\":true", "\"replacement\":\"собака\"");
+        expect(NativeProofreader.checkFragment("незнаю"), "\"verified\":true", "не знаю");
+        expect(NativeProofreader.checkFragment("Девочка пришёл"), "\"verified\":true", "Девочка пришла");
+        expect(NativeProofreader.check("Новый важный книга.", true), "\"can_fix\":true", "\"verified\":false");
+        expect(NativeProofreader.fix("Новый важный книга.", true), "Новая важная книга.");
+        expect(NativeProofreader.check("Надо учится.", true), "\"can_fix\":false", "\"verified\":false");
+        expect(NativeProofreader.fix("Надо учится.", true), "\"changed\":false");
+        String many = "Сабака. ".repeat(101);
+        expect(NativeProofreader.check(many, false), "\"truncated\":true", "\"can_fix\":false");
+        expect(NativeProofreader.fix(many, false), "\"ok\":false");
         String limit = "😀".repeat(8192);
         expect(NativeProofreader.check(limit, false), "\"ok\":true");
         expect(NativeProofreader.fix(limit + "я", false), "\"ok\":false");
