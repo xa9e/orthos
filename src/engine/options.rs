@@ -60,7 +60,11 @@ fn matches_chat_rule(rule: &Rule) -> bool {
             Domain::Grammar,
             Detector::SubjectPredicateAgreementBasic { .. }
             | Detector::SubjectPredicateAgreementExpanded { .. }
-            | Detector::CoordinatedSubjectPredicateAgreementPrecise { .. },
+            | Detector::CoordinatedSubjectPredicateAgreementPrecise { .. }
+            // In Chat these two runners only offer a checked dative noun
+            // for explicit review, never the broad document corrections.
+            | Detector::PrepositionGovernmentBasic { .. }
+            | Detector::PrepositionNominalGroupGovernmentBasic { .. },
         ) => true,
         (
             Domain::Orthography | Domain::Grammar,

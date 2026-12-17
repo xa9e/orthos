@@ -261,6 +261,8 @@ enum GovernmentSpanShape {
     Any,
 }
 
+include!("review_dative.rs");
+
 fn government_frame_detector(
     rule: &Rule,
     ctx: &DetectorContext<'_>,
@@ -271,6 +273,10 @@ fn government_frame_detector(
 ) -> Result<Vec<Issue>> {
     let mut out = Vec::new();
     let mut reported = BTreeSet::new();
+    let review_dative = kind == GovernmentFrameKind::Preposition && ctx.analysis.chat_guards;
+    if review_dative && !ctx.morph.has_large_opencorpora() {
+        return Ok(out);
+    }
 
     for frame in ctx
         .fact_store()
@@ -278,6 +284,9 @@ fn government_frame_detector(
         .iter()
         .filter(|frame| frame.kind == kind)
     {
+        if review_dative && !reviewed_dative_frame(frame) {
+            continue;
+        }
         if let Some(expected_source_id) = model_source_id
             && frame
                 .model_ref
@@ -315,6 +324,10 @@ fn government_frame_detector(
             continue;
         }
         if !reported.insert((frame.span.start, frame.span.end, frame.kind)) {
+            continue;
+        }
+        if review_dative {
+            out.extend(review_dative_noun(rule, ctx, frame));
             continue;
         }
         let mut issue = mk_issue(rule, ctx, frame.span, message.to_owned(), None);

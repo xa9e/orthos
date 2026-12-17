@@ -77,8 +77,8 @@ pub fn apply_verified_issue_replacements(text: &str, issues: CheckedIssues<'_>) 
 
 /// Plan tappable editor suggestions, **not** automatic or bulk edits.
 ///
-/// Includes the normal verified candidates plus strongly supported lexical
-/// suggestions explicitly marked for review by the checker. Before offering
+/// Includes the normal verified candidates plus strongly supported spelling
+/// and case suggestions marked for review by the checker. Before offering
 /// a replacement, recheck the plan with [`retain_postcondition_safe_fix_closure`]
 /// and use only a single-stage result against this same source. For unattended
 /// fixes always use [`apply_verified_issue_replacements`] instead.

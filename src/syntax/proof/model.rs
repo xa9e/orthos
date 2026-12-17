@@ -248,8 +248,11 @@ impl DiagnosticProof {
         self.review_scope.is_some()
     }
 
-    /// Only a checked lexical conflict with one exact spelling, still bound
-    /// to both the original word and its supporting context, can be offered.
+    pub(crate) const REVIEW_DATIVE_FORM: &str = "preposition_dative_form";
+
+    /// Require one exact replacement, still bound to the checked source.
+    /// Ordinary government proofs compare case labels on a whole phrase,
+    /// not a single reviewed noun form, and remain ineligible here.
     pub(crate) fn matches_editor_review(&self, text: &str, span: Span, replacement: &str) -> bool {
         let (Some(scope), Some(conflict)) = (&self.review_scope, &self.conflict) else {
             return false;
@@ -257,8 +260,12 @@ impl DiagnosticProof {
         let ([observed], [expected]) = (&conflict.observed[..], &conflict.expected[..]) else {
             return false;
         };
-        self.kind == DiagnosticProofKind::LexicalConflict
-            && self.strong_unblocked()
+        let supported = self.kind == DiagnosticProofKind::LexicalConflict
+            || (self.kind == DiagnosticProofKind::GovernmentConflict
+                && conflict.kind == Self::REVIEW_DATIVE_FORM
+                && scope.span.start < span.start
+                && scope.span.end == span.end);
+        supported && self.strong_unblocked()
             && scope.span.start <= span.start
             && span.start < span.end
             && span.end <= scope.span.end
