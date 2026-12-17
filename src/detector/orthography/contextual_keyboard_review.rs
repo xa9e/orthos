@@ -37,7 +37,7 @@ fn review_contextual_keyboard_choice(
         rule,
         ctx,
         token.span,
-        format!("Возможно, вы имели в виду «{replacement}»."),
+        format!("Возможная опечатка в глаголе после «{controller}»."),
         Some(replacement.clone()),
     );
     issue.explanation = Some(format!(
