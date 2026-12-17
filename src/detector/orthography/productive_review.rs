@@ -204,7 +204,8 @@ impl ProductiveSpellingReview {
             });
             ProductiveProposalSet { ordinary, allow_short, contextual_pair: std::cell::OnceCell::new() }
         });
-        if (proposal.allow_short || matches!(proposal.ordinary, Some(ProductiveCorrection::KeyboardChoices(_))))
+        if ctx.analysis.chat_guards
+            && (proposal.allow_short || matches!(proposal.ordinary, Some(ProductiveCorrection::KeyboardChoices(_))))
             && let Some(context) = keyboard_verb_context(ctx, index)
         {
             let pair = match &proposal.ordinary {
