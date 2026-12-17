@@ -39,6 +39,12 @@ pub fn preferred_project_analysis_refs(
 }
 
 impl MorphAnalysis {
+    /// Provenance of this particular reading. A large OpenCorpora installation
+    /// may also return entries from the optional project supplement.
+    pub(crate) fn is_opencorpora(&self) -> bool {
+        self.source_id.as_ref().is_some_and(|id| id.as_str() == "opencorpora")
+    }
+
     pub fn new(form: impl Into<String>, lemma: impl Into<String>, pos: PartOfSpeech, features: MorphFeatures) -> Self {
         Self {
             form: form.into(),

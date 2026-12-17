@@ -104,6 +104,9 @@ pub struct AnalysisContext<'a> {
     lowercase_cache: OnceLock<crate::text::LowercaseText>,
     morph: &'a dyn MorphAnalyzer,
     prepared_rules: Option<&'a crate::detector::PreparedRuleData>,
+    /// Same plan semantics as the low-noise Chat suppression index. Selecting
+    /// individual rules for research does not enable the live Chat policy.
+    pub(crate) chat_guards: bool,
 }
 
 impl std::fmt::Debug for AnalysisContext<'_> {
@@ -145,6 +148,7 @@ impl<'a> AnalysisContext<'a> {
             lowercase_cache: OnceLock::new(),
             morph,
             prepared_rules: None,
+            chat_guards: false,
         }
     }
 

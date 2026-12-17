@@ -26,13 +26,6 @@ fn restore_negated_soft_sign(token: &str) -> Option<String> {
     Some(restored)
 }
 
-fn ne_opencorpora_reading(analysis: &MorphAnalysis) -> bool {
-    analysis
-        .source_id
-        .as_ref()
-        .is_some_and(|id| id.as_str() == "opencorpora")
-}
-
 fn ne_indicative_second_singular(analysis: &MorphAnalysis) -> bool {
     // OpenCorpora has VERB|2per|sing|indc|pres/futr, not necessarily an
     // explicit verb_form=finite. Require the actual finite inflection.
@@ -86,11 +79,11 @@ pub(crate) fn review_negated_second_person(
         if !ne_indicative_second_singular(analysis) {
             return None;
         }
-        proven |= ne_opencorpora_reading(analysis);
+        proven |= analysis.is_opencorpora();
     }
     if !proven
         || !analyzer.analyze(subject).iter().any(|a| {
-            ne_opencorpora_reading(a)
+            a.is_opencorpora()
                 && a.pos == PartOfSpeech::Pronoun
                 && a.features.case == Some(Case::Nominative)
                 && a.features.number == Some(Number::Singular)

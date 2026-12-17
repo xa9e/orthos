@@ -108,10 +108,11 @@ impl Checker {
     }
 
     pub fn check_with_options(&self, text: &str, options: &CheckOptions) -> Result<CheckResult> {
-        let analysis = AnalysisContext::new(text, self.morph.as_ref())
+        let mut analysis = AnalysisContext::new(text, self.morph.as_ref())
             .with_prepared_rules(&self.prepared_rules);
         let summary_before = analysis.summary();
         let suppressions = SuppressionIndex::new(text, analysis.line_index(), options);
+        analysis.chat_guards = suppressions.chat.is_some();
         let ctx = DetectorContext::new(&analysis);
         let plan = self.cached_execution_plan(&options.rule_filter);
         let rules = plan.indices.iter().map(|&index| &self.corpus.rules()[index]).collect::<Vec<_>>();
