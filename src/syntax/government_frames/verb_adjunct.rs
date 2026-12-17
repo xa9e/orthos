@@ -1,3 +1,25 @@
+/// A time-of-day or season in the instrumental can modify a whole
+/// clause («помогу утром», «доступны этой зимой», «закончу проверку
+/// вечером»). Require an actual instrumental reading and matching
+/// modifiers; this never licenses a case repair or a subject edge.
+fn instrumental_group_can_be_time_adjunct(group: &ResolvedNominalGroupCandidate<'_>) -> bool {
+    use crate::morph::{Case, Number, PartOfSpeech};
+
+    group.structural().is_actionable() && group.head().analyses().iter().any(|head| {
+        head.pos == PartOfSpeech::Noun
+            && head.features.case == Some(Case::Instrumental)
+            && head.features.number == Some(Number::Singular)
+            && matches!(head.lemma.as_str(),
+                "утро" | "день" | "вечер" | "ночь" | "весна" | "лето" | "осень" | "зима")
+            && group.modifiers().iter().all(|modifier| {
+                modifier.analyses().iter().any(|a| {
+                    a.features.case == Some(Case::Instrumental)
+                        && crate::morph::can_agree_as_adj_noun(a, head)
+                })
+            })
+    })
+}
+
 /// A source-time phrase ("с утра", "с прошлого понедельника") competes
 /// with a modeled instrumental complement after "с". Only reviewed time
 /// nouns with an actual genitive reading license this alternative.

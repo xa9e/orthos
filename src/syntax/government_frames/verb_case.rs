@@ -31,6 +31,16 @@ fn case_government_frame<'a>(
         islands,
         clause_boundaries,
     ));
+    // Direct frames compete with a free time phrase. Explicit prepositions
+    // still own their complements (e.g. «готов к весной» needs «весне»).
+    if compatibility == crate::morph::MorphCompatibility::Incompatible
+        && matches!(source, GovernmentFrameSource::VerbValencySeed
+            | GovernmentFrameSource::AdjectiveValencySeed | GovernmentFrameSource::NounValencySeed)
+        && following_word_after_plain_gap(tokens, governor_index) == Some(structural.start_token())
+        && instrumental_group_can_be_time_adjunct(&group)
+    {
+        blockers.push(SuppressionReason::CompetingAdjunctRole);
+    }
     blockers.sort_unstable();
     blockers.dedup();
     GovernmentFrame {

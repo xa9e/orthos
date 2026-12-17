@@ -46,6 +46,7 @@
 детьми	ребёнок	NOUN	gender=masc|number=plur|case=ins|animacy=anim
 пользователям	пользователь	NOUN	gender=masc|number=plur|case=dat|animacy=anim
 пользователями	пользователь	NOUN	gender=masc|number=plur|case=ins|animacy=anim
+мира	мир	NOUN	gender=masc|number=sing|case=gen|animacy=inan
 миру	мир	NOUN	gender=masc|number=sing|case=dat|animacy=inan
 миром	мир	NOUN	gender=masc|number=sing|case=ins|animacy=inan
 совместим	совместимый	ADJ	gender=masc|number=sing|adj_form=short|degree=pos

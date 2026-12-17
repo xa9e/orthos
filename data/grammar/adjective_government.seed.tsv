@@ -17,7 +17,7 @@
 понятный	direct_object		dat	project.adjective_government_seed	direct dative experiencer complement in short predicative use
 интересный	direct_object		dat	project.adjective_government_seed	direct dative experiencer complement in short predicative use
 доступный	direct_object		dat	project.adjective_government_seed	direct dative recipient complement in short predicative use
-известный	direct_object		dat	project.adjective_government_seed	direct dative experiencer complement in short predicative use
+известный	direct_object		dat|ins	project.adjective_government_seed	dative experiencer (известен кому) or instrumental attribute (известен чем)
 совместимый	prepositional_object	с	ins	project.adjective_government_expanded_seed	compatibility complement with instrumental
 зависимый	prepositional_object	от	gen	project.adjective_government_expanded_seed	dependency source complement with genitive
 характерный	prepositional_object	для	gen	project.adjective_government_expanded_seed	characteristic domain complement with genitive
