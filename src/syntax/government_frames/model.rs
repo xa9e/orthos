@@ -77,6 +77,7 @@ pub fn government_frames_from_facts<'a>(
         clause_boundaries,
     ));
     dedup_government_frames(&mut frames);
+    suppress_nested_relative_government(tokens, ambiguity, islands, &mut frames);
     frames
 }
 

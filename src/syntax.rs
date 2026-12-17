@@ -54,6 +54,7 @@ include!("syntax/relative_clauses/fronted.rs");
 include!("syntax/relative_clauses/role.rs");
 include!("syntax/relative_clauses/model.rs");
 include!("syntax/relative_clauses/coordination.rs");
+include!("syntax/relative_clauses/nested_preposition.rs");
 include!("syntax/morphosyntax/subject_predicate_relations.rs");
 include!("syntax/morphosyntax/subject_predicate_recovered.rs");
 include!("syntax/morphosyntax/subject_predicate_bounded.rs");
