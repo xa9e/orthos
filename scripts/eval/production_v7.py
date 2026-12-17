@@ -198,8 +198,18 @@ def compare(cases, before, after):
                 delta["lost_pass"].append(c.id)
             if new[0] in p2.PASS and old[0] != new[0]:
                 delta["recovered"].append(c.id)
-            if any(i not in old[1] for i in new[1]) and new[0] not in p2.PASS:
-                delta["new_nonexact_alert"].append(c.id)
+            # A pre-existing edit can become review-only under a different
+            # rule ID. Keep provenance changes apart from new text offers.
+            for issue in new[1]:
+                if issue in old[1]:
+                    continue
+                left, right, _, offer, choices = issue
+                if any((left, right, offer, choices) == (a, b, text, menu)
+                       for a, b, _, text, menu in old[1]):
+                    delta["rule_changed_same_offer"].append(c.id)
+                else:
+                    delta["new_nonexact_alert"].append(c.id)
+                    break
         if "auto" in after:
             ref, got = (r["auto"]["applied"].get(c.id) for r in (before, after))
             if got and ref != got:
@@ -248,7 +258,8 @@ def main():
         if args.baseline:
             delta = compare(cases, result["baseline"][mode], result["candidate"][mode])
             result.setdefault("comparison", {})[mode] = delta
-            failed |= any(v for k, v in delta.items() if k not in {"recovered", "removed_auto"})
+            failed |= any(delta.get(k) for k in (
+                "lost_pass", "new_nonexact_alert", "new_or_changed_auto"))
         for name in ("baseline", "candidate"):
             if name not in result:
                 continue

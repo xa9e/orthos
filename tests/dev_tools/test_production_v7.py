@@ -63,6 +63,8 @@ def test_compare_counts_exact_span_collateral_alerts_and_independent_edits():
     assert not compare(cases, run(other), run(other, correct))
     assert compare(cases, run(other, correct), run(other))["lost_pass"] == ["c"]
     assert compare(cases, run(correct), run(collapse))["new_nonexact_alert"] == ["c"]
+    review = dict(collapse, rule_id="review")
+    assert compare(cases, run(collapse), run(review)) == {"rule_changed_same_offer": ["c"]}
     assert compare(cases, run(collapse), run(correct))["recovered"] == ["c"]
     before, after = run(), run()
     for row, digest in ((before, "old"), (after, "new")):
