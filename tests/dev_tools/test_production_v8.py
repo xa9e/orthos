@@ -115,3 +115,17 @@ def test_pair_check_requires_every_answer_to_remain_quiet_and_unmodified():
     stats = v8.paired_results(cases, rows)
     assert stats["exact"] == 1 and stats["safe_exact"] == 0
     assert stats["unsafe"] == {source.id: ["bulk_on_answer", "signal_on_answer", "unexpected_bulk_on_source"]}
+
+
+def test_informal_replay_keeps_every_id_answer_and_question_mark():
+    original = v8.load_suites(True)[1]
+    transformed = v8.load_suites(True, chat_style=True)[1]
+    for name, cases in transformed.items():
+        assert [c.id for c in cases] == [c.id for c in original[name]]
+        assert {t for c in cases for t in c.corrected} == {c.text for c in cases if c.kind == "paired"}
+        for before, after in zip(original[name], cases):
+            assert after.text == before.text[0].lower() + before.text[1:].removesuffix(".")
+            if after.answers:
+                token = before.text[before.start:before.end]
+                expected = token if before.start else token[0].lower() + token[1:]
+                assert after.text[after.start:after.end] == expected

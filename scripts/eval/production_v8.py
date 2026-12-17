@@ -9,6 +9,7 @@ import json
 import os
 import subprocess
 from collections import Counter, defaultdict
+from dataclasses import replace
 from pathlib import Path
 
 if __package__:
@@ -174,7 +175,19 @@ def run(binary, cache, suites, profiles):
     return report
 
 
-def load_suites(with_v9):
+def as_message(case):
+    """Same task without the usual initial capital and final period, never extra evidence."""
+    def lower_initial(text):
+        return text[:1].lower() + text[1:]
+
+    text = lower_initial(case.text.removesuffix("."))
+    if case.end is not None and case.end > len(text):
+        raise ValueError(f"{case.id}: target overlaps the final period")
+    answers = tuple(map(lower_initial, case.answers)) if case.start == 0 else case.answers
+    return replace(case, text=text, answers=answers)
+
+
+def load_suites(with_v9, *, chat_style=False):
     paths = {"school": school.FIXTURE, "holdout": FIXTURE}
     if with_v9:
         paths["v9"] = V9_FIXTURE
@@ -182,8 +195,10 @@ def load_suites(with_v9):
     seen = set()
     for name, path in paths.items():
         cases = school.load_cases(path)
+        if chat_style:
+            cases = [as_message(c) for c in cases]
         texts = {c.text for c in cases}
-        if seen.intersection(texts):
+        if len(texts) != len(cases) or seen.intersection(texts):
             raise ValueError(f"Overlapping grammar suites: {name}")
         seen.update(texts)
         suites[name] = cases
@@ -225,12 +240,16 @@ def main():
     cli.add_argument("--no-regressions", action="store_true", help="fail on item-level regressions")
     cli.add_argument("--with-v9", action="store_true",
                      help="add the frozen 0.9 contrasts and per-suite paired checks")
+    cli.add_argument("--chat-style", action="store_true",
+                     help="separate Chat replay with first character lowercased and final period removed")
     args = cli.parse_args()
-    paths, suites = load_suites(args.with_v9)
-    profiles = ["chat", "strict"]
+    paths, suites = load_suites(args.with_v9, chat_style=args.chat_style)
+    profiles = ["chat"] if args.chat_style else ["chat", "strict"]
     if args.without_maps:
-        profiles.extend(["chat_without_maps", "strict_without_maps"])
+        profiles += [p + "_without_maps" for p in profiles]
     report = {"fixture_sha256": {name: school.sha(path) for name, path in paths.items()}}
+    if args.chat_style:
+        report["input_variant"] = "lower_initial_no_final_period"
     for label, binary in (("baseline", args.baseline), ("candidate", args.orthos)):
         report[label] = run(binary, args.morph_lexicon, suites, profiles)
         if args.with_v9:
