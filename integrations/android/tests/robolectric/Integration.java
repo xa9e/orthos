@@ -530,7 +530,10 @@ public class Integration {
             assertEquals(draft, field.getText().toString());
             await(() -> issues.getChildCount() == 1);
             field.setText("что бы почитать, пока мы ждём?");
-            await(() -> issues.getChildCount() == 0);
+            launch.findViewById(R.id.check).performClick();
+            TextView status = launch.findViewById(R.id.status);
+            await(() -> launch.getString(R.string.clean).contentEquals(status.getText()));
+            assertEquals(0, issues.getChildCount());
         } finally {
             activity.pause().stop().destroy();
         }
