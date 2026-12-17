@@ -511,6 +511,31 @@ public class Integration {
         }
     }
 
+    @Test public void frontedPurposeIsAChoiceNotABulkEdit() throws Exception {
+        var activity = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity launch = activity.get();
+        try {
+            ProofEditor field = launch.findViewById(R.id.editor);
+            LinearLayout issues = launch.findViewById(R.id.issues);
+            String draft = "что бы успеть на поезд, выходи заранее";
+            field.setText(draft);
+            await(() -> issues.getChildCount() == 1);
+            assertEquals(View.GONE, launch.findViewById(R.id.preview).getVisibility());
+            assertEquals(draft, field.getText().toString());
+            View apply = issues.getChildAt(0).findViewById(R.id.apply_one);
+            assertEquals(View.VISIBLE, apply.getVisibility());
+            apply.performClick();
+            assertEquals("чтобы успеть на поезд, выходи заранее", field.getText().toString());
+            launch.findViewById(R.id.undo).performClick();
+            assertEquals(draft, field.getText().toString());
+            await(() -> issues.getChildCount() == 1);
+            field.setText("что бы почитать, пока мы ждём?");
+            await(() -> issues.getChildCount() == 0);
+        } finally {
+            activity.pause().stop().destroy();
+        }
+    }
+
     @Test public void tapUnderlineUsesOnlyTheVisibleActionableCandidate() throws Exception {
         var activity = Robolectric.buildActivity(MainActivity.class).setup();
         MainActivity launch = activity.get();

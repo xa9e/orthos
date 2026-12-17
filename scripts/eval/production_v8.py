@@ -20,6 +20,7 @@ else:
 FIXTURE = school.FIXTURE.with_name("v8_grammar.tsv")
 V9_FIXTURE = FIXTURE.with_name("v9_grammar.tsv")
 V10_FIXTURE = FIXTURE.with_name("v10_grammar.tsv")
+V11_FIXTURE = FIXTURE.with_name("v11_purpose.tsv")
 EXACT_OFFER = {"exact", "exact_with_other"}
 BLOCK = {"lost_exact", "lost_offer", "lost_choice", "new_clean_signal",
          "new_wrong_offer", "new_collateral", "new_or_changed_auto", "review_only_applied"}
@@ -188,12 +189,14 @@ def as_message(case):
     return replace(case, text=text, answers=answers)
 
 
-def load_suites(with_v9, *, with_v10=False, chat_style=False):
+def load_suites(with_v9, *, with_v10=False, with_v11=False, chat_style=False):
     paths = {"school": school.FIXTURE, "holdout": FIXTURE}
-    if with_v9 or with_v10:
+    if with_v9 or with_v10 or with_v11:
         paths["v9"] = V9_FIXTURE
-    if with_v10:
+    if with_v10 or with_v11:
         paths["v10"] = V10_FIXTURE
+    if with_v11:
+        paths["v11"] = V11_FIXTURE
     suites = {}
     seen = set()
     for name, path in paths.items():
@@ -282,21 +285,24 @@ def main():
                      help="add the frozen 0.9 contrasts and per-suite paired checks")
     cli.add_argument("--with-v10", action="store_true",
                      help="include v9 + v10, v10 family counts and morphology SHA-256")
+    cli.add_argument("--with-v11", action="store_true",
+                     help="include earlier suites and the initial purpose contrasts")
     cli.add_argument("--chat-style", action="store_true",
                      help="separate Chat replay with first character lowercased and final period removed")
     args = cli.parse_args()
-    paths, suites = load_suites(args.with_v9, with_v10=args.with_v10, chat_style=args.chat_style)
+    paths, suites = load_suites(args.with_v9, with_v10=args.with_v10, with_v11=args.with_v11,
+                               chat_style=args.chat_style)
     profiles = ["chat"] if args.chat_style else ["chat", "strict"]
     if args.without_maps:
         profiles += [p + "_without_maps" for p in profiles]
     report = {"fixture_sha256": {name: school.sha(path) for name, path in paths.items()}}
-    if args.with_v10:
+    if args.with_v10 or args.with_v11:
         report["morph_sha256"] = morph_hashes(args.morph_lexicon)
     if args.chat_style:
         report["input_variant"] = "lower_initial_no_final_period"
     for label, binary in (("baseline", args.baseline), ("candidate", args.orthos)):
         report[label] = run(binary, args.morph_lexicon, suites, profiles)
-        if args.with_v9 or args.with_v10:
+        if args.with_v9 or args.with_v10 or args.with_v11:
             for name, cases in suites.items():
                 for data in report[label][name].values():
                     data["paired"] = paired_results(cases, data["rows"])
@@ -304,7 +310,7 @@ def main():
                         data["families"] = family_results(cases, data["rows"])
     if report["baseline"]["morphology"] != report["candidate"]["morphology"]:
         raise ValueError("Morphology differs across A/B runs")
-    if args.with_v10 and report["morph_sha256"] != morph_hashes(args.morph_lexicon):
+    if (args.with_v10 or args.with_v11) and report["morph_sha256"] != morph_hashes(args.morph_lexicon):
         raise ValueError("Morphology bytes changed during A/B")
     failed = False
     report["comparison"] = {}

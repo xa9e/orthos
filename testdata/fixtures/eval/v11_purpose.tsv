@@ -1,0 +1,41 @@
+id	band	topic	source	template
+v11_001	8-9	purpose_initial	orthos-original	{Что бы|Чтобы} быстрее добраться до дома, мы вызвали такси.
+v11_002	8-9	purpose_initial	orthos-original	{Что бы|Чтобы} не заблудиться в лесу, возьми компас.
+v11_003	8-9	purpose_initial	orthos-original	{Что бы|Чтобы} выспаться, нужно лечь пораньше.
+v11_004	8-9	purpose_initial	orthos-original	{Что бы|Чтобы} вовремя освободиться, я начала работу с утра.
+v11_005	8-9	purpose_initial	orthos-original	{Что бы|Чтобы} успеть к открытию музея, мы выбрали ближайший автобус.
+v11_006	8-9	purpose_initial	orthos-original	{Что бы|Чтобы} не замёрзнуть на ветру, надень шапку.
+v11_007	8-9	purpose_initial	orthos-original	{Что бы|Чтобы} быстрее восстановиться после болезни, нужно чаще отдыхать.
+v11_008	8-9	purpose_initial	orthos-original	{Что бы|Чтобы} не потеряться в толпе, мы договорились о месте встречи.
+v11_009	8-9	purpose_initial	orthos-original	{Что бы|Чтобы} спокойно уснуть, выключи свет.
+v11_010	8-9	purpose_initial	orthos-original	{Что бы|Чтобы} доехать до парка, надо сесть на трамвай.
+v11_011	8-9	purpose_initial	orthos-original	{Что бы|Чтобы} не ошибиться с дорогой, сверь маршрут по карте.
+v11_012	8-9	purpose_initial	orthos-original	{Что бы|Чтобы} вернуться к ужину, ребята свернули на короткую тропу.
+v11_013	8-9	purpose_initial	orthos-original	{Что бы|Чтобы} не поскользнуться на льду, иди медленно.
+v11_014	8-9	purpose_initial	orthos-original	{Что бы|Чтобы} успеть до закрытия, мы выехали сразу после обеда.
+v11_015	8-9	purpose_initial	orthos-original	{Что бы|Чтобы} больше двигаться, нужно делать перерывы в работе.
+v11_016	8-9	purpose_initial	orthos-original	{Что бы|Чтобы} не задержаться в дороге, мы поехали без остановок.
+v11_017	8-9	purpose_initial	orthos-original	{Что бы|Чтобы} убрать листья, я принёс грабли.
+v11_018	8-9	purpose_initial	orthos-original	{Что бы|Чтобы} подготовить доклад, Катя сходила в библиотеку.
+v11_019	8-9	purpose_initial	orthos-original	{Что бы|Чтобы} найти дорогу, мы включили навигатор.
+v11_020	8-9	purpose_initial	orthos-original	{Что бы|Чтобы} дети не шумели, им дали настольную игру.
+okV11_021	8-9	pronoun_initial	orthos-original	Что бы почитать в дороге, пока едем до дома?
+okV11_022	8-9	pronoun_initial	orthos-original	Что бы мне подарить на свадьбу?
+okV11_023	8-9	pronoun_initial	orthos-original	Что бы купить к ужину, надо ещё решить.
+okV11_024	8-9	pronoun_initial	orthos-original	Что бы она ни приготовила, я всё съем.
+okV11_025	8-9	pronoun_initial	orthos-original	Что бы вы ни выбрали, мы вас поддержим.
+okV11_026	8-9	pronoun_initial	orthos-original	Что бы ни произошло, я не уйду.
+okV11_027	8-9	pronoun_initial	orthos-original	Что бы мне забыть навсегда?
+okV11_028	8-9	pronoun_initial	orthos-original	Что бы приготовить и не задержаться на кухне, ещё не решил.
+okV11_029	8-9	pronoun_initial	orthos-original	Что бы почитать, выясни у библиотекаря.
+okV11_030	8-9	pronoun_initial	orthos-original	Что бы из этого исключить, думай уже сам.
+okV11_031	8-9	pronoun_initial	orthos-original	Что бы снять с полки, нужно определить до уборки.
+okV11_032	8-9	pronoun_initial	orthos-original	Что бы такого попробовать, решай сам.
+okV11_033	8-9	pronoun_initial	orthos-original	Что бы ни предложил, она не соглашалась.
+okV11_034	8-9	pronoun_initial	orthos-original	Не знаю, что бы почитать, пока дети спят.
+okV11_035	8-9	pronoun_initial	orthos-original	Он пообещал сделать это во что бы то ни стало.
+okV11_036	8-9	pronoun_initial	orthos-original	Меня спросили, что бы я принёс к ужину.
+okV11_037	8-9	pronoun_initial	orthos-original	Что бы почитать…
+okV11_038	8-9	pronoun_initial	orthos-original	Что бы мне ещё взять.
+okV11_039	8-9	pronoun_initial	orthos-original	Что бы перекусить, реши по дороге.
+okV11_040	8-9	pronoun_initial	orthos-original	Что бы он выбрал, я пока не знаю.

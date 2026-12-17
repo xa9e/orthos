@@ -81,6 +81,7 @@ fn subject_predicate_edge_is_reportable(
             ctx, edge.left.token_index.get(), edge.right.token_index.get(),
         )
         && !syncretic_preverbal_object_has_postposed_subject(ctx, edge)
+        && !transitive_predicate_has_postposed_subject(ctx, edge)
         && !subject_is_quantity_group_head(ctx, edge)
 }
 
@@ -264,6 +265,84 @@ fn subject_is_quantity_group_head(
     ctx.fact_store().government_frames().iter().any(|frame| {
         frame.kind == GovernmentFrameKind::Numeral
             && frame.dependent.token.span == edge.left.token.span
+    })
+}
+
+/// «Звонок в дверь услышала только младшая дочь». Both nouns can
+/// surface in the nominative or accusative. An agreeing postposed group plus
+/// a transitive predicate is enough to veto, but not to rewrite, the fronted
+/// candidate. Read the unprojected dictionary evidence for both slots.
+fn transitive_predicate_has_postposed_subject(
+    ctx: &DetectorContext<'_>,
+    edge: &crate::syntax::AgreementGraphEdge<'_>,
+) -> bool {
+    use crate::morph::{
+        AdjectiveForm, Case, Grammeme, MorphCompatibility, Number, Tense,
+        gender_compatibility, subject_predicate_compatibility,
+    };
+
+    if edge.left.token_index >= edge.right.token_index || !ctx.morph.has_large_opencorpora() {
+        return false;
+    }
+    let readings = |text| ctx.analysis.raw_surface_readings(text);
+    let predicate = readings(edge.right.token.text);
+    let transitive = |a: &&crate::morph::MorphAnalysis| {
+        a.is_opencorpora()
+            && is_finite_agreeing_verb(a)
+            && a.features.tense == Some(Tense::Past)
+            && a.features.number == Some(Number::Singular)
+            && a.has_grammeme(Grammeme::Transitive)
+            && !a.has_grammeme(Grammeme::Impersonal)
+    };
+    if !predicate.iter().any(|a| transitive(&a)) {
+        return false;
+    }
+    let fronted = readings(edge.left.token.text);
+    if !fronted.iter().any(|a| {
+        a.is_opencorpora()
+            && a.pos == PartOfSpeech::Noun
+            && a.features.case == Some(Case::Accusative)
+            && edge.left.analyses.iter().any(|b| a.lemma == b.lemma)
+    }) {
+        return false;
+    }
+    let tokens = ctx.tokens();
+    let Some(mut n) = expanded_next_plain_word(tokens, edge.right.token_index.get()) else {
+        return false;
+    };
+    if matches!(tokens[n].text, "только" | "даже" | "именно") {
+        let Some(next) = expanded_next_plain_word(tokens, n) else {
+            return false;
+        };
+        n = next;
+    }
+    let agrees = |subject: &crate::morph::MorphAnalysis| {
+        subject.is_opencorpora()
+            && subject.pos == PartOfSpeech::Noun
+            && subject.features.case == Some(Case::Nominative)
+            && predicate.iter().filter(transitive).any(|v| {
+                subject_predicate_compatibility(subject, v) == MorphCompatibility::Compatible
+            })
+    };
+    if readings(tokens[n].text).iter().any(agrees) {
+        return true;
+    }
+
+    let Some(head) = expanded_next_plain_word(tokens, n) else {
+        return false;
+    };
+    let modifier = readings(tokens[n].text);
+    readings(tokens[head].text).iter().any(|s| {
+        agrees(s) && modifier.iter().any(|a| {
+            a.is_opencorpora()
+                && a.pos == PartOfSpeech::Adjective
+                && a.features.adjective_form == Some(AdjectiveForm::Full)
+                && a.features.case == Some(Case::Nominative)
+                && a.features.number == s.features.number
+                && gender_compatibility(a.features.number, s.features.number,
+                                        a.features.gender, s.features.gender)
+                    == MorphCompatibility::Compatible
+        })
     })
 }
 

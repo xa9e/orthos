@@ -447,7 +447,10 @@ pub(super) fn review(rule: &Rule, ctx: &DetectorContext<'_>, i: usize) -> Option
             preposition(ctx, i, words[i + 1].text)?
         }
         "тоже" => equivalent_object(ctx, i)?,
-        "что" if words.get(i + 1)?.text == "бы" => clauses::join(ctx, i)?,
+        "что" if words.get(i + 1)?.text == "бы" => {
+            clauses::join(ctx, i).or_else(|| clauses::fronted_purpose(ctx, i))?
+        }
+        "Что" if words.get(i + 1)?.text == "бы" => clauses::fronted_purpose(ctx, i)?,
         "чтобы" | "Чтобы" => clauses::split(ctx, i)?,
         _ => return None,
     };

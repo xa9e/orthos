@@ -168,3 +168,20 @@ def test_v10_detects_same_size_index_changes(tmp_path):
     assert before == {k: v8.digest("x") for k in ("lexicon", "index", "lemma_index")}
     (tmp_path / "cache.lidx").write_text("y", encoding="utf-8")
     assert v8.morph_hashes(tmp_path / "cache") == dict(before, lemma_index=v8.digest("y"))
+
+
+def test_v11_fronted_purpose_has_paired_and_pronoun_controls():
+    paths, formal = v8.load_suites(False, with_v11=True)
+    _, chat = v8.load_suites(False, with_v11=True, chat_style=True)
+    assert list(formal) == ["school", "holdout", "v9", "v10", "v11"]
+    assert paths["v11"] == v8.V11_FIXTURE
+    assert Counter(c.kind for c in formal["v11"]) == {
+        "adapted": 20, "paired": 20, "contrast": 20,
+    }
+    for source, message in zip(formal["v11"], chat["v11"], strict=True):
+        assert message == v8.as_message(source)
+        if source.answers:
+            assert source.answers == ("Чтобы",)
+            assert message.answers == ("чтобы",)
+        else:
+            assert message.text.endswith("?") == source.text.endswith("?")

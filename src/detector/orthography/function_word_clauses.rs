@@ -54,12 +54,22 @@ fn agrees(s: &MorphAnalysis, v: &MorphAnalysis) -> bool {
 // At most one adverbial or dative personal pronoun, then optional «не».
 // In particular don't skip «ни» or an arbitrary word to find a predicate.
 fn predicate_slot(ctx: &DetectorContext<'_>, start: usize) -> Option<usize> {
+    predicate_slot_with(ctx, start, false)
+}
+
+fn predicate_slot_with(
+    ctx: &DetectorContext<'_>,
+    start: usize,
+    comparative: bool,
+) -> Option<usize> {
     let words = ctx.word_tokens();
     let modifier = has(ctx, start, |a| {
         (a.pos == Pos::Pronoun
             && a.features.person.is_some()
             && a.features.case == Some(Case::Dative))
-            || (a.pos == Pos::Adverb && !a.has("Ques") && !a.has("Dmns"))
+            || ((a.pos == Pos::Adverb || (comparative && a.pos == Pos::Comparative))
+                && !a.has("Ques")
+                && !a.has("Dmns"))
     });
     let next = start + usize::from(modifier);
     Some(next + usize::from(words.get(next)?.text == "не"))
@@ -166,6 +176,123 @@ fn action(ctx: &DetectorContext<'_>, i: usize) -> Option<usize> {
                 "вопрос" | "задача" | "загадка" | "проблема" | "запрос"
             )
         }) == Some(before)
+    })
+}
+
+// A fronted purpose clause has no governor on its left. Require a
+// sentence-initial marker, an infinitive with no free object slot
+// for «что», a comma, and a separately licensed matrix predicate.
+pub(super) fn fronted_purpose(ctx: &DetectorContext<'_>, i: usize) -> Option<Frame> {
+    let words = ctx.word_tokens();
+    let sentence = ctx.analysis.sentence_containing(words[i].span)?;
+    if sentence.start != words[i].span.start {
+        return None;
+    }
+    let inf = predicate_slot_with(ctx, i + 2, true)?;
+    let infinitive = |v: &MorphAnalysis| {
+        v.pos == Pos::Verb && v.features.verb_form == Some(VerbForm::Infinitive)
+    };
+    if !has(ctx, inf, infinitive) {
+        return None;
+    }
+
+    // Cap both the lookahead in words and the surface length before scanning
+    // a possible continuation. Other separators cannot stand for the comma.
+    let matrix = (inf + 1..=inf + 7).find(|&n| {
+        let Some((left, right)) = words.get(n - 1).zip(words.get(n)) else {
+            return false;
+        };
+        right.span.end <= sentence.end
+            && right.span.end - words[i].span.start <= 256
+            && ctx.text[left.span.end..right.span.start].starts_with(',')
+    })?;
+    // A pre-comma coordinated infinitive might supply an object slot.
+    // «Что бы перестать искать и наконец выбросить, я ещё не решила».
+    // Do not scan through even an ordinary conjunction or another verb.
+    if (inf + 1..matrix).any(|n| {
+        matches!(words[n].text, "и" | "или" | "либо" | "но" | "а" | "что")
+            || has(ctx, n, |a| a.pos == Pos::Verb)
+    }) {
+        return None;
+    }
+
+    // Either all infinitive readings are intransitive, or an overt
+    // accusative fills the only object slot of a known monotransitive lemma.
+    // «Что бы купить, решай сам» provides no such object.
+    let without_object = has(ctx, inf, |v| {
+        infinitive(v) && v.has_grammeme(Grammeme::Intransitive)
+    }) && !has(ctx, inf, |v| {
+        infinitive(v) && !v.has_grammeme(Grammeme::Intransitive)
+    });
+    let filled_object = has(ctx, inf, |v| {
+        infinitive(v)
+            && v.has_grammeme(Grammeme::Transitive)
+            && matches!(
+                v.lemma.as_str(),
+                "убрать"
+                    | "подготовить"
+                    | "найти"
+                    | "купить"
+                    | "забрать"
+                    | "сохранить"
+                    | "распечатать"
+                    | "прочитать"
+                    | "дописать"
+            )
+    }) && noun_group(ctx, inf + 1, Case::Accusative, |_| true)
+        == Some(matrix - 1);
+    if !without_object && !filled_object {
+        return None;
+    }
+
+    let last = if has(ctx, matrix, |v| {
+        v.pos == Pos::Verb && v.features.mood == Some(Mood::Imperative)
+    }) {
+        matrix
+    } else if has(ctx, matrix, |a| {
+        a.pos == Pos::Predicative && matches!(a.lemma.as_str(), "надо" | "нужно" | "необходимо")
+    }) {
+        let verb = predicate_slot_with(ctx, matrix + 1, true)?;
+        if !has(ctx, verb, infinitive) {
+            return None;
+        }
+        verb
+    } else {
+        let verb = predicate_slot_with(ctx, matrix + 1, true)?;
+        if !has(ctx, verb, |v| {
+            v.pos == Pos::Verb
+                && v.features.mood == Some(Mood::Indicative)
+                && has(ctx, matrix, |s| agrees(s, v))
+        }) {
+            return None;
+        }
+        verb
+    };
+    let last_word = words.get(last)?;
+    if last_word.span.end > sentence.end {
+        return None;
+    }
+    // Do not reinterpret direct questions or open-ended prompts.
+    // Take only the terminal punctuation cluster, not quoted question marks
+    // earlier in the sentence. In Chat, a missing final period is allowed.
+    let ending = ctx.text[words[i].span.start..sentence.end]
+        .trim_end_matches(|c: char| c.is_whitespace() || matches!(c, '»' | '”' | '"' | ')'));
+    if ending
+        .chars()
+        .rev()
+        .take_while(|c| matches!(c, '.' | '!' | '?' | '…'))
+        .any(|c| matches!(c, '?' | '…'))
+        || ending.ends_with("..")
+    {
+        return None;
+    }
+    Some(Frame {
+        first: i,
+        last,
+        comma_after: Some(matrix - 1),
+        replacement: "чтобы",
+        reading: "fronted_purpose",
+        explanation: "Здесь «чтобы» вводит оборот цели и пишется слитно.",
     })
 }
 

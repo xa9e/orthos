@@ -34,7 +34,7 @@
 Без установленного словаря проверка отключена. При повреждении ZIP выберите
 правильный файл ещё раз. Уже установленный набор не перезаписывается.
 Проверка нового текста работает полностью офлайн. При обновлении с версий
-0.4.0–0.9.0 с той же подписью заново импортировать словарь не нужно.
+0.4.0–0.10.0 с той же подписью заново импортировать словарь не нужно.
 
 ## Подготовить ZIP на компьютере
 
@@ -214,7 +214,7 @@ cargo build --release --locked --target-dir integrations/android/build/host \
 ```bash
 ORTHOS_KEYSTORE=/private/release.p12 \
 ORTHOS_KEYSTORE_PASS_FILE=/private/release.pass \
-ORTHOS_KEY_ALIAS=orthos ORTHOS_VERSION_CODE=12 ORTHOS_VERSION_NAME=0.10.0 \
+ORTHOS_KEY_ALIAS=orthos ORTHOS_VERSION_CODE=13 ORTHOS_VERSION_NAME=0.11.0 \
   ./integrations/android/build-apk.sh
 ```
 

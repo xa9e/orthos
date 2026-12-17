@@ -26,6 +26,7 @@ FIXTURE = Path(__file__).resolve().parents[2] / "testdata/fixtures/eval/school_r
 MARK = re.compile(r"\{([^{}|]+)\|([^{}|]+)\}")
 BANDS = ("5-7", "8-9", "10-11")
 SOURCES = {
+    "orthos-original",
     "gramota-ne", "gramota-tsya", "gramota-nn", "fipi-oge-spelling", "fipi-oge-norms",
     "fipi-ege-morph", "fipi-ege-syntax", "rozental-2001",
     "edsoo-8-1", "edsoo-9-119", "edsoo-9-2", "edsoo-10-2",

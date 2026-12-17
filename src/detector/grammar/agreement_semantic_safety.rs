@@ -28,6 +28,48 @@ fn semantic_gender_predicate_is_allowed(edge: &crate::syntax::AgreementGraphEdge
     })
 }
 
+fn forced_adverbial_frame_owns_subject_candidate(
+    ctx: &DetectorContext<'_>,
+    edge: &crate::syntax::AgreementGraphEdge<'_>,
+) -> bool {
+    use crate::morph::Case;
+    let tokens = ctx.tokens();
+    let index = edge.left.token_index.get();
+    let predicate = edge.right.token_index.get();
+    if index >= predicate {
+        return false;
+    }
+    let word = edge.left.token.text;
+    let raws = |word| ctx.analysis.raw_surface_readings(word);
+    if matches!(word, "Справа" | "справа" | "Слева" | "слева")
+        && let Some(prep) = expanded_next_plain_word(tokens, index).filter(|&n| tokens[n].text == "от")
+        && let Some(head) = expanded_next_plain_word(tokens, prep).filter(|&n| n < predicate)
+    {
+        return raws(word).iter().any(|a| a.pos == PartOfSpeech::Adverb)
+            && raws(tokens[head].text).iter().any(|a| {
+                a.pos == PartOfSpeech::Noun && a.features.case == Some(Case::Genitive)
+            });
+    }
+    // Restrict nested temporal attachments to «к началу/концу + period»:
+    // a word such as «зимы» has a plural nominative reading in isolation.
+    if index < 4
+        || expanded_previous_plain_word(tokens, index)
+            .is_none_or(|head| !matches!(head.text, "началу" | "концу"))
+        || expanded_previous_plain_word(tokens, index - 2)
+            .is_none_or(|prep| !matches!(prep.text, "к" | "К"))
+    {
+        return false;
+    }
+    raws(word).iter().any(|a| {
+        a.pos == PartOfSpeech::Noun
+            && a.features.case == Some(Case::Genitive)
+            && matches!(
+                a.lemma.as_str(),
+                "зима" | "весна" | "лето" | "осень" | "неделя" | "месяц" | "год" | "день"
+            )
+    })
+}
+
 /// A nominal projection need not be the token's role in the sentence.
 /// This is grammatical evidence, independent of the proofreading profile.
 /// Reject only the spurious subject edge, not a competing real subject.
@@ -42,12 +84,40 @@ fn subject_has_competing_role(
     if crate::syntax::modal_li_at(ctx.tokens(), index) {
         return true;
     }
-    if !matches!(word, "это" | "ЭТО" | "куда") {
+    if forced_adverbial_frame_owns_subject_candidate(ctx, edge) {
+        return true;
+    }
+    if !matches!(word, "это" | "ЭТО" | "куда" | "правда") {
         return false;
     }
     let Some(mut previous) = expanded_previous_plain_word(ctx.tokens(), index) else {
         return false;
     };
+    if word == "правда" {
+        use crate::morph::Person;
+        // An adjacent first/second-person pronoun owns this slot before
+        // agreement is checked. Requiring agreement here would produce two
+        // competing fixes on «Мы правда приехал»: one for «мы», one for a
+        // noun reading of «правда» that cannot act as a second subject.
+        let tokens = ctx.tokens();
+        let next = expanded_next_plain_word(tokens, index).and_then(|n| {
+            if tokens[n].text == "не" {
+                expanded_next_plain_word(tokens, n)
+            } else {
+                Some(n)
+            }
+        });
+        return next == Some(edge.right.token_index.get())
+            && ctx.analysis.raw_surface_readings(word).iter().any(|a| {
+                matches!(a.pos, PartOfSpeech::Adverb | PartOfSpeech::Particle)
+            })
+            && ctx.analysis.raw_surface_readings(previous.text).iter().any(|a| {
+                a.pos == PartOfSpeech::Pronoun
+                    && a.features.case == Some(Case::Nominative)
+                    && matches!(a.features.person, Some(Person::First | Person::Second))
+            })
+            && edge.right.analyses.iter().any(is_finite_agreeing_verb);
+    }
     if word == "куда" {
         use crate::morph::Person;
         // In «ты куда пропал?» the admissible adverb is not the
