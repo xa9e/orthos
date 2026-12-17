@@ -1,5 +1,10 @@
 use super::*;
 
+fn production() {
+    let path = std::env::var_os("ORTHOS_MORPH_CACHE").expect("path to full opencorpora.bincache");
+    assert!(dictionary::initialize(std::path::Path::new(&path), false));
+}
+
 #[test]
 fn utf16_indices_are_half_open_and_invalid_byte_indices_have_no_value() {
     let text = "🧑‍💻 е\u{301} — Сабака.";
@@ -20,6 +25,21 @@ fn utf16_indices_are_half_open_and_invalid_byte_indices_have_no_value() {
         overlapping.range(text, text.len(), text.len() + 1),
         Err(CHECK_FAILED)
     );
+}
+
+#[test]
+fn never_accept_bad_index_input() {
+    assert!(!dictionary::initialize(
+        std::path::Path::new("missing"),
+        false
+    ));
+}
+
+#[test]
+#[ignore = "requires ORTHOS_MORPH_CACHE (full morph-cache-v2)"]
+fn production_offsets_after_emoji() {
+    production();
+    let text = "🧑‍💻 е\u{301} — Сабака.";
     let response = proofread(text, Profile::Default, Operation::Check).unwrap();
     let issue = response["issues"]
         .as_array()
@@ -35,7 +55,9 @@ fn utf16_indices_are_half_open_and_invalid_byte_indices_have_no_value() {
 }
 
 #[test]
+#[ignore = "requires ORTHOS_MORPH_CACHE (full morph-cache-v2)"]
 fn nested_agreement_requires_the_complete_verified_closure() {
+    production();
     let text = "Новый важный книга.";
     let response = proofread(text, Profile::Strict, Operation::Check).unwrap();
     assert_eq!(response["can_fix"], true);
@@ -52,7 +74,9 @@ fn nested_agreement_requires_the_complete_verified_closure() {
 }
 
 #[test]
+#[ignore = "requires ORTHOS_MORPH_CACHE (full morph-cache-v2)"]
 fn low_confidence_hint_is_not_an_android_suggestion_or_an_automatic_fix() {
+    production();
     let text = "Надо учится.";
     let response = proofread(text, Profile::Strict, Operation::Check).unwrap();
     assert_eq!(response["issues"][0]["replacement"], "учиться");
@@ -64,7 +88,9 @@ fn low_confidence_hint_is_not_an_android_suggestion_or_an_automatic_fix() {
 }
 
 #[test]
+#[ignore = "requires ORTHOS_MORPH_CACHE (full morph-cache-v2)"]
 fn never_apply_hidden_changes_beyond_the_visible_diagnostics_cap() {
+    production();
     let input = "Сабака. ".repeat(MAX_ISSUES + 1);
     let response = proofread(&input, Profile::Default, Operation::Check).unwrap();
     assert_eq!(response["total"], MAX_ISSUES + 1);
@@ -78,7 +104,9 @@ fn never_apply_hidden_changes_beyond_the_visible_diagnostics_cap() {
 }
 
 #[test]
+#[ignore = "requires ORTHOS_MORPH_CACHE (full morph-cache-v2)"]
 fn live_suggestion_budget_never_changes_explicit_fix_semantics() {
+    production();
     let count = MAX_LIVE_EDITS + 1;
     let input = "Сабака. ".repeat(count);
     let response = proofread(&input, Profile::Default, Operation::Check).unwrap();
@@ -96,7 +124,9 @@ fn live_suggestion_budget_never_changes_explicit_fix_semantics() {
 }
 
 #[test]
+#[ignore = "requires ORTHOS_MORPH_CACHE (full morph-cache-v2)"]
 fn shared_checker_keeps_the_app_and_service_profiles_independent() {
+    production();
     std::thread::scope(|scope| {
         for strict in [true, false, true, false] {
             scope.spawn(move || {
@@ -115,7 +145,9 @@ fn shared_checker_keeps_the_app_and_service_profiles_independent() {
 }
 
 #[test]
+#[ignore = "requires ORTHOS_MORPH_CACHE (full morph-cache-v2)"]
 fn live_fragments_do_not_invent_sentence_boundaries_or_hide_real_typos() {
+    production();
     for correct in ["собака", "И", "я не знаю", "Собака"] {
         let response = proofread(correct, Profile::Chat, Operation::Check).unwrap();
         assert_eq!(response["total"], 0, "{correct:?}: {response}");

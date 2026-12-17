@@ -12,6 +12,7 @@ Rust и **реализация** Android API 35 из Maven Central
 (не заглушки Android SDK). После подготовки зависимостей сеть не нужна.
 
 ```sh
+export ORTHOS_MORPH_CACHE="$PWD/full-v2/opencorpora.bincache"
 export CARGO_TARGET_DIR="$PWD/integrations/android/native/target"
 cargo build --release --locked --manifest-path integrations/android/native/Cargo.toml
 python3 integrations/android/tests/bench/bench-service.py \
@@ -26,8 +27,9 @@ python3 integrations/android/tests/bench/bench-service.py \
 
 ## Читать результаты
 
-- `time_ms`: `cold` — первый русский запрос после загрузки Java-классов и до
-  инициализации движка; `extended` — 1000 коротких фраз, `window_350` —
+- `time_ms`: `cold` — первый русский запрос, включая загрузку JNI,
+  инициализацию движка и открытие полного словаря OpenCorpora;
+  `extended` — 1000 коротких фраз, `window_350` —
   350 единиц UTF-16. `normal_limit` и `dense_limit` проверяют крайние входы
   длиной `SpellReview.MAX_SENTENCE`: проза и повтор «я ». Вторая
   проба может быть отключена лимитом плотности — проверяйте `accepted`.

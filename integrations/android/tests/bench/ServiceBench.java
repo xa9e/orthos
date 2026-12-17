@@ -45,6 +45,10 @@ public final class ServiceBench {
             String text = samples[i % samples.length];
             long start = THREAD.getCurrentThreadCpuTime();
             long before = System.nanoTime();
+            if (label.equals("cold")
+                    && !NativeProofreader.openDictionary(System.getenv("ORTHOS_MORPH_CACHE"))) {
+                throw new AssertionError("Set ORTHOS_MORPH_CACHE to the full v2 opencorpora.bincache");
+            }
             SentenceSuggestionsInfo result = service(text);
             wall[i] = System.nanoTime() - before;
             cpu[i] = THREAD.getCurrentThreadCpuTime() - start;

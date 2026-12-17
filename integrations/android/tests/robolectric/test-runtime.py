@@ -44,6 +44,12 @@ def artifact(line, download):
 
 def test(stage, args):
     sdk = Path(os.environ["ANDROID_HOME"])
+    cache = Path(os.environ.get("ORTHOS_MORPH_CACHE", "")).resolve()
+    if not cache.is_file() or cache.name != "opencorpora.bincache":
+        raise SystemExit("Set ORTHOS_MORPH_CACHE to the full v2 opencorpora.bincache.")
+    storage = stage / "storage"
+    storage.mkdir()
+    (storage / "opencorpora-v2").symlink_to(cache.parent, target_is_directory=True)
     tools = sdk / "build-tools/35.0.0"
     android = sdk / "platforms/android-35/android.jar"
     CACHE.mkdir(parents=True, exist_ok=True)
@@ -84,7 +90,7 @@ def test(stage, args):
     for api in args.api:
         # Isolate class loaders: one JNI library can only be loaded once in a process.
         print(f"Robolectric API {api}", flush=True)
-        run(["java", "-Xmx1g", "-Djava.awt.headless=true", f"-Djava.io.tmpdir={stage}",
+        run(["java", f"-Dorthos.test.storage={storage}", "-Xmx1g", "-Djava.awt.headless=true", f"-Djava.io.tmpdir={stage}",
              f"-Djava.library.path={host / 'release'}", f"-Drobolectric.enabledSdks={api}",
              "-Drobolectric.offline=true", f"-Drobolectric.dependency.dir={CACHE}",
              "-cp", cp, "org.junit.runner.JUnitCore", "org.orthos.proofreader.Integration"])

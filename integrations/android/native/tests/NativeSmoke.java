@@ -13,6 +13,13 @@ public final class NativeSmoke {
     }
 
     public static void main(String[] args) {
+        expect(NativeProofreader.checkFragment("незнаю"), "\"ok\":false", "OpenCorpora");
+        if (NativeProofreader.openDictionary(null) || NativeProofreader.openDictionary("missing")) {
+            throw new AssertionError("No fallback for missing dictionaries");
+        }
+        if (!NativeProofreader.openDictionary(System.getenv("ORTHOS_MORPH_CACHE"))) {
+            throw new AssertionError("Set ORTHOS_MORPH_CACHE to the full v2 opencorpora.bincache");
+        }
         String sample = "🐈 Сабака вошла в подезд.";
         expect(NativeProofreader.check(sample, false),
             "\"ok\":true", "\"total\":2", "\"start\":3,", "\"end\":9,",

@@ -5,6 +5,7 @@ import android.app.Application;
 import android.app.AlertDialog;
 import android.content.ComponentName;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Looper;
 import android.view.View;
 import android.view.textservice.SentenceSuggestionsInfo;
@@ -13,10 +14,12 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import java.io.File;
 import java.time.Duration;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
@@ -32,8 +35,48 @@ import static org.junit.Assert.*;
 
 /** Real host JNI, Android resources and framework classes; no phone, IME or remote service. */
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = {26, 35, 36}, qualifiers = "ru-rRU-w360dp-h800dp-port-xxhdpi")
+@Config(application = Integration.Ready.class, sdk = {26, 35, 36}, qualifiers = "ru-rRU-w360dp-h800dp-port-xxhdpi")
 public class Integration {
+    // The harness links only the existing verified dictionary; no Android
+    // code has a host path override or needs permission to access storage.
+    public static class Ready extends OrthosApplication {
+        @Override public File getNoBackupFilesDir() {
+            return new File(System.getProperty("orthos.test.storage"));
+        }
+    }
+
+    @Before public void startup() throws Exception {
+        OrthosApplication app = (OrthosApplication) RuntimeEnvironment.getApplication();
+        await(() -> app.state() != OrthosApplication.State.OPENING);
+        assertEquals(app instanceof Ready ? OrthosApplication.State.READY
+                : OrthosApplication.State.MISSING, app.state());
+    }
+
+    @Test @Config(application = OrthosApplication.class)
+    public void missingDictionaryOffersOnlyExplicitLocalImport() throws Exception {
+        var activity = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity launch = activity.get();
+        try {
+            EditText field = launch.findViewById(R.id.editor);
+            field.setText("я незнаю");
+            assertFalse(launch.findViewById(R.id.check).isEnabled());
+            assertEquals(View.GONE, launch.findViewById(R.id.setup).getVisibility());
+            assertEquals(View.VISIBLE, launch.findViewById(R.id.dictionary_pick).getVisibility());
+            launch.findViewById(R.id.dictionary_pick).performClick();
+            var picker = Shadows.shadowOf(launch).getNextStartedActivityForResult();
+            assertEquals(Intent.ACTION_OPEN_DOCUMENT, picker.intent.getAction());
+            assertTrue(picker.intent.getBooleanExtra(Intent.EXTRA_LOCAL_ONLY, false));
+            launch.onActivityResult(picker.requestCode, Activity.RESULT_OK,
+                    new Intent().setData(Uri.parse("file:///not-an-import")));
+            TextView error = launch.findViewById(R.id.dictionary_body);
+            assertEquals(launch.getString(R.string.dictionary_invalid), error.getText().toString());
+            assertEquals("я незнаю", field.getText().toString());
+            assertFalse(launch.findViewById(R.id.check).isEnabled());
+        } finally {
+            activity.pause().stop().destroy();
+        }
+    }
+
     private static void await(BooleanSupplier done) throws Exception {
         // Robolectric owns the main looper but Orthos checks on a real worker thread.
         for (int i = 0; i < 400; i++) {

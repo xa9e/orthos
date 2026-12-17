@@ -24,10 +24,20 @@ java -cp "$tmp" org.orthos.proofreader.SpellReviewTest
 if [[ -n "${ANDROID_ALL_JAR:-}" || -n "${ORTHOS_JNI_DIR:-}" ]]; then
   : "${ANDROID_ALL_JAR:?Set ANDROID_ALL_JAR to an android-all jar, not the SDK stubs}"
   : "${ORTHOS_JNI_DIR:?Set ORTHOS_JNI_DIR to the directory containing host liborthos_android}"
+  : "${ORTHOS_MORPH_CACHE:?Set ORTHOS_MORPH_CACHE to a production opencorpora.bincache file}"
   for test in SpellRepliesTest EditorReviewTest; do
     java -Xcheck:jni -Xss1m -Djava.library.path="$ORTHOS_JNI_DIR" \
       -cp "$tmp:$ANDROID_ALL_JAR" "org.orthos.proofreader.$test"
   done
 else
   echo "Optional host JNI replies skipped. See $tests/test-spell.sh."
+fi
+
+# Optional end-to-end import into a fresh private directory (1.1 GB free).
+if [[ -n "${ORTHOS_ANDROID_PACK:-}" ]]; then
+  : "${ORTHOS_JNI_DIR:?Set ORTHOS_JNI_DIR to the directory containing host liborthos_android}"
+  java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -d "$tmp" \
+    "$src"/{NativeProofreader,MorphPack}.java "$tests/MorphPackTest.java"
+  java -Xcheck:jni -Xmx32m -Xss1m -Djava.library.path="$ORTHOS_JNI_DIR" \
+    -cp "$tmp" org.orthos.proofreader.MorphPackTest "$tmp" "$ORTHOS_ANDROID_PACK"
 fi

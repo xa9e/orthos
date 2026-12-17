@@ -4,6 +4,55 @@
 (min API 26, target/compile 35). Пакет `org.orthos.proofreader`. Для установки
 готового APK эти инструменты не нужны. Сборка не подключается к телефону.
 
+## Установить на телефон
+
+Нужны **два файла**: APK и `orthos-opencorpora-v2.zip` (около 134 МБ).
+Словарь вынесен из APK, чтобы при обновлении правил его не пришлось
+скачивать заново. В приложении нет разрешения на интернет, чтение всего
+хранилища или доступ к клавиатуре.
+
+1. Установите APK, сохраните ZIP на телефоне и **не распаковывайте** его.
+   После сохранения ZIP оставьте около **1,1 ГБ свободного места**.
+2. Откройте Orthos → **Выбрать ZIP со словарём**. Укажите этот файл
+   в системном окне. Подождите, пока появится «Проверка при наборе».
+   Во время импорта можно печатать: новая проверка не заменит ваш текст.
+3. Нажмите **Открыть настройки**, включите системную проверку орфографии
+   и выберите Orthos с русским языком. Клавиатуру менять не требуется.
+   В поддерживаемых редакторах введите «Друзья позвал его.» и нажмите
+   на подчёркивание: Orthos предлагает «Друзья позвали». Некоторые
+   клавиатуры и поля отключают системную проверку или передают одно слово.
+   В этих случаях остаётся редактор Orthos.
+4. После установки ZIP можно удалить самостоятельно. Orthos оставляет
+   исходный файл нетронутым. Словарь занимает **1,06 ГБ на диске**, а не
+   столько же ОЗУ: нужны только таблицы поиска, текущие разборы, ограниченный
+   кэш и правила. Реальный расход зависит от длины фразы и устройства.
+
+Без установленного словаря проверка отключена. При повреждении ZIP выберите
+правильный файл ещё раз. Уже установленный набор не перезаписывается.
+Проверка нового текста работает полностью офлайн.
+
+## Подготовить ZIP на компьютере
+
+Если ZIP не был передан вместе с APK, используйте официальный
+[morph-cache-v2](https://github.com/xa9e/orthos/releases/tag/morph-cache-v2).
+Три отдельных файла `.zst` из релиза не являются импортируемым ZIP.
+Из корня проекта с установленным [CLI](../../docs/MORPHOLOGY_CACHE.md):
+
+```bash
+# Используйте новый каталог или пропустите эту команду, если полный кэш уже установлен.
+orthos morph-install --version morph-cache-v2 --dest ./full-v2
+python3 integrations/android/pack-dictionary.py ./full-v2 orthos-opencorpora-v2.zip
+```
+
+Упаковщик работает без сети, не изменяет оригинал и отказывается заменять
+существующий ZIP. Он принимает только три неизменённых официальных файла.
+При импорте Orthos потоково проверяет их размеры и SHA-256 по значениям
+в APK, восстанавливает точную метку времени для обоих индексов и открывает
+их до публикации каталога. На телефон не нужно устанавливать Rust или Python.
+Данные [OpenCorpora](https://opencorpora.org/) распространяются на условиях
+[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/);
+[атрибуция](OpenCorpora.txt) включена и в APK, и в ZIP.
+
 ## Как работает проверка
 
 Системный корректор, редактор и «Поделиться» по умолчанию используют
@@ -38,9 +87,9 @@ export RUSTUP_TOOLCHAIN=1.91.0
 ```
 
 При первом запуске Cargo загружает зависимости по `native/Cargo.lock`. После
-этого можно добавить `CARGO_NET_OFFLINE=true`. Приложение использует встроенные
-правила и компактную морфологию без загрузки большого словаря или отправки
-текста на сервер. Если NDK r28c лежит отдельно, задайте `ANDROID_NDK_HOME`.
+этого можно добавить `CARGO_NET_OFFLINE=true`. Приложение содержит правила
+и движок с индексным доступом к полному словарю. Для **сборки** APK готовый
+словарь не требуется. Если NDK r28c лежит отдельно, задайте `ANDROID_NDK_HOME`.
 
 Скрипт собирает ресурсы и Java-код, кросс-компилирует реальное ядро на Rust,
 подписывает APK, проверяет готовый файл и выводит два разных SHA-256: сертификата
@@ -59,7 +108,20 @@ python3 integrations/android/verify-apk.py integrations/android/build/orthos-arm
 `./integrations/android/tests/test-spell.sh`. При подключении локального JNI
 и Android framework JAR скрипт дополнительно проверяет, что служба возвращает
 «абстрактно», «не знаю» и грамматические замены на точных диапазонах.
-Переменные описаны в скрипте. См. также [тест JNI](native/README.md) и
+Для полной проверки, включая реальный импорт в новый временный каталог
+(дополнительно нужно около 1,1 ГБ места):
+
+```bash
+export ORTHOS_MORPH_CACHE="$PWD/full-v2/opencorpora.bincache"
+export ORTHOS_ANDROID_PACK="$PWD/orthos-opencorpora-v2.zip"
+export ANDROID_ALL_JAR=/path/to/android-all-15-robolectric-12650502.jar
+export ORTHOS_JNI_DIR="$PWD/integrations/android/build/host/release"
+cargo build --release --locked --target-dir integrations/android/build/host \
+  --manifest-path integrations/android/native/Cargo.toml
+./integrations/android/tests/test-spell.sh
+```
+
+См. также [тест JNI](native/README.md) и
 [проверку интерфейса на Robolectric](tests/robolectric/README.md).
 
 ## Подпись и обновления
@@ -77,7 +139,7 @@ python3 integrations/android/verify-apk.py integrations/android/build/orthos-arm
 ```bash
 ORTHOS_KEYSTORE=/private/release.p12 \
 ORTHOS_KEYSTORE_PASS_FILE=/private/release.pass \
-ORTHOS_KEY_ALIAS=orthos ORTHOS_VERSION_CODE=3 ORTHOS_VERSION_NAME=0.2.1 \
+ORTHOS_KEY_ALIAS=orthos ORTHOS_VERSION_CODE=4 ORTHOS_VERSION_NAME=0.3.1 \
   ./integrations/android/build-apk.sh
 ```
 

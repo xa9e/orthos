@@ -33,6 +33,10 @@ public final class SpellRepliesTest {
     }
 
     public static void main(String[] args) {
+        check(reply("незнаю", 1, false).sentence(), 0, 0, 0, 0, null);
+        if (!NativeProofreader.openDictionary(System.getenv("ORTHOS_MORPH_CACHE"))) {
+            throw new AssertionError("Set ORTHOS_MORPH_CACHE to the full v2 opencorpora.bincache");
+        }
         SentenceSuggestionsInfo first = reply("🐈 Сабака вошла в подезд.", 1, false).sentence();
         expect(first.getSuggestionsCount() == 2, "two independent errors");
         check(first, 0, 3, 6, TYPO, "Собака");
@@ -45,7 +49,7 @@ public final class SpellRepliesTest {
         check(casual, 0, sample.indexOf("обстрактно"), "обстрактно".length(), TYPO, "абстрактно");
         check(reply("обстрактно", 1, true).sentence(), 0, 0, "обстрактно".length(), TYPO, "абстрактно");
         check(reply("Девочка пришёл", 1, false).sentence(), 0, 0, 14, GRAMMAR, "Девочка пришла");
-        check(reply("Друзья позвал его.", 5, false).sentence(), 0, 0, 13, GRAMMAR, null);
+        check(reply("Друзья позвал его.", 5, false).sentence(), 0, 0, 13, GRAMMAR, "Друзья позвали");
         OrthosSpellCheckerService.Reply legacy = new OrthosSpellCheckerService.Reply(-19, 42,
                 OrthosSpellCheckerService.check("Девочка пришёл", TYPO, 1, false, new SpellReview.Budget()));
         check(legacy.sentence(), 0, 0, 14, TYPO, "Девочка пришла");

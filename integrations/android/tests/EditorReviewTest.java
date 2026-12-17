@@ -21,6 +21,9 @@ public final class EditorReviewTest {
     }
 
     public static void main(String[] args) throws Exception {
+        if (!NativeProofreader.openDictionary(System.getenv("ORTHOS_MORPH_CACHE"))) {
+            throw new AssertionError("Set ORTHOS_MORPH_CACHE to the full v2 opencorpora.bincache");
+        }
         expect(ServiceSample.evaluate(null) == ServiceSample.MISSING, "null callback");
         expect(response(3, "не знаю") == ServiceSample.MISSING, "wrong UTF-16 range");
         expect(response(2) == ServiceSample.UNDERLINE_ONLY, "no candidate");
