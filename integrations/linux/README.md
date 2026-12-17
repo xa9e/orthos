@@ -12,13 +12,20 @@ LSP — отдельное окно с той же проверкой. Это н
 
 ## Из готового архива
 
-Нужны Python 3.9+ и Neovim 0.11+ (в Arch пакеты `python` и `neovim`).
-Распакуйте архив под своим пользователем и из его каталога запустите:
+Нужны Python 3.9+ и **полный словарь OpenCorpora с двумя индексами**.
+Для плагина и заметки нужен Neovim 0.11+ (в Arch пакеты `python` и `neovim`).
+Распакуйте архив и выполните из его каталога, без sudo:
 
 ```sh
-python3 install.py --neovim
+python3 install.py --neovim --install-dictionary
 nvim заметка.txt
 ```
+
+`--install-dictionary` разрешает разовую загрузку недостающего словаря:
+около 90 МиБ, после распаковки около 1 ГиБ **на диске**, плюс кэш загрузки.
+Готовый проиндексированный словарь используется без повторного скачивания.
+Без этого флага установщик работает офлайн и остановится до подключения
+плагина, если словаря нет. Сама проверка текста всегда локальная.
 
 1. Нажмите `i`, наберите **я незнаю** и сделайте короткую паузу.
    Под словом «незнаю» появится подчёркивание.
@@ -29,6 +36,33 @@ nvim заметка.txt
 Правки не применяются автоматически. Не у каждого замечания есть готовая
 замена. Если `gra` переназначено, вызовите `:lua vim.lsp.buf.code_action()`.
 Для перехода к следующему или предыдущему замечанию — `]d` и `[d`.
+
+## Словарь уже есть или пропали подсказки
+
+Если вы запускали `orthos morph-install`, достаточно `python3 install.py --neovim`.
+Если словарь лежит в другом месте, задайте **абсолютный путь** в окружении
+и установщика, и редактора. Нужны файлы `.bincache`, `.bincache.idx` и
+`.bincache.lidx` из одного набора. Не меняйте время модификации основного файла.
+
+```sh
+export ORTHOS_MORPH_CACHE="/путь/к/opencorpora.bincache"
+python3 install.py --neovim
+nvim заметка.txt
+```
+
+При запуске из Sway переменную нужно передать и графической сессии. Если
+при запуске нет словаря или индекса, LSP предупредит при проверке текста, а не
+перейдёт на демо. Для диагностики после установки:
+
+```sh
+dir="${XDG_DATA_HOME:-$HOME/.local/share}/orthos/proofreader"
+"$dir/orthos" morph-status --require-production --require-indexes
+```
+
+Чтобы вернуться к стандартному расположению, уберите переопределения
+`ORTHOS_HOME` и `ORTHOS_MORPH_CACHE`, запустите `"$dir/orthos" morph-install`
+и перезапустите редактор. Словарь хранится отдельно, в
+`${XDG_DATA_HOME:-$HOME/.local/share}/orthos/lexicon`.
 
 ## Подключение и отключение
 
@@ -88,7 +122,7 @@ bindsym --no-repeat $mod+Shift+o exec foot ~/.local/share/orthos/proofreader/ort
 
 ## Любой редактор с поддержкой LSP
 
-`python3 install.py` без `--neovim` ставит сервер и окно заметки, не подключая
+`python3 install.py --install-dictionary` без `--neovim` ставит сервер и окно заметки, не подключая
 плагин. В настройках редактора выберите локальный сервер через stdio,
 в качестве команды укажите **абсолютный путь** к `orthos-lsp.py` из вывода
 установщика, аргумент `--stdio`. Включите его только для нужных типов файлов.
@@ -101,18 +135,9 @@ bindsym --no-repeat $mod+Shift+o exec foot ~/.local/share/orthos/proofreader/ort
 Нет фонового доступа к буферу, сетевой службы, индексации проекта или
 автопоиска `.orthos.yaml`. Документы свыше 256 КиБ по умолчанию пропускаются.
 Журналы LSP самого редактора при включённой подробной трассировке могут
-содержать текст. Базовый словарь встроен. Для более полной проверки русской
-грамматики есть отдельная необязательная загрузка OpenCorpora (~90 МиБ,
-около 1 ГиБ после установки):
-
-```sh
-dir="${XDG_DATA_HOME:-$HOME/.local/share}/orthos/proofreader"
-"$dir/orthos" morph-install
-"$dir/orthos" morph-status --require-production --require-indexes
-```
-
-Перезапустите редактор. Для уже установленного словаря можно перед запуском
-редактора задать `ORTHOS_MORPH_CACHE=/полный/путь/opencorpora.bincache`.
+содержать текст. Параметр `--morph-lexicon` выбирает другой полный словарь
+с индексами. Специальный `--debug-lexicon ПУТЬ` только для отладки протокола
+на тестовых данных: сервер явно предупредит о режиме DEBUG.
 
 ### Helix
 
@@ -151,8 +176,8 @@ language-servers = ["orthos"]
 
 ```sh
 cargo build --release --locked
-python3 integrations/linux/install.py --neovim --dry-run
-python3 integrations/linux/install.py --neovim
+python3 integrations/linux/install.py --neovim --install-dictionary --dry-run
+python3 integrations/linux/install.py --neovim --install-dictionary
 ```
 
 Путь к готовому бинарнику можно передать через `--binary /путь/orthos`.

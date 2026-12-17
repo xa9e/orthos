@@ -10,7 +10,34 @@ import unittest
 
 
 SOURCE = Path(__file__).resolve().parents[1]
-BINARY = Path(os.getenv("ORTHOS_BIN", SOURCE / "../../target/release/orthos")).resolve()
+BINARY = Path(os.getenv("ORTHOS_BIN") or os.getenv("ORTHOS_LSP_BINARY") or SOURCE / "../../target/release/orthos").resolve()
+CACHE = os.getenv("ORTHOS_TEST_PRODUCTION_CACHE") or os.getenv("ORTHOS_LSP_LEXICON") or os.getenv("ORTHOS_MORPH_CACHE")
+LIVE = BINARY.is_file() and CACHE and shutil.which("nvim")
+
+# Instrument the installer without ever downloading a dictionary.
+ENGINE = r"""
+echo "$1" >> "$HOME/calls"
+if [ "$1" = morph-install ]; then
+  [ ! -f "$HOME/offline" ] || exit 1
+  [ -f "$HOME/broken" ] || touch "$HOME/ready"
+  exit 0
+fi
+case "$*" in *"--require-production --require-indexes"*) ;; *) exit 31 ;; esac
+if [ "$1" = morph-status ]; then
+  ready=false
+  if [ -f "$HOME/ready" ]; then ready=true; fi
+  printf '{"path":"%s","production_ready":%s,"indexes_ready":%s}\n' \
+    "$XDG_DATA_HOME/orthos/lexicon/opencorpora.bincache" "$ready" "$ready"
+  [ "$ready" = true ]
+  exit
+fi
+[ "$*" = "check-jsonl --no-config --profile chat --require-production --require-indexes" ]
+if [ -f "$HOME/legacy" ]; then
+  echo '{"version":1,"id":1,"issues":[{"replacement":"Я"},{"replacement":"не знаю"},{"replacement":"."}]}'
+else
+  echo '{"version":1,"id":1,"issues":[{"replacement":"не знаю"}]}'
+fi
+"""
 
 
 class Install(unittest.TestCase):
@@ -33,9 +60,12 @@ class Install(unittest.TestCase):
             "PATH": str(self.path) + os.pathsep + os.environ["PATH"],
             "LANG": "C.UTF-8", "NVIM_TEST": str(SOURCE / "tests/nvim_live.lua"),
             "CLIP_OUT": str(self.path / "out"),
+            "ORTHOS_MORPH_CACHE_BASE_URL": self.path.as_uri() + "/no-network",
         }
-        if "ORTHOS_MORPH_CACHE" in os.environ:
-            self.env["ORTHOS_MORPH_CACHE"] = os.environ["ORTHOS_MORPH_CACHE"]
+        if CACHE:
+            self.env["ORTHOS_MORPH_CACHE"] = str(Path(CACHE).resolve())
+        self.tool("fake", ENGINE)
+        self.fake = ("--binary", self.path / "fake")
 
     def command(self, *args, succeeds=True):
         result = subprocess.run(args, env=self.env, cwd=self.path, timeout=25,
@@ -47,18 +77,81 @@ class Install(unittest.TestCase):
         return self.command(sys.executable, self.bundle / "install.py", *args, succeeds=succeeds)
 
     def test_dry_run_and_existing_plugin(self):
-        self.install("--neovim", "--dry-run")
+        plan = self.install("--neovim", "--dry-run", "--install-dictionary", *self.fake)
+        self.assertIn("OpenCorpora", plan)
+        self.assertIn("ГиБ", plan)
         self.assertFalse(self.data.exists())
         self.plugin.parent.mkdir(parents=True)
         self.plugin.write_text("-- personal")
-        self.install("--neovim", succeeds=False)
+        self.install("--neovim", "--install-dictionary", *self.fake, succeeds=False)
+        self.assertFalse((self.path / "calls").exists())
         self.assertEqual(self.plugin.read_text(), "-- personal")
         self.assertFalse(self.app.exists())
 
+    def test_requires_consent_and_rechecks_before_installation(self):
+        calls = self.path / "calls"
+        error = self.install("--neovim", *self.fake, succeeds=False)
+        self.assertIn("--install-dictionary", error)
+        self.assertIn("orthos morph-install", error)
+        self.assertEqual(calls.read_text().splitlines(), ["morph-status"])
+        self.assertFalse(self.app.exists())
+        self.assertFalse(self.plugin.is_symlink())
+        self.install("--install-dictionary", *self.fake)
+        self.assertEqual(calls.read_text().splitlines()[1:], [
+            "morph-status", "morph-install", "morph-status", "check-jsonl",
+        ])
+        self.install("--install-dictionary", "--neovim", *self.fake)
+        self.assertEqual(calls.read_text().splitlines()[5:], ["morph-status", "check-jsonl"])
+        self.assertTrue(self.plugin.is_symlink())
+        self.install("--install-dictionary", "--uninstall", succeeds=False)
+        self.assertTrue(self.plugin.is_symlink())
+
+    def test_failed_download_or_still_missing_indexes_preserves_previous_install(self):
+        (self.path / "ready").touch()
+        self.install("--neovim", *self.fake)
+        receipt = self.app / ".installed.json"
+        before = receipt.read_bytes()
+        (self.bundle / "README.md").write_text("updated")
+        (self.path / "ready").unlink()
+        for simulated_error in ["offline", "broken"]:
+            marker = self.path / simulated_error
+            marker.touch()
+            self.install("--install-dictionary", *self.fake, succeeds=False)
+            self.assertEqual(receipt.read_bytes(), before)
+            self.assertTrue(self.plugin.is_symlink())
+            marker.unlink()
+        self.install("--uninstall")
+        self.assertFalse(self.app.exists())
+
+    @unittest.skipUnless(BINARY.is_file(), "build orthos or set ORTHOS_BIN")
+    def test_real_missing_and_explicit_demo_never_enable_plugin(self):
+        self.env.pop("ORTHOS_MORPH_CACHE", None)
+        self.assertIn("morph-install", self.install("--neovim", succeeds=False))
+        self.env["ORTHOS_MORPH_CACHE"] = str(SOURCE.parents[1] / "data/lexicon/demo_morph.tsv")
+        self.assertIn("ORTHOS_MORPH_CACHE", self.install("--neovim", "--install-dictionary", succeeds=False))
+        self.assertFalse(self.plugin.is_symlink())
+        self.assertFalse(self.app.exists())
+        self.assertFalse((self.data / "orthos/lexicon").exists())
+
+    @unittest.skipUnless(BINARY.is_file() and CACHE, "set ORTHOS_BIN and ORTHOS_TEST_PRODUCTION_CACHE")
+    def test_real_user_dictionary_is_reused_and_both_indexes_are_required(self):
+        source = self.env.pop("ORTHOS_MORPH_CACHE")
+        cache = self.data / "orthos/lexicon/opencorpora.bincache"
+        cache.parent.mkdir(parents=True)
+        cache.symlink_to(source)
+        Path(str(cache) + ".idx").symlink_to(source + ".idx")
+        self.assertIn(".lidx", self.install(succeeds=False))
+        Path(str(cache) + ".lidx").symlink_to(source + ".lidx")
+        self.assertIn(str(cache), self.install("--install-dictionary", "--neovim"))
+        self.assertTrue(self.plugin.is_symlink())
+        self.install("--uninstall")
+        self.assertEqual(cache.readlink(), Path(source))
+
     def test_incompatible_engine_rejected_before_installation(self):
         # A legacy binary does suggest «не знаю», but also capitalizes and adds a period.
-        self.tool("legacy", """echo '{"issues":[{"replacement":"Я"},{"replacement":"не знаю"},{"replacement":"."}]}'""")
-        output = self.install("--neovim", "--binary", self.path / "legacy", succeeds=False)
+        (self.path / "legacy").touch()
+        (self.path / "ready").touch()
+        output = self.install("--neovim", *self.fake, succeeds=False)
         self.assertIn("chat", output)
         self.assertFalse(self.app.exists())
         self.assertFalse(self.plugin.is_symlink())
@@ -72,11 +165,11 @@ class Install(unittest.TestCase):
         for args in (("--profile",), ("--profile", "typo"), ("--profile", "strict", "--profile", "chat")):
             self.assertIn("Usage:", self.command(launcher, *args, succeeds=False))
 
-    @unittest.skipUnless(BINARY.is_file(), "build orthos or set ORTHOS_BIN")
     def test_ownership(self):
-        self.install()
+        (self.path / "ready").touch()
+        self.install(*self.fake)
         self.assertFalse(self.plugin.exists())
-        self.install("--neovim")
+        self.install("--neovim", *self.fake)
         self.assertTrue(self.plugin.is_symlink())
         self.install("--uninstall", "--dry-run")
         script = self.app / "note.lua"
@@ -98,7 +191,7 @@ class Install(unittest.TestCase):
         script.write_text("#!/bin/sh\nset -eu\n" + source)
         script.chmod(0o755)
 
-    @unittest.skipUnless(BINARY.is_file() and shutil.which("nvim"), "needs real Orthos + Neovim")
+    @unittest.skipUnless(LIVE, "needs real Orthos + OpenCorpora + Neovim")
     def test_document_profile_can_be_restored_for_neovim_and_notes(self):
         self.install("--neovim")
         check = self.path / "check.lua"
@@ -123,7 +216,7 @@ vim.cmd("qa!")
         result = self.command(self.app / "orthos-note", "--clipboard", "--profile", "strict")
         self.assertIn("ORTHOS_DOCUMENT_OK", result)
 
-    @unittest.skipUnless(BINARY.is_file() and shutil.which("nvim"), "needs real Orthos + Neovim")
+    @unittest.skipUnless(LIVE, "needs real Orthos + OpenCorpora + Neovim")
     def test_underlines_before_insert_leave_and_explicit_repair(self):
         self.install("--neovim")
         output = self.command("nvim", "--headless", "-n", "-i", "NONE", "новая заметка.txt",

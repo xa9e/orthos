@@ -7,10 +7,12 @@ import argparse
 import asyncio
 import json
 import sys
+from asyncio.subprocess import PIPE
 from contextlib import suppress
 from dataclasses import dataclass, field
 from operator import itemgetter
 from pathlib import Path
+from shlex import quote
 
 MAX_FRAME = 16 * 1024 * 1024
 SEVERITY = {"error": 1, "warning": 2, "info": 3}
@@ -52,8 +54,7 @@ def send(**message) -> None:
 
 def positions(raw: bytes, offsets: set[int]) -> dict:
     """Map only the span endpoints, in one pass, without normalizing source bytes."""
-    result = {}
-    previous = line = column = 0
+    result, previous, line, column = {}, 0, 0, 0
     for offset in sorted(offsets):
         if not 0 <= offset <= len(raw) or raw[offset - 1:offset + 1] == b"\r\n":
             raise ValueError("Invalid byte offset")
@@ -73,8 +74,7 @@ def diagnostics(text: str, issues: list) -> tuple[list, list]:
         start, end = issue["span"]["start"], issue["span"]["end"]
         if not 0 <= start <= end <= len(raw):
             raise ValueError("Invalid Orthos span")
-        # A missing comma can have a zero-width span. Show an underline on
-        # the preceding character, but keep the exact insertion for the edit.
+        # Underline the previous character for insertions; keep the actual edit zero-width.
         visible = start
         if start == end and start and raw[start - 1] not in b"\r\n":
             visible -= 1
@@ -84,10 +84,8 @@ def diagnostics(text: str, issues: list) -> tuple[list, list]:
     pos = positions(raw, {i for span in spans for i in span})
     items, fixes = [], []
     for issue, (visible, start, end) in zip(issues, spans):
-        item = {
-            "source": "Orthos", "code": issue["rule_id"], "severity": SEVERITY[issue["severity"]],
-            "message": issue["message"], "range": {"start": pos[visible], "end": pos[end]},
-        }
+        item = {"source": "Orthos", "code": issue["rule_id"], "severity": SEVERITY[issue["severity"]],
+                "message": issue["message"], "range": {"start": pos[visible], "end": pos[end]}}
         items.append(item)
         replacement = issue.get("replacement")
         if isinstance(replacement, str) and replacement.encode("utf-8") != raw[start:end]:
@@ -131,16 +129,16 @@ class Server:
         self.tasks = set()
         self.initialized = self.shutdown = self.can_fix = self.warned = False
         self.command = [options.binary, "check-jsonl", "--no-config", "--profile", options.profile]
-        if options.morph_lexicon:
-            self.command.extend(["--morph-lexicon", options.morph_lexicon])
+        if not options.debug_lexicon:
+            self.command.extend(["--require-production", "--require-indexes"])
+        if lexicon := options.morph_lexicon or options.debug_lexicon:
+            self.command.extend(["--morph-lexicon", lexicon])
         self.process, self.serial, self.active = None, 0, None
         self.lock = asyncio.Lock()
 
     async def check(self, text: str) -> list:
         if self.process is None or self.process.returncode is not None:
-            self.process = await asyncio.create_subprocess_exec(
-                *self.command, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, limit=MAX_FRAME,
-            )
+            self.process = await asyncio.create_subprocess_exec(*self.command, stdin=PIPE, stdout=PIPE, limit=MAX_FRAME)
         self.serial += 1
         self.process.stdin.write(encode({"version": 1, "id": self.serial, "text": text}) + b"\n")
         await self.process.stdin.drain()
@@ -159,16 +157,14 @@ class Server:
 
     @staticmethod
     def publish(uri: str, version: int, items: list) -> None:
-        send(method="textDocument/publishDiagnostics",
-             params={"uri": uri, "version": version, "diagnostics": items})
+        send(method="textDocument/publishDiagnostics", params=dict(uri=uri, version=version, diagnostics=items))
 
     async def lint(self, uri: str, doc: Document, text: str) -> None:
         await asyncio.sleep(self.options.debounce_ms / 1000)
         async with self.lock:
             self.active, doc.pending = (uri, len(text), doc.pending), None
             try:
-                issues = await asyncio.wait_for(self.check(text), timeout=20)
-                items, fixes = diagnostics(text, issues)
+                items, fixes = diagnostics(text, await asyncio.wait_for(self.check(text), timeout=20))
                 self.warned = False
             except asyncio.CancelledError:
                 await self.stop()  # An interrupted stream is no longer synchronized.
@@ -176,8 +172,9 @@ class Server:
             except (OSError, asyncio.TimeoutError, ValueError, TypeError, KeyError, RecursionError) as error:
                 await self.stop()
                 if self.docs.get(uri) is doc and not self.warned:
-                    reason = ("Проверка заняла больше 20 с. Попробуйте более короткий текст."
-                              if isinstance(error, asyncio.TimeoutError) else "Проверьте путь и словарь (orthos doctor).")
+                    reason = ("Тайм-аут 20 с. Сократите текст." if isinstance(error, asyncio.TimeoutError)
+                              else "Проверка недоступна. Проверьте --binary и ORTHOS_MORPH_CACHE. "
+                                   f"OpenCorpora с индексами: {quote(self.options.binary)} morph-install")
                     send(method="window/showMessage", params={"type": 2, "message": "Orthos: " + reason})
                     self.warned = True
                 items, fixes = [], []
@@ -238,6 +235,8 @@ class Server:
             if "id" in message:
                 code = -32600 if self.shutdown else -32002
                 send(id=request_id, error={"code": code, "message": "Server not active"})
+        elif method == "initialized" and self.options.debug_lexicon:
+            send(method="window/showMessage", params={"type": 2, "message": "Orthos: DEBUG, тестовый словарь."})
         elif method == "shutdown":
             self.shutdown = True
             self.docs.clear()
@@ -273,10 +272,9 @@ class Server:
         except (ValueError, BrokenPipeError):
             return 1
         finally:
-            pending = list(self.tasks)
-            for task in pending:
+            for task in self.tasks:
                 task.cancel()
-            await asyncio.gather(*pending, return_exceptions=True)
+            await asyncio.gather(*self.tasks, return_exceptions=True)
             await self.stop()
 
 
@@ -286,7 +284,9 @@ async def main() -> int:
     parser.add_argument("--stdio", action="store_true", help="use stdio (default)")
     parser.add_argument("--binary", default=str(sibling) if sibling.is_file() else "orthos")
     parser.add_argument("--profile", choices=["chat", "default", "strict"], default="chat", help="default: chat")
-    parser.add_argument("--morph-lexicon", help="optional path to an Orthos dictionary")
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--morph-lexicon", help="full indexed OpenCorpora cache (.bincache)")
+    source.add_argument("--debug-lexicon", help="test fixture only; bypass production checks")
     parser.add_argument("--debounce-ms", type=int, default=180, help="pause before checking (default 180)")
     parser.add_argument("--max-bytes", type=int, default=262144, help="UTF-8 document limit (default 256 KiB)")
     options = parser.parse_args()

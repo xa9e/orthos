@@ -1,0 +1,94 @@
+"""Desktop release checks, including the actual long-lived indexed JSONL worker."""
+
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+if __package__:
+    from .test_orthos_lsp import ROOT, URI, StdioCase, span
+else:
+    from test_orthos_lsp import ROOT, URI, StdioCase, span
+
+
+class ProductionLspTests(StdioCase):
+    async def open_document(self, text):
+        await self.send("textDocument/didOpen", {"textDocument": {
+            "uri": URI, "languageId": "text", "version": 1, "text": text,
+        }})
+
+    async def assert_unavailable(self):
+        text = "приватный текст: я незнаю"
+        await self.open_document(text)
+        reply = await self.receive()
+        self.assertEqual(reply["method"], "window/showMessage")
+        message = reply["params"]["message"]
+        self.assertIn("OpenCorpora", message)
+        self.assertIn("morph-install", message)
+        self.assertNotIn(text, message)
+        self.assertEqual(await self.diagnostics(1), [])
+        # Do not spam the client or silently re-enable the demo on the next key.
+        await self.change(2, text + "!")
+        self.assertEqual(await self.diagnostics(2), [])
+
+    async def test_no_dictionary_does_not_offer_embedded_replacements(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            missing = os.path.join(tmp, "opencorpora.bincache")
+            await self.start(source=(), env=dict(os.environ, ORTHOS_MORPH_CACHE=missing))
+            await self.assert_unavailable()
+            self.assertEqual(os.listdir(tmp), [])
+
+    async def test_explicit_demo_rejected_outside_debug(self):
+        await self.start(source=("--morph-lexicon", ROOT / "data/lexicon/demo_morph.tsv"))
+        await self.assert_unavailable()
+
+    async def test_debug_must_be_explicit_and_visible(self):
+        await self.start(source=("--debug-lexicon", ROOT / "data/lexicon/demo_morph.tsv"))
+        await self.open_document("я незнаю")
+        self.assertTrue(await self.diagnostics(1))
+
+    def full_cache(self):
+        if not self.lexicon:
+            self.skipTest("set ORTHOS_TEST_PRODUCTION_CACHE to indexed OpenCorpora")
+        return Path(self.lexicon).resolve(strict=True)
+
+    async def test_missing_index_reports_error_then_recovers_without_restart(self):
+        source = self.full_cache()
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp) / source.name
+            cache.symlink_to(source)
+            Path(str(cache) + ".idx").symlink_to(str(source) + ".idx")
+            await self.start(source=(), env=dict(os.environ, ORTHOS_MORPH_CACHE=str(cache)))
+            await self.assert_unavailable()
+            Path(str(cache) + ".lidx").symlink_to(str(source) + ".lidx")
+            await self.change(3, "я незнаю")
+            self.assertTrue(await self.diagnostics(3))
+
+    async def assert_manual_fix(self, version, target, replacement):
+        items = await self.diagnostics(version)
+        self.assertEqual([item["range"] for item in items], [target])
+        await self.send("textDocument/codeAction", {
+            "textDocument": {"uri": URI}, "range": target, "context": {"diagnostics": items},
+        }, version)
+        reply = await self.receive()
+        self.assertEqual(reply["id"], version)
+        self.assertEqual(len(reply["result"]), 1)
+        action = reply["result"][0]
+        self.assertEqual(action["kind"], "quickfix")
+        self.assertNotIn("command", action)
+        self.assertEqual(action["edit"]["documentChanges"], [{
+            "textDocument": {"uri": URI, "version": version},
+            "edits": [{"range": target, "newText": replacement}],
+        }])
+
+    async def test_indexed_correction_is_independent_of_previous_text(self):
+        await self.start(source=(), env=dict(os.environ, ORTHOS_MORPH_CACHE=str(self.full_cache())))
+        await self.open_document("🙂 Демократтия")
+        await self.assert_manual_fix(1, span(0, 3, 14), "Демократия")
+        await self.change(2, "демократия")
+        self.assertEqual(await self.diagnostics(2), [])
+        await self.change(3, "🙂 Демократтия")
+        await self.assert_manual_fix(3, span(0, 3, 14), "Демократия")
+
+if __name__ == "__main__":
+    unittest.main()

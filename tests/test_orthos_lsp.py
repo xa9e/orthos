@@ -1,8 +1,4 @@
-"""Exercise the stdio server, not only its position conversion helpers.
-
-Run with python3 -m unittest tests.test_orthos_lsp. ORTHOS_LSP_BINARY
-and ORTHOS_LSP_LEXICON optionally select a prebuilt CLI and morphology.
-"""
+"""LSP wire tests: ORTHOS_LSP_BINARY + ORTHOS_TEST_PRODUCTION_CACHE or explicit debug fixture."""
 
 from __future__ import annotations
 
@@ -59,7 +55,7 @@ class ConversionTests(unittest.TestCase):
 
 class OrderingTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        options = SimpleNamespace(binary="unused", morph_lexicon=None, profile="default",
+        options = SimpleNamespace(binary="unused", morph_lexicon=None, debug_lexicon=None, profile="default",
                                   debounce_ms=0, max_bytes=262144)
         self.server = LSP["Server"](options)
 
@@ -121,20 +117,23 @@ class OrderingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(server.docs[URI].fixes, [])
 
 
-class StdioTests(unittest.IsolatedAsyncioTestCase):
+class StdioCase(unittest.IsolatedAsyncioTestCase):
     @classmethod
     def setUpClass(cls):
         cls.binary = os.environ.get("ORTHOS_LSP_BINARY")
         if not cls.binary:
             subprocess.run(["cargo", "build", "--quiet", "--locked", "--bin", "orthos"], cwd=ROOT, check=True)
             cls.binary = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")) / "debug/orthos"
-        cls.lexicon = os.environ.get("ORTHOS_LSP_LEXICON", ROOT / "data/lexicon/demo_morph.tsv")
+        cls.lexicon = os.getenv("ORTHOS_LSP_LEXICON") or os.getenv("ORTHOS_TEST_PRODUCTION_CACHE")
 
-    async def start(self, *, versioned=True, binary=None, profile=None):
+    async def start(self, *, versioned=True, binary=None, profile=None, source=None, env=None):
+        if source is None:
+            source = (("--morph-lexicon", self.lexicon) if self.lexicon else
+                      ("--debug-lexicon", ROOT / "data/lexicon/demo_morph.tsv"))
         self.process = await asyncio.create_subprocess_exec(
             sys.executable, str(SCRIPT), "--stdio", "--binary", binary or self.binary,
-            "--morph-lexicon", self.lexicon, "--debounce-ms", "100", "--max-bytes", "128",
-            *(["--profile", profile] if profile else []),
+            *source, "--debounce-ms", "100", "--max-bytes", "128",
+            *(["--profile", profile] if profile else []), env=env,
             stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
         )
         self.addAsyncCleanup(self.stop)
@@ -153,6 +152,10 @@ class StdioTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(server["textDocumentSync"], {"openClose": True, "change": 1})
         self.assertEqual("codeActionProvider" in server, versioned)
         await self.send("initialized", {})
+        if "--debug-lexicon" in source:
+            warning = await self.receive()
+            self.assertEqual(warning["method"], "window/showMessage")
+            self.assertIn("DEBUG", warning["params"]["message"])
 
     async def stop(self):
         if self.process.returncode is None:
@@ -189,6 +192,8 @@ class StdioTests(unittest.IsolatedAsyncioTestCase):
             "textDocument": {"uri": URI, "version": version}, "contentChanges": [{"text": text}],
         })
 
+
+class StdioTests(StdioCase):
     async def test_chat_by_default_ignores_case_and_period_but_fixes_the_typo(self):
         await self.start()
         text = "если подумать обстрактно"
