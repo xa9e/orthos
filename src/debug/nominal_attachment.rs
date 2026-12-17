@@ -65,20 +65,25 @@ impl NominalAttachmentDebugEntry {
             .iter()
             .filter(|edge| edge.kind.is_nominal_attachment())
             .take(limits.max_fact_items)
-            .map(|edge| {
-                let evidence = store.nominal_attachment_evidence(edge);
-                Self {
-                    kind: format!("{:?}", edge.kind),
-                    head_token: edge.right.token_index.get(),
-                    dependent_token: edge.left.token_index.get(),
-                    span: edge.span,
-                    lexical_compatibility: edge.constraint.compatibility(),
-                    alternatives: evidence.alternatives,
-                    source: format!("{:?}", evidence.source),
-                    decision: format!("{:?}", evidence.decision),
-                    reason: format!("{:?}", evidence.reason),
-                }
-            })
+            .map(|edge| Self::from_edge(store, edge))
             .collect()
+    }
+
+    fn from_edge(
+        store: &LinguisticFactStore<'_>,
+        edge: &crate::syntax::AgreementGraphEdge<'_>,
+    ) -> Self {
+        let evidence = store.nominal_attachment_evidence(edge);
+        Self {
+            kind: format!("{:?}", edge.kind),
+            head_token: edge.right.token_index.get(),
+            dependent_token: edge.left.token_index.get(),
+            span: edge.span,
+            lexical_compatibility: edge.constraint.compatibility(),
+            alternatives: evidence.alternatives,
+            source: format!("{:?}", evidence.source),
+            decision: format!("{:?}", evidence.decision),
+            reason: format!("{:?}", evidence.reason),
+        }
     }
 }
