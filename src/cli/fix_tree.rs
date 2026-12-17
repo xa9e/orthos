@@ -4,6 +4,19 @@ struct TreeFixPlan {
     fixed: orthos::PostconditionSafeFixClosure,
 }
 
+fn write_tree_fixes(plans: &[TreeFixPlan]) -> Result<()> {
+    // An edit made during planning should abort the entire batch before
+    // any writes. Each replacement also rechecks its own source later.
+    let changed = plans.iter().filter(|plan| plan.fixed.text() != plan.source);
+    for plan in changed.clone() {
+        ensure_source_unchanged(&plan.path, &plan.source)?;
+    }
+    for plan in changed {
+        write_text_atomic(&plan.path, plan.fixed.text(), Some(&plan.source))?;
+    }
+    Ok(())
+}
+
 struct FixTreeCommandArgs {
     tree: TreeInputArgs,
     rules: RuleCorpusSource,
@@ -74,7 +87,14 @@ fn fix_tree_cmd(args: FixTreeCommandArgs) -> Result<()> {
     // therefore aborts the command before any in-place mutation is possible.
     let mut documents = Vec::with_capacity(files.len());
     let mut requested_forms = BTreeSet::new();
+    let mut seen = BTreeSet::new();
     for path in files {
+        // Do not plan two replacements for one file selected via aliases.
+        let target = fs::canonicalize(&path)
+            .with_context(|| format!("failed to resolve {}", path.display()))?;
+        if !seen.insert(target) {
+            continue;
+        }
         let text = fs::read_to_string(&path)
             .with_context(|| format!("failed to read {}", path.display()))?;
         requested_forms.extend(morph_forms_for_text(&text));
@@ -126,9 +146,7 @@ fn fix_tree_cmd(args: FixTreeCommandArgs) -> Result<()> {
         .sum::<usize>();
 
     if in_place {
-        for plan in plans.iter().filter(|plan| plan.fixed.text() != plan.source) {
-            write_text_atomic(&plan.path, plan.fixed.text(), Some(&plan.path))?;
-        }
+        write_tree_fixes(&plans)?;
     }
 
     let artifact_uris = TreeArtifactUris::new(&tree);

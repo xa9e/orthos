@@ -144,3 +144,34 @@ fn fix_tree_jsonl_preserves_non_utf8_path_identity_from_nul_file_list() {
 
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn fix_tree_plans_one_replacement_for_absolute_and_relative_aliases() {
+    let root = root();
+    let path = root.join("same.txt");
+    fs::write(&path, "Текст  с пробелом.\n").unwrap();
+
+    for apply in [false, true] {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_orthos"));
+        cmd.current_dir(&root)
+            .args(["fix-tree", "--no-config", "--profile", "strict"])
+            .args(["--format", "jsonl", "--morph-lexicon"])
+            .arg(demo_morph())
+            .arg("same.txt")
+            .arg(&path);
+        if apply {
+            cmd.arg("--in-place");
+        }
+        let output = cmd.output().unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let row: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(row["changed"], true);
+        assert_eq!(row["written"], apply);
+    }
+    assert_eq!(fs::read_to_string(&path).unwrap(), "Текст с пробелом.\n");
+    fs::remove_dir_all(root).unwrap();
+}

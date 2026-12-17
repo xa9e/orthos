@@ -196,3 +196,31 @@ fn fix_in_place_noop_does_not_replace_file() {
     assert!(String::from_utf8_lossy(&output.stderr).contains("Applied 0 verified fixes"));
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[cfg(unix)]
+#[test]
+fn fix_output_alias_treats_input_as_an_in_place_edit() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = fixture_dir("output-alias");
+    let input = dir.join("input.txt");
+    fs::write(&input, "Текст  с пробелом.\n").unwrap();
+    fs::set_permissions(&input, fs::Permissions::from_mode(0o640)).unwrap();
+    let output = fix_command()
+        .current_dir(&dir)
+        .args(["input.txt", "--output"])
+        .arg(&input)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(fs::read_to_string(&input).unwrap(), "Текст с пробелом.\n");
+    assert_eq!(
+        fs::metadata(&input).unwrap().permissions().mode() & 0o777,
+        0o640
+    );
+    fs::remove_dir_all(dir).unwrap();
+}

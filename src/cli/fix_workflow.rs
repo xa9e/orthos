@@ -1,17 +1,14 @@
 #[derive(Debug, Clone, Eq, PartialEq)]
 enum FixDestination {
     InPlace(PathBuf),
-    File {
-        path: PathBuf,
-        preserve_from: Option<PathBuf>,
-    },
+    File(PathBuf),
     Stdout,
 }
 
 impl FixDestination {
     fn validate_write_target(&self) -> Result<()> {
         let path = match self {
-            Self::InPlace(path) | Self::File { path, .. } => path,
+            Self::InPlace(path) | Self::File(path) => path,
             Self::Stdout => return Ok(()),
         };
         validate_atomic_write_target(path)
@@ -29,11 +26,15 @@ impl FixDestination {
             return Ok(Self::InPlace(path.clone()));
         }
         if let Some(path) = output {
-            let preserve_from = input.filter(|input| input.as_path() == path.as_path()).cloned();
-            return Ok(Self::File {
-                path: path.clone(),
-                preserve_from,
-            });
+            // A relative input and an absolute output can name the same file.
+            if let Some(source) = input
+                && (source == path
+                    || matches!((fs::canonicalize(source), fs::canonicalize(path)),
+                        (Ok(left), Ok(right)) if left == right))
+            {
+                return Ok(Self::InPlace(path.clone()));
+            }
+            return Ok(Self::File(path.clone()));
         }
         Ok(Self::Stdout)
     }
@@ -133,13 +134,10 @@ fn fix_cmd(args: FixCommandArgs) -> Result<()> {
         match destination {
             FixDestination::InPlace(path) => {
                 if fixed.text() != text {
-                    write_text_atomic(&path, fixed.text(), Some(&path))?;
+                    write_text_atomic(&path, fixed.text(), Some(&text))?;
                 }
             }
-            FixDestination::File {
-                path,
-                preserve_from,
-            } => write_text_atomic(&path, fixed.text(), preserve_from.as_deref())?,
+            FixDestination::File(path) => write_text_atomic(&path, fixed.text(), None)?,
             FixDestination::Stdout => {
                 out!("{}", fixed.text());
                 flush_cli_stdout();
@@ -161,7 +159,7 @@ fn fix_cmd(args: FixCommandArgs) -> Result<()> {
 fn write_text_atomic(
     path: &std::path::Path,
     text: &str,
-    preserve_permissions_from: Option<&std::path::Path>,
+    expected_source: Option<&str>,
 ) -> Result<()> {
     let parent = path.parent().filter(|parent| !parent.as_os_str().is_empty()).unwrap_or_else(|| std::path::Path::new("."));
     let file_name = path
@@ -186,9 +184,9 @@ fn write_text_atomic(
             .with_context(|| format!("failed to create temporary output {}", temp_path.display()))?;
         file.write_all(text.as_bytes())
             .with_context(|| format!("failed to write temporary output {}", temp_path.display()))?;
-        if let Some(source) = preserve_permissions_from {
-            let permissions = fs::metadata(source)
-                .with_context(|| format!("failed to stat {}", source.display()))?
+        if expected_source.is_some() {
+            let permissions = fs::metadata(path)
+                .with_context(|| format!("failed to stat {}", path.display()))?
                 .permissions();
             file.set_permissions(permissions).with_context(|| {
                 format!("failed to preserve permissions on {}", temp_path.display())
@@ -197,6 +195,11 @@ fn write_text_atomic(
         file.sync_all()
             .with_context(|| format!("failed to sync temporary output {}", temp_path.display()))?;
         drop(file);
+        // Optimistic check after syncing the temporary file. This narrows the
+        // edit window, but comparison and rename are not one atomic operation.
+        if let Some(source) = expected_source {
+            ensure_source_unchanged(path, source)?;
+        }
         fs::rename(&temp_path, path).with_context(|| {
             format!(
                 "failed to atomically replace {} with {}",
@@ -274,10 +277,7 @@ mod fix_destination_tests {
         );
         assert_eq!(
             FixDestination::resolve(Some(&input), Some(&output), false).unwrap(),
-            FixDestination::File {
-                path: output,
-                preserve_from: None,
-            }
+            FixDestination::File(output)
         );
         assert_eq!(
             FixDestination::resolve(None, None, false).unwrap(),
@@ -291,10 +291,7 @@ mod fix_destination_tests {
         let input = PathBuf::from("same.txt");
         assert_eq!(
             FixDestination::resolve(Some(&input), Some(&input), false).unwrap(),
-            FixDestination::File {
-                path: input.clone(),
-                preserve_from: Some(input),
-            }
+            FixDestination::InPlace(input)
         );
     }
 }

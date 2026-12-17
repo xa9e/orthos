@@ -21,7 +21,7 @@ mod cli_output_tests {
         fs::set_permissions(&path, fs::Permissions::from_mode(0o640))
             .expect("fixture permissions set");
 
-        write_text_atomic(&path, "исправленный текст", Some(&path))
+        write_text_atomic(&path, "исправленный текст", Some("старый текст"))
             .expect("atomic write succeeds");
 
         assert_eq!(
@@ -35,6 +35,76 @@ mod cli_output_tests {
         assert_eq!(fs::read_dir(&dir).expect("directory reads").count(), 1);
 
         fs::remove_dir_all(dir).expect("fixture cleans up");
+    }
+
+    #[test]
+    fn atomic_text_write_rechecks_the_whole_input_and_cleans_up_on_change() {
+        let dir = std::env::temp_dir().join(format!(
+            "orthos-changed-input-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir(&dir).unwrap();
+        let path = dir.join("input.txt");
+        let prefix = "Текст. ".repeat(4_096);
+        let original = format!("{prefix}Да.");
+        let edited = format!("{prefix}Он.");
+        assert_eq!(original.len(), edited.len());
+        fs::write(&path, &edited).unwrap();
+
+        let error = write_text_atomic(&path, "правка", Some(&original)).unwrap_err();
+        assert!(error.to_string().contains("input changed"));
+        assert_eq!(fs::read_to_string(&path).unwrap(), edited);
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+
+        fs::remove_file(&path).unwrap();
+        assert!(write_text_atomic(&path, "правка", Some(&original)).is_err());
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
+        fs::remove_dir(dir).unwrap();
+    }
+
+    #[test]
+    fn stale_last_plan_stops_tree_before_the_first_replacement() {
+        let dir = std::env::temp_dir().join(format!(
+            "orthos-stale-tree-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir(&dir).unwrap();
+        let checker = Checker::new(Corpus::load_embedded().unwrap());
+        let mut options = CheckOptions::default();
+        options.rule_filter.profile = Profile::Strict;
+        let source = "Текст  на проверку.\n";
+        let plans = ["first.txt", "last.txt"].map(|name| {
+            let path = dir.join(name);
+            fs::write(&path, source).unwrap();
+            let checked = checker.check_with_options(source, &options).unwrap();
+            let planned = apply_verified_issue_replacements(source, checked.checked_issues());
+            let fixed = retain_postcondition_safe_fix_closure(source, &checked, planned, |text| {
+                checker.check_with_options(text, &options)
+            })
+            .unwrap();
+            assert_ne!(fixed.text(), source);
+            TreeFixPlan {
+                path,
+                source: source.to_owned(),
+                fixed,
+            }
+        });
+
+        let edited = "Текст  на просмотр.\n";
+        fs::write(&plans[1].path, edited).unwrap();
+        let err = write_tree_fixes(&plans).unwrap_err().to_string();
+        assert!(err.contains("last.txt") && err.contains("input changed"));
+        assert_eq!(fs::read_to_string(&plans[0].path).unwrap(), source);
+        assert_eq!(fs::read_to_string(&plans[1].path).unwrap(), edited);
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

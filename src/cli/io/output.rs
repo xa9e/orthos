@@ -138,6 +138,34 @@ fn read_input(input: Option<PathBuf>) -> Result<String> {
     }
 }
 
+// Compare bytes, not timestamps or length alone: an editor can save a
+// different document of the same size. Keep memory bounded on large inputs.
+fn ensure_source_unchanged(path: &std::path::Path, source: &str) -> Result<()> {
+    let matches = (|| -> io::Result<bool> {
+        let metadata = fs::symlink_metadata(path)?;
+        if !metadata.is_file() || metadata.len() != source.len() as u64 {
+            return Ok(false);
+        }
+        let mut file = fs::File::open(path)?;
+        let mut buffer = [0u8; 16 * 1024];
+        for chunk in source.as_bytes().chunks(buffer.len()) {
+            let actual = &mut buffer[..chunk.len()];
+            file.read_exact(actual)?;
+            if actual != chunk {
+                return Ok(false);
+            }
+        }
+        Ok(file.read(&mut buffer[..1])? == 0)
+    })()
+    .with_context(|| format!("cannot recheck {} before replacement", path.display()))?;
+    anyhow::ensure!(
+        matches,
+        "refusing to overwrite {}: input changed since it was checked; rerun the command",
+        path.display()
+    );
+    Ok(())
+}
+
 fn print_plan_summary(summary: &ExecutionPlanSummary) {
     outln!("Selected rules: {}", summary.selected_rule_count);
     outln!("Skipped rules: {}", summary.skipped_rule_count);
