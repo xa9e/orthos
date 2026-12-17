@@ -59,3 +59,49 @@ def test_ambiguity_must_not_be_promoted_or_silently_dropped():
     assert outcome(Case("ok", "literal", c.text), [pair]) == "unexpected"
     pair["proof"]["conflict"]["expected"] = ["натираемого"] * 2
     assert outcome(c, [pair]) == "wrong_review"
+
+
+def test_inventory_discovers_pairs_not_fixed_typos_and_vetoes_partial_paradigms():
+    from scripts.eval.graph_inventory import domains, same_verb
+
+    words = {"бродит", "бродим", "пишет", "пишем", "пишут", "смотрим", "смотрит"}
+    expected = {("бродии", "бродит", "бродим", "мы"),
+                ("пишкт", "пишет", "пишут", "они"), ("пишеи", "пишет", "пишем", "мы")}
+    assert set(domains(words)) == expected
+    assert set(domains(words | {"пишкт"})) == {pair for pair in expected if pair[0] != "пишкт"}
+
+    def verb(number, person, lemma=1):
+        return {"pos": "Verb", "lemma_id": lemma,
+                "features": {"mood": "Indicative", "tense": "Present",
+                             "person": person, "number": number}}
+
+    forms = {"пишет": [verb("Singular", "Third")], "пишем": [verb("Plural", "First")]}
+    assert same_verb(forms, "пишет", "пишем", "мы")
+    assert not same_verb(forms, "пишет", "пишем", "они")
+    forms["пишем"].append(verb("Plural", "First", lemma=2))
+    assert not same_verb(forms, "пишет", "пишем", "мы")
+    forms["пишем"] = []
+    assert not same_verb(forms, "пишет", "пишем", "мы")
+
+
+def test_inventory_separates_legacy_duplicate_and_compares_bulk_by_case():
+    import json
+
+    from scripts.eval.graph_inventory import compact, summarize
+
+    cases = [Case("a", "other_edit", "он бродии", "бродии", "бродит"),
+             Case("b", "other_edit", "мы бродии", "бродии", "бродим")]
+    legacy = {"span": {"start": 5, "end": 17}, "replacement": "броди", "rule_id": "spelling",
+              "proof": {"conflict": {"kind": "duplicated_letter_in_unknown_word"}}}
+    lines = [dict(id=case.id, version=1, issues=[legacy]) for case in cases]
+    output = "\n".join(map(json.dumps, lines))
+    report = {}
+    for key, bulk in (("baseline", "a"), ("candidate", "b")):
+        result = summarize(cases, output)
+        assert result["queries"]["other_edit"]["collapsed_duplicate"] == 2
+        result["auto"] = {"applied": {bulk: "sha256"}}
+        report[key] = {"chat": result}
+    compact(cases, report)
+    assert report["changed_bulk_results"] == 2
+    assert report["changed_predictions"] == {}
+    assert "броди" not in json.dumps(report, ensure_ascii=False)
