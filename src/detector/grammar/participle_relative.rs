@@ -128,21 +128,11 @@ fn relative_pronoun_antecedent_agreement_expanded_detector(
             .into_iter()
             .filter(|analysis| analysis.lemma == "который" && analysis.pos.can_modify_noun())
             .collect::<Vec<_>>();
-        if relative_analyses.is_empty()
-            || !relative_analyses
-                .iter()
-                .any(|analysis| analysis.features.case == Some(crate::morph::Case::Genitive))
-        {
-            continue;
-        }
-        let Some(comma_index) = expanded_relative_fronting_comma(ctx, relative_index) else {
+        let Some(comma_index) =
+            fronted_relative_clause_comma(ctx, relative_index, &relative_analyses)
+        else {
             continue;
         };
-        if !expanded_relative_fronted_nominal_is_proven(ctx, comma_index, relative_index)
-            || !expanded_relative_has_clause_body_after(ctx, relative_index)
-        {
-            continue;
-        }
         let Some((antecedent_index, antecedent_analyses)) =
             expanded_relative_antecedent_before(ctx, comma_index)
         else {
@@ -183,6 +173,27 @@ fn relative_pronoun_antecedent_agreement_expanded_detector(
     }
 
     Ok(out)
+}
+
+/// In `модуль, код которого инженер проверил`, the relative pronoun
+/// occupies the genitive slot after `код`. Clause ownership does not
+/// require the stronger proof of a unique antecedent needed for a fix.
+fn fronted_relative_clause_comma(
+    ctx: &DetectorContext<'_>,
+    relative_index: usize,
+    relative_analyses: &[crate::morph::MorphAnalysis],
+) -> Option<usize> {
+    if !relative_analyses.iter().any(|analysis| {
+        analysis.lemma == "который"
+            && analysis.pos.can_modify_noun()
+            && analysis.features.case == Some(crate::morph::Case::Genitive)
+    }) {
+        return None;
+    }
+    let comma = expanded_relative_fronting_comma(ctx, relative_index)?;
+    (expanded_relative_fronted_nominal_is_proven(ctx, comma, relative_index)
+        && expanded_relative_has_clause_body_after(ctx, relative_index))
+        .then_some(comma)
 }
 
 fn expanded_relative_fronting_comma(

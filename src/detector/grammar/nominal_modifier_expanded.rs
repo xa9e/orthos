@@ -42,7 +42,7 @@ fn expanded_preposed_modifier_issues(
             }
             let previous = &ctx.tokens()[previous_index];
             if let Some(analyses) = expanded_safe_modifier_analyses(ctx, previous) {
-                if expanded_relative_pronoun_owns_clause_slot(ctx, previous_index, &analyses) {
+                if relative_pronoun_owns_clause_slot(ctx, previous_index, &analyses) {
                     break;
                 }
                 modifiers.push((previous_index, analyses));
@@ -398,17 +398,38 @@ fn expanded_synthetic_modifier_edge<'a>(
 
 /// A relative pronoun already occupying a clause slot is not an
 /// attributive modifier of the noun that starts the clause body.
-fn expanded_relative_pronoun_owns_clause_slot(
+fn relative_pronoun_owns_clause_slot(
     ctx: &DetectorContext<'_>,
     index: usize,
     analyses: &[crate::morph::MorphAnalysis],
 ) -> bool {
-    if !analyses.iter().all(|a| lower_ru(&a.lemma) == "который") {
+    if analyses.is_empty()
+        || !analyses.iter().all(|a| {
+            a.lemma.len() == "который".len() && lower_ru(&a.lemma) == "который"
+        })
+    {
         return false;
     }
     if ctx.fact_store().relative_clauses().iter().any(|clause| {
         clause.is_actionable() && clause.relative_pronoun.token_index.get() == index
     }) {
+        return true;
+    }
+    // A putative modifier edge can already be narrowed to accusative.
+    // Do not let that competing projection erase the genitive reading.
+    let raw = ctx.analysis.raw_surface_readings(ctx.tokens()[index].text);
+    if let Some(comma) = fronted_relative_clause_comma(ctx, index, &raw)
+        && let Some(head) = crate::syntax::previous_non_space_token(ctx.tokens(), comma)
+        && !ctx.text[ctx.tokens()[head].span.end..ctx.tokens()[comma].span.start]
+            .contains(['\n', '\r'])
+        && ctx.analysis.raw_surface_readings(ctx.tokens()[head].text)
+            .iter()
+            .any(|a| a.pos == PartOfSpeech::Noun)
+        && !ctx.analysis.span_overlaps_grammar_opaque(Span::new(
+            ctx.tokens()[head].span.start,
+            ctx.tokens()[index].span.end,
+        ))
+    {
         return true;
     }
     // A comma plus a case-licensing preposition is also a bounded

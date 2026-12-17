@@ -154,14 +154,20 @@ fn agreement_conflict_issue(
 
     let shared_head = coordinated_shared_head_span(ctx, edge);
     let issue_span = agreement_diagnostic_span(ctx, edge, shared_head)?;
+    if edge.kind == AgreementGraphEdgeKind::ModifierHead
+        && relative_pronoun_owns_clause_slot(ctx, edge.left.token_index.get(), &edge.left.analyses)
+    {
+        return None;
+    }
     let report_only = if edge.kind.is_nominal_attachment() {
-        match ctx.fact_store().nominal_attachment_decision(edge) {
+        let evidence = ctx.fact_store().nominal_attachment_evidence(edge);
+        match evidence.decision {
             NominalAttachmentDecision::Accept | NominalAttachmentDecision::Abstain => return None,
-            NominalAttachmentDecision::ReportOnly => true,
-            NominalAttachmentDecision::ReportAndRepair => false,
+            NominalAttachmentDecision::ReportOnly => Some(evidence),
+            NominalAttachmentDecision::ReportAndRepair => None,
         }
     } else {
-        false
+        None
     };
 
     let mut proof = agreement_edge_proof(edge);
@@ -172,12 +178,8 @@ fn agreement_conflict_issue(
             Some(span),
         ));
     }
-    let replacement = if report_only {
-        proof = proof.with_fact(crate::syntax::DiagnosticFact::new(
-            "nominal_attachment",
-            "report_only",
-            Some(edge.span),
-        ));
+    let replacement = if let Some(evidence) = report_only {
+        proof = evidence.annotate_proof(proof, edge.span);
         None
     } else {
         match edge.kind {
