@@ -22,10 +22,26 @@ public final class ServiceBench {
     private static final String PARAGRAPH = "Вчера мы пошли гулять в парк. Там было много людей. "
             + "После обеда я встретил друга и мы поговорили про отпуск. ";
 
-    private static SentenceSuggestionsInfo service(String text) {
-        return new OrthosSpellCheckerService.Reply(1, 2,
-                OrthosSpellCheckerService.check(text, FLAGS, 3, false, new SpellReview.Budget()))
-                .sentence();
+    // Never feed user text to the benchmark. Keep this mix separate so the
+    // original CHAT and churn timings remain comparable across versions.
+    private static void reviewMix() throws Exception {
+        run("letter", 200, "этот олгоритм", "новые розработчики", "я отослал докумнеты",
+                "важное обстоятелство");
+        run("particle", 200, "ты сможешли", "ответишьли ты", "я ответилбы", "мы проверилибы");
+        run("isolated", 200, true, "олгоритм", "докумнеты", "неотвечаеш", "докумен");
+        run("incomplete", 200, "я отослал докум", "ты сможе", "неотвечаеш", "давай провер",
+                "нам понадоб", "давай провери", "как работает олгор", "а при каких обстоятел");
+        snapshot("after_review");
+        // Distinct unknowns stress candidate lookup instead of warm hits.
+        int max = SpellReview.MAX_SENTENCE;
+        StringBuilder sequence = new StringBuilder(max);
+        for (int i = 0; sequence.length() < max; i++) {
+            sequence.append("перефо").append((char) ('а' + i / 32))
+                    .append((char) ('а' + i % 32)).append("цховать ");
+        }
+        run("unknown_window", 12, sequence.substring(0, 350));
+        run("unknown_limit", 3, sequence.substring(0, max));
+        snapshot("after_unknown_limit");
     }
 
     private static long percentile(long[] ns, int percent) {
@@ -33,6 +49,10 @@ public final class ServiceBench {
     }
 
     private static void run(String label, int count, String... samples) {
+        run(label, count, false, samples);
+    }
+
+    private static void run(String label, int count, boolean word, String... samples) {
         long[] cpu = new long[count];
         long[] wall = new long[count];
         long total = 0;
@@ -49,13 +69,17 @@ public final class ServiceBench {
                     && !NativeProofreader.openDictionary(System.getenv("ORTHOS_MORPH_CACHE"))) {
                 throw new AssertionError("Set ORTHOS_MORPH_CACHE to the full v2 opencorpora.bincache");
             }
-            SentenceSuggestionsInfo result = service(text);
+            OrthosSpellCheckerService.Reply reply = new OrthosSpellCheckerService.Reply(1, 2,
+                    OrthosSpellCheckerService.check(text, FLAGS, 3, word, new SpellReview.Budget()));
+            SentenceSuggestionsInfo result = word ? null : reply.sentence();
+            SuggestionsInfo single = word ? reply.word() : null;
             wall[i] = System.nanoTime() - before;
             cpu[i] = THREAD.getCurrentThreadCpuTime() - start;
             total += cpu[i];
             boolean candidate = false;
-            for (int n = 0; n < result.getSuggestionsCount(); n++) {
-                SuggestionsInfo suggestion = result.getSuggestionsInfoAt(n);
+            int slots = word ? 1 : result.getSuggestionsCount();
+            for (int n = 0; n < slots; n++) {
+                SuggestionsInfo suggestion = word ? single : result.getSuggestionsInfoAt(n);
                 if (suggestion.getSuggestionsCount() > 0) {
                     candidate = true;
                     if (text.equals("незнаю") && !"не знаю".equals(suggestion.getSuggestionAt(0))) {
@@ -90,7 +114,8 @@ public final class ServiceBench {
         run("control", 10, "no Russian text");
         // The sample strings live in the baseline, not in the measured growth.
         String[] first = null, second = null;
-        if (args.length != 0) {
+        boolean review = args.length == 1 && "--review".equals(args[0]);
+        if (args.length != 0 && !review) {
             String[] samples = java.nio.file.Files.readAllLines(java.nio.file.Path.of(args[0]))
                     .toArray(String[]::new);
             if (samples.length != 2048) throw new AssertionError("incomplete churn fixture");
@@ -102,6 +127,10 @@ public final class ServiceBench {
         snapshot("after_cold");
         run("warmup", 100, CHAT);
         snapshot("after_100");
+        if (review) {
+            reviewMix();
+            return;
+        }
         if (first != null) {
             run("first_4096_forms", 1024, first);
             snapshot("after_first");

@@ -79,8 +79,11 @@ def main():
     parser.add_argument("--jni", type=Path, required=True, help="directory with release host .so")
     parser.add_argument("--android-all", type=Path, required=True, help="Android API implementation jar")
     parser.add_argument("--runs", type=int, default=3)
-    parser.add_argument("--churn", action="store_true",
-                        help="exercise eviction on 8192 unique dictionary forms instead of the chat mix")
+    mix = parser.add_mutually_exclusive_group()
+    mix.add_argument("--churn", action="store_true",
+                     help="exercise eviction on 8192 unique dictionary forms instead of the chat mix")
+    mix.add_argument("--review", action="store_true",
+                     help="measure spelling edits, particles, incomplete words and unknown-token bursts")
     args = parser.parse_args()
     cache = Path(os.environ.get("ORTHOS_MORPH_CACHE", ""))
     if not cache.is_file():
@@ -102,7 +105,12 @@ def main():
             samples = Path(stage) / "samples.txt"
             churn_samples(cache, samples)
             cmd.append(samples)
-        final = "after_repeat" if args.churn else "after_dense"
+            final = "after_repeat"
+        elif args.review:
+            cmd.append("--review")
+            final = "after_unknown_limit"
+        else:
+            final = "after_dense"
         print(json.dumps({"arch": platform.machine(), "runs": [run(cmd, final) for _ in range(args.runs)]},
                          indent=2))
 
