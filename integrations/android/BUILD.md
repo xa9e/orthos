@@ -45,6 +45,12 @@ python3 integrations/android/verify-apk.py integrations/android/build/orthos-arm
 подтип, DEX, JNI и [выравнивание ZIP и ELF на 16 КиБ](https://developer.android.com/guide/practices/page-sizes).
 Это статическая проверка, не замена запуску на устройстве.
 
+Для теста сборки диапазонов и кандидатов на машине разработки:
+`./integrations/android/tests/test-spell.sh`. При подключении локального JNI
+и Android framework JAR скрипт дополнительно проверяет, что служба возвращает
+«не знаю» и грамматические замены на точных диапазонах. Переменные окружения
+указаны в начале скрипта; [проверка JNI отдельно](native/README.md).
+
 ## Подпись и обновления
 
 По умолчанию создаётся **локальная** пара ключей RSA. Повторные сборки
