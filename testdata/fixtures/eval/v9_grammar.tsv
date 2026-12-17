@@ -1,0 +1,161 @@
+id	band	topic	source	template
+v9_01	10-11	roles_head	fipi-ege-syntax	Причина поломки {стали|стала} известна вечером.
+v9_02	10-11	roles_head	fipi-ege-syntax	Владельцы квартиры {вернулся|вернулись} утром.
+v9_03	10-11	roles_head	fipi-ege-syntax	Новый директор типографии {решили|решил} оставить старое название.
+v9_04	10-11	roles_head	fipi-ege-syntax	Подготовка выставки {занял|заняла} почти месяц.
+v9_05	10-11	roles_head	fipi-ege-syntax	Планы поездки {изменилась|изменились} за ночь.
+v9_06	10-11	roles_head	fipi-ege-syntax	Закрытие трассы {помешала|помешало} доставке груза.
+v9_07	10-11	roles_head	fipi-ege-syntax	Заявление жительницы {пропали|пропало} из архива.
+v9_08	10-11	roles_head	fipi-ege-syntax	Ветка старой сосны {задел|задела} стекло.
+v9_09	10-11	roles_subject	fipi-ege-syntax	Вчера моя сестра {заказал|заказала} новый шкаф.
+v9_10	10-11	roles_subject	fipi-ege-syntax	Оба брата {проверил|проверили} почту утром.
+v9_11	10-11	roles_subject	fipi-ege-syntax	Почему ты {берёт|берёшь} отпуск в марте?
+v9_12	10-11	roles_subject	fipi-ege-syntax	Они часто {оставляешь|оставляют} машину возле школы.
+v9_13	10-11	roles_subject	fipi-ege-syntax	Трамваи {перестал|перестали} ходить ночью.
+v9_14	10-11	roles_subject	fipi-ege-syntax	Певица {хотел|хотела} сменить костюм.
+v9_15	10-11	roles_subject	fipi-ege-syntax	Пассажиры {успел|успели} выйти на перрон.
+v9_16	10-11	roles_subject	fipi-ege-syntax	Мальчик {начала|начал} читать вслух.
+v9_17	8-9	relative_subject	edsoo-9-119	Поздней осенью у дороги снова заработала мастерская, {который|которая} простояла без хозяина целых пять лет.
+v9_18	8-9	relative_subject	edsoo-9-119	Мы свернули за угол и увидели киоск, {которая|который} открылся здесь только вчера.
+v9_19	8-9	relative_subject	edsoo-9-119	Ремонт затянулся, но в декабре заработало отопление, {который|которое} раньше постоянно подводило жильцов.
+v9_20	8-9	relative_subject	edsoo-9-119	За посёлком начинались поля, {которая|которые} тянулись вдоль берега до самого леса.
+v9_21	8-9	relative_subject	edsoo-9-119	В личном кабинете появилась кнопка, {которое|которая} иногда пропадает после обновления страницы.
+v9_22	8-9	relative_subject	edsoo-9-119	Я забыл в электричке зонт, {которая|который} много лет хранился у нас на даче.
+v9_23	8-9	relative_subject	edsoo-9-119	Когда закончились дожди, на клумбах распустились розы, {которое|которые} пережили весенние заморозки.
+v9_24	8-9	relative_subject	edsoo-9-119	Первым делом я проверил письмо, {которая|которое} пришло на рабочую почту поздно вечером.
+v9_25	8-9	relative_subject	edsoo-9-119	По дороге домой туристы заметили тропинку, {который|которая} вела от озера к заброшенному хутору.
+v9_26	8-9	relative_subject	edsoo-9-119	В углу стояли коробки, {которая|которые} так и не поместились в багажник.
+v9_27	8-9	relative_subject	edsoo-9-119	В папке сохранился чертёж, {которое|который} пригодился нам при сборке шкафа.
+v9_28	8-9	relative_subject	edsoo-9-119	К концу месяца откроется кафе, {который|которое} несколько лет пустовало из-за ремонта.
+v9_29	8-9	relative_preposition	edsoo-9-119	В июне мы побывали в усадьбе, о {которая|которой} нам так долго рассказывала бабушка.
+v9_30	8-9	relative_preposition	edsoo-9-119	Я пришёл к мосту, под {которому|которым} рыбаки обычно прячутся от дождя.
+v9_31	8-9	relative_preposition	edsoo-9-119	После долгого поиска ребята нашли сарай, из {которому|которого} по ночам доносился странный шум.
+v9_32	8-9	relative_preposition	edsoo-9-119	На стене висела карта, по {которая|которой} ещё наши родители прокладывали первый маршрут.
+v9_33	8-9	relative_preposition	edsoo-9-119	Вечером привезли стулья, без {которым|которых} нам бы пришлось стоять весь концерт.
+v9_34	8-9	relative_preposition	edsoo-9-119	Утром во дворе появилась машина, на {которая|которой} мы ездили в соседнее село.
+v9_35	8-9	relative_preposition	edsoo-9-119	Наконец я увидел здание, в {которому|котором} раньше размещалась районная библиотека.
+v9_36	8-9	relative_preposition	edsoo-9-119	За эту неделю мы выбрали площадки, к {которых|которым} можно подъехать на автобусе.
+v9_37	8-9	relative_object	edsoo-9-119	Вчера из отпуска вернулась преподавательница, {которую|которой} мы обещали показать готовый макет.
+v9_38	8-9	relative_object	edsoo-9-119	После перерыва на сцену вышел артист, {которого|которому} зал аплодировал стоя.
+v9_39	8-9	relative_object	edsoo-9-119	Наступил момент, {которым|которого} мы все так долго ждали.
+v9_40	8-9	relative_object	edsoo-9-119	В отчёте осталось несколько опечаток, {которыми|которые} я заметил только после печати.
+v9_41	5-7	tsya_infinitive	gramota-tsya	Я хочу {вернутся|вернуться} домой до заката.
+v9_42	5-7	tsya_infinitive	gramota-tsya	Мы решили {задержатся|задержаться} в городе на сутки.
+v9_43	5-7	tsya_infinitive	gramota-tsya	Она боится {ошибится|ошибиться} в расчётах.
+v9_44	5-7	tsya_infinitive	gramota-tsya	Тебе нужно {одется|одеться} потеплее.
+v9_45	5-7	tsya_infinitive	gramota-tsya	Нам придётся {отказатся|отказаться} от этой поездки.
+v9_46	5-7	tsya_infinitive	gramota-tsya	Окно должно {закрытся|закрыться} без усилий.
+v9_47	5-7	tsya_infinitive	gramota-tsya	Надо {договорится|договориться} о встрече заранее.
+v9_48	5-7	tsya_infinitive	gramota-tsya	Он умеет {пользоватся|пользоваться} картой.
+v9_49	5-7	tsya_infinitive	gramota-tsya	Курьер может ещё {появится|появиться} до обеда.
+v9_50	5-7	tsya_infinitive	gramota-tsya	Ребёнок будет {учится|учиться} во вторую смену.
+v9_51	5-7	tsya_finite	gramota-tsya	К вечеру ветер {усилиться|усилится}.
+v9_52	5-7	tsya_finite	gramota-tsya	Моя подруга {готовиться|готовится} к экзамену.
+v9_53	5-7	tsya_finite	gramota-tsya	Посылка {отправиться|отправится} в другой город в пятницу.
+v9_54	5-7	tsya_finite	gramota-tsya	После поворота дорога {раздвоиться|раздвоится}.
+v9_55	5-7	tsya_finite	gramota-tsya	Он {трудиться|трудится} без выходных.
+v9_56	5-7	tsya_finite	gramota-tsya	Первая электричка {остановиться|остановится} у нового терминала.
+v9_57	5-7	tsya_finite	gramota-tsya	Встреча наверняка {закончиться|закончится} поздно.
+v9_58	5-7	tsya_finite	gramota-tsya	Почему у тебя постоянно {садиться|садится} батарейка?
+v9_59	5-7	tsya_finite	gramota-tsya	На выходных они {собираються|собираются} за город.
+v9_60	5-7	tsya_finite	gramota-tsya	Завтра в зале {появяться|появятся} новые кресла.
+v9_61	8-9	preposition_time	fipi-oge-spelling	Сохраните чек {в течении|в течение} месяца.
+v9_62	8-9	preposition_time	fipi-oge-spelling	{В течении|В течение} двух часов шёл дождь.
+v9_63	8-9	preposition_time	fipi-oge-spelling	Заявку можно отменить {в течении|в течение} суток.
+v9_64	8-9	preposition_time	fipi-oge-spelling	Они переписывались {в продолжении|в продолжение} всего лета.
+v9_65	8-9	preposition_time	fipi-oge-spelling	Специалист заметил перемену {в течение|в течении} болезни.
+v9_66	8-9	preposition_time	fipi-oge-spelling	Дежурный не спал {в течении|в течение} всей смены.
+v9_67	8-9	preposition_reason	fipi-oge-spelling	{В следствие|Вследствие} сильного ветра паром не вышел в море.
+v9_68	8-9	preposition_reason	fipi-oge-spelling	Семена погибли {в следствии|вследствие} заморозков.
+v9_69	8-9	preposition_reason	fipi-oge-spelling	{Вследствии|Вследствие} аварии перекрыли переулок.
+v9_70	8-9	preposition_reason	fipi-oge-spelling	Старый мост разрушился {в следствие|вследствие} наводнения.
+v9_71	8-9	preposition_topic	fipi-oge-spelling	Я хотел спросить {на счёт|насчёт;насчет} аренды зала.
+v9_72	8-9	preposition_topic	fipi-oge-spelling	Напиши мастеру {на счет|насчёт;насчет} замены замка.
+v9_73	8-9	preposition_topic	fipi-oge-spelling	Аванс поступил {насчёт|на счёт;на счет} продавца.
+v9_74	8-9	preposition_topic	fipi-oge-spelling	Мы перевели деньги {насчет|на счёт;на счет} школы.
+v9_75	8-9	conjunction	fipi-oge-spelling	Мы поставили чайник, {что бы|чтобы} согреться после прогулки.
+v9_76	8-9	conjunction	fipi-oge-spelling	{Что бы|Чтобы} не проспать поезд, я завёл будильник.
+v9_77	8-9	conjunction	fipi-oge-spelling	Я записал адрес, {что бы|чтобы} его не забыть.
+v9_78	8-9	conjunction	fipi-oge-spelling	В меню осталось {тоже|то же} блюдо, что и вчера.
+v9_79	8-9	conjunction	fipi-oge-spelling	Мы выбрали {тоже|то же} место, что и в прошлом году.
+v9_80	8-9	conjunction	fipi-oge-spelling	Она надела {тоже|то же} пальто, что и утром.
+okV9_01	10-11	roles_head	fipi-ege-syntax	Владелец пекарни приехал под вечер.
+okV9_02	10-11	roles_head	fipi-ege-syntax	Условия аренды изменились в июле.
+okV9_03	10-11	roles_head	fipi-ege-syntax	Начало экскурсии совпало с обедом.
+okV9_04	10-11	roles_head	fipi-ege-syntax	Письмо подруги пришло в конверте без марки.
+okV9_05	10-11	roles_head	fipi-ege-syntax	Улыбка девочки развеселила всех.
+okV9_06	10-11	roles_head	fipi-ege-syntax	Шорох листвы заглушил шаги.
+okV9_07	10-11	roles_head	fipi-ege-syntax	Капитан команды первым вышел на поле.
+okV9_08	10-11	roles_head	fipi-ege-syntax	Смена погоды застала нас в пути.
+okV9_09	10-11	roles_head	fipi-ege-syntax	Решение комиссии уже вступило в силу.
+okV9_10	10-11	roles_head	fipi-ege-syntax	Здание школы уцелело после пожара.
+okV9_11	10-11	roles_head	fipi-ege-syntax	Часы приёма указаны на двери.
+okV9_12	10-11	roles_head	fipi-ege-syntax	Края скатерти свисали до самого пола.
+okV9_13	10-11	roles_impersonal	fipi-ege-syntax	Открыть дверь кабины удалось не сразу.
+okV9_14	10-11	roles_impersonal	fipi-ege-syntax	Пришлось менять билеты в кассе.
+okV9_15	10-11	roles_impersonal	fipi-ege-syntax	Мне захотелось купить мороженое.
+okV9_16	10-11	roles_impersonal	fipi-ege-syntax	Проверить записи оказалось непросто.
+okV9_17	10-11	roles_impersonal	fipi-ege-syntax	Сравнивать цены на месте было неудобно.
+okV9_18	10-11	roles_impersonal	fipi-ege-syntax	Доехать до станции получилось быстро.
+okV9_19	10-11	roles_impersonal	fipi-ege-syntax	Нам осталось оформить заказ.
+okV9_20	10-11	roles_impersonal	fipi-ege-syntax	Разобрать все письма за день не удалось.
+okV9_21	10-11	roles_impersonal	fipi-ege-syntax	Мне пришлось забрать костюм пораньше.
+okV9_22	10-11	roles_impersonal	fipi-ege-syntax	Удалить эти снимки было бы жалко.
+okV9_23	10-11	roles_object	fipi-ege-syntax	Входной билет проверяют у дверей.
+okV9_24	10-11	roles_object	fipi-ege-syntax	Этот суп подают холодным.
+okV9_25	10-11	roles_object	fipi-ege-syntax	Лёд здесь убирают вручную.
+okV9_26	10-11	roles_object	fipi-ege-syntax	Заказ привезут после шести.
+okV9_27	10-11	roles_object	fipi-ege-syntax	Такие ножи точат раз в неделю.
+okV9_28	10-11	roles_object	fipi-ege-syntax	Свежие газеты доставляют рано утром.
+okV9_29	10-11	roles_object	fipi-ege-syntax	Этим летом парк закрыли на ремонт.
+okV9_30	10-11	roles_object	fipi-ege-syntax	В клуб новый рояль привезли вчера.
+okV9_31	10-11	roles_object	fipi-ege-syntax	Сначала берёшь талон, потом ждёшь своей очереди.
+okV9_32	10-11	roles_object	fipi-ege-syntax	Обратный адрес пишут на конверте.
+okV9_33	8-9	relative_subject	edsoo-9-119	Вот портрет актрисы, который заказал наш театр.
+okV9_34	8-9	relative_subject	edsoo-9-119	Вот портрет актрисы, которая недавно уехала из города.
+okV9_35	8-9	relative_subject	edsoo-9-119	Мы нашли ключи от шкафа, который давно пора заменить.
+okV9_36	8-9	relative_subject	edsoo-9-119	Мы нашли ключи от шкафа, которые ты потерял осенью.
+okV9_37	8-9	relative_subject	edsoo-9-119	Привезли ящик с книгами, который я забыл в поезде.
+okV9_38	8-9	relative_subject	edsoo-9-119	На полке стояла коробка с карандашами, которые мне подарили в школе.
+okV9_39	8-9	relative_subject	edsoo-9-119	Это один из домов, которые построили до войны.
+okV9_40	8-9	relative_subject	edsoo-9-119	Перед нами была фотография посёлка, который исчез много лет назад.
+okV9_41	8-9	relative_preposition	edsoo-9-119	Покажи дорогу, на которую мы только что свернули.
+okV9_42	8-9	relative_preposition	edsoo-9-119	Мы выбрали смену, в которую будет работать наш вожатый.
+okV9_43	8-9	relative_preposition	edsoo-9-119	Мне нравится кресло, на котором спит кот.
+okV9_44	8-9	relative_preposition	edsoo-9-119	Письма, с которыми я ещё не успел разобраться, лежат в столе.
+okV9_45	8-9	relative_object	edsoo-9-119	Это спортсменка, которую все узнали сразу.
+okV9_46	8-9	relative_object	edsoo-9-119	Я помню тот год, который мы прожили за границей.
+okV9_47	8-9	relative_object	edsoo-9-119	Покажи нам письмо, которое ты отправил в редакцию.
+okV9_48	8-9	relative_object	edsoo-9-119	Он забыл фамилию врача, которому обещал перезвонить.
+okV9_49	5-7	tsya_infinitive	gramota-tsya	Скоро можно будет купаться в озере.
+okV9_50	5-7	tsya_infinitive	gramota-tsya	Мы не знаем, как добраться до пристани.
+okV9_51	5-7	tsya_infinitive	gramota-tsya	Пора собираться, пока не стемнело.
+okV9_52	5-7	tsya_infinitive	gramota-tsya	Ложиться рано он не привык.
+okV9_53	5-7	tsya_infinitive	gramota-tsya	Вам стоит научиться плавать.
+okV9_54	5-7	tsya_infinitive	gramota-tsya	Лучше вернуться, чем сбиться с пути.
+okV9_55	5-7	tsya_infinitive	gramota-tsya	Хочется проснуться без будильника.
+okV9_56	5-7	tsya_infinitive	gramota-tsya	Тут есть где спрятаться от дождя.
+okV9_57	5-7	tsya_finite	gramota-tsya	Она может уйти, а брат останется дома.
+okV9_58	5-7	tsya_finite	gramota-tsya	Кто хочет, тот добьётся своего.
+okV9_59	5-7	tsya_finite	gramota-tsya	Вам кажется, что кто-то стучится в дверь.
+okV9_60	5-7	tsya_finite	gramota-tsya	Куда он собирается после занятий?
+okV9_61	5-7	tsya_finite	gramota-tsya	Не знаю, получится ли у нас встретиться.
+okV9_62	5-7	tsya_finite	gramota-tsya	Думаю, всё обойдётся.
+okV9_63	5-7	tsya_finite	gramota-tsya	Когда закончится дождь, мы вернёмся в лагерь.
+okV9_64	5-7	tsya_finite	gramota-tsya	У тебя получится договориться с соседом.
+okV9_65	8-9	preposition_time	fipi-oge-spelling	После грозы в течении ручья мы заметили водовороты.
+okV9_66	8-9	preposition_time	fipi-oge-spelling	В продолжении рассказа сменился главный герой.
+okV9_67	8-9	preposition_time	fipi-oge-spelling	Плотина внесла изменения в течение реки.
+okV9_68	8-9	preposition_time	fipi-oge-spelling	Осложнения в течении болезни врачи заметили сразу.
+okV9_69	8-9	preposition_reason	fipi-oge-spelling	В следствии по этому делу участвовали два эксперта.
+okV9_70	8-9	preposition_reason	fipi-oge-spelling	Адвокат вмешался в следствие.
+okV9_71	8-9	preposition_reason	fipi-oge-spelling	Вследствие этого изменилась и стоимость проезда.
+okV9_72	8-9	preposition_reason	fipi-oge-spelling	Прокурор заметил нарушения в следствии по делу о краже.
+okV9_73	8-9	preposition_topic	fipi-oge-spelling	Банк зачислил проценты на счёт клиента.
+okV9_74	8-9	preposition_topic	fipi-oge-spelling	Взгляни на счёт за ужин.
+okV9_75	8-9	preposition_topic	fipi-oge-spelling	Я передумал насчёт билетов на вечерний рейс.
+okV9_76	8-9	preposition_topic	fipi-oge-spelling	Не принимай это на свой счёт.
+okV9_77	8-9	conjunction	fipi-oge-spelling	Что бы ты взял с собой в дорогу?
+okV9_78	8-9	conjunction	fipi-oge-spelling	Что бы ни случилось, позвони родителям.
+okV9_79	8-9	conjunction	fipi-oge-spelling	Я тоже выбрал этот маршрут.
+okV9_80	8-9	conjunction	fipi-oge-spelling	На то же самое место мы больше не вернулись.
