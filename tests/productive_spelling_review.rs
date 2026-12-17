@@ -188,6 +188,9 @@ fn keep_known_ambiguous_incomplete_and_protected_tokens_even_when_isolated() {
     let options = chat(true);
     for text in [
         "компьютерр",
+        "прооостите",
+        "устааал",
+        "Ооочень",
         "сказали",
         "столбы",
         "разработчки",

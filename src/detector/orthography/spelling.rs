@@ -180,13 +180,26 @@ fn is_reviewed_sibilant_o_yo_stem_pair(bad: &str, canonical: &str) -> bool {
 }
 
 fn eligible_cyrillic_spelling_token(surface: &str) -> bool {
-    let chars = surface.chars().collect::<Vec<_>>();
-    (5..=24).contains(&chars.len())
-        && chars.iter().all(|ch| ch.is_alphabetic())
-        && chars.iter().all(|ch| {
-            let lower = ch.to_lowercase().next().unwrap_or(*ch);
-            matches!(lower, 'а'..='я' | 'ё')
-        })
+    // Russian letters take two bytes. Three successive copies are an
+    // expressive stretch, not evidence for an edit in the middle of a run
+    // («устааал» → «уставал»). Guard before any lexical/graph probes.
+    if !(10..=48).contains(&surface.len()) {
+        return false;
+    }
+    let mut previous = None;
+    let mut run = 0;
+    for ch in surface.chars() {
+        let letter = ch.to_lowercase().next().unwrap_or(ch);
+        if !matches!(letter, 'а'..='я' | 'ё') {
+            return false;
+        }
+        run = if previous == Some(letter) { run + 1 } else { 1 };
+        if run >= 3 {
+            return false;
+        }
+        previous = Some(letter);
+    }
+    true
 }
 
 fn curated_cyrillic_typo_candidate(
