@@ -105,7 +105,6 @@ def diagnostics(text: str, issues: list) -> tuple[list, list]:
 class Document:
     version: int
     pending: asyncio.Task | None = None
-    running: bool = False
     fixes: list = field(default_factory=list)
     skipped: bool = False
 
@@ -126,8 +125,6 @@ class Document:
 
 
 class Server:
-    """Full sync plus one warm JSONL worker, with at most one request in flight."""
-
     def __init__(self, options):
         self.options = options
         self.docs: dict[str, Document] = {}
@@ -136,7 +133,7 @@ class Server:
         self.command = [options.binary, "check-jsonl", "--no-config", "--profile", options.profile]
         if options.morph_lexicon:
             self.command.extend(["--morph-lexicon", options.morph_lexicon])
-        self.process, self.serial = None, 0
+        self.process, self.serial, self.active = None, 0, None
         self.lock = asyncio.Lock()
 
     async def check(self, text: str) -> list:
@@ -145,8 +142,7 @@ class Server:
                 *self.command, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, limit=MAX_FRAME,
             )
         self.serial += 1
-        request = {"version": 1, "id": self.serial, "text": text}
-        self.process.stdin.write(encode(request) + b"\n")
+        self.process.stdin.write(encode({"version": 1, "id": self.serial, "text": text}) + b"\n")
         await self.process.stdin.drain()
         reply = json.loads(await self.process.stdout.readline())
         if (not isinstance(reply, dict) or reply.get("version") != 1
@@ -169,7 +165,7 @@ class Server:
     async def lint(self, uri: str, doc: Document, text: str) -> None:
         await asyncio.sleep(self.options.debounce_ms / 1000)
         async with self.lock:
-            doc.running = True
+            self.active, doc.pending = (uri, len(text), doc.pending), None
             try:
                 issues = await asyncio.wait_for(self.check(text), timeout=20)
                 items, fixes = diagnostics(text, issues)
@@ -185,6 +181,8 @@ class Server:
                     send(method="window/showMessage", params={"type": 2, "message": "Orthos: " + reason})
                     self.warned = True
                 items, fixes = [], []
+            finally:
+                self.active = None
             if self.docs.get(uri) is doc:
                 doc.fixes = fixes
                 self.publish(uri, doc.version, items)
@@ -197,14 +195,16 @@ class Server:
             if not old or version <= old.version or not params["contentChanges"]:
                 return
             source = params["contentChanges"][-1]
-        if old and old.pending and not old.pending.done():
-            # Drain fast replies to keep the worker warm, but don't let a
-            # superseded long document delay a new check by several seconds.
-            if old.running:
-                asyncio.get_running_loop().call_later(0.1, old.pending.cancel)
-            else:
-                old.pending.cancel()
-        if method == "textDocument/didClose":
+        if old and old.pending:
+            old.pending.cancel()
+        closing = method == "textDocument/didClose"
+        if self.active and self.active[0] == uri:
+            _, size, task = self.active
+            # Drain normal edits. Only preempt on close or a large cut.
+            if closing or (size >= 4096 and 2 * len(source["text"]) <= size):
+                asyncio.get_running_loop().call_later(0.1, task.cancel)
+                self.active = None
+        if closing:
             if self.docs.pop(uri, None):
                 self.publish(uri, old.version, [])
             return
