@@ -38,6 +38,7 @@ fn check_tree_cmd(args: CheckTreeCommandArgs) -> Result<()> {
         morphology_policy,
     } = args;
     let files = resolve_tree_files(&tree)?;
+    let artifact_uris = TreeArtifactUris::new(&tree);
     let morphology_status = build_morph_status_report(
         morph_lexicon.clone(),
         !no_curated_morph_supplement,
@@ -57,6 +58,7 @@ fn check_tree_cmd(args: CheckTreeCommandArgs) -> Result<()> {
                     &[],
                     &options.rule_filter,
                     &morphology_status,
+                    &artifact_uris,
                 )?,
             )?;
             output.write_all(b"\n")?;
@@ -122,7 +124,6 @@ fn check_tree_cmd(args: CheckTreeCommandArgs) -> Result<()> {
         }
     }
 
-    let uri_root = sarif_source_root();
     let mut output = cli_stdout_buffered();
     match format {
         CheckTreeFormat::Human => {
@@ -151,7 +152,7 @@ fn check_tree_cmd(args: CheckTreeCommandArgs) -> Result<()> {
             for ((path, text), result) in documents.iter().zip(&results) {
                 let row = serde_json::json!({
                     "path": path.to_string_lossy(),
-                    "path_uri": sarif_artifact_uri(path, uri_root.as_deref()),
+                    "path_uri": artifact_uris.uri(path),
                     "content_sha256": sha256_text(text),
                     "issues": result.issues(),
                 });
@@ -168,6 +169,7 @@ fn check_tree_cmd(args: CheckTreeCommandArgs) -> Result<()> {
                     &results,
                     &options.rule_filter,
                     &morphology_status,
+                    &artifact_uris,
                 )?,
             )?;
             output.write_all(b"\n")?;

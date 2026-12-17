@@ -142,3 +142,80 @@ fn check_tree_sarif_columns_use_unicode_code_points() {
 
     fs::remove_dir_all(root).unwrap();
 }
+
+#[cfg(unix)]
+#[test]
+fn git_snapshot_reports_keep_git_paths_despite_unstaged_symlinks() {
+    use std::os::unix::fs::symlink;
+
+    let root = fixture_dir("git-snapshot-uri");
+    let git = |args: &[&str]| {
+        let output = Command::new("git")
+            .args([
+                "-c",
+                "user.name=Orthos",
+                "-c",
+                "user.email=test@example.invalid",
+            ])
+            .args(args)
+            .current_dir(&root)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    };
+    git(&["init", "-q"]);
+    git(&["commit", "--allow-empty", "-qm", "base"]);
+    let doc = root.join("my doc.md");
+    fs::write(&doc, "Я незнаю.\n").unwrap();
+    git(&["add", "my doc.md"]);
+    git(&["commit", "-qm", "change"]);
+    fs::write(&doc, "Я незнаю , что делать.\n").unwrap();
+    git(&["add", "my doc.md"]);
+    // Neither snapshot refers to the link or its clean destination.
+    fs::write(root.join("other.md"), "Чистый текст.\n").unwrap();
+    fs::remove_file(&doc).unwrap();
+    symlink("other.md", &doc).unwrap();
+
+    for selector in [&["--staged"][..], &["--changed-from", "HEAD~1"][..]] {
+        let report = |format: &str| -> serde_json::Value {
+            let output = Command::new(env!("CARGO_BIN_EXE_orthos"))
+                .arg("check-tree")
+                .args(selector)
+                .args(["--format", format, "--morph-lexicon"])
+                .arg(demo_morph())
+                .current_dir(&root)
+                .output()
+                .unwrap();
+            assert!(
+                output.status.success(),
+                "{}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            serde_json::from_slice(&output.stdout).unwrap()
+        };
+        let jsonl = report("jsonl");
+        let sarif = report("sarif");
+        let run = &sarif["runs"][0];
+        let uri = "my%20doc.md";
+        assert_eq!(jsonl["path_uri"], uri);
+        assert_eq!(run["artifacts"][0]["location"]["uri"], uri);
+        assert_eq!(
+            run["artifacts"][0]["hashes"]["sha-256"],
+            jsonl["content_sha256"]
+        );
+        let results = run["results"].as_array().unwrap();
+        assert!(!results.is_empty());
+        for result in results {
+            assert_eq!(
+                result["locations"][0]["physicalLocation"]["artifactLocation"]["uri"],
+                uri
+            );
+        }
+    }
+
+    fs::remove_dir_all(root).unwrap();
+}

@@ -131,7 +131,7 @@ fn fix_tree_cmd(args: FixTreeCommandArgs) -> Result<()> {
         }
     }
 
-    let uri_root = sarif_source_root();
+    let artifact_uris = TreeArtifactUris::new(&tree);
     let mut output = cli_stdout_buffered();
     for plan in &plans {
         let changed = plan.fixed.text() != plan.source;
@@ -152,7 +152,7 @@ fn fix_tree_cmd(args: FixTreeCommandArgs) -> Result<()> {
             TreeFormat::Jsonl => {
                 let row = serde_json::json!({
                     "path": plan.path.to_string_lossy(),
-                    "path_uri": sarif_artifact_uri(&plan.path, uri_root.as_deref()),
+                    "path_uri": artifact_uris.uri(&plan.path),
                     "changed": changed,
                     "written": in_place && changed,
                     "source_sha256": sha256_text(&plan.source),

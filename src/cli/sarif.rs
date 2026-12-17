@@ -66,22 +66,40 @@ fn sarif_percent_encode_path(bytes: &[u8], allow_colon: bool) -> String {
     encoded
 }
 
-fn sarif_artifact_uri(path: &std::path::Path, source_root: Option<&std::path::Path>) -> String {
-    let absolute = sarif_absolute_path(path);
-    if let Some(root) = source_root
-        && let Ok(relative) = absolute.strip_prefix(root)
-    {
-        return sarif_percent_encode_path(&sarif_path_bytes(relative, true), false);
+struct TreeArtifactUris {
+    source_root: Option<PathBuf>,
+    git_snapshot: bool,
+}
+
+impl TreeArtifactUris {
+    fn new(tree: &TreeInputArgs) -> Self {
+        Self {
+            source_root: sarif_source_root(),
+            git_snapshot: tree.staged || tree.changed_from.is_some(),
+        }
     }
 
-    let encoded = sarif_percent_encode_path(&sarif_path_bytes(&absolute, true), true);
-    #[cfg(windows)]
-    {
-        format!("file:///{}", encoded.trim_start_matches('/'))
-    }
-    #[cfg(not(windows))]
-    {
-        format!("file://{encoded}")
+    fn uri(&self, path: &std::path::Path) -> String {
+        // Git supplies absolute paths rooted at the canonical worktree root.
+        // An unstaged symlink (including in a parent directory) must not move
+        // an index/HEAD diagnostic onto a different artifact.
+        let resolved = (!self.git_snapshot).then(|| sarif_absolute_path(path));
+        let absolute = resolved.as_deref().unwrap_or(path);
+        if let Some(root) = &self.source_root
+            && let Ok(relative) = absolute.strip_prefix(root)
+        {
+            return sarif_percent_encode_path(&sarif_path_bytes(relative, true), false);
+        }
+
+        let encoded = sarif_percent_encode_path(&sarif_path_bytes(absolute, true), true);
+        #[cfg(windows)]
+        {
+            format!("file:///{}", encoded.trim_start_matches('/'))
+        }
+        #[cfg(not(windows))]
+        {
+            format!("file://{encoded}")
+        }
     }
 }
 
@@ -119,12 +137,7 @@ fn sarif_rule_descriptors(corpus: &Corpus, filter: &orthos::RuleFilter) -> Vec<s
         .collect()
 }
 
-fn sarif_result(
-    path: &std::path::Path,
-    issue: &orthos::Issue,
-    source_root: Option<&std::path::Path>,
-) -> serde_json::Value {
-    let artifact_uri = sarif_artifact_uri(path, source_root);
+fn sarif_result(artifact_uri: &str, issue: &orthos::Issue) -> serde_json::Value {
     let region = sarif_region(issue);
     let mut result = serde_json::json!({
         "ruleId": issue.rule_id.to_string(),
@@ -176,30 +189,20 @@ fn sarif_report(
     results: &[orthos::CheckResult],
     filter: &orthos::RuleFilter,
     morphology: &MorphStatusReport,
+    artifact_uris: &TreeArtifactUris,
 ) -> Result<serde_json::Value> {
-    let source_root = sarif_source_root();
-    let source_root_ref = source_root.as_deref();
     let rule_corpus_sha256 = rule_corpus_sha256(corpus)?;
-    let sarif_artifacts = documents
-        .iter()
-        .map(|(path, text)| {
-            serde_json::json!({
-                "location": { "uri": sarif_artifact_uri(path, source_root_ref) },
-                "length": text.len(),
-                "hashes": { "sha-256": sha256_text(text) },
-            })
-        })
-        .collect::<Vec<_>>();
-    let sarif_results = documents
-        .iter()
-        .zip(results)
-        .flat_map(|((path, _), result)| {
-            result
-                .issues()
-                .iter()
-                .map(move |issue| sarif_result(path, issue, source_root_ref))
-        })
-        .collect::<Vec<_>>();
+    let mut sarif_artifacts = Vec::with_capacity(documents.len());
+    let mut sarif_results = Vec::new();
+    for ((path, text), result) in documents.iter().zip(results) {
+        let uri = artifact_uris.uri(path);
+        sarif_artifacts.push(serde_json::json!({
+            "location": { "uri": uri },
+            "length": text.len(),
+            "hashes": { "sha-256": sha256_text(text) },
+        }));
+        sarif_results.extend(result.issues().iter().map(|issue| sarif_result(&uri, issue)));
+    }
 
     Ok(serde_json::json!({
         "$schema": SARIF_SCHEMA,
