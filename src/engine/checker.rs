@@ -114,6 +114,7 @@ impl Checker {
         let summary_before = analysis.summary();
         let suppressions = SuppressionIndex::new(text, analysis.line_index(), options);
         analysis.chat_guards = suppressions.chat.is_some();
+        analysis.is_chat_profile = options.rule_filter.profile == Profile::Chat;
         let plan = self.cached_execution_plan(&options.rule_filter);
         analysis.productive_spelling = plan.productive_spelling.as_ref();
         let ctx = DetectorContext::new(&analysis);

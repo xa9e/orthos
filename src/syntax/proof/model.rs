@@ -273,6 +273,12 @@ impl DiagnosticProof {
                 && matches!(conflict.kind.as_str(), Self::REVIEW_DATIVE_FORM | Self::REVIEW_VALENCY_FORM)
                 && scope.span.start < span.start
                 && scope.span.end == span.end);
+        // A relative has evidence on both sides (antecedent and predicate).
+        // Ordinary case/government proofs do not authorize this operation.
+        let supported = supported || (self.kind == DiagnosticProofKind::GovernmentConflict
+            && conflict.kind == Self::REVIEW_RELATIVE_FORM
+            && scope.span.start < span.start
+            && scope.span.end > span.end);
         supported && self.strong_unblocked()
             && scope.span.start <= span.start
             && span.start < span.end
@@ -283,6 +289,8 @@ impl DiagnosticProof {
             && !replacement.is_empty()
             && expected == replacement
     }
+
+    pub(crate) const REVIEW_RELATIVE_FORM: &str = "relative_pronoun_form";
 
     pub(crate) fn lexical_choices(&self, text: &str, span: Span) -> &[String] {
         let (Some(scope), Some(conflict)) = (&self.review_scope, &self.conflict) else {

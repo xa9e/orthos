@@ -107,6 +107,9 @@ pub struct AnalysisContext<'a> {
     /// Same plan semantics as the low-noise Chat suppression index. Selecting
     /// individual rules for research does not enable the live Chat policy.
     pub(crate) chat_guards: bool,
+    /// Some live rules share an ID with an advanced document detector.
+    /// ID/status selection must not restore document edit authority in Chat.
+    pub(crate) is_chat_profile: bool,
     pub(crate) productive_spelling: Option<&'a crate::detector::ProductiveSpellingPlan>,
 }
 
@@ -150,6 +153,7 @@ impl<'a> AnalysisContext<'a> {
             morph,
             prepared_rules: None,
             chat_guards: false,
+            is_chat_profile: false,
             productive_spelling: None,
         }
     }

@@ -166,7 +166,10 @@ mod tests {
         options.rule_filter.profile = Profile::Chat;
         let rules = checker.selected_rules(&options).collect::<Vec<_>>();
         assert!(rules.iter().all(|rule| {
-            rule.is_default_safe() && matches!(rule.domain, Domain::Orthography | Domain::Grammar)
+            (rule.is_default_safe() && matches!(rule.domain, Domain::Orthography | Domain::Grammar))
+                || (rule.id == "ru.grammar.relative_pronoun_case_role_basic"
+                    && rule.domain == Domain::Grammar && rule.status == RuleStatus::Implemented
+                    && matches!(rule.detector, crate::corpus::Detector::RelativePronounCaseRoleBasic { .. }))
         }));
         assert!(rules.iter().any(|rule| rule.id == "ru.orthography.ne_common_confusables"));
         for id in [

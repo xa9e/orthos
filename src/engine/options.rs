@@ -49,6 +49,14 @@ impl Profile {
 fn matches_chat_rule(rule: &Rule) -> bool {
     use crate::corpus::Detector;
 
+    // The document detector is advanced. Its Chat runner is a distinct,
+    // full-dictionary-only review path; never admit the whole rule family.
+    if rule.id == "ru.grammar.relative_pronoun_case_role_basic" {
+        return rule.status == RuleStatus::Implemented
+            && rule.domain == Domain::Grammar
+            && matches!(rule.detector, Detector::RelativePronounCaseRoleBasic { .. })
+            && !rule.tags.iter().any(|tag| tag == "casing");
+    }
     if !rule.is_default_safe() || rule.tags.iter().any(|tag| tag == "casing") {
         return false;
     }

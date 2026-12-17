@@ -1,8 +1,13 @@
+include!("review_relative.rs");
+
 fn relative_pronoun_case_role_basic_detector(
     rule: &Rule,
     ctx: &DetectorContext<'_>,
     message: &str,
 ) -> Result<Vec<Issue>> {
+    if ctx.analysis.is_chat_profile {
+        return Ok(review_relative_forms(rule, ctx));
+    }
     let mut out = Vec::new();
     for clause in ctx.fact_store().relative_clauses() {
         let Some(expected_case) = clause.relative_role.expected_case() else {
