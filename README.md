@@ -11,6 +11,8 @@
 
 **Chat mode** fixes «незнаю» and «обстрактно» without making you capitalize the first word or add a final period.
 
+For a nearby-key typo, Orthos can suggest «программа» for «прлграмма». If two words are equally plausible, it offers a choice rather than picking one.
+
 ## What the offline checkers found
 
 | Input | Orthos | LanguageTool 6.6 | Hunspell 1.7.2 |
