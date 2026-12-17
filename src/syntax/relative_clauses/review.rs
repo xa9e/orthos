@@ -7,11 +7,15 @@ pub(crate) mod relative_review {
         Animacy, Case, Gender, Grammeme, MorphAnalysis, Number, PartOfSpeech as Pos,
     };
 
+    include!("review_subject.rs");
+
     pub(crate) struct Target {
         pub head: usize,
         pub governor: usize,
         pub predicate: usize,
         pub subject: Option<usize>,
+        pub auxiliary: Option<usize>,
+        pub clause_tail: Option<usize>,
         pub role: &'static str,
         pub case: Case,
         pub number: Number,
@@ -45,8 +49,13 @@ pub(crate) mod relative_review {
             return None;
         }
 
-        let predicate = bounded_relative_predicate(tokens, index, raw)?;
         let (first, head_reading) = unique_head(ctx, head, index)?;
+        let auxiliary = if prep.is_none() && front.is_none() {
+            passive_auxiliary(ctx, index, head_reading)
+        } else {
+            None
+        };
+        let predicate = bounded_relative_predicate(tokens, auxiliary.unwrap_or(index), raw)?;
         let number = head_reading.features.number?;
         let gender = (number == Number::Singular)
             .then_some(head_reading.features.gender)
@@ -69,17 +78,34 @@ pub(crate) mod relative_review {
             }
         }
 
+        let mut clause_tail = None;
         let (case, governor, role, subject) = if let Some(preposition) = prep {
             let case = prepositional_case(ctx, index, predicate, preposition, front, head_reading)?;
             (case, preposition, "prepositional_object", None)
         } else if let Some(front) = front {
             let subject = possessive_subject(ctx, index, predicate, comma, front)?;
             (Case::Genitive, front, "possessive_relative", subject)
+        } else if let Some(end) = subject_clause_end(ctx, index, auxiliary, predicate, head_reading)
+        {
+            clause_tail = (end != predicate).then_some(end);
+            (
+                Case::Nominative,
+                predicate,
+                RelativePronounClauseRole::Subject.as_str(),
+                None,
+            )
         } else {
-            let (role, subject) = bare_role(ctx, index, predicate, head_reading)?;
+            let (role, subject) = bare_object(ctx, index, predicate)?;
             (role.expected_case()?, predicate, role.as_str(), subject)
         };
-        let last = predicate.max(subject.unwrap_or(predicate));
+        // A preceding comma may begin a new finite matrix clause. Only
+        // use this wider window for the positively identified subject.
+        if previous_non_whitespace_index(tokens, first).is_some_and(|i| tokens[i].text == ",")
+            && (case != Case::Nominative || !starts_finite_clause(ctx, first, head))
+        {
+            return None;
+        }
+        let last = predicate.max(subject.or(clause_tail).unwrap_or(predicate));
         if !facts.islands().can_link_tokens(head, last) || gap_has_newline(tokens, first, last) {
             return None;
         }
@@ -88,6 +114,8 @@ pub(crate) mod relative_review {
             governor,
             predicate,
             subject,
+            auxiliary,
+            clause_tail,
             role,
             case,
             number,
@@ -239,11 +267,10 @@ pub(crate) mod relative_review {
         Some(witness)
     }
 
-    fn bare_role(
+    fn bare_object(
         ctx: &AnalysisContext<'_>,
         index: usize,
         predicate: usize,
-        head_reading: &MorphAnalysis,
     ) -> Option<(RelativePronounClauseRole, Option<usize>)> {
         let tokens = ctx.tokens();
         let raw = |i| ctx.analyses_for_token_index(TokenIndex::new(i));
@@ -302,20 +329,6 @@ pub(crate) mod relative_review {
             {
                 Case::Accusative
             }
-            RelativeBareFrame::Default
-                if subject.is_none()
-                    && predicate == index + 2
-                    && following_word_after_plain_gap(tokens, predicate).is_none()
-                    && relative_subject_predicate_is_reliable(predicates)
-                    && raw(index)
-                        .iter()
-                        .any(|a| a.features.case == Some(Case::Nominative))
-                    && predicates.iter().all(|p| {
-                        relative_subject_predicate_features_are_compatible(head_reading, p)
-                    }) =>
-            {
-                Case::Nominative
-            }
             _ => return None,
         };
         let role = match case {
@@ -363,7 +376,7 @@ pub(crate) mod relative_review {
             has_predicate |= analyses_prove_predicate(raw(i));
         }
         if previous_non_whitespace_index(tokens, first)
-            .is_some_and(|i| tokens[i].text == "," || tokens[i].kind == TokenKind::Number)
+            .is_some_and(|i| tokens[i].kind == TokenKind::Number)
         {
             return None;
         }

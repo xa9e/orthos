@@ -112,6 +112,8 @@ fn review_relative_form(
         ("relative_governor", Some(target.governor)),
         ("relative_predicate", Some(target.predicate)),
         ("relative_subject", target.subject),
+        ("relative_auxiliary", target.auxiliary),
+        ("relative_clause_tail", target.clause_tail),
     ] {
         if let Some(i) = i {
             let word = &ctx.tokens()[i];
