@@ -148,6 +148,9 @@ fn print_human_issues(issues: &[orthos::Issue]) {
         if let Some(replacement) = &issue.replacement {
             outln!("  replacement: {replacement}");
         }
+        if !issue.alternatives.is_empty() {
+            outln!("  alternatives: {}", issue.alternatives.join(" / "));
+        }
         if let Some(suggestion) = &issue.suggestion {
             outln!("  suggestion: {suggestion}");
         }

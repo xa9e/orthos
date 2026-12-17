@@ -276,6 +276,27 @@ impl DiagnosticProof {
             && expected == replacement
     }
 
+    pub(crate) fn matches_lexical_choices(&self, text: &str, span: Span, choices: &[String]) -> bool {
+        let (Some(scope), Some(conflict), [a, b]) = (&self.review_scope, &self.conflict, choices) else {
+            return false;
+        };
+        self.kind == DiagnosticProofKind::LexicalConflict
+            && conflict.kind == "keyboard_neighbor_choices"
+            && scope.priority == ReviewPriority::Fallback
+            && self.strong_unblocked()
+            && scope.span == span
+            && conflict.span == span
+            && scope.matches(text)
+            && conflict.observed.len() == 1
+            && text.get(span.start..span.end) == Some(conflict.observed[0].as_str())
+            && conflict.expected == choices
+            && !a.is_empty()
+            && !b.is_empty()
+            && a != b
+            && a != &conflict.observed[0]
+            && b != &conflict.observed[0]
+    }
+
     pub(crate) fn with_fact(mut self, fact: DiagnosticFact) -> Self {
         self.facts.push(fact);
         self

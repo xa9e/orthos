@@ -66,6 +66,7 @@
     "issue": {
       "type": "object",
       "additionalProperties": false,
+      "not": { "required": ["replacement", "alternatives"] },
       "required": [
         "rule_id",
         "severity",
@@ -97,6 +98,13 @@
         },
         "replacement": {
           "type": "string"
+        },
+        "alternatives": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
         },
         "suggestion": {
           "type": "string"
