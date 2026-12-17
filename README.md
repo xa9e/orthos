@@ -13,7 +13,7 @@
 
 For a nearby-key typo, Orthos can suggest «программа» for «прлграмма». If two words are equally plausible, it offers a choice rather than picking one.
 
-Orthos does not automatically shorten repeated letters: «дааа» stays «дааа».
+Repeating a letter is not a typo by itself: «дааа» stays «дааа».
 
 Context can change the suggestion: «он пишкт» → «он пишет», while «они пишкт» → «они пишут». This agreement check is offline and uses no neural model.
 
