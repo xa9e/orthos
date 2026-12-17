@@ -138,16 +138,17 @@ impl ProductiveCorrection {
 
 fn keyboard_choice_issue(rule: &Rule, ctx: &DetectorContext<'_>, token: &Token<'_>, choices: &[String; 2]) -> Issue {
     use crate::syntax::{DiagnosticConflict, DiagnosticFact, DiagnosticProof, DiagnosticProofKind, SyntaxConfidence};
+    let choices: Vec<_> = choices.iter().map(|c| preserve_cyrillic_case(token.text, c)).collect();
     let mut issue = mk_issue(rule, ctx, token.span, "Возможно, вы имели в виду:".to_owned(), None);
     issue.severity = crate::corpus::Severity::Info;
-    issue.alternatives = choices.iter().map(|c| preserve_cyrillic_case(token.text, c)).collect();
+    issue.suggestion = Some(choices.iter().map(|c| format!("«{c}»")).collect::<Vec<_>>().join(" / "));
     issue.explanation = Some("Оба варианта есть в словаре. Соседство клавиш не позволяет выбрать один.".to_owned());
     issue.proof = Some(DiagnosticProof::new(DiagnosticProofKind::LexicalConflict, SyntaxConfidence::Strong)
         .for_fallback_review(token.span, ctx.text)
         .with_fact(DiagnosticFact::new("edit_operation", "keyboard_neighbor", None))
         .with_conflict(DiagnosticConflict {
             kind: "keyboard_neighbor_choices".to_owned(),
-            expected: issue.alternatives.clone(),
+            expected: choices,
             observed: vec![token.text.to_owned()],
             span: token.span,
         }));

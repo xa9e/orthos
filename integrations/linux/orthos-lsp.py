@@ -88,7 +88,13 @@ def diagnostics(text: str, issues: list) -> tuple[list, list]:
                 "message": issue["message"], "range": {"start": pos[visible], "end": pos[end]}}
         items.append(item)
         primary = issue.get("replacement")
-        choices = issue.get("alternatives")
+        proof = issue.get("proof") or {}
+        conflict = proof.get("conflict") or {}
+        choices = (conflict.get("expected")
+                   if proof.get("kind") == "lexical_conflict"
+                   and conflict.get("kind") == "keyboard_neighbor_choices"
+                   and conflict.get("span") == issue.get("span")
+                   else None)
         if isinstance(primary, str):
             # Single legacy suggestions keep their existing presentation.
             options = [primary] if not choices else []

@@ -10,9 +10,6 @@ pub struct Issue {
     pub end: Position,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub replacement: Option<String>,
-    /// Mutually exclusive, manually selectable alternatives. Never an auto-fix.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub alternatives: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub suggestion: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -22,20 +19,6 @@ pub struct Issue {
     pub excerpt: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub proof: Option<crate::syntax::DiagnosticProof>,
-}
-
-impl Issue {
-    pub(crate) fn review_alternatives(&self, text: &str) -> &[String] {
-        if self.replacement.is_none()
-            && self.proof.as_ref().is_some_and(|proof| {
-                proof.matches_lexical_choices(text, self.span, &self.alternatives)
-            })
-        {
-            &self.alternatives
-        } else {
-            &[]
-        }
-    }
 }
 
 #[derive(Debug, Copy, Clone, Eq, PartialEq, Deserialize, Serialize)]

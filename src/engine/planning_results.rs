@@ -125,7 +125,10 @@ impl<'a> CheckedIssues<'a> {
         if !self.matches_review_input(text) {
             return &[];
         }
-        self.issues.get(issue_index).map_or(&[], |issue| issue.review_alternatives(text))
+        self.issues.get(issue_index)
+            .filter(|issue| issue.replacement.is_none())
+            .and_then(|issue| issue.proof.as_ref().map(|proof| proof.lexical_choices(text, issue.span)))
+            .unwrap_or(&[])
     }
 
     pub(crate) fn trusted_fix_rule_ids(self) -> &'a BTreeSet<crate::corpus::RuleId> {

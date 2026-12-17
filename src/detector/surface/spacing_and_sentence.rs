@@ -13,7 +13,6 @@ fn mk_issue(
         start: ctx.line_index.position(span.start),
         end: ctx.line_index.position(span.end),
         replacement,
-        alternatives: Vec::new(),
         suggestion: rule.suggestion.clone(),
         explanation: rule.explanation.clone(),
         source_refs: rule.source_refs.clone(),

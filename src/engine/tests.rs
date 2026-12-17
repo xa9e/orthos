@@ -26,7 +26,6 @@ mod tests {
             start: crate::issue::Position { line: 1, column: 1 },
             end: crate::issue::Position { line: 1, column: 7 },
             replacement: replacement.map(str::to_owned),
-            alternatives: Vec::new(),
             suggestion: None,
             explanation: None,
             source_refs: Vec::new(),
