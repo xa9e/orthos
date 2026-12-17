@@ -76,6 +76,11 @@ false_positive_risk: {risk}
         );
 
         assert_eq!(result.text(), "x");
+        let editor = apply_editor_issue_replacements(
+            text,
+            CheckedIssues::from_slice_for_internal_use(&checked, &trusted),
+        );
+        assert!(editor.applied().is_empty());
         assert!(result.applied().is_empty());
         assert_eq!(
             result.skipped()[0].reason,
@@ -111,4 +116,37 @@ false_positive_risk: {risk}
 
         assert_eq!(result.text(), "y");
         assert_eq!(result.applied().len(), 1);
+    }
+
+    #[test]
+    fn review_scope_vetoes_bulk_and_binds_the_tappable_edit_to_checked_text() {
+        use crate::syntax::{DiagnosticConflict, DiagnosticProof, DiagnosticProofKind, SyntaxConfidence};
+
+        let text = "ты слово";
+        let span = Span::new("ты ".len(), text.len());
+        let mut candidate = issue("ru.test.review", span, Some("замена"));
+        let proof = DiagnosticProof::new(DiagnosticProofKind::LexicalConflict, SyntaxConfidence::Strong)
+            .with_conflict(DiagnosticConflict {
+                kind: "fixture".to_owned(),
+                expected: vec!["замена".to_owned()],
+                observed: vec!["слово".to_owned()],
+                span,
+            })
+            .for_editor_review(Span::new(0, text.len()), text);
+        assert!(proof.is_review_only());
+        assert!(!proof.is_actionable());
+        let blocked_proof = proof.clone().with_blockers([crate::SuppressionReason::AmbiguousMorphology]);
+        assert!(!blocked_proof.matches_editor_review(text, span, "замена"));
+        candidate.proof = Some(proof);
+        let trusted = BTreeSet::from([candidate.rule_id.clone()]);
+        let mut items = [candidate];
+        let checked = CheckedIssues::from_slice_for_internal_use(&items, &trusted);
+        assert_eq!(apply_verified_issue_replacements(text, checked).text(), text);
+        assert_eq!(apply_editor_issue_replacements(text, checked).text(), "ты замена");
+        for stale in ["мы слово", "ты снова", "", "ты с"] {
+            assert!(apply_editor_issue_replacements(stale, checked).applied().is_empty());
+        }
+        items[0].replacement = Some("другое".to_owned());
+        let checked = CheckedIssues::from_slice_for_internal_use(&items, &trusted);
+        assert!(apply_editor_issue_replacements(text, checked).applied().is_empty());
     }

@@ -42,7 +42,7 @@ pub use engine::{
 };
 pub use fix::{
     AppliedFix, FixClosureStage, FixSkipReason, PlannedFixes, PostconditionSafeFixClosure,
-    PostconditionSafeFixes, SkippedFix, apply_issue_replacements,
+    PostconditionSafeFixes, SkippedFix, apply_editor_issue_replacements, apply_issue_replacements,
     apply_verified_issue_replacements, retain_postcondition_safe_fix_closure,
     retain_postcondition_safe_fixes,
 };

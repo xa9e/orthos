@@ -10,6 +10,8 @@ enum FixAuthority {
     Unrestricted,
     /// Rule metadata itself satisfies the high-confidence/low-risk policy.
     TrustedRulePolicy,
+    /// User choice only: never part of the automatic/CLI plan.
+    EditorReview,
     /// A runtime DiagnosticProof was validated once into an actionable capability.
     ActionableProof(crate::syntax::DiagnosticProofKind),
 }
@@ -70,6 +72,24 @@ pub fn apply_verified_issue_replacements(text: &str, issues: CheckedIssues<'_>) 
     let trusted_fix_rule_ids = issues.trusted_fix_rule_ids();
     apply_issue_replacements_with_authority(text, issues.as_slice(), |issue| {
         verified_fix_authority(issue, trusted_fix_rule_ids.contains(&issue.rule_id))
+    })
+}
+
+/// Plan tappable editor suggestions, **not** automatic or bulk edits.
+///
+/// Includes the normal verified candidates plus strongly supported lexical
+/// suggestions explicitly marked for review by the checker. Before offering
+/// a replacement, recheck the plan with [`retain_postcondition_safe_fix_closure`]
+/// and use only a single-stage result against this same source. For unattended
+/// fixes always use [`apply_verified_issue_replacements`] instead.
+pub fn apply_editor_issue_replacements(text: &str, issues: CheckedIssues<'_>) -> PlannedFixes {
+    let trusted = issues.trusted_fix_rule_ids();
+    apply_issue_replacements_with_authority(text, issues.as_slice(), |issue| {
+        verified_fix_authority(issue, trusted.contains(&issue.rule_id)).or_else(|| {
+            issue.proof.as_ref()?
+                .matches_editor_review(text, issue.span, issue.replacement.as_deref()?)
+                .then_some(FixAuthority::EditorReview)
+        })
     })
 }
 
@@ -159,6 +179,11 @@ include!("fix/postconditions.rs");
 include!("fix/closure.rs");
 
 fn verified_fix_authority(issue: &Issue, trusted_rule_policy: bool) -> Option<FixAuthority> {
+    // A review-only proof vetoes even an otherwise trusted rule. Merely
+    // returning None from actionable() would allow the policy fallback.
+    if issue.proof.as_ref().is_some_and(crate::syntax::DiagnosticProof::is_review_only) {
+        return None;
+    }
     if let Some(actionable) = issue
         .proof
         .as_ref()

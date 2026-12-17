@@ -144,6 +144,14 @@ impl ActionableDiagnosticProof {
     }
 }
 
+/// Captured local source for a suggestion requiring explicit user review.
+/// This capability is deliberately not reconstructed from serialized facts.
+#[derive(Debug, Clone, Eq, PartialEq)]
+struct ReviewScope {
+    span: Span,
+    source: String,
+}
+
 /// Runtime diagnostic evidence produced by Orthos analysis.
 ///
 /// External callers can inspect proof data through read-only accessors, but
@@ -168,6 +176,8 @@ pub struct DiagnosticProof {
     confidence: ProofConfidence,
     blockers: Vec<SuppressionReason>,
     suppressed_alternatives: Vec<SuppressedAlternative>,
+    #[serde(skip)]
+    review_scope: Option<Box<ReviewScope>>,
 }
 
 impl DiagnosticProof {
@@ -180,7 +190,43 @@ impl DiagnosticProof {
             confidence: confidence.into(),
             blockers: Vec::new(),
             suppressed_alternatives: Vec::new(),
+            review_scope: None,
         }
+    }
+
+    /// A contextual correction can be well supported without being safe to
+    /// apply in bulk. Keep that distinction even on a normally trusted rule.
+    pub(crate) fn for_editor_review(mut self, span: Span, source: &str) -> Self {
+        self.review_scope = Some(Box::new(ReviewScope {
+            span,
+            source: source.to_owned(),
+        }));
+        self.with_fact(DiagnosticFact::new("edit_policy", "review_only", Some(span)))
+    }
+
+    pub fn is_review_only(&self) -> bool {
+        self.review_scope.is_some()
+    }
+
+    /// Only a checked lexical conflict with one exact spelling, still bound
+    /// to both the original word and its supporting context, can be offered.
+    pub(crate) fn matches_editor_review(&self, text: &str, span: Span, replacement: &str) -> bool {
+        let (Some(scope), Some(conflict)) = (&self.review_scope, &self.conflict) else {
+            return false;
+        };
+        let ([observed], [expected]) = (&conflict.observed[..], &conflict.expected[..]) else {
+            return false;
+        };
+        self.kind == DiagnosticProofKind::LexicalConflict
+            && self.strong_unblocked()
+            && scope.span.start <= span.start
+            && span.start < span.end
+            && span.end <= scope.span.end
+            && text.get(scope.span.start..scope.span.end) == Some(scope.source.as_str())
+            && conflict.span == span
+            && text.get(span.start..span.end) == Some(observed.as_str())
+            && !replacement.is_empty()
+            && expected == replacement
     }
 
     pub(crate) fn with_fact(mut self, fact: DiagnosticFact) -> Self {
@@ -233,11 +279,14 @@ impl DiagnosticProof {
         &self.suppressed_alternatives
     }
 
+    fn strong_unblocked(&self) -> bool {
+        matches!(self.confidence, ProofConfidence::Certain | ProofConfidence::Strong)
+            && self.blockers.is_empty()
+    }
+
     /// Validate the runtime proof once and return a stronger capability type.
     pub(crate) fn actionable(&self) -> Option<ActionableDiagnosticProof> {
-        if !matches!(self.confidence, ProofConfidence::Certain | ProofConfidence::Strong)
-            || !self.blockers.is_empty()
-        {
+        if self.is_review_only() || !self.strong_unblocked() {
             return None;
         }
         self.conflict.as_ref()?;
