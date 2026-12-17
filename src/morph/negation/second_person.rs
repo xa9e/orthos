@@ -1,11 +1,8 @@
-/// One bounded composition: insert a space and the missing soft sign in
+/// Candidate only: insert the missing soft sign in
 /// -ешь / -ёшь / -ишь, including their reflexives. Preserve all input letters,
 /// including the user's choice of е or ё. Do not generate arbitrary edits.
-fn restore_negated_soft_sign(token: &str) -> Option<String> {
-    if !matches!(token.get(.."не".len()), Some("не" | "Не" | "НЕ"))
-        || token.len() > 128
-        || !token.chars().all(|c| matches!(c, 'А'..='я' | 'Ё' | 'ё'))
-    {
+pub(crate) fn restore_second_singular_soft_sign(token: &str) -> Option<String> {
+    if token.len() > 128 || !token.chars().all(|c| matches!(c, 'А'..='я' | 'Ё' | 'ё')) {
         return None;
     }
     let uppercase = token.chars().all(char::is_uppercase);
@@ -26,7 +23,7 @@ fn restore_negated_soft_sign(token: &str) -> Option<String> {
     Some(restored)
 }
 
-fn ne_indicative_second_singular(analysis: &MorphAnalysis) -> bool {
+fn indicative_second_singular(analysis: &MorphAnalysis) -> bool {
     // OpenCorpora has VERB|2per|sing|indc|pres/futr, not necessarily an
     // explicit verb_form=finite. Require the actual finite inflection.
     let f = &analysis.features;
@@ -40,6 +37,30 @@ fn ne_indicative_second_singular(analysis: &MorphAnalysis) -> bool {
         && !analysis.has_grammeme(Grammeme::Impersonal)
 }
 
+/// Validate the verb independently of the position of the separated particle.
+/// Only a full dictionary can establish absence of competing whole words;
+/// the enclosing detector must check this before composing a suggestion.
+pub(crate) fn proven_second_singular(base: &str, readings: &[MorphAnalysis]) -> bool {
+    let mut proven = false;
+    for analysis in readings {
+        // An explicit ё must agree with the dictionary, even when the lookup
+        // bucket folds е/ё. Never silently fix a second vowel.
+        if base.contains('ё') && lower_ru(&analysis.form) != base {
+            return false;
+        }
+        // A parenthetical CONJ|Prnt (знаешь, понимаешь) is not a
+        // competing predicate. It cannot prove one.
+        if analysis.pos == PartOfSpeech::Conjunction && analysis.has("Prnt") {
+            continue;
+        }
+        if !indicative_second_singular(analysis) {
+            return false;
+        }
+        proven |= analysis.is_opencorpora();
+    }
+    proven
+}
+
 /// For the interactive detector only. Never infer a corrected predicate in
 /// syntax recovery: it would let an unconfirmed suggestion license other fixes.
 pub(crate) fn review_negated_second_person(
@@ -47,10 +68,13 @@ pub(crate) fn review_negated_second_person(
     token: &str,
     analyzer: &dyn MorphAnalyzer,
 ) -> Option<NegationSpacingSuggestion> {
-    if !matches!(subject, "ты" | "Ты" | "ТЫ") || !analyzer.has_large_opencorpora() {
+    if !matches!(subject, "ты" | "Ты" | "ТЫ")
+        || !matches!(token.get(.."не".len()), Some("не" | "Не" | "НЕ"))
+        || !analyzer.has_large_opencorpora()
+    {
         return None;
     }
-    let restored = restore_negated_soft_sign(token)?;
+    let restored = restore_second_singular_soft_sign(token)?;
     let normalized = lower_ru(token);
     let whole = lower_ru(&restored);
     // KEEP wins on a known input. A known whole-word repair also outranks a
@@ -63,25 +87,7 @@ pub(crate) fn review_negated_second_person(
         return None;
     }
     let base = whole.strip_prefix("не")?;
-    let readings = analyzer.analyze(base);
-    let mut proven = false;
-    for analysis in &readings {
-        // An explicit ё must agree with the dictionary, even when the lookup
-        // bucket folds е/ё. Never silently fix a second vowel.
-        if base.contains('ё') && lower_ru(&analysis.form) != base {
-            return None;
-        }
-        // In «ты не знаешь» a parenthetical CONJ|Prnt (знаешь,
-        // понимаешь) is not a competing predicate. It cannot prove one.
-        if analysis.pos == PartOfSpeech::Conjunction && analysis.has("Prnt") {
-            continue;
-        }
-        if !ne_indicative_second_singular(analysis) {
-            return None;
-        }
-        proven |= analysis.is_opencorpora();
-    }
-    if !proven
+    if !proven_second_singular(base, &analyzer.analyze(base))
         || !analyzer.analyze(subject).iter().any(|a| {
             a.is_opencorpora()
                 && a.pos == PartOfSpeech::Pronoun
