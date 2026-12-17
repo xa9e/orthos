@@ -90,7 +90,7 @@ cargo build --release --locked --target-dir "$TARGET_DIR"
 ORTHOS="$TARGET_DIR/release/orthos"
 
 if [[ "$DEMO_ONLY" == true ]]; then
-  echo "==> demo morphology mode (OpenCorpora download skipped)"
+  echo "==> debug-only demo lexicon (not suitable for production proofreading)"
   MORPH_ARGS=(--morph-lexicon "$PROJECT_ROOT/data/lexicon/demo_morph.tsv")
   echo "==> verifying embedded/checkout rules and demo morphology"
   "$ORTHOS" doctor --no-config "${MORPH_ARGS[@]}"
@@ -104,7 +104,7 @@ else
     MORPH_INSTALL_ARGS+=(--base-url "$ORTHOS_MORPH_CACHE_BASE_URL")
   fi
   if ! "$ORTHOS" morph-install "${MORPH_INSTALL_ARGS[@]}"; then
-    echo "OpenCorpora setup failed. To try Orthos without the download, rerun with --demo." >&2
+    echo "OpenCorpora setup failed. Use --demo only for a debug smoke test; production checks need the full dictionary." >&2
     exit 1
   fi
   echo "==> verifying rules and production morphology"
