@@ -49,3 +49,65 @@ impl RelativeClauseDebugEntry {
         }
     }
 }
+
+/// Neither candidate was selected. Preserve both refutations, without
+/// repeating source text or making a report-only fact look like a graph edge.
+#[derive(Debug, Clone, Eq, PartialEq, Serialize, Deserialize)]
+pub struct RelativeAlternativeConflictDebugEntry {
+    pub span: Span,
+    pub relative_token: usize,
+    pub preposition_token: usize,
+    pub expected_case: crate::morph::Case,
+    pub main_predicate_token: usize,
+    pub relative_predicate_token: usize,
+    pub alternatives: [RelativeAntecedentConflictDebugEntry; 2],
+}
+
+#[derive(Debug, Clone, Eq, PartialEq, Serialize, Deserialize)]
+pub struct RelativeAntecedentConflictDebugEntry {
+    pub candidate_token: usize,
+    pub conflicts: Vec<RelativeFeatureConflictDebugEntry>,
+}
+
+#[derive(Debug, Clone, Eq, PartialEq, Serialize, Deserialize)]
+pub struct RelativeFeatureConflictDebugEntry {
+    pub feature: String,
+    pub expected: String,
+    pub observed: String,
+}
+
+impl RelativeAlternativeConflictDebugEntry {
+    fn collect_from(store: &LinguisticFactStore<'_>, limits: DebugLimits) -> Vec<Self> {
+        if limits.max_fact_items == 0 {
+            return Vec::new();
+        }
+        store
+            .relative_alternative_conflicts()
+            .iter()
+            .take(limits.max_fact_items)
+            .map(|fact| Self {
+                span: fact.span,
+                relative_token: fact.relative_pronoun.token_index.get(),
+                preposition_token: fact.preposition.get(),
+                expected_case: fact.expected_case,
+                main_predicate_token: fact.main_predicate.token_index.get(),
+                relative_predicate_token: fact.relative_predicate.token_index.get(),
+                alternatives: fact.alternatives.each_ref().map(|candidate| {
+                    RelativeAntecedentConflictDebugEntry {
+                        candidate_token: candidate.term.token_index.get(),
+                        conflicts: candidate
+                            .unification
+                            .conflicts()
+                            .into_iter()
+                            .map(|conflict| RelativeFeatureConflictDebugEntry {
+                                feature: format!("{:?}", conflict.feature),
+                                expected: conflict.left,
+                                observed: conflict.right,
+                            })
+                            .collect(),
+                    }
+                }),
+            })
+            .collect()
+    }
+}

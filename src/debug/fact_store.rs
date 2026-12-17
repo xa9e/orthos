@@ -31,6 +31,8 @@ pub struct FactStoreDebugSnapshot {
     pub nominal_attachments: Vec<NominalAttachmentDebugEntry>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub relative_clauses: Vec<RelativeClauseDebugEntry>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub relative_alternative_conflicts: Vec<RelativeAlternativeConflictDebugEntry>,
     pub government_frames: Vec<GovernmentFrameDebugEntry>,
 }
 
@@ -120,6 +122,10 @@ impl FactStoreDebugSnapshot {
                 .take(options.limits.max_fact_items)
                 .map(RelativeClauseDebugEntry::from_clause)
                 .collect(),
+            relative_alternative_conflicts: RelativeAlternativeConflictDebugEntry::collect_from(
+                store,
+                options.limits,
+            ),
             government_frames: store
                 .government_frames()
                 .iter()
