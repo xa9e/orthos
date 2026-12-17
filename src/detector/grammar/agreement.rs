@@ -130,30 +130,57 @@ fn agreement_graph_detector(
     let mut reported = BTreeSet::new();
 
     for edge in ctx.fact_store().agreement_graph().conflicts_by_kind(kind) {
-        let Some(issue_span) = agreement_diagnostic_span(ctx, edge) else {
-            continue;
-        };
-        if !should_report(ctx, edge) {
-            continue;
-        }
-        if !reported.insert((edge.span.start, edge.span.end, edge.kind)) {
-            continue;
-        }
-        let mut issue = mk_issue(rule, ctx, issue_span, message.to_owned(), None);
-        let mut proof = agreement_edge_proof(edge);
-        if edge.kind == AgreementGraphEdgeKind::CoordinatedSubjectPredicate
-            && let Some((first, _)) = crate::syntax::contrastive_shared_head_readings(
-                ctx.tokens(), ctx.fact_store().ambiguity(), ctx.fact_store().islands(),
-                edge.left.token_index.get(),
-            )
+        if should_report(ctx, edge)
+            && let Some(issue) = agreement_conflict_issue(rule, ctx, message, edge)
+            && reported.insert((edge.span.start, edge.span.end, edge.kind))
         {
-            let span = Span::new(ctx.tokens()[first].span.start, edge.left.token.span.end);
-            proof = proof.with_fact(crate::syntax::DiagnosticFact::new(
-                "contrastive_shared_head", &ctx.text[span.start..span.end], Some(span),
-            ));
+            out.push(issue);
         }
-        issue.proof = Some(proof);
-        issue.replacement = match edge.kind {
+    }
+
+    Ok(out)
+}
+
+/// Graph conflicts and detector-built edges must pass through the same
+/// attachment decision. A conflict with the literal noun is not proof that a
+/// plural group reading is impossible, nor permission to repair its number.
+fn agreement_conflict_issue(
+    rule: &Rule,
+    ctx: &DetectorContext<'_>,
+    message: &str,
+    edge: &crate::syntax::AgreementGraphEdge<'_>,
+) -> Option<Issue> {
+    use crate::syntax::NominalAttachmentDecision;
+
+    let shared_head = coordinated_shared_head_span(ctx, edge);
+    let issue_span = agreement_diagnostic_span(ctx, edge, shared_head)?;
+    let report_only = if edge.kind.is_nominal_attachment() {
+        match ctx.fact_store().nominal_attachment_decision(edge) {
+            NominalAttachmentDecision::Accept | NominalAttachmentDecision::Abstain => return None,
+            NominalAttachmentDecision::ReportOnly => true,
+            NominalAttachmentDecision::ReportAndRepair => false,
+        }
+    } else {
+        false
+    };
+
+    let mut proof = agreement_edge_proof(edge);
+    if let Some(span) = shared_head {
+        proof = proof.with_fact(crate::syntax::DiagnosticFact::new(
+            "contrastive_shared_head",
+            &ctx.text[span.start..span.end],
+            Some(span),
+        ));
+    }
+    let replacement = if report_only {
+        proof = proof.with_fact(crate::syntax::DiagnosticFact::new(
+            "nominal_attachment",
+            "report_only",
+            Some(edge.span),
+        ));
+        None
+    } else {
+        match edge.kind {
             AgreementGraphEdgeKind::SubjectPredicate
             | AgreementGraphEdgeKind::QuantifiedSubjectPredicate => {
                 subject_predicate_replacement(ctx, edge)
@@ -162,16 +189,39 @@ fn agreement_graph_detector(
                 coordinated_subject_predicate_replacement(ctx, edge, issue_span)
             }
             AgreementGraphEdgeKind::ModifierHead
-            | AgreementGraphEdgeKind::PostpositiveParticipleHead => modifier_head_replacement(ctx, edge),
+            | AgreementGraphEdgeKind::PostpositiveParticipleHead => {
+                modifier_head_replacement(ctx, edge)
+            }
             AgreementGraphEdgeKind::RelativePronounAntecedent => {
                 relative_pronoun_antecedent_replacement(ctx, edge)
             }
             _ => None,
-        };
-        out.push(issue);
-    }
+        }
+    };
+    let mut issue = mk_issue(rule, ctx, issue_span, message.to_owned(), replacement);
+    issue.proof = Some(proof);
+    Some(issue)
+}
 
-    Ok(out)
+fn coordinated_shared_head_span(
+    ctx: &DetectorContext<'_>,
+    edge: &crate::syntax::AgreementGraphEdge<'_>,
+) -> Option<Span> {
+    if edge.kind != AgreementGraphEdgeKind::CoordinatedSubjectPredicate {
+        return None;
+    }
+    let first = ctx
+        .fact_store()
+        .nominal_references()
+        .for_head(edge.left.token_index)
+        .iter()
+        .find(|candidate| candidate.kind == crate::syntax::NominalReferenceKind::SharedHead)?
+        .members
+        .first()?;
+    Some(Span::new(
+        ctx.tokens()[first.get()].span.start,
+        edge.left.token.span.end,
+    ))
 }
 
 /// A proven shared-head subject edge may cross plain foreign words
@@ -181,18 +231,12 @@ fn agreement_graph_detector(
 fn agreement_diagnostic_span(
     ctx: &DetectorContext<'_>,
     edge: &crate::syntax::AgreementGraphEdge<'_>,
+    shared_head: Option<Span>,
 ) -> Option<Span> {
     if !ctx.analysis.span_overlaps_grammar_opaque(edge.span) {
         return Some(edge.span);
     }
-    if edge.kind != AgreementGraphEdgeKind::CoordinatedSubjectPredicate {
-        return None;
-    }
-    let (first, _) = crate::syntax::contrastive_shared_head_readings(
-        ctx.tokens(), ctx.fact_store().ambiguity(), ctx.fact_store().islands(),
-        edge.left.token_index.get(),
-    )?;
-    if edge.span.start != ctx.tokens()[first].span.start
+    if edge.span.start != shared_head?.start
         || edge.left.token.span.end >= edge.right.token.span.start
         || !crate::technical::only_plain_foreign_overlaps(
             ctx.text, ctx.analysis.technical_spans(), edge.span,

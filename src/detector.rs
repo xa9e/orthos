@@ -73,7 +73,6 @@ include!("detector/grammar/agreement.rs");
 include!("detector/grammar/agreement_expanded.rs");
 include!("detector/grammar/nominal_modifier_expanded.rs");
 include!("detector/grammar/participle_relative.rs");
-include!("detector/grammar/participle_coordination_head.rs");
 include!("detector/grammar/agreement_quantity.rs");
 include!("detector/grammar/replacement_identity.rs");
 include!("detector/grammar/agreement_replacement.rs");

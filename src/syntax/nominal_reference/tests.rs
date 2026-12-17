@@ -1,0 +1,73 @@
+#[cfg(test)]
+mod nominal_attachment_tests {
+    use super::*;
+    use crate::morph::MorphLexicon;
+
+    fn morph() -> MorphLexicon {
+        MorphLexicon::parse_tsv(
+            "проект\tпроект\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
+             и\tи\tCONJ\tindecl\n\
+             или\tили\tCONJ\tindecl\n\
+             система\tсистема\tNOUN\tgender=fem|number=sing|case=nom|animacy=inan\n\
+             которая\tкоторый\tADJF\tgender=fem|number=sing|case=nom|adj_form=full\n\
+             которые\tкоторый\tADJF\tnumber=plur|case=nom|adj_form=full\n\
+             которых\tкоторый\tADJF\tnumber=plur|case=gen|adj_form=full\n\
+             работающие\tработать\tPRTF\tnumber=plur|case=nom|adj_form=full|voice=act\n\
+             работающим\tработать\tPRTF\tnumber=plur|case=dat|adj_form=full|voice=act\n\
+             работают\tработать\tVERB\tVERB|intr|number=plur|person=3|tense=pres|mood=ind\n",
+        )
+    }
+
+    fn evidence(text: &str) -> NominalAttachmentEvidence {
+        let facts = LinguisticFactStore::new(text, &morph());
+        assert!(facts.nominal_references.get().is_none());
+        let edge = facts
+            .agreement_graph()
+            .edges()
+            .iter()
+            .find(|edge| edge.kind.is_nominal_attachment())
+            .expect(text);
+        let result = facts.nominal_attachment_evidence(edge);
+        assert_eq!(result.decision, facts.nominal_attachment_decision(edge));
+        assert!(std::ptr::eq(
+            facts.nominal_references(),
+            facts.nominal_references()
+        ));
+        result
+    }
+
+    #[test]
+    fn lexical_and_group_attachments_do_not_overwrite_one_another() {
+        use NominalAttachmentDecision::{Accept, ReportAndRepair};
+        use NominalReferenceKind::{Additive, Lexical};
+        for (text, decision, source, alternatives) in [
+            ("Проект и система, которая работает", Accept, Lexical, 1),
+            ("Проект и система, которые работают", Accept, Additive, 1),
+            ("Проект и система, работающие вместе", Accept, Additive, 1),
+            ("Система, которые работают", ReportAndRepair, Lexical, 0),
+        ] {
+            let result = evidence(text);
+            assert_eq!(
+                (result.decision, result.source, result.alternatives),
+                (decision, source, alternatives),
+                "{text}: {result:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn unresolved_number_does_not_manufacture_plural_support() {
+        let result = evidence("Проект или система, которые работают");
+        assert_eq!(result.decision, NominalAttachmentDecision::Abstain);
+        assert_eq!(result.reason, NominalAttachmentReason::AmbiguousGroup);
+        assert_eq!(result.source, NominalReferenceKind::Disjunctive);
+    }
+
+    #[test]
+    fn wrong_participle_case_cannot_authorize_a_change_to_singular() {
+        let result = evidence("Проект и система, работающим вместе");
+        assert_eq!(result.decision, NominalAttachmentDecision::ReportOnly);
+        assert_eq!(result.reason, NominalAttachmentReason::AmbiguousTarget);
+        assert_eq!(result.source, NominalReferenceKind::Additive);
+    }
+}

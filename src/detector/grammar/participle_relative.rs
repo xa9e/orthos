@@ -8,7 +8,7 @@ fn postpositive_participle_agreement_basic_detector(
         ctx,
         message,
         AgreementGraphEdgeKind::PostpositiveParticipleHead,
-        |ctx, edge| !postpositive_participle_agrees_with_coordination_group(ctx, edge),
+        |_, _| true,
     )
 }
 
@@ -36,7 +36,7 @@ fn relative_pronoun_antecedent_agreement_basic_detector(
         ctx,
         message,
         AgreementGraphEdgeKind::RelativePronounAntecedent,
-        |ctx, edge| !relative_pronoun_agrees_with_coordination_group(ctx, edge),
+        |_, _| true,
     )?;
     let owned = ctx.fact_store().agreement_graph().edges().iter()
         .filter(|edge| edge.kind == AgreementGraphEdgeKind::RelativePronounAntecedent)
@@ -114,7 +114,6 @@ fn relative_pronoun_antecedent_agreement_expanded_detector(
         .map(|edge| (edge.left.token.span.start, edge.left.token.span.end))
         .collect::<BTreeSet<_>>();
     let mut out = Vec::new();
-    let mut reported = BTreeSet::new();
 
     for relative_index in 0..tokens.len() {
         let relative_token = &tokens[relative_index];
@@ -150,9 +149,6 @@ fn relative_pronoun_antecedent_agreement_expanded_detector(
             continue;
         };
         let span = Span::new(tokens[antecedent_index].span.start, relative_token.span.end);
-        if ctx.analysis.span_overlaps_grammar_opaque(span) {
-            continue;
-        }
         let constraint = crate::syntax::MorphosyntacticConstraint::Agreement(
             crate::morph::feature_unification_agreement_check(
                 crate::morph::AgreementRelationKind::RelativePronounAntecedent,
@@ -179,15 +175,11 @@ fn relative_pronoun_antecedent_agreement_expanded_detector(
             confidence: crate::syntax::SyntaxConfidence::Strong,
             blockers: Vec::new(),
         };
-        if !edge.is_conflict()
-            || !reported.insert((edge.left.token.span.start, edge.left.token.span.end))
+        if edge.is_conflict()
+            && let Some(issue) = agreement_conflict_issue(rule, ctx, message, &edge)
         {
-            continue;
+            out.push(issue);
         }
-        let mut issue = mk_issue(rule, ctx, edge.span, message.to_owned(), None);
-        issue.proof = Some(agreement_edge_proof(&edge));
-        issue.replacement = relative_pronoun_antecedent_replacement(ctx, &edge);
-        out.push(issue);
     }
 
     Ok(out)

@@ -83,6 +83,33 @@ impl<'a> LinguisticFactStore<'a> {
         &self.coordination_groups
     }
 
+    /// Non-lexical readings are collected once, independently of graph
+    /// construction. Synthetic fronted relatives use the very same facts.
+    pub fn nominal_references(&self) -> &NominalReferenceIndex {
+        self.nominal_references.get_or_init(|| {
+            NominalReferenceIndex::from_candidates(collect_nominal_references(
+                &self.tokens,
+                &self.ambiguity,
+                &self.islands,
+                &self.coordination_groups,
+            ))
+        })
+    }
+
+    pub fn nominal_attachment_evidence(
+        &self,
+        edge: &AgreementGraphEdge<'_>,
+    ) -> NominalAttachmentEvidence {
+        resolve_nominal_attachment(self, edge)
+    }
+
+    pub fn nominal_attachment_decision(
+        &self,
+        edge: &AgreementGraphEdge<'_>,
+    ) -> NominalAttachmentDecision {
+        self.nominal_attachment_evidence(edge).decision
+    }
+
     pub fn coordination_series(&self) -> &[CoordinationSeries<'a>] {
         self.coordination_series.get_or_init(|| {
             coordination_series_from_facts(CoordinationSeriesSource {

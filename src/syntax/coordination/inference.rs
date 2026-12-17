@@ -217,34 +217,6 @@ fn contrastive_attribute_class(
     if compatible { class } else { None }
 }
 
-pub(crate) fn contrastive_shared_head_plural_alternative(
-    tokens: &[Token<'_>],
-    ambiguity: &AmbiguityModel<'_>,
-    islands: &SyntacticIslandMap,
-    edge: &AgreementGraphEdge<'_>,
-    require_shared_case: bool,
-) -> bool {
-    use crate::morph::{Case, Number};
-    let Some((_, heads)) = contrastive_shared_head_readings(
-        tokens, ambiguity, islands, edge.right.token_index.get(),
-    ) else { return false; };
-    heads.iter().any(|noun| {
-        edge.right.analyses.iter().any(|head| {
-            head.lemma == noun.lemma && head.features.case == noun.features.case
-                && head.features.number == noun.features.number
-                && head.features.gender == noun.features.gender
-        }) && edge.left.analyses.iter().any(|modifier| {
-            modifier.features.number == Some(Number::Plural)
-                && (!require_shared_case || (
-                    modifier.features.case == noun.features.case
-                    && (noun.features.case != Some(Case::Accusative)
-                        || modifier.features.animacy.zip(noun.features.animacy)
-                            .is_none_or(|(left, right)| left == right))
-                ))
-        })
-    })
-}
-
 /// Reviewed opposing roles rather than arbitrary pairs of different
 /// adjectives: "новый и дорогой компьютер" is not sufficient evidence.
 fn contrastive_modifier_class(lemma: &str) -> Option<(u8, bool)> {
