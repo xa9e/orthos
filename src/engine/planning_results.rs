@@ -119,6 +119,15 @@ impl<'a> CheckedIssues<'a> {
         self.issues
     }
 
+    /// Read proof-backed, mutually exclusive options for one issue, only on
+    /// the exact input from which this result was obtained. Never plans a fix.
+    pub fn review_alternatives(self, text: &str, issue_index: usize) -> &'a [String] {
+        if !self.matches_review_input(text) {
+            return &[];
+        }
+        self.issues.get(issue_index).map_or(&[], |issue| issue.review_alternatives(text))
+    }
+
     pub(crate) fn trusted_fix_rule_ids(self) -> &'a BTreeSet<crate::corpus::RuleId> {
         self.trusted_fix_rule_ids
     }

@@ -25,9 +25,7 @@ pub struct Issue {
 }
 
 impl Issue {
-    /// Options are valid only for this span and the checked review scope.
-    /// A client must additionally discard an old result after any text change.
-    pub fn review_alternatives(&self, text: &str) -> &[String] {
+    pub(crate) fn review_alternatives(&self, text: &str) -> &[String] {
         if self.replacement.is_none()
             && self.proof.as_ref().is_some_and(|proof| {
                 proof.matches_lexical_choices(text, self.span, &self.alternatives)
