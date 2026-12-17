@@ -222,6 +222,21 @@ mod relative_pronoun_role_projection_tests {
     fn role_contrasts() -> MorphLexicon {
         MorphLexicon::parse_tsv(
             "студенты\tстудент\tNOUN\tgender=masc|number=plur|case=nom|animacy=anim\n\
+             система\tсистема\tNOUN\tgender=fem|number=sing|case=nom|animacy=inan\n\
+             сервер\tсервер\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
+             и\tи\tCONJ\tindecl\n\
+             клиент\tклиент\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
+             код\tкод\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
+             код\tкод\tNOUN\tgender=masc|number=sing|case=acc|animacy=inan\n\
+             которой\tкоторый\tADJF\tgender=fem|number=sing|case=gen|adj_form=full\n\
+             которой\tкоторый\tADJF\tgender=fem|number=sing|case=ins|adj_form=full\n\
+             используют\tиспользовать\tVERB\tVERB|tran|number=plur|person=3|tense=pres|mood=ind\n\
+             разработчикам\tразработчик\tNOUN\tgender=masc|number=plur|case=dat|animacy=anim\n\
+             оператор\tоператор\tNOUN\tgender=masc|number=sing|case=nom|animacy=anim\n\
+             оператор\tоператор\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
+             оператор\tоператор\tNOUN\tgender=masc|number=sing|case=acc|animacy=inan\n\
+             которая\tкоторый\tADJF\tgender=fem|number=sing|case=nom|adj_form=full\n\
+             использует\tиспользовать\tVERB\tVERB|tran|number=sing|person=3|tense=pres|mood=ind\n\
              модели\tмодель\tNOUN\tgender=fem|number=plur|case=nom|animacy=inan\n\
              модели\tмодель\tNOUN\tgender=fem|number=plur|case=acc|animacy=inan\n\
              модели\tмодель\tNOUN\tgender=fem|number=sing|case=gen|animacy=inan\n\
@@ -248,18 +263,36 @@ mod relative_pronoun_role_projection_tests {
         use RelativePronounClauseRole::{GovernedObject, Unresolved};
         let morph = role_contrasts();
         for (text, role) in [
-            ("Пределы, которых инженер достиг", GovernedObject(Case::Genitive)),
-            ("Пределы, которых достиг инженер", GovernedObject(Case::Genitive)),
+            (
+                "Пределы, которых инженер достиг",
+                GovernedObject(Case::Genitive),
+            ),
+            (
+                "Пределы, которых достиг инженер",
+                GovernedObject(Case::Genitive),
+            ),
             ("Студенты, которых инженер ждал", Unresolved),
             ("Модели, которых инженер не проверил", Unresolved),
         ] {
             let facts = LinguisticFactStore::new(text, &morph);
             let clause = facts.relative_clauses().first().expect(text);
             assert_eq!(clause.relative_role, role, "{text}");
-            assert!(clause.relative_pronoun.analyses.iter().any(|a| {
-                a.features.case == Some(Case::Genitive)
-            }), "{text}");
-            assert!(!facts.disambiguation().eliminations.iter().any(|e| e.form == "которых"), "{text}");
+            assert!(
+                clause
+                    .relative_pronoun
+                    .analyses
+                    .iter()
+                    .any(|a| a.features.case == Some(Case::Genitive)),
+                "{text}"
+            );
+            assert!(
+                !facts
+                    .disambiguation()
+                    .eliminations
+                    .iter()
+                    .any(|e| e.form == "которых"),
+                "{text}"
+            );
         }
     }
 
@@ -269,17 +302,41 @@ mod relative_pronoun_role_projection_tests {
         use RelativePronounClauseRole::{DirectObject, GovernedObject, Subject, Unresolved};
         let morph = role_contrasts();
         for (text, role, expected) in [
-            ("Студенты, которые проверяют модели", Unresolved, vec![Case::Nominative, Case::Accusative]),
-            ("Модели, которые проверяют студенты", DirectObject, vec![Case::Accusative]),
-            ("Студенты, которых инженер проверил", DirectObject, vec![Case::Accusative]),
-            ("Студенты, которые работают", Subject, vec![Case::Nominative]),
-            ("Студенты, которым инженер помогает", GovernedObject(Case::Dative), vec![Case::Dative]),
+            (
+                "Студенты, которые проверяют модели",
+                Unresolved,
+                vec![Case::Nominative, Case::Accusative],
+            ),
+            (
+                "Модели, которые проверяют студенты",
+                DirectObject,
+                vec![Case::Accusative],
+            ),
+            (
+                "Студенты, которых инженер проверил",
+                DirectObject,
+                vec![Case::Accusative],
+            ),
+            (
+                "Студенты, которые работают",
+                Subject,
+                vec![Case::Nominative],
+            ),
+            (
+                "Студенты, которым инженер помогает",
+                GovernedObject(Case::Dative),
+                vec![Case::Dative],
+            ),
         ] {
             let facts = LinguisticFactStore::new(text, &morph);
             let clause = facts.relative_clauses().first().expect(text);
             assert_eq!(clause.relative_role, role, "{text}");
-            let cases = clause.relative_pronoun.analyses.iter()
-                .filter_map(|a| a.features.case).collect::<BTreeSet<_>>();
+            let cases = clause
+                .relative_pronoun
+                .analyses
+                .iter()
+                .filter_map(|a| a.features.case)
+                .collect::<BTreeSet<_>>();
             assert_eq!(cases, expected.into_iter().collect(), "{text}");
         }
     }
@@ -287,12 +344,119 @@ mod relative_pronoun_role_projection_tests {
     #[test]
     fn relative_projection_cannot_borrow_a_predicate_or_subject_from_another_paragraph() {
         let morph = role_contrasts();
-        for text in ["Студенты, которых\n\nинженер проверил", "Студенты, которых проверил\r\n\r\nинженер"] {
+        for text in [
+            "Студенты, которых\n\nинженер проверил",
+            "Студенты, которых проверил\r\n\r\nинженер",
+        ] {
             let facts = LinguisticFactStore::new(text, &morph);
-            assert!(!facts.disambiguation().eliminations.iter().any(|e| e.form == "которых"), "{text}");
-            assert!(facts.relative_clauses().iter().all(|clause| {
-                clause.relative_role == RelativePronounClauseRole::Unresolved
-            }), "{text}");
+            assert!(
+                !facts
+                    .disambiguation()
+                    .eliminations
+                    .iter()
+                    .any(|e| e.form == "которых"),
+                "{text}"
+            );
+            assert!(
+                facts.relative_clauses().iter().all(|clause| {
+                    clause.relative_role == RelativePronounClauseRole::Unresolved
+                }),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn relative_genitive_survives_a_fronted_nominal_without_becoming_a_verbal_object() {
+        use crate::morph::Case;
+        let morph = role_contrasts();
+        for (text, supported) in [
+            ("Сервер и клиент, код которых инженер проверил", true),
+            ("Сервер и клиент, код которых проверил инженер", true),
+            ("Сервер и клиент, разработчикам которых инженер помогает", true),
+            ("Сервер и клиент, фрагментХ которых инженер проверил", false),
+        ] {
+            let facts = LinguisticFactStore::new(text, &morph);
+            let index = facts
+                .tokens()
+                .iter()
+                .position(|t| t.text == "которых")
+                .unwrap();
+            let readings = |i| {
+                facts
+                    .ambiguity()
+                    .analyses_for_token(crate::analysis::TokenIndex::new(i))
+            };
+            let cases = readings(index)
+                .iter()
+                .filter_map(|a| a.features.case)
+                .collect::<BTreeSet<_>>();
+            assert!(cases.contains(&Case::Genitive), "{text}: {cases:?}");
+            assert!(cases.contains(&Case::Accusative), "{text}: {cases:?}");
+            assert_eq!(
+                facts.fronted_relative_witness(index).is_some(),
+                supported,
+                "{text}"
+            );
+            let predicate =
+                bounded_relative_predicate(facts.tokens(), index, readings).expect(text);
+            assert_eq!(
+                infer_relative_pronoun_clause_role(
+                    facts.tokens(),
+                    facts.ambiguity(),
+                    index,
+                    predicate,
+                    readings(predicate)
+                ),
+                RelativePronounClauseRole::Unresolved,
+                "{text}"
+            );
+            assert!(
+                !facts
+                    .disambiguation()
+                    .eliminations
+                    .iter()
+                    .any(|e| e.form == "которых"),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn relative_genitive_cannot_prune_a_following_subject_via_modifier_agreement() {
+        use crate::morph::{Case, Number};
+        let morph = role_contrasts();
+        let text = "Система, код которой модели используют";
+        let facts = LinguisticFactStore::new(text, &morph);
+        let models = facts
+            .ambiguity()
+            .token_ambiguities()
+            .iter()
+            .find(|t| t.token.text == "модели")
+            .unwrap();
+        assert!(models.analyses.iter().any(|a| {
+            a.features.case == Some(Case::Nominative) && a.features.number == Some(Number::Plural)
+        }));
+        assert!(
+            !facts
+                .disambiguation()
+                .eliminations
+                .iter()
+                .any(|e| e.constraint == DisambiguationConstraint::ModifierHeadAgreement)
+        );
+    }
+
+    #[test]
+    fn relative_technical_object_homonym_does_not_establish_a_human_subject() {
+        use RelativePronounClauseRole::{DirectObject, Unresolved};
+        let morph = role_contrasts();
+        for (text, role) in [
+            ("Система, которая использует оператор", Unresolved),
+            ("Система, которая использует инженер", DirectObject),
+        ] {
+            let facts = LinguisticFactStore::new(text, &morph);
+            let clause = facts.relative_clauses().first().expect(text);
+            assert_eq!(clause.relative_role, role, "{text}");
         }
     }
 }
