@@ -96,6 +96,8 @@ fn full_release_preserves_lexical_competitors_and_only_offers_a_manual_edit() {
         }
         let check = |text: &str| checker.check_with_options(text, &options);
         protected(&checker, &options, "ответилбы");
+        protected(&checker, &options, "смлжешьли");
+        protected(&checker, &options, "ответилбв");
         if !isolate {
             protected(&checker, &options, "незнаю");
         }
@@ -107,6 +109,15 @@ fn full_release_preserves_lexical_competitors_and_only_offers_a_manual_edit() {
             "мокбы",
             "врут ли",
             "врёт ли",
+            "провкрилибы",
+            "замктилбы",
+            "сваришьщи",
+            "смлжешьои",
+            "сможешьбв",
+            "ответилои",
+            "сможешои",
+            "скажешьди",
+            "отвеиилбу",
         ] {
             let checked = check(text).unwrap();
             assert!(
@@ -119,6 +130,12 @@ fn full_release_preserves_lexical_competitors_and_only_offers_a_manual_edit() {
             ("🤔 сможешли ты", "сможешли", "сможешь ли"),
             ("он сказал: «ответилбы»", "ответилбы", "ответил бы"),
             ("Ответишьли ты", "Ответишьли", "Ответишь ли"),
+            ("🙂 Смлжешьли ты", "Смлжешьли", "Сможешь ли"),
+            ("он отвеиилбы быстрее", "отвеиилбы", "ответил бы"),
+            ("сможешьои ты ответить?", "сможешьои", "сможешь ли"),
+            ("я согласилсялы", "согласилсялы", "согласился бы"),
+            ("врач ответилбв", "ответилбв", "ответил бы"),
+            ("придёшьлт ты", "придёшьлт", "придёшь ли"),
             ("он спросил: «можноли»", "можноли", "можно ли"),
             ("врятли получится", "врятли", "вряд ли"),
             ("наврятли получится", "наврятли", "навряд ли"),

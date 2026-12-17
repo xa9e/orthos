@@ -1,18 +1,14 @@
 // Particle boundaries are a different channel from arbitrary spelling edits.
 // There is exactly one possible split point and at most one letter operation.
 // A plausible alternative split/whole word vetoes the combined search.
+include!("particle_keyboard.rs");
+
 fn productive_boundary_candidate(
     ctx: &DetectorContext<'_>,
     surface: &str,
 ) -> std::result::Result<Option<String>, ()> {
     use crate::morph::{Grammeme, Mood, Tense, VerbForm, proven_second_singular};
 
-    let Some((raw, particle)) = ["ли", "бы"]
-        .into_iter()
-        .find_map(|p| surface.strip_suffix(p).map(|left| (left, p)))
-    else {
-        return Ok(None);
-    };
     if !(10..=48).contains(&surface.len())
         || !surface.chars().all(|c| matches!(c, 'а'..='я' | 'ё'))
         || !ctx.morph.has_large_opencorpora()
@@ -21,10 +17,24 @@ fn productive_boundary_candidate(
         return Ok(None);
     }
 
+    // Each checked Russian letter occupies two bytes; both particles
+    // occupy four. Never search arbitrary splits or fix both halves.
+    let (raw, tail) = surface.split_at(surface.len() - "ли".len());
+    let Some(particle) = intended_particle(tail) else {
+        return Ok(None);
+    };
+    let mistyped_tail = tail != particle;
+    if mistyped_tail
+        && (particle_verb_stem(raw, particle).is_none() || !ctx.morph.analyze(tail).is_empty())
+    {
+        // «сваришьщи» could be «сваришь щи», not «сваришь ли».
+        return Ok(None);
+    }
+
     // Only restore final devoicing inside a licensed fixed expression, or
     // the 2sg soft sign. In particular, never search all substitutions of
     // «врят»: equally close «врут» and «врёт» are not a voicing confusion.
-    let restored = if particle == "ли" {
+    let mut restored = if !mistyped_tail && particle == "ли" {
         li_adverb(raw)
             .filter(|&word| word != raw)
             .map(str::to_owned)
@@ -32,15 +42,24 @@ fn productive_boundary_candidate(
     } else {
         None
     };
+    let raw_readings = ctx.morph.analyze(raw);
+    if restored.is_some() && !raw_readings.is_empty() {
+        return Err(());
+    }
+    if !mistyped_tail && restored.is_none() && raw_readings.is_empty() {
+        restored = adjacent_particle_host(ctx.morph, raw, particle)?;
+    }
     let host = restored.as_deref().unwrap_or(raw);
-    if restored.is_some()
-        && (!ctx.morph.analyze(raw).is_empty()
-            || !ctx.morph.analyze(&format!("{host}{particle}")).is_empty())
+    let readings = if restored.is_some() {
+        ctx.morph.analyze(host)
+    } else {
+        raw_readings
+    };
+    if (mistyped_tail || restored.is_some())
+        && !ctx.morph.analyze(&format!("{host}{particle}")).is_empty()
     {
         return Err(());
     }
-
-    let readings = ctx.morph.analyze(host);
     if readings.is_empty() {
         return Ok(None);
     }
@@ -142,7 +161,14 @@ mod particle_boundary_tests {
              ли\tли\tPRCL\tPRCL\t\t\topencorpora\n",
         );
         assert!(partial.analyze("вряд")[0].is_opencorpora());
-        for word in ["врятли", "врядли", "можноли", "позвонилбы"] {
+        for word in [
+            "врятли",
+            "врядли",
+            "можноли",
+            "позвонилбы",
+            "знаешьои",
+            "позвлнилбы",
+        ] {
             assert_eq!(candidate(&partial, word), Ok(None));
         }
     }
@@ -173,6 +199,12 @@ mod particle_boundary_tests {
                 ("передумалабы", "передумала бы"),
                 ("случилосьбы", "случилось бы"),
                 ("проверилибы", "проверили бы"),
+                ("позвлнилбы", "позвонил бы"),
+                ("смлжешьли", "сможешь ли"),
+                ("помлглибы", "помогли бы"),
+                ("передумалибв", "передумали бы"),
+                ("придёшьлт", "придёшь ли"),
+                ("согласилсялы", "согласился бы"),
             ] {
                 assert_eq!(
                     candidate(&model, source),
@@ -197,6 +229,17 @@ mod particle_boundary_tests {
                 "врёт",
                 "сегоднябы",
                 "ответилпы",
+                "замктилбы",    // two valid neighbours: заметил and замутил
+                "провкрилибы",  // проверили and проварили
+                "сваришьщи",    // valid noun after the split
+                "расскажешьди", // valid particle after the split
+                "ответишьбв",   // wrong mood/tense for «бы»
+                "ответилои",    // not second-person singular
+                "смлжешьои",    // never repair two letters
+                "сможешои",     // nor a missing soft sign and a key miss
+                "сможёшьои",    // never quietly change ё
+                "вернкшьсяли",  // would require changing the ending
+                "розвонилбы",   // no prefix guesses
                 "вяртли",
                 "врядели",
                 "котли",
