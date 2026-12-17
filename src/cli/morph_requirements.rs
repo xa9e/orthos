@@ -5,7 +5,7 @@ fn require_morph_status(
 ) -> Result<()> {
     if require_production && !report.production_ready {
         anyhow::bail!(
-            "production morphology is unavailable; run `orthos morph-install` or pass --morph-lexicon"
+            "production morphology is unavailable; run `orthos morph-install` or pass the full cache with --morph-lexicon"
         );
     }
     if require_indexes && !report.indexes_ready {
