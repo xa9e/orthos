@@ -21,6 +21,7 @@ include!("morph/features/project_preference.rs");
 include!("morph/features/categories.rs");
 include!("morph/features/agreement_signature.rs");
 include!("morph/features/unification_model.rs");
+include!("morph/features/reading_support.rs");
 include!("morph/features/unification_agreement.rs");
 include!("morph/features/unification_helpers.rs");
 include!("morph/clitics/hyphenation.rs");

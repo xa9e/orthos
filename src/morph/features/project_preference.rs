@@ -56,19 +56,20 @@ pub fn prefer_specific_inflection_analyses(
 ) -> Vec<MorphAnalysis> {
     let dominated = analyses
         .iter()
-        .map(|candidate| {
-            candidate.features.animacy.is_none()
-                && analyses.iter().any(|specific| {
-                    specific.features.animacy.is_some()
-                        && same_inflection_except_animacy(candidate, specific)
-                })
-        })
+        .map(|candidate| inflection_is_dominated(candidate, &analyses))
         .collect::<Vec<_>>();
     analyses
         .into_iter()
         .zip(dominated)
         .filter_map(|(analysis, dominated)| (!dominated).then_some(analysis))
         .collect()
+}
+
+fn inflection_is_dominated(candidate: &MorphAnalysis, analyses: &[MorphAnalysis]) -> bool {
+    candidate.features.animacy.is_none()
+        && analyses.iter().any(|specific| {
+            specific.features.animacy.is_some() && same_inflection_except_animacy(candidate, specific)
+        })
 }
 
 fn same_inflection_except_animacy(left: &MorphAnalysis, right: &MorphAnalysis) -> bool {
