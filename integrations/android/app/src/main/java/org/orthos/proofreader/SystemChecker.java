@@ -106,9 +106,7 @@ final class SystemChecker {
     /** Test the actual Android connection, never the editor or a native shortcut. */
     @TargetApi(31)
     private final class Probe implements SpellCheckerSession.SpellCheckerSessionListener {
-        private static final int FLAGS = SuggestionsInfo.RESULT_ATTR_LOOKS_LIKE_TYPO
-                | SuggestionsInfo.RESULT_ATTR_LOOKS_LIKE_GRAMMAR_ERROR;
-        private final Runnable timeout = () -> finish(false);
+        private final Runnable timeout = () -> finish(ServiceSample.MISSING);
         private SpellCheckerSession session;
 
         void start() {
@@ -121,54 +119,41 @@ final class SystemChecker {
                         new SpellCheckerSession.SpellCheckerSessionParams.Builder()
                                 .setLocale(new Locale("ru", "RU"))
                                 .setShouldReferToSpellCheckerLanguageSettings(false)
-                                .setSupportedAttributes(FLAGS)
+                                .setSupportedAttributes(ServiceSample.FLAGS)
                                 .build();
                 if (manager != null) {
                     session = manager.newSpellCheckerSession(params, activity.getMainExecutor(), this);
                 }
                 if (session == null) {
-                    finish(false);
+                    finish(ServiceSample.MISSING);
                     return;
                 }
                 // A service switch can race this call. Never send editor contents.
-                TextInfo sample = new TextInfo(activity.getString(R.string.test_phrase));
+                TextInfo sample = new TextInfo(ServiceSample.TEXT);
                 test.postDelayed(timeout, 7000);
                 session.getSentenceSuggestions(new TextInfo[]{sample}, 3);
             } catch (RuntimeException unavailable) {
-                finish(false);
+                finish(ServiceSample.MISSING);
             }
         }
 
         @Override public void onGetSentenceSuggestions(SentenceSuggestionsInfo[] results) {
-            if (probe != this) return;
-            if (results != null) {
-                for (SentenceSuggestionsInfo sentence : results) {
-                    if (sentence == null) continue;
-                    for (int i = 0; i < sentence.getSuggestionsCount(); i++) {
-                        SuggestionsInfo mark = sentence.getSuggestionsInfoAt(i);
-                        // Exact UTF-16 range of «незнаю» in the fixed sample.
-                        if (mark != null && (mark.getSuggestionsAttributes() & FLAGS) != 0
-                                && sentence.getOffsetAt(i) == 2 && sentence.getLengthAt(i) == 6) {
-                            finish(true);
-                            return;
-                        }
-                    }
-                }
-            }
-            finish(false);
+            if (probe == this) finish(ServiceSample.evaluate(results));
         }
 
         @Override public void onGetSuggestions(SuggestionsInfo[] ignored) {
             // Only sentence responses carry offsets for this check.
         }
 
-        private void finish(boolean hit) {
+        private void finish(ServiceSample result) {
             if (probe != this) return;
             stop();
             refresh();
             if (test.getVisibility() == View.VISIBLE) {
                 feedback.setVisibility(View.VISIBLE);
-                feedback.setText(hit ? R.string.test_passed : R.string.test_failed);
+                feedback.setText(result == ServiceSample.REPLACEMENT ? R.string.test_passed
+                        : result == ServiceSample.UNDERLINE_ONLY ? R.string.test_no_suggestion
+                        : R.string.test_failed);
             }
         }
 

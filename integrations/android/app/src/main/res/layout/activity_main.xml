@@ -127,6 +127,12 @@
             android:lineSpacingExtra="4dp"
             android:hint="@string/editor_hint" />
         <TextView
+            android:id="@+id/ime_warning"
+            style="@style/Body"
+            android:layout_marginTop="6dp"
+            android:visibility="gone"
+            android:text="@string/ime_warning" />
+        <TextView
             android:id="@+id/inspector"
             style="@style/Body"
             android:background="@drawable/feature"

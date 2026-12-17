@@ -134,11 +134,23 @@ public final class MainActivity extends Activity {
     }
 
     private void adaptWindow() {
-        if (Build.VERSION.SDK_INT >= 35) {
+        if (Build.VERSION.SDK_INT >= 31) {
             scroll.setOnApplyWindowInsetsListener((view, window) -> {
-                Insets insets = window.getInsets(WindowInsets.Type.systemBars()
-                        | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
-                view.setPadding(insets.left, insets.top, insets.right, insets.bottom);
+                if (Build.VERSION.SDK_INT >= 35) {
+                    Insets insets = window.getInsets(WindowInsets.Type.systemBars()
+                            | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                    view.setPadding(insets.left, insets.top, insets.right, insets.bottom);
+                }
+                boolean suppressed = false;
+                if (editor.hasFocus() && window.isVisible(WindowInsets.Type.ime())) {
+                    try {
+                        InputMethodManager ime = getSystemService(InputMethodManager.class);
+                        suppressed = ime != null && ime.isInputMethodSuppressingSpellChecker();
+                    } catch (RuntimeException unavailable) {
+                        // A vendor may not expose the current keyboard session.
+                    }
+                }
+                show(R.id.ime_warning, suppressed);
                 return window;
             });
             scroll.requestApplyInsets();
