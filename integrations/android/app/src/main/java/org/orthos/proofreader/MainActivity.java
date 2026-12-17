@@ -2,12 +2,14 @@ package org.orthos.proofreader;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipDescription;
 import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Insets;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.PersistableBundle;
@@ -61,6 +63,12 @@ public final class MainActivity extends Activity {
         scroll = findViewById(R.id.scroll);
         adaptWindow();
         app = (OrthosApplication) getApplication();
+        String configuredLink = getString(R.string.dictionary_download_url);
+        boolean direct = !configuredLink.isEmpty();
+        Button download = findViewById(R.id.dictionary_download);
+        download.setText(direct ? R.string.dictionary_download : R.string.dictionary_release);
+        download.setOnClickListener(v -> openDictionaryLink(
+                direct ? configuredLink : getString(R.string.dictionary_release_url)));
         findViewById(R.id.dictionary_pick).setOnClickListener(v -> pickDictionary());
 
         String incoming = readIncoming();
@@ -138,6 +146,25 @@ public final class MainActivity extends Activity {
         changed();
     }
 
+    private void openDictionaryLink(String address) {
+        // Explicit tap only. Never add the current draft, a picker URI or credentials.
+        // Do not query for a browser beforehand: package visibility can hide it.
+        Intent view = new Intent(Intent.ACTION_VIEW, Uri.parse(address))
+                .addCategory(Intent.CATEGORY_BROWSABLE);
+        try {
+            startActivity(view);
+        } catch (ActivityNotFoundException | SecurityException unavailable) {
+            new AlertDialog.Builder(this)
+                    .setTitle(R.string.dictionary_browser_missing)
+                    .setMessage(R.string.dictionary_link_copy_help)
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setPositiveButton(R.string.dictionary_link_copy, (dialog, which) ->
+                            copyText(R.string.dictionary_title, address,
+                                    R.string.dictionary_link_copied, R.string.dictionary_link_copy_failed))
+                    .show();
+        }
+    }
+
     private void pickDictionary() {
         Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT)
                 .addCategory(Intent.CATEGORY_OPENABLE)
@@ -179,6 +206,7 @@ public final class MainActivity extends Activity {
         boolean canPick = state == OrthosApplication.State.MISSING
                 || state == OrthosApplication.State.NO_SPACE || state == OrthosApplication.State.BAD_PACK;
         show(R.id.dictionary_cost, canPick);
+        show(R.id.dictionary_download, canPick);
         show(R.id.dictionary_pick, canPick);
         show(R.id.dictionary_progress, importing);
         TextView body = findViewById(R.id.dictionary_body);
@@ -303,17 +331,21 @@ public final class MainActivity extends Activity {
     }
 
     private void copy() {
+        copyText(R.string.app_name, editor.getText().toString(), R.string.copied, R.string.copy_failed);
+    }
+
+    private void copyText(int label, String text, int success, int failure) {
         try {
-            ClipData clip = ClipData.newPlainText(getString(R.string.app_name), editor.getText().toString());
+            ClipData clip = ClipData.newPlainText(getString(label), text);
             if (Build.VERSION.SDK_INT >= 33) {
                 PersistableBundle extras = new PersistableBundle();
                 extras.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true);
                 clip.getDescription().setExtras(extras);
             }
             getSystemService(ClipboardManager.class).setPrimaryClip(clip);
-            if (Build.VERSION.SDK_INT < 33) toast(R.string.copied);
+            if (Build.VERSION.SDK_INT < 33) toast(success);
         } catch (RuntimeException unavailable) {
-            toast(R.string.copy_failed);
+            toast(failure);
         }
     }
 

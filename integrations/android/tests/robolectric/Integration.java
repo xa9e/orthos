@@ -3,7 +3,10 @@ package org.orthos.proofreader;
 import android.app.Activity;
 import android.app.Application;
 import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.ComponentName;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Looper;
@@ -14,6 +17,7 @@ import android.view.View;
 import android.view.textservice.SentenceSuggestionsInfo;
 import android.view.textservice.SuggestionsInfo;
 import android.view.textservice.TextInfo;
+import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -56,8 +60,18 @@ public class Integration {
                 : OrthosApplication.State.MISSING, app.state());
     }
 
+    private static String configuredDictionaryLink() {
+        String address = System.getenv("ORTHOS_ANDROID_DICTIONARY_URL");
+        return address == null ? "" : address;
+    }
+
+    private static String expectedDictionaryLink(Activity activity) {
+        String address = configuredDictionaryLink();
+        return address.isEmpty() ? activity.getString(R.string.dictionary_release_url) : address;
+    }
+
     @Test @Config(application = OrthosApplication.class)
-    public void missingDictionaryOffersOnlyExplicitLocalImport() throws Exception {
+    public void dictionaryLinkOpensExternallyAndImportRemainsExplicit() throws Exception {
         var activity = Robolectric.buildActivity(MainActivity.class).setup();
         MainActivity launch = activity.get();
         try {
@@ -66,6 +80,27 @@ public class Integration {
             assertFalse(launch.findViewById(R.id.check).isEnabled());
             assertEquals(View.GONE, launch.findViewById(R.id.setup).getVisibility());
             assertEquals(View.VISIBLE, launch.findViewById(R.id.dictionary_pick).getVisibility());
+            Button link = launch.findViewById(R.id.dictionary_download);
+            assertEquals(View.VISIBLE, link.getVisibility());
+            assertEquals(launch.getString(configuredDictionaryLink().isEmpty()
+                    ? R.string.dictionary_release : R.string.dictionary_download), link.getText().toString());
+            assertTrue(link.isEnabled() && link.isFocusable() && link.isClickable());
+            assertNull(Shadows.shadowOf(launch).peekNextStartedActivityForResult());
+            link.performClick();
+            var browser = Shadows.shadowOf(launch).getNextStartedActivityForResult();
+            assertEquals(-1, browser.requestCode);
+            assertEquals(Intent.ACTION_VIEW, browser.intent.getAction());
+            assertTrue(browser.intent.hasCategory(Intent.CATEGORY_BROWSABLE));
+            assertEquals("https", browser.intent.getScheme());
+            assertTrue("outgoing URL including its full query", expectedDictionaryLink(launch)
+                    .equals(browser.intent.getDataString()));
+            assertNull(browser.intent.getExtras());
+            assertNull(browser.intent.getClipData());
+            assertEquals(0, browser.intent.getFlags()
+                    & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION));
+            assertEquals(OrthosApplication.State.MISSING,
+                    ((OrthosApplication) launch.getApplication()).state());
+            assertEquals("я незнаю", field.getText().toString());
             launch.findViewById(R.id.dictionary_pick).performClick();
             var picker = Shadows.shadowOf(launch).getNextStartedActivityForResult();
             assertEquals(Intent.ACTION_OPEN_DOCUMENT, picker.intent.getAction());
@@ -77,6 +112,32 @@ public class Integration {
             assertEquals("я незнаю", field.getText().toString());
             assertFalse(launch.findViewById(R.id.check).isEnabled());
         } finally {
+            activity.pause().stop().destroy();
+        }
+    }
+
+    @Test @Config(application = OrthosApplication.class)
+    public void noBrowserOffersToCopyOnlyTheDictionaryLink() {
+        var activity = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity launch = activity.get();
+        var shadow = Shadows.shadowOf(RuntimeEnvironment.getApplication());
+        shadow.checkActivities(true);
+        try {
+            ClipboardManager clipboard = launch.getSystemService(ClipboardManager.class);
+            clipboard.setPrimaryClip(ClipData.newPlainText("before", "не заменять до нажатия"));
+            EditText field = launch.findViewById(R.id.editor);
+            field.setText("черновик");
+            launch.findViewById(R.id.dictionary_download).performClick();
+            AlertDialog dialog = ShadowAlertDialog.getLatestAlertDialog();
+            assertNotNull(dialog);
+            assertTrue(dialog.isShowing());
+            assertEquals("не заменять до нажатия", clipboard.getPrimaryClip().getItemAt(0).getText());
+            dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+            assertTrue("only the link is copied", expectedDictionaryLink(launch)
+                    .contentEquals(clipboard.getPrimaryClip().getItemAt(0).getText()));
+            assertEquals("черновик", field.getText().toString());
+        } finally {
+            shadow.checkActivities(false);
             activity.pause().stop().destroy();
         }
     }

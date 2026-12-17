@@ -48,11 +48,13 @@ public class DictionaryImport {
             var picker = Shadows.shadowOf(first).getNextStartedActivityForResult();
             first.onActivityResult(picker.requestCode, Activity.RESULT_OK, new Intent().setData(uri));
             assertEquals(OrthosApplication.State.IMPORTING, app.state());
+            assertEquals(View.GONE, first.findViewById(R.id.dictionary_download).getVisibility());
             controller.recreate();
             MainActivity next = controller.get();
             await(() -> app.state() != OrthosApplication.State.IMPORTING);
             assertEquals(OrthosApplication.State.READY, app.state());
             assertEquals(View.GONE, next.findViewById(R.id.dictionary).getVisibility());
+            assertFalse(next.findViewById(R.id.dictionary_download).isShown());
             assertEquals(View.VISIBLE, next.findViewById(R.id.setup).getVisibility());
             await(() -> next.findViewById(R.id.preview).getVisibility() == View.VISIBLE);
             EditText text = next.findViewById(R.id.editor);

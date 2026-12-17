@@ -5,6 +5,7 @@ import hashlib
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import urllib.request
 import zipfile
@@ -76,12 +77,14 @@ def test(stage, args):
     config.parent.mkdir(parents=True)
     manifest = MAIN / "AndroidManifest.xml"
     resources = stage / "resources.ap_"
-    run([tools / "aapt2", "compile", "--dir", MAIN / "res", "-o", stage / "res.zip"])
+    res = subprocess.check_output([sys.executable, APP / "dictionary-link-resource.py",
+                                   MAIN / "res", stage / "configured-res"], text=True).strip()
+    run([tools / "aapt2", "compile", "--dir", res, "-o", stage / "res.zip"])
     run([tools / "aapt2", "link", "-o", resources, "--manifest", manifest,
          "--min-sdk-version", "26", "--target-sdk-version", "35", "-I", android,
          "--java", stage / "java", stage / "res.zip"])
     config.write_text(f"android_merged_manifest={manifest}\nandroid_resource_apk={resources}\n"
-                      f"android_merged_resources={MAIN / 'res'}\nandroid_custom_package=org.orthos.proofreader\n")
+                      f"android_merged_resources={res}\nandroid_custom_package=org.orthos.proofreader\n")
     run([*JAVAC, "-source", "8", "-target", "8", "-Xlint:-options", "-bootclasspath",
          f"{tools / 'core-lambda-stubs.jar'}:{android}", "-d", classes,
          *(MAIN / "java").rglob("*.java"), *(stage / "java").rglob("*.java")])

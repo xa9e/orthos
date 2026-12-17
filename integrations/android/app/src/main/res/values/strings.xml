@@ -3,7 +3,15 @@
     <string name="app_name">Orthos</string>
     <string name="offline">Русский · Офлайн</string>
     <string name="dictionary_title">Полный словарь OpenCorpora</string>
-    <string name="dictionary_intro">Для проверки нужен файл orthos-opencorpora-v2.zip (134 МБ). Сохраните его на телефон и выберите ниже, не распаковывая.</string>
+    <string name="dictionary_intro">Для проверки нужен файл orthos-opencorpora-v2.zip. Выберите скачанный ZIP ниже, не распаковывая.</string>
+    <string name="dictionary_download">Скачать словарь (134 МБ)</string>
+    <string name="dictionary_release">Страница словаря</string>
+    <string name="dictionary_release_url" translatable="false">https://github.com/xa9e/orthos/releases/tag/morph-cache-v2</string>
+    <string name="dictionary_browser_missing">Не удалось открыть браузер</string>
+    <string name="dictionary_link_copy_help">Скопируйте ссылку, чтобы открыть её в другом приложении или на другом устройстве.</string>
+    <string name="dictionary_link_copy">Копировать ссылку</string>
+    <string name="dictionary_link_copied">Ссылка скопирована</string>
+    <string name="dictionary_link_copy_failed">Не удалось скопировать ссылку.</string>
     <string name="dictionary_cost">После установки словарь займёт 1,06 ГБ на устройстве. В оперативную память загружаются только индексы поиска и нужные формы слов.</string>
     <string name="dictionary_pick">Выбрать ZIP со словарём</string>
     <string name="dictionary_opening">Открываю словарь…</string>

@@ -70,9 +70,14 @@
                 android:layout_marginTop="10dp"
                 android:visibility="gone" />
             <Button
-                android:id="@+id/dictionary_pick"
+                android:id="@+id/dictionary_download"
                 style="@style/PrimaryAction"
                 android:layout_marginTop="12dp"
+                android:visibility="gone" />
+            <Button
+                android:id="@+id/dictionary_pick"
+                style="@style/Action"
+                android:layout_marginTop="8dp"
                 android:text="@string/dictionary_pick"
                 android:visibility="gone" />
         </LinearLayout>
