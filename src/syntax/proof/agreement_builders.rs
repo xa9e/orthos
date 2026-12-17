@@ -87,3 +87,40 @@ fn agreement_conflict(
         }
     })
 }
+
+impl RelativeAlternativeConflict<'_> {
+    /// Render only when a rule or the diagnostic ledger needs the proof.
+    pub(crate) fn diagnostic_proof(&self) -> DiagnosticProof {
+        let mut proof = DiagnosticProof::new(DiagnosticProofKind::AgreementConflict, SyntaxConfidence::Strong);
+        for (key, term) in [
+            ("relative_pronoun", &self.relative_pronoun),
+            ("main_predicate", &self.main_predicate),
+            ("relative_predicate", &self.relative_predicate),
+        ] {
+            proof = proof.with_fact(DiagnosticFact::new(key, term.token.text, Some(term.token.span)));
+        }
+
+        let mut expected = BTreeSet::new();
+        let mut observed = BTreeSet::new();
+        for alternative in &self.alternatives {
+            let noun = &alternative.term.token;
+            proof = proof.with_fact(DiagnosticFact::new(
+                "antecedent_alternative_conflict",
+                format!("{}: {}", noun.text, alternative.unification.summary()),
+                Some(noun.span),
+            ));
+            for conflict in alternative.unification.conflicts() {
+                expected.insert(format!("{}: {}", noun.text, conflict.left));
+                observed.insert(conflict.right);
+            }
+        }
+        proof
+            .with_fact(DiagnosticFact::new("nominal_attachment", "report_only", Some(self.span)))
+            .with_conflict(DiagnosticConflict {
+                kind: "RelativePronounAntecedentAlternatives".to_owned(),
+                expected: expected.into_iter().collect(),
+                observed: observed.into_iter().collect(),
+                span: self.span,
+            })
+    }
+}

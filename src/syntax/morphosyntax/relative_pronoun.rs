@@ -129,32 +129,68 @@ fn relative_antecedent_index(
     (!analyses.is_empty()).then_some((previous, relative_index))
 }
 
-/// A bounded agreement conflict that does not require selecting a unique
-/// antecedent. Unlike a graph edge, it must not claim that either noun is
-/// definitely the antecedent, or authorize a replacement of the pronoun.
-pub(crate) fn local_prepositional_relative_alternatives_conflict<'a>(
+/// Rejection of one possible attachment, retaining its actual readings.
+#[derive(Debug, Clone, Eq, PartialEq)]
+pub struct RelativeAntecedentConflict<'a> {
+    pub term: MorphosyntacticTerm<'a>,
+    pub unification: crate::morph::FeatureUnification,
+}
+
+/// Both local noun phrases disagree with the relative pronoun. There is
+/// intentionally no selected head and no authority to suggest a replacement.
+#[derive(Debug, Clone, Eq, PartialEq)]
+pub struct RelativeAlternativeConflict<'a> {
+    /// Main-clause subject, then object. Neither is a preferred antecedent.
+    pub alternatives: [RelativeAntecedentConflict<'a>; 2],
+    pub main_predicate: MorphosyntacticTerm<'a>,
+    pub preposition: crate::analysis::TokenIndex,
+    pub expected_case: crate::morph::Case,
+    pub relative_pronoun: MorphosyntacticTerm<'a>,
+    pub relative_predicate: MorphosyntacticTerm<'a>,
+    pub span: Span,
+}
+
+fn collect_relative_alternative_conflicts<'a>(
+    facts: &LinguisticFactStore<'a>,
+) -> Vec<RelativeAlternativeConflict<'a>> {
+    // The store has already applied project preferences and disambiguation.
+    // Read those slices directly, without cloning every word's morphology.
+    let mut technical = None;
+    facts.ambiguity().token_ambiguities().iter()
+        .filter(|item| {
+            item.token.kind == TokenKind::Word
+                && !item.analyses.is_empty()
+                && item.analyses.iter().all(is_relative_pronoun_reading)
+        })
+        .filter(|item| {
+            // Even a blocked or compatible edge owns its attachment decision.
+            !facts.agreement_graph().edges_for_token(item.token_index).any(|edge| {
+                edge.kind == AgreementGraphEdgeKind::RelativePronounAntecedent
+                    && edge.left.token_index == item.token_index
+            })
+        })
+        .filter_map(|item| {
+            local_prepositional_relative_conflict(facts.tokens(), facts.ambiguity(), item)
+        })
+        .filter(|conflict| {
+            // Keep the detector and the document ledger on the same side
+            // of opaque Markdown/code boundaries.
+            !technical.get_or_insert_with(|| crate::technical::TechnicalSpanIndex::new(&facts.technical))
+                .overlaps_opaque(conflict.span)
+        })
+        .collect()
+}
+
+fn local_prepositional_relative_conflict<'a>(
     tokens: &[Token<'a>],
     ambiguity: &AmbiguityModel<'a>,
-    relative_index: usize,
-) -> Option<(Span, DiagnosticProof)> {
-    use crate::morph::{Case, Grammeme, Mood, PartOfSpeech};
-    let relative = tokens.get(relative_index)?;
-    if relative.kind != TokenKind::Word {
-        return None;
-    }
-    let readings = |index| {
-        crate::morph::prefer_project_analyses(
-            ambiguity.analyses_for_token(crate::analysis::TokenIndex::new(index)).to_vec(),
-        )
-    };
-    let relative_readings = readings(relative_index);
-    if relative_readings.is_empty() || !relative_readings.iter().all(|a| {
-        a.lemma == "который" && a.pos.can_modify_noun()
-    }) {
-        return None;
-    }
+    relative: &TokenAmbiguity<'a>,
+) -> Option<RelativeAlternativeConflict<'a>> {
+    use crate::analysis::TokenIndex;
+    use crate::morph::{AgreementRelationKind, Case, Grammeme, Mood, MorphCompatibility, PartOfSpeech};
+    let relative_index = relative.token_index.get();
     let (expected_case, _, _) = relative_pronoun_unique_preposition_government_case(tokens, relative_index)?;
-    if !relative_readings.iter().any(|a| a.features.case == Some(expected_case)) {
+    if !relative.analyses.iter().any(|a| a.features.case == Some(expected_case)) {
         return None;
     }
     let preposition = previous_adjacent_word_index(tokens, relative_index)?;
@@ -172,6 +208,7 @@ pub(crate) fn local_prepositional_relative_alternatives_conflict<'a>(
     {
         return None;
     }
+    let readings = |index| ambiguity.analyses_for_token(TokenIndex::new(index));
     let subjects = readings(subject);
     let objects = readings(object);
     let predicates = readings(verb);
@@ -188,52 +225,42 @@ pub(crate) fn local_prepositional_relative_alternatives_conflict<'a>(
                 && !a.has_grammeme(Grammeme::Intransitive)
                 && !a.has_grammeme(Grammeme::Impersonal)
         })
-        || agreement_check_for_analyses(crate::morph::AgreementRelationKind::SubjectPredicate, &subjects, &predicates).compatibility
-            != crate::morph::MorphCompatibility::Compatible
+        || crate::morph::agreement_reading_support(AgreementRelationKind::SubjectPredicate, subjects, predicates)
+            .compatibility != MorphCompatibility::Compatible
     {
         return None;
     }
-    let (body_predicate, _) = next_proven_predicate(tokens, ambiguity, relative_index, 6)?;
+    let (body_predicate, body_readings) = next_proven_predicate(tokens, ambiguity, relative_index, 6)?;
     if gap_has_newline(tokens, relative_index, body_predicate)
         || tokens[relative_index + 1..body_predicate].iter().any(|token| token.kind == TokenKind::Punctuation)
     {
         return None;
     }
 
-    let span = Span::new(tokens[subject].span.start, relative.span.end);
-    let mut proof = DiagnosticProof::new(DiagnosticProofKind::AgreementConflict, SyntaxConfidence::Strong)
-        .with_fact(DiagnosticFact::new("relative_pronoun", relative.text, Some(relative.span)))
-        .with_fact(DiagnosticFact::new("main_predicate", tokens[verb].text, Some(tokens[verb].span)))
-        .with_fact(DiagnosticFact::new("relative_predicate", tokens[body_predicate].text, Some(tokens[body_predicate].span)));
-    let mut expected = BTreeSet::new();
-    let mut observed = BTreeSet::new();
-    for (index, antecedents) in [(subject, &subjects), (object, &objects)] {
-        let check = agreement_check_for_analyses(
-            crate::morph::AgreementRelationKind::RelativePronounAntecedent,
-            antecedents,
-            &relative_readings,
+    let term = |index: usize, role, analyses| MorphosyntacticTerm {
+        token_index: TokenIndex::new(index),
+        token: tokens[index].clone(),
+        role,
+        analyses,
+    };
+    let reject = |index| {
+        let antecedents = readings(index);
+        let unification = crate::morph::relative_pronoun_antecedent_feature_unification(
+            antecedents, &relative.analyses,
         );
-        if !check.is_confident_rejection() {
-            return None;
-        }
-        let unification = check.unification.as_ref()?;
-        proof = proof.with_fact(DiagnosticFact::new(
-            "antecedent_alternative_conflict",
-            format!("{}: {}", tokens[index].text, unification.summary()),
-            Some(tokens[index].span),
-        ));
-        for conflict in &check.conflicts {
-            expected.insert(format!("{}: {}", tokens[index].text, conflict.left));
-            observed.insert(conflict.right.clone());
-        }
-    }
-    if expected.is_empty() || observed.is_empty() {
-        return None;
-    }
-    Some((span, proof.with_conflict(DiagnosticConflict {
-        kind: "RelativePronounAntecedentAlternatives".to_owned(),
-        expected: expected.into_iter().collect(),
-        observed: observed.into_iter().collect(),
-        span,
-    })))
+        (unification.compatibility() == MorphCompatibility::Incompatible)
+            .then(|| RelativeAntecedentConflict {
+                term: term(index, MorphosyntacticRole::Antecedent, antecedents.to_vec()),
+                unification,
+            })
+    };
+    Some(RelativeAlternativeConflict {
+        alternatives: [reject(subject)?, reject(object)?],
+        main_predicate: term(verb, MorphosyntacticRole::Predicate, predicates.to_vec()),
+        preposition: TokenIndex::new(preposition),
+        expected_case,
+        relative_pronoun: term(relative_index, MorphosyntacticRole::RelativePronoun, relative.analyses.clone()),
+        relative_predicate: term(body_predicate, MorphosyntacticRole::Predicate, body_readings),
+        span: Span::new(tokens[subject].span.start, relative.token.span.end),
+    })
 }

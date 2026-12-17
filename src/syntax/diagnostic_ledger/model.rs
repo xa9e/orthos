@@ -88,7 +88,7 @@ impl DiagnosticLedger {
     ) -> Self {
         // Standalone graph callers do not supply document-level alternatives.
         Self::from_facts_with_attachments(
-            agreement_graph, government_frames, punctuation_slots, document_context, |_| None,
+            agreement_graph, government_frames, punctuation_slots, document_context, &[], |_| None,
         )
     }
 
@@ -97,6 +97,7 @@ impl DiagnosticLedger {
         government_frames: &[GovernmentFrame<'_>],
         punctuation_slots: &[PunctuationSlot<'_>],
         document_context: &DocumentContext<'_>,
+        relative_conflicts: &[RelativeAlternativeConflict<'_>],
         resolve: impl Fn(&AgreementGraphEdge<'_>) -> Option<NominalAttachmentEvidence>,
     ) -> Self {
         let mut entries = Vec::new();
@@ -104,6 +105,16 @@ impl DiagnosticLedger {
         collect_government_entries(government_frames, &mut entries);
         collect_punctuation_entries(punctuation_slots, &mut entries);
         collect_document_entries(document_context, &mut entries);
+        // These have no unique antecedent, so no graph edge can carry
+        // their proof. Append them without renumbering existing candidates.
+        for conflict in relative_conflicts {
+            push_ledger_entry(
+                &mut entries,
+                DiagnosticLedgerKind::Agreement,
+                conflict.span,
+                conflict.diagnostic_proof(),
+            );
+        }
         for (id, entry) in entries.iter_mut().enumerate() {
             entry.id = id;
         }

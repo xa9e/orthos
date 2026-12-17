@@ -38,26 +38,10 @@ fn relative_pronoun_antecedent_agreement_basic_detector(
         AgreementGraphEdgeKind::RelativePronounAntecedent,
         |_, _| true,
     )?;
-    let owned = ctx.fact_store().agreement_graph().edges().iter()
-        .filter(|edge| edge.kind == AgreementGraphEdgeKind::RelativePronounAntecedent)
-        .map(|edge| edge.left.token_index.get())
-        .collect::<BTreeSet<_>>();
-    for index in 0..ctx.tokens().len() {
-        if owned.contains(&index) {
-            continue;
-        }
-        let Some((span, proof)) = crate::syntax::local_prepositional_relative_alternatives_conflict(
-            ctx.tokens(), ctx.fact_store().ambiguity(), index,
-        ) else {
-            continue;
-        };
-        if ctx.analysis.span_overlaps_grammar_opaque(span) {
-            continue;
-        }
-        // Every bounded antecedent conflicts, but their intended referent
-        // is not unique. Report the error without a speculative repair.
-        let mut issue = mk_issue(rule, ctx, span, message.to_owned(), None);
-        issue.proof = Some(proof);
+    for conflict in ctx.fact_store().relative_alternative_conflicts() {
+        // The fact proves disagreement, not which noun the author intended.
+        let mut issue = mk_issue(rule, ctx, conflict.span, message.to_owned(), None);
+        issue.proof = Some(conflict.diagnostic_proof());
         issues.push(issue);
     }
     Ok(issues)

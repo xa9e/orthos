@@ -110,6 +110,13 @@ impl<'a> LinguisticFactStore<'a> {
         self.nominal_attachment_evidence(edge).decision
     }
 
+    /// Report-only conflicts outside the graph, ordered by relative pronoun.
+    /// The graph decides unique attachments first; it never needs this cache.
+    pub fn relative_alternative_conflicts(&self) -> &[RelativeAlternativeConflict<'a>] {
+        self.relative_alternative_conflicts
+            .get_or_init(|| collect_relative_alternative_conflicts(self))
+    }
+
     pub fn coordination_series(&self) -> &[CoordinationSeries<'a>] {
         self.coordination_series.get_or_init(|| {
             coordination_series_from_facts(CoordinationSeriesSource {
@@ -174,6 +181,7 @@ impl<'a> LinguisticFactStore<'a> {
                 self.government_frames(),
                 self.punctuation_slots(),
                 self.document_context(),
+                self.relative_alternative_conflicts(),
                 |edge| Some(self.nominal_attachment_evidence(edge)),
             )
         })
