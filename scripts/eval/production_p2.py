@@ -167,7 +167,7 @@ def preview_fixes(cases, invoke, *options):
     return {"total": len(cases), "applied": applied, "unexpected": sorted(unexpected)}
 
 
-def run(binary, args, cases):
+def run(binary, args, cases, *, scorer=score):
     # Prevent an ambient resource override from giving both versions today's rules.
     env = dict(os.environ)
     env.pop("ORTHOS_HOME", None)
@@ -191,7 +191,7 @@ def run(binary, args, cases):
         requests = "".join(json.dumps({"version": 1, "id": c.id, "text": c.text},
                                       ensure_ascii=False) + "\n" for c in batch)
         options = [*common, *production, *extra]
-        result = score(batch, invoke("check-jsonl", *options, requests=requests))
+        result = scorer(batch, invoke("check-jsonl", *options, requests=requests))
         if audit:
             result["auto"] = preview_fixes(batch, invoke, *options)
         return result

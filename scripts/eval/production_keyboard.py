@@ -12,10 +12,12 @@ from pathlib import Path
 if __package__:
     from . import production_p2 as p2
     from .keyboard_sample import FIXTURE, PHRASES, chat_cases, generated
+    from .keyboard_choices import score_choices
     from .benchmark_indexed_lookup import measure
 else:
     import production_p2 as p2
     from keyboard_sample import FIXTURE, PHRASES, chat_cases, generated
+    from keyboard_choices import score_choices
     from benchmark_indexed_lookup import measure
 
 
@@ -42,14 +44,16 @@ def changes(before, after, cases):
     for case in cases:
         old = before["failures"].get(case.id)
         new = after["failures"].get(case.id)
-        if old == new:
+        if old == new and before.get("pairs", {}).get(case.id) == after.get("pairs", {}).get(case.id):
             continue
         keys = [case.group]
         if case.group.startswith("near_"):
             keys.append("adjacent")
         if case.group in PHRASES - {"particle"}:
             keys.append("one_key")
-        if case.target == "-":
+        if case.id in after.get("pairs", {}):
+            label = "valid_pair" if case.target == "-" else "includes_expected"
+        elif case.target == "-":
             label = "new_alert" if new else "now_quiet"
         elif not new:
             label = "exact"
@@ -79,8 +83,11 @@ def replay(binaries, cache, cases, passes):
 def evaluate(binaries, opts, cases, synthetic=False):
     result = {}
     reports = {}
+    def scorer(batch, output):
+        return score_choices(batch, output, opts.morph_lexicon)
+
     for name, binary in binaries.items():
-        report = p2.run(str(binary), opts, cases)
+        report = p2.run(str(binary), opts, cases, scorer=scorer)
         reports[name] = report
         result[name] = {"morphology": report["morphology"]}
         for mode in ("chat", "without_maps"):
@@ -89,10 +96,16 @@ def evaluate(binaries, opts, cases, synthetic=False):
             data = report[mode]
             result[name][mode] = {"groups": summarize(data, synthetic)}
             if not synthetic:
-                result[name][mode].update(failures=data["failures"])
+                result[name][mode].update(failures=data["failures"], pairs=data["pairs"])
             if "auto" in data:
                 result[name][mode]["auto"] = data["auto"]
     failed = False
+    if not synthetic:
+        # This ambiguity is a product requirement, not a single-choice target.
+        result["explicit_example_verified"] = all(
+            "k01" in reports["candidate"][mode]["pairs"]
+            for mode in ("chat", "without_maps") if mode in reports["candidate"])
+        failed = not result["explicit_example_verified"]
     if "baseline" in reports:
         result["comparison"] = {}
         result["changes_by_group"] = {}

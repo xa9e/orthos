@@ -36,3 +36,27 @@ def test_new_adjacency_answers_count_spans_and_not_legacy_alerts():
     assert got["dictionary"]["now_quiet"] == got["known"]["new_alert"] == 1
     report = {"groups": {typo: {"total": 5, "exact": 2, "miss": 1, "wrong": 2}}}
     assert summarize(report, True)["adjacent"]["unique_hit_fraction_of_proposals"] == 0.5
+
+
+def test_nearby_pair_is_not_a_unique_edit_or_a_free_pass_for_bad_controls():
+    from scripts.eval.keyboard_choices import choice_outcome
+    case = Case("k01", "direct", "👋 наьираемого текста", "наьираемого", "набираемого")
+    start = len("👋 ".encode())
+    span = {"start": start, "end": start + len(case.target.encode())}
+    pair = {"span": span, "alternatives": ["натираемого", "набираемого"]}
+    known = set(pair["alternatives"]).__contains__
+    assert choice_outcome(case, [pair], known) == "includes_expected"
+    assert choice_outcome(case, [pair, pair], known) == "wrong"
+    assert choice_outcome(case, [pair], lambda w: False) == "wrong"
+    for variant in (dict(pair, replacement=case.replacement),
+                    dict(pair, alternatives=[case.replacement] * 2),
+                    dict(pair, alternatives=["набираемого", "торжество"]),
+                    dict(pair, span={"start": 0, "end": 4})):
+        assert choice_outcome(case, [variant], known) == "wrong"
+    literal = Case("code", "protected", case.text)
+    assert choice_outcome(literal, [pair], known) == "unexpected_edit"
+    ambiguous = Case("q", "ambiguous", "бываеи")
+    options = {"span": {"start": 0, "end": 12}, "alternatives": ["бывает", "бываем"]}
+    assert choice_outcome(ambiguous, [options], lambda w: True) == "valid_pair"
+    options["alternatives"] = ["бывает", "бывапи"]  # second edit changes another location
+    assert choice_outcome(ambiguous, [options], lambda w: True) == "wrong"
