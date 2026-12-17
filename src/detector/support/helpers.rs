@@ -51,6 +51,9 @@ fn span_touches_identifier_underscore(text: &str, span: Span) -> bool {
 pub(crate) struct PreparedRuleData {
     regexes: HashMap<String, Regex>,
     replacements: HashMap<Vec<String>, HashMap<String, String>>,
+    // Negative evidence only. A generated correction must not itself be a
+    // known error, even when its exact detector is disabled for ablation.
+    invalid_spellings: HashSet<String>,
 }
 
 impl PreparedRuleData {
@@ -73,7 +76,12 @@ impl PreparedRuleData {
                 _ => None,
             };
             if let Some(forms) = forms {
-                prepared.replacements.entry(forms.clone()).or_insert_with(|| parse_replacement_map(forms));
+                let map = prepared.replacements.entry(forms.clone()).or_insert_with(|| parse_replacement_map(forms));
+                if rule.is_trusted_auto_fix_policy()
+                    && matches!(rule.detector, Detector::ConfusableTokens { .. })
+                {
+                    prepared.invalid_spellings.extend(map.keys().cloned());
+                }
             }
         }
         prepared

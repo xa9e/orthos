@@ -66,6 +66,18 @@ pub enum SkippedRuleReason {
     MissingCapabilities(Vec<Capability>),
 }
 
+// A mention cue or code fence can change far from an otherwise identical
+// span. Bind once per result with manual suggestions, never in the checker
+// or the plan cache. Do not serialize or log the captured document.
+#[derive(Clone)]
+struct ReviewInput(Arc<str>);
+
+impl std::fmt::Debug for ReviewInput {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("ReviewInput(..)")
+    }
+}
+
 /// Diagnostics produced by one checker execution.
 ///
 /// `issues` is private so callers cannot mutate arbitrary diagnostics into a
@@ -76,6 +88,8 @@ pub struct CheckResult {
     issues: Vec<Issue>,
     #[serde(skip)]
     trusted_fix_rule_ids: BTreeSet<crate::corpus::RuleId>,
+    #[serde(skip)]
+    review_input: Option<ReviewInput>,
     pub execution_plan: ExecutionPlanSummary,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub timings: Option<EngineTimings>,
@@ -96,6 +110,7 @@ pub struct CheckResult {
 #[must_use = "checked issue provenance is a capability for verified operations"]
 pub struct CheckedIssues<'a> {
     issues: &'a [Issue],
+    review_input: Option<&'a ReviewInput>,
     trusted_fix_rule_ids: &'a BTreeSet<crate::corpus::RuleId>,
 }
 
@@ -108,6 +123,10 @@ impl<'a> CheckedIssues<'a> {
         self.trusted_fix_rule_ids
     }
 
+    pub(crate) fn matches_review_input(self, text: &str) -> bool {
+        self.review_input.is_none_or(|input| input.0.as_ref() == text)
+    }
+
     #[cfg(test)]
     pub(crate) fn from_slice_for_internal_use(
         issues: &'a [Issue],
@@ -115,6 +134,7 @@ impl<'a> CheckedIssues<'a> {
     ) -> Self {
         Self {
             issues,
+            review_input: None,
             trusted_fix_rule_ids,
         }
     }
@@ -128,6 +148,7 @@ impl CheckResult {
     pub fn checked_issues(&self) -> CheckedIssues<'_> {
         CheckedIssues {
             issues: &self.issues,
+            review_input: self.review_input.as_ref(),
             trusted_fix_rule_ids: &self.trusted_fix_rule_ids,
         }
     }

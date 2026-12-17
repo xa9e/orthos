@@ -151,23 +151,32 @@ impl ProductiveSpellingReview {
             return None;
         }
         let decision = self.decisions.entry(source).or_insert_with_key(|key| {
-            ProductiveCorrection::decide(
+            let decision = ProductiveCorrection::decide(
                 productive_edit_candidate(ctx, key),
                 productive_boundary_candidate(ctx, key),
-            )
+            )?;
+            // OpenCorpora also records nonstandard headwords. Never turn
+            // «поочериди» into an intermediate error such as «поочереди».
+            let candidate = match &decision {
+                ProductiveCorrection::Edit(c) => &c.surface,
+                ProductiveCorrection::Particle(s) => s,
+            };
+            if ctx.analysis.prepared_rules().is_some_and(|rules| {
+                candidate
+                    .split_whitespace()
+                    .any(|word| rules.invalid_spellings.contains(word))
+            }) {
+                return None;
+            }
+            Some(decision)
         });
         decision.as_ref().map(|c| c.issue(rule, ctx, token))
     }
 }
 
 fn productive_surface_safe(ctx: &DetectorContext<'_>, token: &Token<'_>, index: usize) -> bool {
-    let edge = |(_, ch): (usize, char)| {
-        matches!(ch,
-        '+' | '-' | '‐' | '‑' | '\'' | '’' | '\u{300}'..='\u{36f}' | '\u{200b}'..='\u{200d}')
-    };
     if negation_protected(ctx, token.span)
-        || char_before(ctx.text, token.span.start).is_some_and(edge)
-        || char_after(ctx.text, token.span.end).is_some_and(edge)
+        || crate::engine::chat_unsafe_word_edges(ctx.text, token.span)
         || token.text.chars().skip(1).any(char::is_uppercase)
     {
         return false;

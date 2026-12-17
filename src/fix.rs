@@ -84,7 +84,11 @@ pub fn apply_verified_issue_replacements(text: &str, issues: CheckedIssues<'_>) 
 /// fixes always use [`apply_verified_issue_replacements`] instead.
 pub fn apply_editor_issue_replacements(text: &str, issues: CheckedIssues<'_>) -> PlannedFixes {
     let trusted = issues.trusted_fix_rule_ids();
+    let same_input = issues.matches_review_input(text);
     apply_issue_replacements_with_authority(text, issues.as_slice(), |issue| {
+        if !same_input {
+            return None;
+        }
         verified_fix_authority(issue, trusted.contains(&issue.rule_id)).or_else(|| {
             issue.proof.as_ref()?
                 .matches_editor_review(text, issue.span, issue.replacement.as_deref()?)

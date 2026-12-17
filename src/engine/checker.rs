@@ -161,6 +161,9 @@ impl Checker {
         // Includes any lookups from debug materialization and parallel rules.
         self.morph.check_health()?;
         Ok(CheckResult {
+            review_input: issues.iter().any(|issue| issue.proof.as_ref()
+                .is_some_and(crate::syntax::DiagnosticProof::is_review_only))
+                .then(|| ReviewInput(Arc::from(text))),
             issues,
             trusted_fix_rule_ids,
             execution_plan,
