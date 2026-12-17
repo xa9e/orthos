@@ -54,6 +54,17 @@ fn nearby_predicate_supports_observed_modifier(
     ctx: &DetectorContext<'_>,
     edge: &crate::syntax::AgreementGraphEdge<'_>,
 ) -> bool {
+    // The predicate can also precede its modified subject. Do not
+    // change either agreeing endpoint around a potentially wrong head.
+    let head = edge.right.token_index;
+    if ctx.fact_store().agreement_graph().edges_for_token(head).any(|subject| {
+        subject.kind == AgreementGraphEdgeKind::SubjectPredicate
+            && subject.left.token_index == head
+            && subject.is_conflict()
+            && edge.left.analyses.iter().any(|a| nominative_modifier_supports_predicate(a, subject))
+    }) {
+        return true;
+    }
     let Some(predicate_token) = ctx
         .word_tokens()
         .iter()

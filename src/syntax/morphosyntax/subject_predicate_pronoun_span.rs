@@ -161,12 +161,28 @@ fn readings_prove_explicit_personal_subject(
         })
 }
 
+/// The second half of a fixed modal particle is not the surname Ли.
+/// Keep the title-case name available, even after «едва».
+pub(crate) fn modal_li_at(tokens: &[Token<'_>], index: usize) -> bool {
+    index >= 2
+        && matches!(tokens[index].text, "ли" | "ЛИ")
+        && tokens[index - 1].kind == TokenKind::Whitespace
+        && !tokens[index - 1].text.contains(['\n', '\r'])
+        && tokens[index - 2].kind == TokenKind::Word
+        && matches!(lower_ru(tokens[index - 2].text).as_str(), "вряд" | "навряд" | "едва")
+}
+
 fn personal_subject_intervening_word_is_safe(
     tokens: &[Token<'_>],
     previous_word_index: usize,
     word_index: usize,
     analyses: &[crate::morph::MorphAnalysis],
 ) -> bool {
+    // Let «ты» control the predicate across «вряд ли», including
+    // when the verb really is wrong: «ты вряд ли успеете».
+    if modal_li_at(tokens, word_index) {
+        return true;
+    }
     let token = &tokens[word_index];
     let lower = lower_ru(token.text);
     if is_coordination_conjunction(token.text)

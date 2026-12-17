@@ -2,6 +2,11 @@ fn subject_predicate_replacement(
     ctx: &DetectorContext<'_>,
     edge: &crate::syntax::AgreementGraphEdge<'_>,
 ) -> Option<String> {
+    if edge.kind == AgreementGraphEdgeKind::SubjectPredicate
+        && subject_has_conflicting_modifier(ctx, edge)
+    {
+        return None;
+    }
     let mut candidates = BTreeSet::new();
 
     for observed in edge.right.analyses.iter().filter(|analysis| {
@@ -34,6 +39,40 @@ fn subject_predicate_replacement(
         edge.right.token.span,
         &candidates.into_iter().next()?,
     ))
+}
+
+/// «Появились яркие пятно» can be fixed at the noun instead. The
+/// mismatch is real, but its head is not a reliable inflection target.
+fn subject_has_conflicting_modifier(
+    ctx: &DetectorContext<'_>,
+    edge: &crate::syntax::AgreementGraphEdge<'_>,
+) -> bool {
+    let head = edge.left.token_index;
+    if ctx.fact_store().agreement_graph().edges_for_token(head).any(|modifier| {
+        modifier.kind == AgreementGraphEdgeKind::ModifierHead
+            && modifier.right.token_index == head
+            && modifier.is_conflict()
+    }) {
+        return true;
+    }
+
+    // An ambiguous adjective may have no independent edge. A reading
+    // supporting the verb but not the noun still vetoes an automatic edit.
+    let previous = preceding_subject_readings(ctx, edge);
+    previous.iter().any(|a| nominative_modifier_supports_predicate(a, edge))
+        && !previous.iter().any(|a| {
+            a.pos.can_modify_noun()
+                && edge.left.analyses.iter().any(|n| crate::morph::can_agree_as_adj_noun(a, n))
+        })
+}
+
+fn nominative_modifier_supports_predicate(
+    adj: &crate::morph::MorphAnalysis,
+    edge: &crate::syntax::AgreementGraphEdge<'_>,
+) -> bool {
+    adj.pos.can_modify_noun()
+        && adj.features.case == Some(crate::morph::Case::Nominative)
+        && edge.right.analyses.iter().any(|verb| same_known_number_and_gender(adj, verb))
 }
 
 fn prefer_e_yo_variant(observed: &str, candidates: BTreeSet<String>) -> BTreeSet<String> {

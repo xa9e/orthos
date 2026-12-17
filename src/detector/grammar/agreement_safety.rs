@@ -56,7 +56,8 @@ fn subject_predicate_edge_is_reportable(
     ctx: &DetectorContext<'_>,
     edge: &crate::syntax::AgreementGraphEdge<'_>,
 ) -> bool {
-    !chat_subject_has_competing_role(ctx, edge)
+    !subject_has_competing_role(ctx, edge)
+        && !negative_existential_allows_genitive(ctx, edge)
         && !subject_token_is_structural_conjunction(edge)
         && !crate::syntax::subject_candidate_has_prepositional_homonym(
             ctx.tokens(), edge.left.token_index.get(), edge.right.token_index.get(),
