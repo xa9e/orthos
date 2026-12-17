@@ -1,3 +1,12 @@
+// A declension gender is not a unique repair target for a common-gender
+// antecedent, even when the case of который is independently proven.
+fn fixed_relative_gender(analysis: &crate::morph::MorphAnalysis) -> Option<crate::morph::Gender> {
+    if crate::morph::is_common_gender_person(analysis) {
+        return None;
+    }
+    analysis.features.gender
+}
+
 fn relative_pronoun_antecedent_replacement(
     ctx: &DetectorContext<'_>,
     edge: &crate::syntax::AgreementGraphEdge<'_>,
@@ -5,7 +14,7 @@ fn relative_pronoun_antecedent_replacement(
     let expected_number = unique_value(edge.right.analyses.iter().map(|analysis| analysis.features.number))?;
     let expected_gender = match expected_number {
         crate::morph::Number::Singular => {
-            Some(unique_value(edge.right.analyses.iter().map(|analysis| analysis.features.gender))?)
+            Some(unique_value(edge.right.analyses.iter().map(fixed_relative_gender))?)
         }
         crate::morph::Number::Plural => None,
     };
@@ -128,7 +137,7 @@ fn relative_pronoun_role_case_replacement(
                 .antecedent
                 .analyses
                 .iter()
-                .map(|analysis| analysis.features.gender),
+                .map(fixed_relative_gender),
         )?),
         crate::morph::Number::Plural => None,
     };

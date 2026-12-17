@@ -241,10 +241,14 @@ fn antecedent_can_govern_main_predicate(
         .filter(|analysis| analysis.features.case == Some(crate::morph::Case::Nominative))
         .cloned()
         .collect::<Vec<_>>();
-    !nominative.is_empty()
-        && crate::morph::subject_predicate_feature_unification(&nominative, predicate)
-            .compatibility()
-            == crate::morph::MorphCompatibility::Compatible
+    if nominative.is_empty() {
+        return false;
+    }
+    crate::morph::subject_predicate_feature_unification(&nominative, predicate)
+        .compatibility()
+        == crate::morph::MorphCompatibility::Compatible
+        || (nominative.iter().all(crate::morph::is_common_gender_person)
+            && common_person_predicate_gender(predicate).is_some())
 }
 
 fn predicate_is_coordinated_with_previous(tokens: &[Token<'_>], predicate_index: usize) -> bool {

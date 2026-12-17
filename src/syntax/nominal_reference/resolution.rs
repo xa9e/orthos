@@ -64,6 +64,13 @@ fn resolve_nominal_attachment(
         return evidence(Accept, Reason::CompatibleReading, Lexical);
     }
 
+    if edge.kind == AgreementGraphEdgeKind::RelativePronounAntecedent
+        && head.analyses.iter().all(crate::morph::is_common_gender_person)
+        && common_person_relative_is_supported(facts, edge)
+    {
+        return evidence(Accept, Reason::CompatiblePersonalGender, Lexical);
+    }
+
     let mut unresolved = None;
     let mut competing = None;
     for candidate in candidates {
@@ -89,7 +96,10 @@ fn resolve_nominal_attachment(
     if let Some(kind) = competing {
         return evidence(ReportOnly, Reason::AmbiguousTarget, kind);
     }
-    if !nominal_target_is_unique(&head.analyses) {
+    if !nominal_target_is_unique(&head.analyses)
+        || (edge.kind == AgreementGraphEdgeKind::RelativePronounAntecedent
+            && head.analyses.iter().any(crate::morph::is_common_gender_person))
+    {
         return evidence(ReportOnly, Reason::AmbiguousTarget, Lexical);
     }
     evidence(ReportAndRepair, Reason::UnanimousConflict, Lexical)
@@ -205,4 +215,69 @@ fn plural_reference_pair(
         Some(_) => Incompatible,
         None => Unknown,
     }
+}
+
+/// Require an independent, unanimous personal gender. The predicate *inside*
+/// the relative clause can have a different subject, so never use it here.
+fn common_person_predicate_gender(
+    readings: &[crate::morph::MorphAnalysis],
+) -> Option<crate::morph::Gender> {
+    use crate::morph::{Gender, PartOfSpeech};
+    let gender = readings.first()?.features.gender?;
+    (matches!(gender, Gender::Masculine | Gender::Feminine)
+        && readings.iter().all(|a| {
+            a.pos == PartOfSpeech::Verb
+                && a.requires_subject_gender_agreement()
+                && a.features.gender == Some(gender)
+        }))
+    .then_some(gender)
+}
+
+fn common_person_relative_is_supported(
+    facts: &LinguisticFactStore<'_>,
+    edge: &AgreementGraphEdge<'_>,
+) -> bool {
+    use crate::morph::{Case, Number};
+
+    let head = edge.right.token_index;
+    let dependent = edge.left.token_index;
+    let Some(clause) = facts.relative_clauses().iter().find(|clause| {
+        clause.antecedent.token_index == head
+            && clause.relative_pronoun.token_index == dependent
+            && clause.is_actionable()
+            && clause.explicit_closing_comma
+    }) else {
+        return false;
+    };
+    let Some(gender) = clause.main_predicate.as_ref()
+        .and_then(|term| common_person_predicate_gender(&term.analyses))
+    else {
+        return false;
+    };
+    // A modified or embedded noun is not a bare subject. Only extend a
+    // sentence-initial subject through an agreeing, adjacent modifier.
+    if !is_sentence_initial(facts.tokens(), head.get()) {
+        let Some(index) = previous_adjacent_word_index(facts.tokens(), head.get()) else {
+            return false;
+        };
+        let mut modifiers = facts.ambiguity()
+            .analyses_for_token(crate::analysis::TokenIndex::new(index))
+            .iter()
+            .filter(|a| is_full_modifier(a) && a.features.case == Some(Case::Nominative))
+            .peekable();
+        if !is_sentence_initial(facts.tokens(), index)
+            || modifiers.peek().is_none()
+            || !modifiers.all(|a| {
+                a.features.number == Some(Number::Singular) && a.features.gender == Some(gender)
+            })
+        {
+            return false;
+        }
+    }
+    edge.left.analyses.iter().any(|a| {
+        a.lemma == "который"
+            && a.pos.can_modify_noun()
+            && a.features.number == Some(Number::Singular)
+            && a.features.gender == Some(gender)
+    })
 }

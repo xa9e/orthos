@@ -86,20 +86,33 @@ pub fn subject_predicate_compatibility(
     }
 }
 
+fn is_singular_animate_noun(analysis: &MorphAnalysis) -> bool {
+    analysis.pos == PartOfSpeech::Noun
+        && analysis.features.number == Some(Number::Singular)
+        && analysis.features.animacy == Some(Animacy::Animate)
+}
+
+fn carries_common_gender(analysis: &MorphAnalysis) -> bool {
+    analysis.features.gender == Some(Gender::Common)
+        || analysis.features.normalized_tags.contains("ms_f")
+}
+
+/// OpenCorpora may retain both a declension gender (e.g. femn) and Ms-f.
+/// Only an explicit marker licenses both personal genders on a relative.
+/// Profession names with a flexible predicate are not themselves evidence.
+pub(crate) fn is_common_gender_person(analysis: &MorphAnalysis) -> bool {
+    is_singular_animate_noun(analysis) && carries_common_gender(analysis)
+}
+
 pub fn subject_allows_semantic_gender_agreement(
     analysis: &MorphAnalysis,
     predicate_gender: Gender,
 ) -> bool {
-    if analysis.pos != PartOfSpeech::Noun
-        || analysis.features.number != Some(Number::Singular)
-        || analysis.features.animacy != Some(Animacy::Animate)
-    {
+    if !is_singular_animate_noun(analysis) {
         return false;
     }
 
-    let common_gender = analysis.features.gender == Some(Gender::Common)
-        || analysis.features.normalized_tags.contains("ms_f");
-    if common_gender {
+    if carries_common_gender(analysis) {
         return matches!(predicate_gender, Gender::Masculine | Gender::Feminine);
     }
 

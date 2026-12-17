@@ -81,6 +81,7 @@ pub enum NominalAttachmentDecision {
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
 pub enum NominalAttachmentReason {
     CompatibleReading,
+    CompatiblePersonalGender,
     CompatibleGroup,
     AmbiguousGroup,
     IncompleteEvidence,
