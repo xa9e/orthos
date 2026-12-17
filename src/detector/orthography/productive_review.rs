@@ -77,10 +77,15 @@ impl ProductiveCorrection {
                     SpellingEditKind::MissingLetter => "missing_letter",
                     SpellingEditKind::ExtraLetter => "extra_letter",
                     SpellingEditKind::Substitution => "substitution",
+                    SpellingEditKind::KeyboardNeighbor => "keyboard_neighbor",
                     SpellingEditKind::Transposition => "transposition",
                     SpellingEditKind::DuplicateCollapse => "duplicate_collapse",
                 },
-                "Среди проверенных вариантов с одной правкой только этот подтверждён словарём.",
+                if candidate.kind == SpellingEditKind::KeyboardNeighbor {
+                    "Возможен промах по соседней клавише ЙЦУКЕН. Вариант подтверждён словарём."
+                } else {
+                    "Среди проверенных вариантов с одной правкой только этот подтверждён словарём."
+                },
             ),
             Self::Particle(replacement) => (
                 replacement,

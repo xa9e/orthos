@@ -5,6 +5,7 @@ enum SpellingEditKind {
     ExtraLetter,
     Transposition,
     Substitution,
+    KeyboardNeighbor,
 }
 
 struct SpellingCandidate {
