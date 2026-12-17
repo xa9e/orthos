@@ -372,7 +372,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--profile",
         default="default",
-        choices=("default", "strict", "typography-only", "grammar-research"),
+        choices=("default", "chat", "strict", "typography-only", "grammar-research"),
     )
     parser.add_argument("--json-out", type=Path, help="also write the deterministic JSON summary to this path")
     return parser

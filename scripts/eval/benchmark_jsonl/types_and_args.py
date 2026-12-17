@@ -85,7 +85,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--profile",
         default="default",
-        choices=("default", "strict", "typography-only", "grammar-research"),
+        choices=("default", "chat", "strict", "typography-only", "grammar-research"),
         help="orthos rule profile forwarded to `check`.",
     )
     parser.add_argument(

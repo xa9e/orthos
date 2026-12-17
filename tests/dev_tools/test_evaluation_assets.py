@@ -113,7 +113,7 @@ def test_release_gate_configs_match_their_versioned_corpora() -> None:
             f"{config_path}: dataset_sha256 is stale for {corpus_path.name}"
         )
         assert config.get("schema_version") == 1
-        assert config.get("expected_profile") in {"default", "strict", "typography-only", "grammar-research"}
+        assert config.get("expected_profile") in {"default", "chat", "strict", "typography-only", "grammar-research"}
         assert config.get("expected_mode") in {"per-record", "isolated-batch", "batch"}
         assert config.get("expected_isolated_protocol") in {"jsonl", "legacy-lines"}
 

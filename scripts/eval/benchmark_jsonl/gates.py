@@ -117,7 +117,7 @@ def apply_gate_config(args: argparse.Namespace) -> None:
         args.gate_dataset_sha256_expected = _validate_sha256(payload["dataset_sha256"], path)
     if "expected_profile" in payload:
         profile = payload["expected_profile"]
-        if profile not in {"default", "strict", "typography-only", "grammar-research"}:
+        if profile not in {"default", "chat", "strict", "typography-only", "grammar-research"}:
             raise ValueError(f"invalid expected_profile in benchmark gate config {path}: {profile!r}")
         args.gate_expected_profile = profile
     if "expected_mode" in payload:

@@ -34,7 +34,7 @@ def parse_args() -> argparse.Namespace:
         default=Path("data/lexicon/demo_morph.tsv"),
         help="Explicit morphology source; defaults to bundled demo morphology for deterministic fast gates",
     )
-    parser.add_argument("--profile", default="strict", choices=("default", "strict", "typography-only", "grammar-research"))
+    parser.add_argument("--profile", default="strict", choices=("default", "chat", "strict", "typography-only", "grammar-research"))
     parser.add_argument("--max-variants-per-record", type=int, default=32)
     parser.add_argument("--include-latin-only", action="store_true")
     return parser.parse_args()

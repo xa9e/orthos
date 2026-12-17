@@ -34,7 +34,7 @@ class SuiteManifest:
 
 _ALLOWED_MODES = {"per-record", "isolated-batch", "batch"}
 _ALLOWED_PROTOCOLS = {"jsonl", "legacy-lines"}
-_ALLOWED_PROFILES = {"default", "strict", "typography-only", "grammar-research"}
+_ALLOWED_PROFILES = {"default", "chat", "strict", "typography-only", "grammar-research"}
 _MAXIMUM_GATE_KEYS = {
     "max_malformed_records",
     "max_duplicate_id_groups",
