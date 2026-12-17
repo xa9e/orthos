@@ -9,6 +9,9 @@ This layer makes diagnostics auditable. The engine should not only emit issues; 
 `DiagnosticLedger` is a document-local record of diagnostic candidates derived from facts:
 
 - agreement graph conflicts;
+- [relative conflicts without a unique antecedent](13-relative-clause-and-participle-model.md)
+  from the document store: both candidates are rejected, so the ledger and the rule
+  share one `RelativePronounAntecedentAlternatives` proof, never a replacement;
 - government frame conflicts;
 - quantity conflicts;
 - punctuation slots with missing expected marks;

@@ -68,6 +68,11 @@ The guard requires a reviewed preposition entry, an `Apro` or `Subx` modifier re
 | `relative_pronoun_object_projection` | ambiguous `который` is narrowed to accusative only for a reliable transitive predicate with no intransitive reading and a separate proven nominative subject; preposition-governed relatives are excluded |
 | `subject_predicate_agreement` | locally licensed subject/predicate readings are pruned only through compatible pairs; a mixed ADV/short-ADJ token immediately before another reliable predicate is deliberately preserved instead of being claimed too early |
 
+Both relative projections share the [clause role decision](13-relative-clause-and-participle-model.md).
+A possible fronted genitive, a competing subject, or an ambiguous verb frame can
+block a projection. Preserving a reading is not an elimination: compare
+`fact_store.fronted_relatives[].retained_cases` with `fact_store.disambiguation`.
+
 ## Observability
 
 - `LinguisticFactStoreSummary.eliminated_readings` counts eliminations;

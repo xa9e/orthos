@@ -64,13 +64,15 @@ forced to nominative. Multi-case frames such as `угрожать + dative|instr
 `relative_pronoun_object_projection` is stricter. It projects to accusative
 only when:
 
-- the relative is not preposition-governed;
+- neither a preposition nor a fronted nominal claims the relative;
+- a reviewed verb frame does not license a competing case and the verb
+  is not immediately negated;
 - a nearby predicate is reliably verbal and has a transitive reading with no
   competing intransitive reading;
 - a *separate* nominative subject compatible with that predicate is proven.
 
-Thus `Система, который использует оператор` can safely become
-`Система, которую использует оператор`, while
+Thus `Система, который использует инженер` can safely become
+`Система, которую использует инженер`, while
 `Система, который использует` keeps its case ambiguity and gets no guessed
 replacement.
 For accusative inflection, animacy comes from the antecedent when it actually changes
@@ -81,8 +83,8 @@ still produce a fix when every admissible branch converges on one surface, e.g.
 The role is also stored on `RelativeClauseCandidate`. A separate
 `ru.grammar.relative_pronoun_case_role_basic` rule checks the surface case only
 after that role is proven. Therefore `Система, которой работает` can become
-`Система, которая работает`, and `Система, которой использует оператор` can
-become `Система, которую использует оператор`. Fronted prepositional relatives
+`Система, которая работает`, and `Система, которой использует инженер` can
+become `Система, которую использует инженер`. Fronted prepositional relatives
 can additionally use a reviewed verb-government frame when the bare preposition is
 not case-unique: `говорить о + prepositional` proves `о которую` → `о которой`, and
 `работать с + instrumental` proves `с которую` → `с которой`. Every competing verb
@@ -94,6 +96,42 @@ modifier-head pruning. Otherwise `который оператор использ
 misread as a normal adjective+noun group before object-role projection gets
 a chance to run.
 
+The projection and the clause model now share one role decision. A second
+nominative **reading** is not a second proven subject. In `студенты, которые читают книги`,
+`книги` can be the object. The model must not force `которые` into the accusative.
+Likewise, technical `оператор` may denote an operation rather than a person.
+If both readings survive, `использует оператор` does not prove that the
+relative is a direct object.
+
+## Fronted genitive relatives
+
+In `Сервер и клиент, код которых инженер проверил, работают`, three questions
+have different answers:
+
+1. **What fills the verb slot?** `инженер` is the subject; `код` is the direct
+   object. In `адреса которых изменились`, the fronted noun is itself the subject.
+2. **What licenses genitive?** `которых` depends on the noun inside the clause.
+   The model needs an actual genitive reading, a short nominal group following a
+   comma and a bounded predicate in the same syntactic region. It preserves the
+   genitive even if the noun's role is unresolved. It does not classify the
+   pronoun as the verb's object or as a modifier of the following subject.
+3. **Who controls number and gender?** A separate resolution before the comma
+   can license a [group antecedent](17-agreement-and-nominal-reference.md).
+   A fronted role alone never selects a head. The expanded agreement rule and
+   debug view use the same synthetic edge. A proven fronted direct object
+   with a separate subject can restrict the *edge* to genitive without deleting
+   other readings from the token.
+
+If the subject follows the verb, a matching clause core must independently
+confirm that exact predicate–subject pair before a conflicting direct-object
+frame is blocked. A sparse-lexicon fallback can preserve a warning but cannot
+supply an automatic edit.
+
+A prepositional phrase is different: in `доступ к которым мы получили`, the
+preposition governs the relative, not the subject `мы`. Look for
+`CompetingSubjectRole` in `government_frames[].blockers` on the crossing
+frame. A local case error in `к которых` still needs checking.
+
 ## Antecedent head resolution
 
 The resolver scans a bounded local nominal region and uses morphology to
@@ -103,12 +141,23 @@ prefer a unique head. Important guards include:
 - a genitive tail can be skipped when a farther noun is the unique
   number/gender-compatible relative antecedent (`зависимостями кода,
   которые ...`);
-- complex fronting such as `исправления, безопасность которых ...` is kept
-  ambiguous instead of linking `которых` to `безопасность`;
+- a nominal front such as `исправления, безопасность которых ...` is not
+  a reason to attach `которых` to `безопасность`;
 - when no unique defensible head remains, the relation is not emitted.
 
 This head-aware rule is what keeps the relative-pronoun detector quiet on
 technical prose while still handling ordinary local relative clauses.
+
+### Reporting without selecting a head
+
+For `Система описывает параметры, для которого новая версия работает`,
+`для` licenses genitive, but `которого` disagrees with `Система` in gender and
+with `параметры` in number. The store records both refutations without choosing
+an antecedent. This narrow fallback requires a complete subject–verb–object
+prefix, a preposition with one case and a proven subordinate predicate.
+It applies only if no graph edge already owns the pronoun. One compatible
+or unresolved alternative prevents the report. Otherwise the rule and the
+[ledger](09-diagnostic-ledger-and-document-context.md) share one proof, with no fix.
 
 ### Coordinated antecedents
 
@@ -200,6 +249,7 @@ inside the same relative-clause boundary and is not mistaken for the main predic
 - `ru.orthography.ne_short_participle`;
 - `ru.orthography.short_participle_single_n`;
 - `ru.grammar.relative_pronoun_antecedent_agreement_basic`;
+- `ru.grammar.relative_pronoun_antecedent_agreement_expanded`;
 - `ru.grammar.relative_pronoun_case_role_basic`;
 - `ru.punctuation.comma_before_relative_clause_basic`;
 - `ru.punctuation.comma_after_relative_clause_basic`;
@@ -213,8 +263,10 @@ comma itself prevents the normal comma-introduced relation from being built.
 
 ## Proof and debug contract
 
-Debug schema version `7` exposes bounded
-`debug.analysis.fact_store.relative_clauses`. Agreement diagnostics carry
+[Debug v20](../debug-layer.md) exposes independent bounded lists
+`relative_clauses`, `fronted_relatives`, and `relative_alternative_conflicts`.
+Run `cargo test --locked --test debug_relative_evidence` to check their
+agreement with emitted proofs. Agreement diagnostics carry
 normal `AgreementConflict` proofs; comma diagnostics carry
 `PunctuationConflict` proofs with antecedent/relative/predicate facts.
 
@@ -225,9 +277,8 @@ has an explicit linguistic reason.
 
 ## Safety policy and evaluation
 
-The model is expected to abstain when a head, role, clause boundary, or
-replacement paradigm is ambiguous. Recall belongs in later, separately
-validated expansions.
+Do not offer an edit if its head, role, boundary or inflection is ambiguous.
+Reporting a conflict without a fix still requires a proof for every viable reading.
 
 A useful regression gate is self-documentation: run only these four rules on
 Russian README/docs with production OpenCorpora morphology. During initial

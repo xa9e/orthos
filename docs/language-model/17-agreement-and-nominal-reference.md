@@ -83,7 +83,7 @@ context. Choosing singular `работающая` instead of plural `работ�
 intended referent for the writer. The model reports without making that choice.
 
 The basic relative and postpositive participle rules consume stored edges. The expanded
-relative rule also applies this policy to its own fronted relative edges, e.g.
+relative rule also applies this policy to fronted edges built by the fact store, e.g.
 `Сервер и клиент, адреса которых изменились`. Prenominal participles and relative case
 checks are separate. See [relative clauses](13-relative-clause-and-participle-model.md).
 
@@ -97,7 +97,8 @@ keeps the original lexical conflict and the reason why the group vetoed a report
 
 [Debug snapshots](../debug-layer.md) distinguish lexical compatibility from the final
 attachment decision. The `nominal_attachments` list covers **stored edges only**, not local
-synthetic edges or all possible rule outputs. Token indices refer to the full token stream,
+synthetic edges or all possible rule outputs. For fronted genitives, inspect
+`fronted_relatives[].attachment` instead. Token indices refer to the full token stream,
 including whitespace. Spans are half-open UTF-8 byte offsets. Lists are truncated independently
 and can have different orders; join by `head_token`, not array position. Limits affect only
 the snapshot, not the decision. The following tests use an inline lexicon, not a production

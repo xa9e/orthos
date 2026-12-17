@@ -196,8 +196,7 @@ In v20, `debug.analysis.fact_store` can also show [nominal reference evidence](l
 - `nominal_attachments`: supported agreement edges in graph order. Compare `lexical_compatibility`
   to `decision`, `reason` and `source`. Join by `head_token`; `alternatives` excludes the lexical head.
 
-Both lists use independent `max_fact_items` limits and are omitted when empty. These are facts, not
-emitted issues: an incompatible lexical pair can be accepted through a group reading.
+Each list obeys `max_fact_items` and disappears when empty. A group can license a lexical mismatch.
 
 ```bash
 jq '.debug.analysis.fact_store | {nominal_references, nominal_attachments}' debug.json
@@ -205,20 +204,21 @@ jq '.debug.analysis.fact_store | {nominal_references, nominal_attachments}' debu
 
 ## Relative-clause facts
 
-Debug schema version `7` extends each relative-clause entry with optional
-`relative_expected_case`. It is populated when the typed clause role proves a case,
-including reviewed verb+preposition government such as `говорить о` → prepositional.
+`relative_clauses` (v6) supplies comma rules and cross-clause agreement suppression with an antecedent,
+relative token, predicate, optional main predicate, closing boundary and pronoun role (`subject`, `direct_object`,
+`governed_object`, `prepositional_object` or `unresolved`). V7 adds `relative_expected_case` when proven,
+e.g. `говорить о` → prepositional. Two optional v20 lists distinguish role from attachment:
 
-Debug schema version `6` adds `debug.analysis.fact_store.relative_clauses`. The entry is a
-reusable syntax fact, not punctuation-rule output: it records the nominal antecedent,
-`который` form, proven relative predicate, the proven relative role (`subject`,
-`direct_object`, `governed_object`, `prepositional_object`, or `unresolved`), an inferred
-main-clause predicate when one is safe, and whether the closing
-comma already exists. This is the same fact consumed by the
-opening- and closing-comma rules and by cross-clause agreement suppression.
+- `fronted_relatives`: in `код которых инженер проверил`, `front_role: direct_object` belongs to `код`;
+  `subject_token` points to `инженер`. Compare `retained_cases` (contextual token) with `attachment_cases`
+  (synthetic edge). The optional `attachment` uses the same decision fields as `nominal_attachments`. Indices include whitespace.
+- `relative_alternative_conflicts`: the preposition licenses `expected_case` but neither candidate agrees.
+  `alternatives[].conflicts[]` lists each mismatch (subject, then object). No head or repair is chosen.
+
+The lists use `relative_token` order and omit text. Each obeys `max_fact_items` and is omitted when empty.
 
 ```bash
-jq '.debug.analysis.fact_store.relative_clauses' debug.json
+jq '.debug.analysis.fact_store | {relative_clauses, fronted_relatives, relative_alternative_conflicts}' debug.json
 ```
 
 ## Additional seed inventories
