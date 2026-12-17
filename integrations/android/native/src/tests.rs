@@ -235,3 +235,30 @@ fn productive_candidates_require_a_tap_and_never_authorize_bulk_fix() {
     assert_eq!(mixed["applied"], 1);
     assert_eq!(mixed["text"], "я отослал докумнеты, собака");
 }
+
+#[test]
+#[ignore = "requires ORTHOS_MORPH_CACHE (full morph-cache-v2)"]
+fn tied_keys_are_never_promoted_to_a_single_fix() {
+    production();
+    let source = "🙂 проверка наьираемого текста";
+    let report = proofread(source, Profile::Chat, Operation::Check).unwrap();
+    assert_eq!(report["total"], 1);
+    assert_eq!(report["can_fix"], false);
+    let issue = &report["issues"][0];
+    assert_eq!(issue["start"], 12);
+    assert_eq!(issue["end"], 23);
+    assert_eq!(issue["verified"], false);
+    assert_eq!(issue["actionable"], false);
+    assert!(issue["replacement"].is_null());
+    let choices = issue["alternatives"].as_array().unwrap();
+    assert_eq!(choices.len(), 2);
+    for expected in ["набираемого", "натираемого"] {
+        assert!(choices.contains(&json!(expected)));
+    }
+    let result = proofread(source, Profile::Chat, Operation::Fix).unwrap();
+    assert_eq!(result["text"], source);
+    assert_eq!(result["applied"], 0);
+    let mixed = proofread("наьираемого, сабака", Profile::Chat, Operation::Fix).unwrap();
+    assert_eq!(mixed["text"], "наьираемого, собака");
+    assert_eq!(mixed["applied"], 1);
+}

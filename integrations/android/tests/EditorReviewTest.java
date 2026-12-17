@@ -63,6 +63,17 @@ public final class EditorReviewTest {
         expect(mixed.canFix && "ты неотвечаеш, собака".equals(mixed.preview()),
                 "bulk preview must leave review-only suggestions alone");
 
+        Review pair = Review.check("наьираемого", Review.Mode.CHAT);
+        expect(!pair.canFix && pair.total == 1 && pair.issues[0].replacement == null
+                && pair.issues[0].choices.length == 2, "a tie is not a default edit");
+        JSONObject offered = new JSONObject().put("start", 0).put("end", 11).put("message", "x");
+        for (String invalid : new String[]{"['набираемого']", "['набираемого', 'набираемого']",
+                "['наьираемого', 'натираемого']", "['набираемого', 'fake']"}) {
+            offered.put("alternatives", new org.json.JSONArray(invalid));
+            expect(new Review.Issue("наьираемого", offered).choices.length == 0,
+                    "a malformed alternatives array cannot turn into a single suggestion");
+        }
+
         Review multi = Review.check("Новый важный книга.", Review.Mode.STRICT);
         expect(multi.canFix && "Новая важная книга.".equals(multi.preview()), "multi-stage plan");
         for (Review.Issue issue : multi.issues) {
