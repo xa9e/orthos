@@ -100,6 +100,7 @@ include!("detector/orthography/spelling.rs");
 include!("detector/orthography/single_edit.rs");
 include!("detector/orthography/technical_compounds.rs");
 include!("detector/orthography/clitics.rs");
+include!("detector/orthography/negated_verb.rs");
 include!("detector/orthography/negated_participle.rs");
 include!("detector/orthography/nn_participle.rs");
 include!("detector/orthography/negated_short_participle.rs");

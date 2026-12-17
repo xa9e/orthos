@@ -31,6 +31,7 @@ include!("morph/derivation/seed_inventory.rs");
 include!("morph/derivation/segmenter.rs");
 include!("morph/derivation/alternations.rs");
 include!("morph/negation/verb_spacing.rs");
+include!("morph/negation/second_person.rs");
 include!("morph/lexicon/in_memory.rs");
 include!("morph/lexicon/cache.rs");
 #[path = "morph/lexicon/indexed/mod.rs"]

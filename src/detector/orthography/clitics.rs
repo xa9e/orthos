@@ -280,33 +280,6 @@ fn emphatic_to_has_alternating_or_idiomatic_reading(
     false
 }
 
-fn negated_verb_spacing_basic_detector(
-    rule: &Rule,
-    ctx: &DetectorContext<'_>,
-    message: &str,
-) -> Result<Vec<Issue>> {
-    let mut out = Vec::new();
-
-    for token in ctx.word_tokens() {
-        let Some(suggestion) = split_negated_verb_candidate(token.text, ctx.morph) else {
-            continue;
-        };
-        // Match lexical token maps: discussing an error is not making it.
-        if ctx.analysis.is_metalinguistic_quote(token.span) {
-            continue;
-        }
-        out.push(mk_issue(
-            rule,
-            ctx,
-            token.span,
-            message.to_owned(),
-            Some(suggestion.replacement),
-        ));
-    }
-
-    Ok(out)
-}
-
 fn taki_particle_hyphen_basic_detector(
     rule: &Rule,
     ctx: &DetectorContext<'_>,
