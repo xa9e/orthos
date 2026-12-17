@@ -1,0 +1,7 @@
+OpenCorpora (https://opencorpora.org/), CC BY-SA 3.0
+https://creativecommons.org/licenses/by-sa/3.0/
+
+Orthos morph-cache-v2: the OpenCorpora dictionary converted to RLM2
+with form (RLI3) and lemma (RLL1) indexes. The data in this pack is
+distributed under CC BY-SA 3.0; the Orthos program is licensed separately.
+https://github.com/xa9e/orthos/releases/tag/morph-cache-v2

@@ -2,6 +2,16 @@
 <resources>
     <string name="app_name">Orthos</string>
     <string name="offline">Русский · Офлайн</string>
+    <string name="dictionary_title">Полный словарь OpenCorpora</string>
+    <string name="dictionary_intro">Для проверки нужен файл orthos-opencorpora-v2.zip (134 МБ). Сохраните его на телефон и выберите ниже, не распаковывая.</string>
+    <string name="dictionary_cost">После установки словарь займёт 1,06 ГБ на устройстве. В оперативную память загружаются только индексы поиска и нужные формы слов.</string>
+    <string name="dictionary_pick">Выбрать ZIP со словарём</string>
+    <string name="dictionary_opening">Открываю словарь…</string>
+    <string name="dictionary_installing">Устанавливаю и проверяю файлы: %1$d %%</string>
+    <string name="dictionary_space">Нужно не менее 1,1 ГБ свободного места помимо ZIP. Освободите место и выберите файл снова.</string>
+    <string name="dictionary_invalid">Не удалось установить словарь. Проверьте, что выбрали целый ZIP для Orthos v2 и на телефоне достаточно места.</string>
+    <string name="dictionary_damaged">Словарь повреждён. Сохраните нужный текст, очистите данные Orthos в настройках Android и установите словарь заново.</string>
+    <string name="dictionary_picker_missing">Не удалось открыть системное приложение «Файлы».</string>
     <string name="setup_title">Проверка при наборе</string>
     <string name="setup_body">Откройте «Проверку орфографии», включите её и выберите Orthos вместо текущего корректора. Менять клавиатуру не нужно.</string>
     <string name="setup_active">Orthos подключён</string>
@@ -63,6 +73,6 @@
     <string name="preview_failed">Не удалось подготовить правки. Исходный текст сохранён в редакторе.</string>
     <string name="apply">Применить в редакторе</string>
     <string name="dismiss">Оставить как есть</string>
-    <string name="coverage">Orthos использует небольшой встроенный словарь и может пропустить ошибки. Проверка проходит на устройстве.</string>
+    <string name="coverage">Словарь: OpenCorpora, CC BY-SA 3.0. Проверка проходит на устройстве. Orthos может пропустить ошибки.</string>
     <string name="share_help">В другом приложении выделите текст и выберите Orthos в меню выделения или через «Поделиться».</string>
 </resources>

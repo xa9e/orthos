@@ -84,7 +84,7 @@ final class SpellReview {
     SpellReview(String text, int supported, int limit, boolean wholeWord) {
         this.text = text;
         this.supported = supported;
-        // There is at most one verified replacement per (offset, length). The limit
+        // There is at most one actionable replacement per (offset, length). The limit
         // does not cap the number of distinct underlines in a sentence.
         this.offerReplacement = limit > 0;
         this.wholeWord = wholeWord;
@@ -95,7 +95,7 @@ final class SpellReview {
                 && (index == text.length() || !Character.isLowSurrogate(text.charAt(index)));
     }
 
-    void add(String rule, String severity, int start, int end, boolean verified, String candidate) {
+    void add(String rule, String severity, int start, int end, boolean actionable, String candidate) {
         if (marks.size() >= MAX_MARKS || !("error".equals(severity) || "warning".equals(severity))
                 || !boundary(start) || !boundary(end) || end < start) return;
         int attributes;
@@ -124,11 +124,11 @@ final class SpellReview {
             if (candidate != null) candidate = text.substring(start, insertion) + candidate;
             original = text.substring(start, end);
         }
-        // Overlapping popup targets are ambiguous; keep the first (verified-first caller).
+        // Overlapping popup targets are ambiguous; keep the first (actionable-first caller).
         for (Mark mark : marks) {
             if (start < mark.end && end > mark.start) return;
         }
-        if (!offerReplacement || !verified || candidate == null || candidate.length() > MAX_REPLACEMENT
+        if (!offerReplacement || !actionable || candidate == null || candidate.length() > MAX_REPLACEMENT
                 || candidate.trim().isEmpty() || candidate.equals(original)
                 || candidate.indexOf('\n') >= 0 || candidate.indexOf('\r') >= 0) {
             candidate = null;

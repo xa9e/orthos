@@ -19,6 +19,7 @@ import android.view.WindowInsets;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -27,6 +28,10 @@ public final class MainActivity extends Activity {
     // Leave room in the saved-state Binder transaction, even with a full undo snapshot.
     private static final int MAX_DRAFT = 65_536;
     private static final int PAGE = 8;
+    private static final int PICK_DICTIONARY = 42;
+    private final Runnable dictionaryObserver = this::renderDictionary;
+    private OrthosApplication app;
+    private boolean dictionaryReady;
 
     private final ReviewWorker jobs = new ReviewWorker();
     private SystemChecker systemChecker;
@@ -55,6 +60,8 @@ public final class MainActivity extends Activity {
         preview = findViewById(R.id.preview);
         scroll = findViewById(R.id.scroll);
         adaptWindow();
+        app = (OrthosApplication) getApplication();
+        findViewById(R.id.dictionary_pick).setOnClickListener(v -> pickDictionary());
 
         String incoming = readIncoming();
         if (external) {
@@ -129,6 +136,67 @@ public final class MainActivity extends Activity {
             reveal(editor);
         });
         changed();
+    }
+
+    private void pickDictionary() {
+        Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+                .setType("*/*")
+                .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{
+                        "application/zip", "application/x-zip-compressed", "application/octet-stream"});
+        try {
+            startActivityForResult(picker, PICK_DICTIONARY);
+        } catch (RuntimeException unavailable) {
+            toast(R.string.dictionary_picker_missing);
+        }
+    }
+
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        // Never import via an exported SEND/PROCESS_TEXT intent, only a result
+        // of the local document picker opened by the user.
+        if (request == PICK_DICTIONARY && result == RESULT_OK && data != null) {
+            app.importFromPicker(data.getData());
+        }
+    }
+
+    private void renderDictionary() {
+        OrthosApplication.State state = app.state();
+        boolean ready = state == OrthosApplication.State.READY;
+        show(R.id.dictionary, !ready);
+        show(R.id.setup, ready && !external);
+        show(R.id.setup_limit, ready && !external);
+        if (ready) {
+            if (!dictionaryReady) {
+                dictionaryReady = true;
+                changed();
+                if (systemChecker != null) systemChecker.refresh();
+            }
+            return;
+        }
+        boolean importing = state == OrthosApplication.State.IMPORTING;
+        boolean canPick = state == OrthosApplication.State.MISSING
+                || state == OrthosApplication.State.NO_SPACE || state == OrthosApplication.State.BAD_PACK;
+        show(R.id.dictionary_cost, canPick);
+        show(R.id.dictionary_pick, canPick);
+        show(R.id.dictionary_progress, importing);
+        TextView body = findViewById(R.id.dictionary_body);
+        if (importing) {
+            ((ProgressBar) findViewById(R.id.dictionary_progress)).setProgress(app.percent());
+            body.setText(getString(R.string.dictionary_installing, app.percent()));
+        } else {
+            int message;
+            switch (state) {
+                case MISSING: message = R.string.dictionary_intro; break;
+                case NO_SPACE: message = R.string.dictionary_space; break;
+                case BAD_PACK: message = R.string.dictionary_invalid; break;
+                case DAMAGED: message = R.string.dictionary_damaged; break;
+                case ENGINE_MISSING: message = R.string.engine_missing; break;
+                default: message = R.string.dictionary_opening; break;
+            }
+            body.setText(message);
+        }
     }
 
     private void renderProfile() {
@@ -257,8 +325,8 @@ public final class MainActivity extends Activity {
         show(R.id.show_more, false);
         editor.clearMarks();
         int length = editor.length();
-        boolean ready = length > 0 && length <= Review.LIMIT;
-        show(R.id.demo, !external && length == 0);
+        boolean ready = dictionaryReady && length > 0 && length <= Review.LIMIT;
+        show(R.id.demo, dictionaryReady && !external && length == 0);
         show(R.id.undo, undo != null);
         show(R.id.return_text, returnOriginal != null);
         findViewById(R.id.return_text).setEnabled(returnOriginal != null && length > 0
@@ -279,7 +347,7 @@ public final class MainActivity extends Activity {
     private void checkNow() {
         String source = editor.getText().toString();
         Review.Mode mode = profile;
-        if (source.isEmpty() || source.length() > Review.LIMIT) return;
+        if (!dictionaryReady || source.isEmpty() || source.length() > Review.LIMIT) return;
         check.setEnabled(false);
         review = null;
         closePreview();
@@ -414,12 +482,18 @@ public final class MainActivity extends Activity {
         out.putString("undo", undo);
     }
 
+    @Override protected void onStart() {
+        super.onStart();
+        app.observe(dictionaryObserver);
+    }
+
     @Override protected void onResume() {
         super.onResume();
-        if (systemChecker != null) systemChecker.refresh();
+        if (dictionaryReady && systemChecker != null) systemChecker.refresh();
     }
 
     @Override protected void onStop() {
+        app.forget(dictionaryObserver);
         if (systemChecker != null) systemChecker.stop();
         super.onStop();
     }

@@ -81,10 +81,10 @@ public final class OrthosSpellCheckerService extends SpellCheckerService {
             for (int pass = 0; pass < 2; pass++) {
                 for (int i = 0; i < issues.length() && review.marks.size() < SpellReview.MAX_MARKS; i++) {
                     JSONObject issue = issues.getJSONObject(i);
-                    boolean verified = issue.optBoolean("verified", false);
-                    if (verified != (pass == 0)) continue;
+                    boolean actionable = issue.optBoolean("actionable", false);
+                    if (actionable != (pass == 0)) continue;
                     review.add(issue.getString("rule_id"), issue.getString("severity"),
-                            issue.getInt("start"), issue.getInt("end"), verified,
+                            issue.getInt("start"), issue.getInt("end"), actionable,
                             issue.isNull("replacement") ? null : issue.getString("replacement"));
                 }
             }

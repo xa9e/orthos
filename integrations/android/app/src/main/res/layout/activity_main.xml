@@ -45,7 +45,40 @@
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/dictionary"
+            style="@style/Panel"
+            android:background="@drawable/feature">
+            <TextView
+                style="@style/Heading"
+                android:text="@string/dictionary_title" />
+            <TextView
+                android:id="@+id/dictionary_body"
+                style="@style/Body"
+                android:layout_marginTop="6dp"
+                android:text="@string/dictionary_opening" />
+            <TextView
+                android:id="@+id/dictionary_cost"
+                style="@style/Body"
+                android:layout_marginTop="8dp"
+                android:text="@string/dictionary_cost"
+                android:visibility="gone" />
+            <ProgressBar
+                android:id="@+id/dictionary_progress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:visibility="gone" />
+            <Button
+                android:id="@+id/dictionary_pick"
+                style="@style/PrimaryAction"
+                android:layout_marginTop="12dp"
+                android:text="@string/dictionary_pick"
+                android:visibility="gone" />
+        </LinearLayout>
+        <LinearLayout
             android:id="@+id/setup"
+            android:visibility="gone"
             style="@style/Panel"
             android:background="@drawable/feature">
             <TextView
@@ -81,6 +114,7 @@
         </LinearLayout>
         <TextView
             android:id="@+id/setup_limit"
+            android:visibility="gone"
             style="@style/Body"
             android:layout_marginTop="10dp"
             android:textSize="14sp"

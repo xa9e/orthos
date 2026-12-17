@@ -75,7 +75,7 @@ final class Review {
                 throw new JSONException("Invalid UTF-16 issue span");
             }
             fragment = source.substring(start, end);
-            replacement = entry.optBoolean("verified") && !entry.isNull("replacement")
+            replacement = entry.optBoolean("actionable") && !entry.isNull("replacement")
                     ? entry.getString("replacement") : null;
             message = entry.getString("message");
         }

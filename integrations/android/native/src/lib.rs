@@ -7,8 +7,8 @@ use jni::{
     sys::jboolean,
 };
 use orthos::{
-    CheckOptions, Checker, Corpus, Profile, apply_verified_issue_replacements,
-    retain_postcondition_safe_fix_closure,
+    CheckOptions, Checker, Corpus, Profile, apply_editor_issue_replacements,
+    apply_verified_issue_replacements, retain_postcondition_safe_fix_closure,
 };
 use serde_json::{Value, json};
 use std::sync::OnceLock;
@@ -27,19 +27,8 @@ enum Operation {
     Fix,
 }
 
-// Cache rules and bundled demo + curated morphology, never input or results.
-// Neither Android entry point needs the large desktop OpenCorpora cache.
-fn checker() -> Result<&'static Checker, &'static str> {
-    static INSTANCE: OnceLock<Result<Checker, &'static str>> = OnceLock::new();
-    INSTANCE
-        .get_or_init(|| {
-            Corpus::load_embedded()
-                .map(Checker::new)
-                .map_err(|_| "Не удалось загрузить встроенные правила Orthos.")
-        })
-        .as_ref()
-        .map_err(|&message| message)
-}
+mod dictionary;
+use dictionary::checker;
 
 // Orthos sorts issues by UTF-8 byte start. Retain only the previous start
 // (not the end: diagnostics may overlap). Avoid a Vec<Option<usize>> per byte.
@@ -110,6 +99,18 @@ fn proofread(text: &str, profile: Profile, operation: Operation) -> Result<Value
     let plan = (total > 0 && !truncated)
         .then(|| apply_verified_issue_replacements(text, checked.checked_issues()));
     let can_fix = plan.as_ref().is_some_and(|plan| !plan.applied().is_empty());
+    // A contextual spelling repair can require a user decision even after a
+    // successful recheck. Keep it out of can_fix and the Fix branch above.
+    let review_only =
+        |issue: &orthos::Issue| issue.proof.as_ref().is_some_and(|p| p.is_review_only());
+    let plan = if plan.is_some() && checked.issues().iter().any(review_only) {
+        Some(apply_editor_issue_replacements(
+            text,
+            checked.checked_issues(),
+        ))
+    } else {
+        plan
+    };
     // Never expose an intermediate stage as a tappable edit. E.g. a first
     // adjective correction can unlock a second agreement correction.
     let completed = plan
@@ -122,7 +123,7 @@ fn proofread(text: &str, profile: Profile, operation: Operation) -> Result<Value
     let mut issues = Vec::with_capacity(total.min(MAX_ISSUES));
     for issue in checked.issues().iter().take(MAX_ISSUES) {
         let (start, end) = cursor.range(text, issue.span.start, issue.span.end)?;
-        let verified = alternatives.iter().any(|edit| {
+        let actionable = alternatives.iter().any(|edit| {
             edit.span == issue.span
                 && edit.rule_id == issue.rule_id
                 && issue.replacement.as_ref() == Some(&edit.replacement)
@@ -134,7 +135,8 @@ fn proofread(text: &str, profile: Profile, operation: Operation) -> Result<Value
             "start": start,
             "end": end,
             "replacement": issue.replacement,
-            "verified": verified,
+            "verified": actionable && !review_only(issue),
+            "actionable": actionable,
             "suggestion": issue.suggestion,
             "explanation": issue.explanation,
         }));

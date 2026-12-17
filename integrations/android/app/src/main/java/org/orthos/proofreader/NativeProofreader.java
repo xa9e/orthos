@@ -8,6 +8,10 @@ final class NativeProofreader {
 
     private NativeProofreader() {}
 
+    // prepareDictionary is only for the unpublished stage after checking its digests.
+    static native boolean prepareDictionary(String cachePath);
+    static native boolean openDictionary(String cachePath);
+
     static native String check(String text, boolean strict);
     static native String fix(String text, boolean strict);
 

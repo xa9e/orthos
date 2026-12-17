@@ -38,7 +38,7 @@ def main(apk):
         require(expected in badging, expected)
     manifest = run(tools / "aapt2", "dump", "xmltree", "--file", "AndroidManifest.xml", apk)
     require("E: uses-permission" not in manifest, "unexpected runtime or install permission")
-    for expected in (".MainActivity", ".OrthosSpellCheckerService", "android.intent.category.LAUNCHER", "android.intent.action.PROCESS_TEXT",
+    for expected in (".OrthosApplication", ".MainActivity", ".OrthosSpellCheckerService", "android.intent.category.LAUNCHER", "android.intent.action.PROCESS_TEXT",
                      "android.intent.action.SEND", "android.service.textservice.SpellCheckerService",
                      "android.view.textservice.scs", "android.permission.BIND_TEXT_SERVICE"):
         require(expected in manifest, f"missing {expected}")
@@ -49,14 +49,24 @@ def main(apk):
     with zipfile.ZipFile(apk) as archive, tempfile.TemporaryDirectory() as stage:
         lib = "lib/arm64-v8a/liborthos_android.so"
         require(archive.getinfo(lib).compress_type == zipfile.ZIP_STORED, "compressed native library")
+        demo = (Path(__file__).resolve().parents[2] / "data/lexicon/demo_morph.tsv").read_bytes()
+        require(demo[:1024] not in archive.read(lib), "embedded demo morphology")
         dex = run(tools / "dexdump", archive.extract("classes.dex", stage))
-        for cls in ("MainActivity", "OrthosSpellCheckerService", "NativeProofreader"):
+        require(archive.read("assets/OpenCorpora.txt") == Path(__file__).with_name("OpenCorpora.txt").read_bytes(),
+                "missing or incorrect OpenCorpora notice")
+        for cls in ("OrthosApplication", "MorphPack", "MainActivity", "OrthosSpellCheckerService", "NativeProofreader"):
             require(re.search(rf"Class descriptor\s*:\s*'Lorg/orthos/proofreader/{cls};'", dex),
                     f"missing {cls} in DEX")
         elf = run(readelf, "-hldW", "--dyn-syms", archive.extract(lib, stage))
     require(re.search(r"Machine:\s+AArch64", elf), "not ARM64")
     loads = [int(line.split()[-1], 16) for line in elf.splitlines() if line.strip().startswith("LOAD ")]
     require(loads and min(loads) >= 16384, "native LOAD segment below 16 KiB alignment")
+    for name in ("prepareDictionary", "openDictionary"):
+        method = (rf"NativeProofreader;\)\s+name\s+: '{name}'\s+"
+                  rf"type\s+: '\(Ljava/lang/String;\)Z'\s+access\s+: [^\n]*STATIC NATIVE")
+        require(re.search(method, dex), f"incorrect Java declaration for {name}")
+        require(re.search(rf"Java_org_orthos_proofreader_NativeProofreader_{name}$", elf, re.M),
+                f"missing JNI entry {name}")
     for name in ("check", "fix", "checkFragment", "fixFragment"):
         extra = "" if name.endswith("Fragment") else "Z"
         method = (rf"NativeProofreader;\)\s+name\s+: '{name}'\s+"
@@ -67,7 +77,7 @@ def main(apk):
     deps = set(re.findall(r"\(NEEDED\).*?\[([^]]+)\]", elf))
     require(deps <= {"libc.so", "libm.so", "libdl.so", "liblog.so", "libandroid.so"},
             f"unexpected shared library: {sorted(deps)}")
-    print(f"ARM64 · JNI check/fix/checkFragment/fixFragment · 16 KiB ZIP + ELF · {', '.join(sorted(deps))}")
+    print(f"ARM64 · OpenCorpora import · JNI check/fix/checkFragment/fixFragment · 16 KiB ZIP + ELF · {', '.join(sorted(deps))}")
     print(f"SHA-256: {hashlib.sha256(apk.read_bytes()).hexdigest()}  {apk.name}")
 
 
