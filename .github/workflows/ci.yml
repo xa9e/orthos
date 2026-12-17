@@ -51,7 +51,7 @@ jobs:
 
       - name: Install verified OpenCorpora for integration tests
         run: |
-          cargo run --locked --bin orthos -- morph-install --version morph-cache-v2
+          cargo run --locked --bin orthos -- morph-install --version morph-cache-v2 --dest data/lexicon
           target/debug/orthos morph-status --require-production --require-indexes --require-release morph-cache-v2
 
       - name: Rust tests
