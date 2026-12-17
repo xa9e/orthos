@@ -178,7 +178,7 @@ fn demo_keeps_counted_duration_to_the_left_of_spustya() {
         assert!(
             !issues
                 .iter()
-                .any(|i| i.rule_id.starts_with("ru.grammar.preposition_")),
+                .any(|i| i.rule_id.as_str().starts_with("ru.grammar.preposition_")),
             "{text}: {issues:?}"
         );
     }
