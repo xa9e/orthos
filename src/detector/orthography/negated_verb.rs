@@ -32,7 +32,18 @@ fn negation_protected(ctx: &DetectorContext<'_>, span: Span) -> bool {
     let identifier = |(_, c): (usize, char)| {
         c.is_alphanumeric() || matches!(c, '@' | '#' | '_' | '/' | '\\' | '=' | '`')
     };
-    char_before(ctx.text, span.start).is_some_and(identifier)
+    // Explicit rule filters bypass the Chat-level identifier guard. Protect
+    // dotted components here too, but allow a sentence-final full stop.
+    let dotted_atom = ctx.text[span.end..]
+        .strip_prefix('.')
+        .and_then(|s| s.chars().next())
+        .is_some_and(|c| c.is_alphanumeric())
+        || ctx.text[..span.start]
+            .strip_suffix('.')
+            .and_then(|s| s.chars().next_back())
+            .is_some_and(|c| c.is_alphanumeric());
+    dotted_atom
+        || char_before(ctx.text, span.start).is_some_and(identifier)
         || char_after(ctx.text, span.end).is_some_and(identifier)
         || ctx.analysis.span_overlaps_technical(span)
         || ctx.analysis.is_metalinguistic_quote(span)
