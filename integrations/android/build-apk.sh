@@ -29,7 +29,7 @@ if [[ -z "$sdk" ]]; then echo "Set ANDROID_HOME. See $here/BUILD.md." >&2; exit 
 for tool in java keytool python3 cargo zip; do
   command -v "$tool" >/dev/null || { echo "Missing $tool. See $here/BUILD.md." >&2; exit 2; }
 done
-for file in "$android" "$tools"/{aapt2,d8,dexdump,zipalign,apksigner} "$llvm/$target$min-clang" "$llvm/llvm-readelf"; do
+for file in "$android" "$tools"/{aapt2,d8,dexdump,zipalign,apksigner,core-lambda-stubs.jar} "$llvm/$target$min-clang" "$llvm/llvm-readelf"; do
   [[ -f "$file" ]] || { echo "Missing $file. Check ANDROID_HOME and $here/BUILD.md." >&2; exit 2; }
 done
 
@@ -48,7 +48,7 @@ echo "==> Android resources and Java"
 sources=()
 while IFS= read -r -d '' src; do sources+=("$src"); done < <(find "$main/java" "$tmp/java" -name '*.java' -print0)
 java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -source 8 -target 8 -Xlint:-options \
-  -bootclasspath "$android" -d "$tmp/classes" "${sources[@]}"
+  -bootclasspath "$tools/core-lambda-stubs.jar:$android" -d "$tmp/classes" "${sources[@]}"
 classes=()
 while IFS= read -r -d '' cls; do classes+=("$cls"); done < <(find "$tmp/classes" -name '*.class' -print0)
 "$tools/d8" --release --lib "$android" --min-api "$min" --output "$tmp/dex" "${classes[@]}"
