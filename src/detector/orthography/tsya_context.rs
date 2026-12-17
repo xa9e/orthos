@@ -13,46 +13,57 @@ fn tsya_heuristic_detector(
     let words = ctx.word_tokens();
     let mut out = Vec::new();
 
-    for (index, target) in words.iter().enumerate() {
-        let current = lower_ru(target.text);
-        if !current.ends_with("тся") && !current.ends_with("ться") {
-            continue;
-        }
-        if !target.text.chars().all(char::is_alphabetic) {
-            continue;
-        }
-        let Some(controller_index) = tsya_controller_index(ctx, words, index) else {
-            continue;
-        };
-        let controller = &words[controller_index];
-        let scope = Span::new(controller.span.start, target.span.end);
-        if ctx.analysis.span_overlaps_grammar_opaque(scope)
+    let production = ctx.morph.has_large_opencorpora();
+    for (index, (target, current)) in ctx.analysis.exact_word_keys().enumerate() {
+        if !(current.ends_with("тся") || current.ends_with("ться"))
+            || !target.text.chars().all(char::is_alphabetic)
             || ctx.analysis.is_metalinguistic_quote(target.span)
+            || negation_protected(ctx, target.span)
+            || crate::engine::chat_unsafe_word_edges(ctx.text, target.span)
         {
             continue;
         }
-        let prev = lower_ru(controller.text);
-        let candidate = if current.ends_with("тся")
-            && tsya_licenses_infinitive(ctx, controller, &prev, &infinitive_triggers)
-            && !words.get(index + 1).is_some_and(|next| {
-                lower_ru(next.text) == "ли" && tsya_plain_gap(ctx, target, next)
-            })
-        {
-            let fixed = replace_suffix(&current, "тся", "ться");
-            tsya_candidate_is_infinitive(&fixed, ctx.morph).then_some(fixed)
-        } else if current.ends_with("ться")
-            && finite_subjects.contains(&prev)
-            // Interrogative pronouns also license independent infinitives:
-            // "Что бояться?", "Кто учиться, кто работать?".
-            && !matches!(prev.as_str(), "кто" | "что")
-            && !tsya_has_following_predicate(ctx, words, index, &infinitive_triggers)
-        {
-            let fixed = replace_suffix(&current, "ться", "тся");
-            tsya_candidate_matches_subject(&prev, &fixed, ctx.morph).then_some(fixed)
-        } else {
-            None
-        };
-        if let Some(fixed) = candidate {
+        let left = tsya_controller_index(ctx, words, index);
+        if words.get(index + 1).is_some_and(|next| {
+            lower_ru(next.text) == "ли" && tsya_plain_gap(ctx, target, next)
+        }) {
+            continue;
+        }
+        let legacy = left.and_then(|controller_index| {
+            let controller = &words[controller_index];
+            let scope = Span::new(controller.span.start, target.span.end);
+            if ctx.analysis.span_overlaps_grammar_opaque(scope)
+                || negation_protected(ctx, scope)
+                || crate::engine::chat_unsafe_word_edges(ctx.text, scope)
+            {
+                return None;
+            }
+            let prev = lower_ru(controller.text);
+            if current.ends_with("тся")
+                && tsya_licenses_infinitive(ctx, controller, &prev, &infinitive_triggers)
+            {
+                let fixed = replace_suffix(current, "тся", "ться");
+                tsya_candidate_is_infinitive(&fixed, ctx.morph).then_some(fixed)
+            } else if current.ends_with("ться")
+                && finite_subjects.contains(&prev)
+                // "Что бояться?", "Кто учиться, кто работать?".
+                && !matches!(prev.as_str(), "кто" | "что")
+                && !tsya_has_following_predicate(ctx, words, index, &infinitive_triggers, false)
+            {
+                let fixed = replace_suffix(current, "ться", "тся");
+                tsya_candidate_matches_subject(&prev, &fixed, ctx.morph).then_some(fixed)
+            } else {
+                None
+            }
+        });
+
+        if production && let Some(issue) = tsya_review::suggest(
+            rule, ctx, index, left, current, legacy.is_some(), &infinitive_triggers,
+        ) {
+            out.push(issue);
+        } else if !production && let Some(fixed) = legacy {
+            // A compact lexicon can still demonstrate the old heuristic,
+            // but cannot authorize a contextual editor correction.
             out.push(mk_issue(rule, ctx, target.span, message.to_owned(),
                 Some(match_case(target.text, &fixed))));
         }
@@ -63,7 +74,8 @@ fn tsya_heuristic_detector(
 
 fn tsya_plain_gap(ctx: &DetectorContext<'_>, left: &Token<'_>, right: &Token<'_>) -> bool {
     let gap = &ctx.text[left.span.end..right.span.start];
-    !gap.is_empty() && !gap.contains(['\n', '\r']) && gap.chars().all(char::is_whitespace)
+    !gap.is_empty() && gap.len() <= 32
+        && gap.chars().all(|ch| matches!(ch, ' ' | '\t' | '\u{a0}' | '\u{202f}'))
 }
 
 fn tsya_controller_index(ctx: &DetectorContext<'_>, words: &[Token<'_>], target: usize) -> Option<usize> {
@@ -160,6 +172,7 @@ fn tsya_modal_subject_prefix(ctx: &DetectorContext<'_>, controller: &Token<'_>) 
 fn tsya_has_following_predicate(
     ctx: &DetectorContext<'_>, words: &[Token<'_>], target: usize,
     triggers: &HashSet<String>,
+    unknown_infinitive: bool,
 ) -> bool {
     // A preposed infinitive is legitimate in "Он учиться не хочет".
     // Keep finite inference conservative when a later possible predicate exists.
@@ -189,10 +202,22 @@ fn tsya_has_following_predicate(
             return true;
         }
         let word = &pair[1];
+        if matches!(lower_ru(word.text).as_str(), "не" | "бы" | "ли")
+            && words.get(target + offset + 2).is_none_or(|next| !tsya_plain_gap(ctx, word, next))
+        {
+            return true; // A delayed predicate may still be under composition.
+        }
         if triggers.contains(&lower_ru(word.text)) {
             return true;
         }
-        let readings = crate::morph::prefer_project_analyses(ctx.morph.analyze(word.text));
+        let readings = crate::morph::prefer_project_analyses(ctx.analysis.raw_surface_readings(word.text).into_owned());
+        // «под собственным весом»: the short adjective homograph of
+        // «весом» is not by itself a reason to retain a nonexistent infinitive.
+        if unknown_infinitive && readings.iter().any(|a| a.pos == PartOfSpeech::Noun)
+            && !readings.iter().any(|a| a.pos == PartOfSpeech::Verb)
+        {
+            continue;
+        }
         if readings.iter().any(|a| a.pos == crate::morph::PartOfSpeech::Verb
             && a.features.verb_form != Some(crate::morph::VerbForm::Infinitive)
             || a.pos == crate::morph::PartOfSpeech::Predicative
@@ -266,4 +291,9 @@ fn tsya_proven_finite_verb(analysis: &crate::morph::MorphAnalysis) -> bool {
                         && analysis.features.person.is_some())),
             _ => false,
         }
+}
+
+
+mod tsya_review {
+    include!("tsya_review.rs");
 }
