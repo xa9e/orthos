@@ -62,3 +62,25 @@ python3 scripts/eval/offline_ru_demo.py \
 [Cases with target edits](../testdata/fixtures/demo/offline-ru.jsonl) ·
 [Run script](../scripts/eval/offline_ru_demo.py) ·
 [Versioned summary](data/offline-ru-results.tsv)
+
+### Optional offline baseline: ruspell
+
+The optional `scripts/eval/offline_ru_ruspell.py` adapter uses
+[ruspell 0.5.6](https://pypi.org/project/ruspell/0.5.6/) in a separate Python
+environment, with keyboard-layout correction off. It is not a runtime
+dependency of Orthos. Input is JSONL with `id`, `text`, and `corrected`
+(string, identical to `text` for controls), and optionally `group`.
+
+On the separate 28 constructed «не + verb» probes from the research report,
+safe and default returned the same exact whole-message counts: 4/12 simple
+word-boundary errors, 0/8 combined boundary/soft-sign errors, 0/8 changes to
+clean controls. Do not combine these numbers with the older demo table:
+they are exact emitted texts on a different slice, not ranks of suggested
+alternatives or a general evaluation of either tool.
+
+```sh
+python3 -m venv /tmp/orthos-ruspell-eval
+/tmp/orthos-ruspell-eval/bin/pip install 'ruspell==0.5.6'
+/tmp/orthos-ruspell-eval/bin/python scripts/eval/offline_ru_ruspell.py \
+  /path/to/Orthos-ne-comparators-28.jsonl --profile safe
+```
