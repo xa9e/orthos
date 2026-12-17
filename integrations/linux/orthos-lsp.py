@@ -87,13 +87,28 @@ def diagnostics(text: str, issues: list) -> tuple[list, list]:
         item = {"source": "Orthos", "code": issue["rule_id"], "severity": SEVERITY[issue["severity"]],
                 "message": issue["message"], "range": {"start": pos[visible], "end": pos[end]}}
         items.append(item)
-        replacement = issue.get("replacement")
-        if isinstance(replacement, str) and replacement.encode("utf-8") != raw[start:end]:
+        primary = issue.get("replacement")
+        choices = issue.get("alternatives")
+        if isinstance(primary, str):
+            # Single legacy suggestions keep their existing presentation.
+            options = [primary] if not choices else []
+        elif (isinstance(choices, list) and len(choices) == 2 and start < end
+              and all(isinstance(choice, str) and choice and "\n" not in choice and "\r" not in choice
+                      and choice.encode("utf-8") != raw[start:end] for choice in choices)
+              and choices[0] != choices[1]):
+            options = choices
+            item["message"] += " " + " / ".join(f"«{choice}»" for choice in options)
+        else:
+            options = []
+        for replacement in options:
+            if replacement.encode("utf-8") == raw[start:end]:
+                continue
             preview = replacement.replace("\n", "↵").replace("\r", "").replace("\t", "⇥")
             preview = preview[:59] + "…" if len(preview) > 60 else preview
             title = f"Заменить на «{preview}»" if start != end else f"Вставить «{preview}»"
             title = {"": "Удалить лишнее", " ": "Оставить один пробел"}.get(replacement, title)
-            item["message"] += f" {title}"
+            if isinstance(primary, str):
+                item["message"] += f" {title}"
             edit = {"range": {"start": pos[start], "end": pos[end]}, "newText": replacement}
             fixes.append((item, title, edit))
     return items, fixes

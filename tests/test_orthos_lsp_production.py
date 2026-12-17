@@ -136,10 +136,38 @@ class ProductionLspTests(StdioCase):
         await self.assert_manual_fix(1, span(1, 12, 21), "программа")
         await self.change(2, "маркер\r\n🧑‍💻 новая программа работает")
         self.assertEqual(await self.diagnostics(2), [])
-        await self.change(3, "наьираемого")
-        self.assertEqual(await self.diagnostics(3), [])
+        await self.change(3, "прлграмма")
+        await self.assert_manual_fix(3, span(0, 0, 9), "программа")
         await self.change(4, "прлграмма")
         await self.assert_manual_fix(4, span(0, 0, 9), "программа")
+
+
+    async def test_keyboard_options_are_one_diagnostic_with_two_separate_actions(self):
+        await self.start(source=("--morph-lexicon", self.full_cache()))
+        await self.open_document("🙂 проверка наьираемого текста")
+        target = span(0, 12, 23)
+        [issue] = await self.diagnostics(1)
+        self.assertEqual(issue["range"], target)
+        self.assertIn("набираемого", issue["message"])
+        self.assertIn("натираемого", issue["message"])
+        await self.send({"jsonrpc": "2.0", "id": 81, "method": "textDocument/codeAction",
+                         "params": {"textDocument": {"uri": URI}, "range": target,
+                                    "context": {"diagnostics": [issue]}}})
+        reply = await self.receive()
+        self.assertEqual(reply["id"], 81)
+        actions = reply["result"]
+        self.assertEqual(len(actions), 2)
+        edits = []
+        for action in actions:
+            self.assertNotIn("isPreferred", action)
+            [change] = action["edit"]["documentChanges"]
+            self.assertEqual(change["textDocument"], {"uri": URI, "version": 1})
+            [edit] = change["edits"]
+            self.assertEqual(edit["range"], target)
+            edits.append(edit["newText"])
+        self.assertCountEqual(edits, ["набираемого", "натираемого"])
+        await self.change(2, "🙂 проверка набираемого текста")
+        self.assertEqual(await self.diagnostics(2), [])
 
 
 if __name__ == "__main__":
