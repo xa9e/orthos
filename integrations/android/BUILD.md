@@ -4,6 +4,16 @@
 (min API 26, target/compile 35). Пакет `org.orthos.proofreader`. Для установки
 готового APK эти инструменты не нужны. Сборка не подключается к телефону.
 
+## Как работает проверка
+
+Системный корректор, редактор и «Поделиться» по умолчанию используют
+**«Переписку»**. Фраза «если подумать обстрактно» получает только замену
+«абстрактно», без заглавной буквы и точки. Проверить обе типичные ошибки
+можно кнопкой «Пример». Нажмите «Режим: Переписка» под полем ввода, чтобы
+проверить **документ** или выбрать **строгий** режим. Выбор относится только
+к открытому редактору. При смене режима старые подсказки и предпросмотр
+сбрасываются. Текст меняется лишь по явной команде.
+
 ## Один раз на машине сборки
 
 Нужны Bash, Python 3.9+, Info-ZIP (`zip`), JDK 21 с `java` и `keytool` в PATH,
@@ -48,8 +58,9 @@ python3 integrations/android/verify-apk.py integrations/android/build/orthos-arm
 Для теста сборки диапазонов и кандидатов на машине разработки:
 `./integrations/android/tests/test-spell.sh`. При подключении локального JNI
 и Android framework JAR скрипт дополнительно проверяет, что служба возвращает
-«не знаю» и грамматические замены на точных диапазонах. Переменные окружения
-указаны в начале скрипта; [проверка JNI отдельно](native/README.md).
+«абстрактно», «не знаю» и грамматические замены на точных диапазонах.
+Переменные описаны в скрипте. См. также [тест JNI](native/README.md) и
+[проверку интерфейса на Robolectric](tests/robolectric/README.md).
 
 ## Подпись и обновления
 
@@ -66,7 +77,7 @@ python3 integrations/android/verify-apk.py integrations/android/build/orthos-arm
 ```bash
 ORTHOS_KEYSTORE=/private/release.p12 \
 ORTHOS_KEYSTORE_PASS_FILE=/private/release.pass \
-ORTHOS_KEY_ALIAS=orthos ORTHOS_VERSION_CODE=2 ORTHOS_VERSION_NAME=0.1.1 \
+ORTHOS_KEY_ALIAS=orthos ORTHOS_VERSION_CODE=3 ORTHOS_VERSION_NAME=0.2.1 \
   ./integrations/android/build-apk.sh
 ```
 
