@@ -5,7 +5,7 @@
 `orthos check-jsonl` — долгоживущий request/response transport для editors,
 benchmark runners и других tools, которым нужны настоящие multi-line documents
 без нового процесса Orthos на каждый buffer. Rules и project policy разбираются
-один раз. Production RLM2 cache запрашивается только через current RLI3/RLL1 для форм текущего request, а не загружается целиком в память. При missing/stale indexes streaming fail-closed отклоняет cache вместо full-cache fallback.
+один раз. Production RLM2 cache запрашивается только через current RLI3/RLL1 для форм текущего request, а не загружается целиком в память. Отсутствующий полный кэш или устаревшие индексы блокируют запуск. Тестовый словарь разрешён только при явном выборе.
 
 ## Protocol v1
 

@@ -39,7 +39,7 @@ cargo run -- check-lines records.txt --rules rules --profile strict > issues.jso
 
 A blank input line produces `[]`. Every issue uses coordinates local to its own document, so its first line is always `1`. The number of JSONL output rows must equal the number of newline-delimited input records. Embedded newlines inside one record are not supported by this protocol; use ordinary `check` for a real multi-line document.
 
-The command accepts the same profile, rule, suppression, execution-strategy, morphology-overlay, domain, severity, and status controls as `check`. It intentionally has no human output mode: stdout is always JSONL; stderr is reserved for operational warnings and errors (for example an explicit demo-morphology fallback warning). Add `--fail-on info|warning|error` to emit all rows and return status `2` at EOF when the threshold is reached; project `fail_on` supplies the default when the CLI flag is absent.
+The command accepts the same profile, rule, suppression, execution-strategy, morphology-overlay, domain, severity, and status controls as `check`. It intentionally has no human output mode: stdout is always JSONL; stderr is reserved for operational warnings and errors (for example a missing production morphology cache). Add `--fail-on info|warning|error` to emit all rows and return status `2` at EOF when the threshold is reached; project `fail_on` supplies the default when the CLI flag is absent.
 For config-free production batch jobs, add `--require-production --require-indexes` and optionally `--require-release TAG`; these checks run before any JSONL is emitted.
 For multiline or interactive clients, use protocol-v1 `check-jsonl`; see [JSONL streaming protocol](STREAM_PROTOCOL.md).
 All machine-oriented check entry points (`check`, `check-tree`, `check-lines`, and `check-jsonl`) accept `--require-production`, `--require-indexes`, and `--require-release TAG`; startup fails before machine output when the requested morphology guarantee is not satisfied. For `check-tree`, an intentionally empty `--allow-empty` selection skips morphology because no document will be analyzed.
@@ -178,7 +178,7 @@ cargo run -- check examples/bad.txt --rules rules \
 For small files, parallel mode can be slower. It exists as a deterministic platform seam, not as magic speed powder.
 
 ## Morphology status
-`orthos morph-status` reports whether production cache or demo fallback is active and whether native form/lemma indexes match that exact cache. Use `orthos morph-status --require-production --require-indexes` for a fast production-mode gate; see `docs/MORPHOLOGY_CACHE.md` for cache details.
+`orthos morph-status` reports whether a production cache is available or a test lexicon was explicitly selected and whether native form/lemma indexes match that exact cache. Use `orthos morph-status --require-production --require-indexes` for a fast production-mode gate; see `docs/MORPHOLOGY_CACHE.md` for cache details.
 ## Morphology cache compilation
 For small TSV files or binary-cache migration:
 

@@ -36,7 +36,7 @@ fn build_morph_status_report(
     let is_bundled_demo = is_bundled_demo_morph(&path);
     let production_ready = exists && binary_cache_valid && !is_bundled_demo;
     let backend = if !exists && !explicit_path {
-        "demo-fallback"
+        "missing-production-cache"
     } else if !exists {
         "missing-explicit-source"
     } else if is_bundled_demo {
@@ -97,7 +97,7 @@ fn build_morph_status_report(
         Some("Provide an existing --morph-lexicon path or run `orthos morph-install`.")
     } else {
         Some(
-            "Run `orthos morph-install` or pass --morph-lexicon; otherwise Orthos uses the small bundled demo morphology.",
+            "Run `orthos morph-install` to install the full dictionary; the demo is available only when selected explicitly for tests.",
         )
     };
     MorphStatusReport {

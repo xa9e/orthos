@@ -92,5 +92,5 @@ fn morph_cache_environment_variable_overrides_default_discovery() {
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(report["path"], missing.display().to_string());
     assert_eq!(report["discovery"], "env:ORTHOS_MORPH_CACHE");
-    assert_eq!(report["backend"], "demo-fallback");
+    assert_eq!(report["backend"], "missing-production-cache");
 }

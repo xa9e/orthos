@@ -198,7 +198,7 @@ cargo run -- check examples/bad.txt --rules rules \
 На маленьких файлах параллельный режим может быть медленнее. Это стабильная архитектурная точка расширения, а не гарантированное ускорение.
 
 ## Статус морфологии
-`orthos morph-status` показывает, активен ли production cache или demo fallback и соответствуют ли native-индексы конкретному кэшу. Для быстрого production-gate используйте `orthos morph-status --require-production --require-indexes`; подробности — в `docs/MORPHOLOGY_CACHE.md`.
+`orthos morph-status` показывает, доступен ли production cache или явно указан тестовый словарь и соответствуют ли native-индексы конкретному кэшу. Для быстрого production-gate используйте `orthos morph-status --require-production --require-indexes`; подробности — в `docs/MORPHOLOGY_CACHE.md`.
 
 ## Компиляция морфологического кэша
 

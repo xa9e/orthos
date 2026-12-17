@@ -84,7 +84,7 @@ suppress_rules:             # additive file-level suppressions
   - ru.some.contextual.rule
 
 morphology:
-  require_production: true   # reject bundled demo fallback for real checks
+  require_production: true   # reject explicit test lexicons for real checks
   require_indexes: true      # also require current RLI3/RLL1 native indexes
   release: morph-cache-v2    # optional reproducibility pin; omit for custom caches
 

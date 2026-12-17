@@ -1,6 +1,6 @@
 #[derive(Debug, clap::Args)]
 struct MorphStatusArgs {
-    /// Explicit morphology source. Otherwise use environment, checkout, per-user cache, then demo fallback.
+    /// Explicit morphology source. Otherwise discover the production cache via environment, checkout, or per-user data.
     #[arg(long)]
     morph_lexicon: Option<PathBuf>,
     /// Report operation without the built-in project morphology supplement.

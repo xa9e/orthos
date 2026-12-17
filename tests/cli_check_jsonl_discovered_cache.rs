@@ -42,11 +42,7 @@ fn check_jsonl_does_not_silently_demo_fallback_when_discovered_cache_is_broken()
     assert!(output.stdout.is_empty());
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
-        stderr.contains("failed to initialize default production morph cache"),
-        "stderr={stderr}"
-    );
-    assert!(
-        stderr.contains("requires current RLI3/RLL1 indexes"),
+        stderr.contains("current morphology indexes are unavailable"),
         "stderr={stderr}"
     );
     assert!(
@@ -54,4 +50,26 @@ fn check_jsonl_does_not_silently_demo_fallback_when_discovered_cache_is_broken()
         "stderr={stderr}"
     );
     std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn normal_checks_reject_missing_dictionary_without_emitting_clean_output() {
+    let root = scratch_path("missing-production-cache");
+    let missing = root.join("opencorpora.bincache");
+    for entry in ["check", "check-lines", "check-jsonl", "fix"] {
+        let result = Command::new(env!("CARGO_BIN_EXE_orthos"))
+            .args([entry, "--no-config"])
+            .env("ORTHOS_MORPH_CACHE", &missing)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        assert_eq!(result.status.code(), Some(1), "{entry}");
+        assert!(result.stdout.is_empty(), "{entry}");
+        let stderr = String::from_utf8_lossy(&result.stderr);
+        assert!(
+            stderr.contains("production morphology is unavailable"),
+            "{entry}: {stderr}"
+        );
+        assert!(stderr.contains("orthos morph-install"), "{entry}: {stderr}");
+    }
 }

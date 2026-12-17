@@ -5,7 +5,7 @@
 `orthos check-jsonl` is a long-lived request/response transport for editors,
 benchmark runners, and other tools that need true multi-line documents without
 starting Orthos for every buffer. Rules and project policy are parsed once. A
-production RLM2 cache is queried through current RLI3/RLL1 only for forms needed by each request instead of loading the whole dictionary into memory. Streaming refuses a binary cache with missing/stale indexes rather than falling back to a full-cache load or silently switching to demo morphology when a production cache path exists but is broken.
+production RLM2 cache is queried through current RLI3/RLL1 only for forms needed by each request instead of loading the whole dictionary into memory. Streaming requires production morphology by default. A missing cache or stale indexes fail startup; a demo lexicon can only be selected explicitly for tests.
 
 ## Protocol v1
 

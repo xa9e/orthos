@@ -212,17 +212,40 @@ fn copied_binary_does_not_treat_an_unrelated_cwd_rules_directory_as_orthos_home(
 
     let input = cwd.join("input.txt");
     fs::write(&input, "Я незнаю.\n").expect("write detached-binary input");
-    let checked = Command::new(&copied)
-        .args(["check", "--profile", "strict", "--format", "json"])
-        .arg(&input)
-        .env("ORTHOS_HOME", "")
-        .env("ORTHOS_MORPH_CACHE", "")
-        .current_dir(&cwd)
-        .output()
-        .expect("check with copied orthos binary");
+    let missing = cwd.join("no-production.bincache");
+    let run_check = |lexicon: Option<&std::path::Path>| {
+        let mut command = Command::new(&copied);
+        command
+            .args([
+                "check",
+                "--profile",
+                "strict",
+                "--format",
+                "json",
+                "--no-config",
+            ])
+            .arg(&input)
+            .env("ORTHOS_HOME", "")
+            .env("ORTHOS_MORPH_CACHE", &missing)
+            .current_dir(&cwd);
+        if let Some(path) = lexicon {
+            command.arg("--morph-lexicon").arg(path);
+        }
+        command.output().expect("check with copied orthos binary")
+    };
+    let denied = run_check(None);
+    assert!(!denied.status.success());
+    assert!(denied.stdout.is_empty());
+    assert!(
+        String::from_utf8_lossy(&denied.stderr).contains("production morphology is unavailable"),
+        "stderr={}",
+        String::from_utf8_lossy(&denied.stderr)
+    );
+    let demo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data/lexicon/demo_morph.tsv");
+    let checked = run_check(Some(&demo));
     assert!(
         checked.status.success(),
-        "stderr={}",
+        "{}",
         String::from_utf8_lossy(&checked.stderr)
     );
     let issues: Vec<serde_json::Value> = serde_json::from_slice(&checked.stdout).unwrap();
@@ -230,12 +253,7 @@ fn copied_binary_does_not_treat_an_unrelated_cwd_rules_directory_as_orthos_home(
         issues
             .iter()
             .any(|issue| issue["rule_id"] == "ru.orthography.ne_common_confusables"),
-        "detached binary should run embedded rules with demo morphology: {issues:?}"
-    );
-    assert!(
-        String::from_utf8_lossy(&checked.stderr).contains("using bundled demo morphology"),
-        "detached binary should explain morphology fallback: stderr={}",
-        String::from_utf8_lossy(&checked.stderr)
+        "debug check should still accept an explicitly selected demo source: {issues:?}"
     );
 
     let _ = fs::remove_dir_all(&cwd);

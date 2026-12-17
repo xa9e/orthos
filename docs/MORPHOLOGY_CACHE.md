@@ -68,7 +68,7 @@ checksum, and zstd tools.
 
 ## Check the active morphology mode
 
-`orthos morph-status` reports the effective backend, cache path and size, whether each sidecar index is current for that exact cache file, and whether the curated project supplement is enabled. For binary caches it also rejects invalid primary format magic as not production-ready. Use `--require-production` to forbid demo fallback and `--require-indexes` when automation also requires fast selective loading.
+`orthos morph-status` reports the effective backend, cache path and size, whether each sidecar index is current for that exact cache file, and whether the curated project supplement is enabled. For binary caches it also rejects invalid primary format magic as not production-ready. Normal checks require the full indexed cache. Supply a test lexicon explicitly only for debugging; use `--require-production --require-indexes` to enforce the production policy even with an explicit path.
 
 The demo lexicon is deliberately a bootstrap/test model, not a production Russian dictionary. On the repository's 44 Russian Markdown documents, the lightweight morphology coverage audit currently measures 18.24% of Cyrillic tokens with the demo model versus 98.85% with `morph-cache-v2` plus project supplements. Reproduce the measurement with:
 
