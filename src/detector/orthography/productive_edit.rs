@@ -12,6 +12,7 @@ const PRODUCTIVE_EDIT_PROBES: usize = 256;
 
 include!("productive_edit_search.rs");
 include!("productive_edit_context.rs");
+include!("productive_edit_gaps.rs");
 
 fn eligible_edit_readings(
     surface: &str,
@@ -78,9 +79,10 @@ fn eligible_edit_readings(
 fn productive_edit_choice(
     ctx: &DetectorContext<'_>,
     surface: &str,
+    allow_gap_fallback: bool,
 ) -> std::result::Result<Option<EditChoice>, ()> {
     if !ctx.morph.has_large_opencorpora()
-        || !(14..=40).contains(&surface.len())
+        || !(10..=40).contains(&surface.len())
         || !surface.chars().all(|c| matches!(c, 'а'..='я' | 'ё'))
         || surface.starts_with("не")
         || !ctx.analysis.raw_surface_readings(surface).is_empty()
@@ -90,6 +92,16 @@ fn productive_edit_choice(
     let letters: Vec<_> = surface.chars().collect();
     let n = letters.len();
     let mut search = EditSearch::new(ctx.morph, surface);
+    if n < 7 {
+        if allow_gap_fallback {
+            search.short_internal_swap(&letters)?;
+        }
+        return if ctx.morph.has_large_opencorpora() {
+            Ok(search.finish())
+        } else {
+            Err(())
+        };
+    }
     use SpellingEditKind::{
         ExtraLetter, KeyboardNeighbor, MissingLetter, Substitution, Transposition,
     };
@@ -125,15 +137,16 @@ fn productive_edit_choice(
             continue;
         }
         // Unrestricted deletion would turn пересборки into переборки or
-        // сиводня into сводня. Only a spurious soft sign in fixed clusters
-        // or an extra в before ств is evidence enough to offer a deletion.
-        if (i > 0
-            && c == 'ь'
-            && matches!(
-                (letters[i - 1], letters[i + 1]),
-                ('ч' | 'щ', 'к' | 'н') | ('н' | 'р', 'ч' | 'щ')
-            ))
-            || (c == 'в' && letters[i + 1..].starts_with(&['с', 'т', 'в']))
+        // сиводня into сводня. Here only handle spurious soft signs in
+        // fixed clusters and an extra в before ств.
+        if !touches_repeat(&letters, i)
+            && ((i > 0
+                && c == 'ь'
+                && matches!(
+                    (letters[i - 1], letters[i + 1]),
+                    ('ч' | 'щ', 'к' | 'н') | ('н' | 'р', 'ч' | 'щ')
+                ))
+                || (c == 'в' && letters[i + 1..].starts_with(&['с', 'т', 'в'])))
         {
             search.probe(i, 1, &[], Some(ExtraLetter))?;
         }
@@ -158,6 +171,17 @@ fn productive_edit_choice(
         for &ch in missing {
             search.probe(i + 1, 0, &[ch], Some(MissingLetter))?;
         }
+    }
+
+    // Never bypass an existing ambiguity. Leave -тся/-ться to the rule
+    // requiring a genuine controller (остатся may also mean остаётся).
+    if allow_gap_fallback
+        && search.found.is_none()
+        && n <= 14
+        && !surface.ends_with("тся")
+        && !surface.ends_with("ться")
+    {
+        search.internal_gaps(&letters)?;
     }
 
     // Second stage only on a hit. Check a wider vowel neighbourhood around

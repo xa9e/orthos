@@ -5,7 +5,7 @@ mod productive_edit_tests {
     fn find(model: &dyn MorphAnalyzer, word: &str) -> Option<(String, SpellingEditKind)> {
         let analysis = AnalysisContext::new(word, model);
         let ctx = DetectorContext::new(&analysis);
-        match productive_edit_choice(&ctx, word) {
+        match productive_edit_choice(&ctx, word, true) {
             Ok(Some(EditChoice::Single(c))) => Some((c.surface, c.kind)),
             _ => None,
         }
@@ -15,6 +15,9 @@ mod productive_edit_tests {
     fn productive_edits_are_not_licensed_by_the_demo() {
         let model = MorphLexicon::demo();
         for word in [
+            "миунт",
+            "докмент",
+            "докуимент",
             "заседагие",
             "олгоритм",
             "докумнеты",
@@ -62,7 +65,7 @@ mod productive_edit_tests {
             let surface = "наьираемого";
             let analysis = AnalysisContext::new(surface, &model);
             let ctx = DetectorContext::new(&analysis);
-            let Ok(Some(EditChoice::Ambiguous(pair))) = productive_edit_choice(&ctx, surface)
+            let Ok(Some(EditChoice::Ambiguous(pair))) = productive_edit_choice(&ctx, surface, true)
             else {
                 panic!("the key ь is equally close to т and б");
             };
@@ -80,7 +83,10 @@ mod productive_edit_tests {
                 let analysis = AnalysisContext::new(keep, &model);
                 let ctx = DetectorContext::new(&analysis);
                 assert!(
-                    productive_edit_choice(&ctx, keep).ok().flatten().is_none(),
+                    productive_edit_choice(&ctx, keep, true)
+                        .ok()
+                        .flatten()
+                        .is_none(),
                     "{keep}"
                 );
             }
@@ -95,7 +101,10 @@ mod productive_edit_tests {
         let analysis = AnalysisContext::new(source, model);
         let ctx = DetectorContext::new(&analysis);
         // No ordinary edit, not even an ambiguous one, on a short surface.
-        assert!(matches!(productive_edit_choice(&ctx, source), Ok(None)));
+        assert!(matches!(
+            productive_edit_choice(&ctx, source, true),
+            Ok(None)
+        ));
         contextual_keyboard_pair(&ctx, source)
     }
 
@@ -201,6 +210,13 @@ mod productive_edit_tests {
                 ("серёзность", "серьёзность", MissingLetter),
                 ("серезность", "серьезность", MissingLetter),
                 ("докумнеты", "документы", Transposition),
+                ("миунт", "минут", Transposition),
+                ("ворпос", "вопрос", Transposition),
+                ("докмент", "документ", MissingLetter),
+                ("переодчик", "переводчик", MissingLetter),
+                ("напоминние", "напоминание", MissingLetter),
+                ("докуимент", "документ", ExtraLetter),
+                ("фотогрфафию", "фотографию", ExtraLetter),
                 ("предпринимателство", "предпринимательство", MissingLetter),
                 ("обстоятелство", "обстоятельство", MissingLetter),
                 ("отсрочька", "отсрочка", ExtraLetter),
@@ -209,6 +225,19 @@ mod productive_edit_tests {
                 assert_eq!(find(&model, good), None, "{good}");
             }
             for word in [
+                "поглумит", // поглумитесь, not поглупит
+                "поглумите",
+                "совещающий",
+                "провинила",
+                "остатся", // остаться / остаётся
+                "пакты",
+                "пактеы",
+                "склоах",
+                "поседний",
+                "прилложении",
+                "соообщений",
+                "договорра",
+                "пооезд",
                 "наьираемого", // набираемого / натираемого
                 "совещанте",   // совещание / совещанье
                 "предагать",   // прелагать / предлагать

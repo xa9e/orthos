@@ -1,7 +1,7 @@
 // A *domain*, not a correction: only call under an independently certified
 // subject–predicate context. A singleton, unreadable dictionary, incomplete
 // search or ambiguous lemma cannot become evidence to change a short word.
-// The ordinary edit path still excludes short words and the final two keys.
+// The ordinary substitution path excludes short words and the final two keys.
 fn contextual_keyboard_pair(
     ctx: &DetectorContext<'_>,
     surface: &str,
@@ -53,9 +53,6 @@ fn contextual_keyboard_pair(
     // plausible completions are never broken by a grammatical preference.
     search.veto_key_alternatives(&letters, pivot)?;
     search.veto_completions(n)?;
-    for suffix in [['с', 'я'], ['с', 'ь']] {
-        search.probe(n, 0, &suffix, None)?;
-    }
     for (i, &key) in letters.iter().enumerate() {
         search.veto_extra_key(&letters, i)?;
         if let Some(&next) = letters.get(i + 1) {

@@ -27,9 +27,16 @@ impl<'a> EditSearch<'a> {
     }
 
     fn veto_completions(&mut self, n: usize) -> std::result::Result<(), ()> {
+        // A stem can be a prefix of a reflexive without itself being a
+        // dictionary word: поглумит(есь). A completion can only veto, not win.
+        if self.source.ends_with('т') {
+            self.probe(n, 0, &['е', 'с', 'ь'], None)?;
+        }
         // Common continuations of verb and adjective stems.
         for suffix in [
-            &['а', 'т', 'ь'][..],
+            &['с', 'я'][..],
+            &['с', 'ь'],
+            &['а', 'т', 'ь'],
             &['в', 'а', 'т', 'ь'],
             &['к', 'а'],
             &['а', 'н', 'и', 'е'],

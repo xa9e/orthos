@@ -187,8 +187,10 @@ impl ProductiveSpellingReview {
             return None;
         }
         let proposal = self.decisions.entry(source.clone()).or_insert_with_key(|key| {
-            let edit = productive_edit_choice(ctx, key);
             let boundary = productive_boundary_candidate(ctx, key);
+            // A weak extra-key fallback must not hide a certified split
+            // (помнишли → помнишь ли, not помнили). Strong edits still compete.
+            let edit = productive_edit_choice(ctx, key, matches!(boundary, Ok(None)));
             // A veto from either channel means we did NOT prove that these
             // interpretations were absent. Don't bypass it via context.
             let allow_short = matches!((&edit, &boundary), (Ok(None), Ok(None)))
