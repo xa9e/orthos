@@ -1040,6 +1040,10 @@
         "indexes_ready": {
           "type": "boolean"
         },
+        "full_opencorpora": {
+          "type": "boolean",
+          "description": "Indexed OpenCorpora vocabulary passes the production-scale validation. Older version-1 status responses may omit this field."
+        },
         "path": {
           "type": "string"
         },
