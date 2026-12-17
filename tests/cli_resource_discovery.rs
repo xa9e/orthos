@@ -113,6 +113,7 @@ fn orthos_home_allows_a_copied_binary_to_use_checkout_resources() {
         Command::new(&copied)
             .args(["morph-status", "--format", "json"])
             .env("ORTHOS_HOME", env!("CARGO_MANIFEST_DIR"))
+            .env_remove("ORTHOS_MORPH_CACHE")
             .current_dir(&cwd),
     )
     .expect("run copied orthos morph-status");
