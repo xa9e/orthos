@@ -10,29 +10,32 @@ CLI уже пригоден для практической работы: мож
 
 ## Быстрый старт
 
-Нужны Rust 1.91+, Cargo, Git и `bash` для checkout-quickstart. Production- морфологию Orthos скачивает, проверяет и распаковывает сам на Rust, поэтому `orthos morph-install` не требует `curl`, `zstd` или внешней SHA-256 утилиты. `jq` нужен только для JSON-примеров.
+Нужны Rust 1.91+, Cargo, Git и Bash. Для установки словаря не нужны отдельные утилиты `curl`, `zstd` или `sha256sum`. В некоторых примерах для просмотра JSON используется `jq`.
 
 ```bash
 git clone https://github.com/xa9e/orthos.git
 cd orthos
-./scripts/setup/quickstart.sh
 ```
 
-`quickstart.sh` собирает оптимизированный бинарник, при необходимости устанавливает и проверяет полную морфологию на базе OpenCorpora и запускает тестовую проверку `examples/bad.txt` с профилем `strict`. Если нужно только попробовать CLI без скачивания полной морфологии:
+**Выберите один вариант сборки:**
+
+- `./scripts/setup/quickstart.sh` устанавливает полный словарь OpenCorpora (около 90 МиБ для скачивания и 1 ГиБ на диске). Он нужен для настроек CI, которые создаёт `orthos init`.
+- `./scripts/setup/quickstart.sh --demo` использует небольшой словарь из репозитория. Скачивать полную морфологию не нужно, но часть грамматических ошибок проверка пропустит.
+
+Оба варианта собирают бинарник в `target/release` этого репозитория (даже если задан другой `CARGO_TARGET_DIR`) и проверяют `examples/bad.txt` в профиле `strict`. Ошибки в этом файле намеренные. После сборки попробуйте проверить и исправить одну строку без записи в файл:
 
 ```bash
-./scripts/setup/quickstart.sh --demo
+export PATH="$(pwd)/target/release:$PATH"
+printf 'Привет , мир !\n' | orthos check --no-config
+printf 'Привет , мир !\n' | orthos fix --no-config --quiet
+# Привет, мир!
 ```
 
-В demo-режиме поверхностные проверки доступны, но грамматическое покрытие ниже; CI-policy из `orthos init` требует pinned production release.
+Первая команда Orthos укажет на лишние пробелы перед знаками препинания. Вторая выведет исправленный текст. Если полный словарь ещё не установлен, предупреждение о переходе на демонстрационный словарь ожидаемо.
 
-Чтобы после настройки команда `orthos` была доступна постоянно, можно явно создать симлинк в `~/.local/bin` (скрипт предупредит, если каталог не входит в `PATH`):
+Чтобы запускать `orthos` в новых сеансах, добавьте `--link` к выбранной команде сборки и убедитесь, что `~/.local/bin` входит в `PATH`. Это ссылка на сборку: если переместить или удалить репозиторий, она перестанет работать.
 
-```bash
-./scripts/setup/quickstart.sh --link
-```
-
-Стандартный corpus правил встроен в бинарник, поэтому работает и отдельная пользовательская установка с автоматически найденной production-морфологией:
+Для установки без привязки к репозиторию откройте новую оболочку в его корне. Убедитесь, что каталог с командами Cargo входит в `PATH`, и выполните:
 
 ```bash
 cargo install --path . --locked
@@ -44,14 +47,6 @@ orthos morph-status --require-production --require-indexes --require-release mor
 
 ## Применение в реальных задачах
 
-Из каталога репозитория добавьте свежий бинарник в `PATH` текущей оболочки:
-
-```bash
-export PATH="$(pwd)/target/release:$PATH"
-```
-
-После этого в примерах можно использовать обычную команду `orthos`. Симлинк на `target/release/orthos` также сохраняет автоматический поиск ресурсов.
-
 | Задача | Команда |
 | --- | --- |
 | Проверить setup/resources | `orthos doctor` |
@@ -59,7 +54,7 @@ export PATH="$(pwd)/target/release:$PATH"
 | Получить machine JSON/JSONL schema | `orthos protocol-schema` |
 | Получить machine interface metadata | `orthos machine-info` |
 | Проверить файл | `orthos check report.txt` |
-| CI по tracked docs | `orthos check-tree --tracked` |
+| Проверить отслеживаемые документы в CI | `orthos check-tree --tracked --fail-on warning` |
 | Проверить staged docs | `orthos check-tree --staged --allow-empty` |
 | Получить JSON | `orthos check report.txt --format json` |
 | Long-lived JSONL tooling | `orthos check-jsonl --profile strict` |
@@ -91,7 +86,7 @@ orthos check-tree --staged --allow-empty --fail-on warning
 orthos check-tree --changed-from origin/main --allow-empty --fail-on warning
 ```
 
-Для CI параметр `--fail-on info|warning|error` возвращает код `2`, если достигнут заданный порог:
+Без `--fail-on` или `fail_on` в конфигурации найденные ошибки сами по себе не меняют код выхода. Для CI укажите порог явно: `--fail-on warning` возвращает код `2` при предупреждениях и ошибках.
 
 ```bash
 orthos check-tree docs README.md --fail-on warning
