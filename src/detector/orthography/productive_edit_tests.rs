@@ -88,6 +88,87 @@ mod productive_edit_tests {
         }
     }
 
+    fn verb_pair(
+        model: &dyn MorphAnalyzer,
+        source: &str,
+    ) -> std::result::Result<Option<[String; 2]>, ()> {
+        let analysis = AnalysisContext::new(source, model);
+        let ctx = DetectorContext::new(&analysis);
+        // No ordinary edit, not even an ambiguous one, on a short surface.
+        assert!(matches!(productive_edit_choice(&ctx, source), Ok(None)));
+        contextual_keyboard_pair(&ctx, source)
+    }
+
+    #[test]
+    fn contextual_keyboard_pairs_require_production() {
+        let partial = MorphLexicon::parse_tsv(
+            "пишет\tписать\tVERB\tVERB,indc,3per,sing,pres\t1\t1\topencorpora\n\
+             пишут\tписать\tVERB\tVERB,indc,3per,plur,pres\t1\t1\topencorpora\n",
+        );
+        assert!(partial.analyze("пишет")[0].is_opencorpora());
+        assert!(partial.analyze("пишут")[0].is_opencorpora());
+        assert_eq!(verb_pair(&partial, "пишкт"), Ok(None));
+    }
+
+    #[test]
+    fn contextual_keyboard_pairs_never_pick_one_form_even_on_a_full_release() {
+        let Some(path) = std::env::var_os("ORTHOS_TEST_PRODUCTION_CACHE") else {
+            return;
+        };
+        for (supplement, limit) in [(false, 0), (true, 1), (false, 64)] {
+            let model = IndexedMorphAnalyzer::open(&path, supplement, limit).unwrap();
+            for (source, pair) in [
+                ("пишкт", ["пишет", "пишут"]),
+                ("плачкт", ["плачет", "плачут"]),
+                ("прячкт", ["прячет", "прячут"]),
+                ("вяжкт", ["вяжет", "вяжут"]),
+                ("режкт", ["режет", "режут"]),
+                ("шепчкт", ["шепчет", "шепчут"]),
+                ("пляшкт", ["пляшет", "пляшут"]),
+                ("стонкт", ["стонет", "стонут"]),
+                ("скажкт", ["скажет", "скажут"]),
+                ("спишкт", ["спишет", "спишут"]),
+                ("прячеи", ["прячем", "прячет"]),
+                ("вянеи", ["вянем", "вянет"]),
+                ("хнычеи", ["хнычем", "хнычет"]),
+            ] {
+                assert_eq!(
+                    verb_pair(&model, source),
+                    Ok(Some(pair.map(str::to_owned))),
+                    "{source}"
+                );
+            }
+            for source in [
+                "тянкт",  // adjective and short participle readings of тянут
+                "везкт",  // different lemma IDs, impersonal reading
+                "сыплеи", // short participle
+                "пишеи",  // deletion to пиши
+                "мажкт",  // distant substitution to мажит
+                "машкт",  // third direct neighbour: машки
+                "станкт",
+                "скачкт",
+                "поищт",
+                "пишктс",
+                "нкжно",
+                "пишет",
+                "пишут",
+                "знаеу",
+                "привкт",
+                "пишкт2",
+                "пишКт",
+                "пишkт",
+                "пиш_т",
+                "пйкт",
+            ] {
+                assert!(
+                    verb_pair(&model, source).ok().flatten().is_none(),
+                    "{source}"
+                );
+            }
+            model.check_health().unwrap();
+        }
+    }
+
     #[test]
     fn productive_edits_on_full_release_if_requested() {
         let Some(path) = std::env::var_os("ORTHOS_TEST_PRODUCTION_CACHE") else {

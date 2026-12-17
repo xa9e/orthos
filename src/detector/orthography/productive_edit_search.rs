@@ -14,7 +14,35 @@ struct EditSearch<'a> {
     alternative: Option<String>,
 }
 
-impl EditSearch<'_> {
+impl<'a> EditSearch<'a> {
+    fn new(morph: &'a dyn MorphAnalyzer, source: &'a str) -> Self {
+        Self {
+            morph,
+            source,
+            scratch: String::with_capacity(source.len() + 8),
+            left: PRODUCTIVE_EDIT_PROBES,
+            found: None,
+            alternative: None,
+        }
+    }
+
+    fn veto_completions(&mut self, n: usize) -> std::result::Result<(), ()> {
+        // Common continuations of verb and adjective stems.
+        for suffix in [
+            &['а', 'т', 'ь'][..],
+            &['в', 'а', 'т', 'ь'],
+            &['к', 'а'],
+            &['а', 'н', 'и', 'е'],
+            &['н', 'е', 'е'],
+        ] {
+            self.probe(n, 0, suffix, None)?;
+        }
+        for ch in 'а'..='я' {
+            self.probe(n, 0, &[ch], None)?;
+        }
+        Ok(())
+    }
+
     fn veto_key_alternatives(
         &mut self,
         letters: &[char],
@@ -49,6 +77,21 @@ impl EditSearch<'_> {
         add: &[char],
         operation: Option<SpellingEditKind>,
     ) -> std::result::Result<(), ()> {
+        let readings = self.lookup(index, remove, add)?;
+        if readings.is_empty() {
+            return Ok(());
+        }
+        self.record(index, &readings, operation.ok_or(())?)
+    }
+
+    // All channels use the same scratch buffer and hard cap. Skip the
+    // source and already accepted surfaces, including during veto scans.
+    fn lookup(
+        &mut self,
+        index: usize,
+        remove: usize,
+        add: &[char],
+    ) -> std::result::Result<Vec<crate::morph::MorphAnalysis>, ()> {
         // Eligibility checks every input letter is a two-byte Russian character.
         // Keep one reusable buffer; generated misses never enter a text cache.
         let s = &mut self.scratch;
@@ -60,15 +103,20 @@ impl EditSearch<'_> {
             || self.found.as_ref().is_some_and(|(_, c)| c.surface == *s)
             || self.alternative.as_ref() == Some(s)
         {
-            return Ok(());
+            return Ok(Vec::new());
         }
         self.left = self.left.checked_sub(1).ok_or(())?;
-        let readings = self.morph.analyze(s);
-        if readings.is_empty() {
-            return Ok(());
-        }
-        let kind = operation.ok_or(())?;
-        if !eligible_edit_readings(s, &readings, kind) || self.alternative.is_some() {
+        Ok(self.morph.analyze(s))
+    }
+
+    fn record(
+        &mut self,
+        index: usize,
+        readings: &[crate::morph::MorphAnalysis],
+        kind: SpellingEditKind,
+    ) -> std::result::Result<(), ()> {
+        let s = &self.scratch;
+        if !eligible_edit_readings(s, readings, kind) || self.alternative.is_some() {
             return Err(());
         }
         if let Some((pivot, first)) = self.found.as_ref() {

@@ -11,6 +11,7 @@
 const PRODUCTIVE_EDIT_PROBES: usize = 256;
 
 include!("productive_edit_search.rs");
+include!("productive_edit_context.rs");
 
 fn eligible_edit_readings(
     surface: &str,
@@ -88,14 +89,7 @@ fn productive_edit_choice(
     }
     let letters: Vec<_> = surface.chars().collect();
     let n = letters.len();
-    let mut search = EditSearch {
-        morph: ctx.morph,
-        source: surface,
-        scratch: String::with_capacity(surface.len() + 8),
-        left: PRODUCTIVE_EDIT_PROBES,
-        found: None,
-        alternative: None,
-    };
+    let mut search = EditSearch::new(ctx.morph, surface);
     use SpellingEditKind::{
         ExtraLetter, KeyboardNeighbor, MissingLetter, Substitution, Transposition,
     };
@@ -209,19 +203,7 @@ fn productive_edit_choice(
                 }
             }
         }
-        // Common continuations of verb and adjective stems.
-        for suffix in [
-            &['а', 'т', 'ь'][..],
-            &['в', 'а', 'т', 'ь'],
-            &['к', 'а'],
-            &['а', 'н', 'и', 'е'],
-            &['н', 'е', 'е'],
-        ] {
-            search.probe(n, 0, suffix, None)?;
-        }
-        for ch in 'а'..='я' {
-            search.probe(n, 0, &[ch], None)?;
-        }
+        search.veto_completions(n)?;
     }
     if !ctx.morph.has_large_opencorpora() {
         return Err(());
