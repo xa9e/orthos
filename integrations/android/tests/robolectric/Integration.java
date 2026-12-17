@@ -1,0 +1,138 @@
+package org.orthos.proofreader;
+
+import android.app.Activity;
+import android.app.Application;
+import android.content.ComponentName;
+import android.content.Intent;
+import android.os.Looper;
+import android.view.View;
+import android.view.textservice.SentenceSuggestionsInfo;
+import android.view.textservice.SuggestionsInfo;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import java.time.Duration;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
+import org.robolectric.annotation.Config;
+
+import static android.view.textservice.SuggestionsInfo.RESULT_ATTR_LOOKS_LIKE_GRAMMAR_ERROR;
+import static android.view.textservice.SuggestionsInfo.RESULT_ATTR_LOOKS_LIKE_TYPO;
+import static org.junit.Assert.*;
+
+/** Real host JNI, Android resources and framework classes; no phone, IME or remote service. */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = {26, 35, 36}, qualifiers = "ru-rRU-w360dp-h800dp-port-xxhdpi")
+public class Integration {
+    private static void await(BooleanSupplier done) throws Exception {
+        // Robolectric owns the main looper but Orthos checks on a real worker thread.
+        for (int i = 0; i < 400; i++) {
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50));
+            if (done.getAsBoolean()) return;
+            Thread.sleep(10);
+        }
+        fail("Activity did not publish expected state");
+    }
+
+    @Test public void sentenceResponse() {
+        String text = "😊 Я незнаю ответа.";
+        int attrs = RESULT_ATTR_LOOKS_LIKE_TYPO | RESULT_ATTR_LOOKS_LIKE_GRAMMAR_ERROR;
+        List<SpellReview.Mark> marks = OrthosSpellCheckerService.check(
+                text, attrs, 5, false, new SpellReview.Budget());
+        SentenceSuggestionsInfo response = new OrthosSpellCheckerService.Reply(36, 42, marks).sentence();
+        assertFalse(marks.isEmpty());
+        assertEquals(text.indexOf("незнаю"), response.getOffsetAt(0));
+        assertEquals("незнаю".length(), response.getLengthAt(0));
+        SuggestionsInfo hint = response.getSuggestionsInfoAt(0);
+        assertEquals(36, hint.getCookie());
+        assertEquals(42, hint.getSequence());
+        assertEquals("не знаю", hint.getSuggestionAt(0));
+        assertTrue(OrthosSpellCheckerService.check(
+                "известный", attrs, 5, true, new SpellReview.Budget()).isEmpty());
+    }
+
+    @Test public void editorRoundTrip() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        assertEquals("org.orthos.proofreader", app.getPackageName());
+        assertEquals("Orthos", app.getString(R.string.app_name));
+        var activity = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity launch = activity.get();
+        try {
+            ProofEditor field = launch.findViewById(R.id.editor);
+            assertEquals("", field.getText().toString());
+            assertEquals(View.VISIBLE, launch.findViewById(R.id.setup).getVisibility());
+            launch.findViewById(R.id.demo).performClick();
+            String original = field.getText().toString();
+            assertEquals(launch.getString(R.string.demo_text), original);
+            await(() -> launch.findViewById(R.id.preview).getVisibility() == View.VISIBLE);
+            LinearLayout issues = launch.findViewById(R.id.issues);
+            assertTrue(issues.getChildCount() >= 2);
+            launch.findViewById(R.id.preview).performClick();
+            await(() -> launch.findViewById(R.id.preview_panel).getVisibility() == View.VISIBLE);
+            assertEquals(original, field.getText().toString());
+            launch.findViewById(R.id.apply).performClick();
+            assertEquals("Я не знаю ответа. А ты знаешь?", field.getText().toString());
+            launch.findViewById(R.id.undo).performClick();
+            assertEquals(original, field.getText().toString());
+
+            // Changing the document must supersede the asynchronous reply to the old text.
+            field.setText("Точно незнаю!");
+            launch.findViewById(R.id.check).performClick();
+            field.setText("Это правильно.");
+            TextView status = launch.findViewById(R.id.status);
+            await(() -> launch.getString(R.string.clean).contentEquals(status.getText()));
+            assertEquals(0, issues.getChildCount());
+        } finally {
+            activity.pause().stop().destroy();
+        }
+    }
+
+    @Test public void shareAndSelection() {
+        String text = "😊 Я незнаю ответа.";
+        Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(Intent.EXTRA_TEXT, text);
+        var shared = Robolectric.buildActivity(MainActivity.class, send).setup();
+        try {
+            EditText editor = shared.get().findViewById(R.id.editor);
+            assertEquals(text, editor.getText().toString());
+            assertEquals(View.GONE, shared.get().findViewById(R.id.return_text).getVisibility());
+        } finally {
+            shared.pause().stop().destroy();
+        }
+        for (boolean readOnly : new boolean[] {true, false}) {
+            Intent select = new Intent(Intent.ACTION_PROCESS_TEXT).setType("text/plain")
+                    .putExtra(Intent.EXTRA_PROCESS_TEXT, text)
+                    .putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, readOnly);
+            var selected = Robolectric.buildActivity(MainActivity.class, select);
+            MainActivity activity = selected.get();
+            var shadow = Shadows.shadowOf(activity);
+            shadow.setCallingActivity(new ComponentName("example.editor", "example.editor.Note"));
+            selected.setup();
+            try {
+                EditText editor = activity.findViewById(R.id.editor);
+                assertEquals(text, editor.getText().toString());
+                View replace = activity.findViewById(R.id.return_text);
+                assertEquals(readOnly ? View.GONE : View.VISIBLE, replace.getVisibility());
+                assertFalse(replace.isEnabled());
+                editor.setText("Другая фраза.");
+                assertEquals(!readOnly, replace.isEnabled());
+                if (!readOnly) {
+                    replace.performClick();
+                    assertEquals(Activity.RESULT_OK, shadow.getResultCode());
+                    assertEquals("Другая фраза.",
+                            shadow.getResultIntent().getStringExtra(Intent.EXTRA_PROCESS_TEXT));
+                }
+            } finally {
+                selected.pause().stop().destroy();
+            }
+        }
+    }
+}
