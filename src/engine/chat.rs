@@ -26,7 +26,9 @@ impl ChatGuards {
             || chat_word_mention(prefix)
             || (matches!(
                 rule.detector,
-                Detector::ConfusableTokens { .. } | Detector::CyrillicLexiconTypoBasic { .. }
+                Detector::ConfusableTokens { .. }
+                    | Detector::CyrillicLexiconTypoBasic { .. }
+                    | Detector::NegatedVerbSpacingBasic { .. }
             ) && chat_unsafe_word_edges(ctx.text, span))
         {
             return true;
