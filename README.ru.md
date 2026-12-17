@@ -32,12 +32,13 @@
 git clone https://github.com/xa9e/orthos.git
 cd orthos
 cargo install --path . --locked
+orthos morph-install
 
 printf '%s' 'незнаю но если подумать обстрактно' | orthos fix --profile chat
 ```
 
 Без аккаунта и без отправки текста. Для сборки нужен Rust 1.91+.
-Компактный словарь встроен; для более полной грамматики на ПК есть `orthos morph-install`.
+Рабочая проверка требует полного словаря OpenCorpora. Маленький словарь предназначен только для тестов.
 
 - **Android:** [системный корректор и сборка APK](integrations/android/BUILD.md). Профиль «Переписка» по умолчанию. В поддерживаемых полях есть подчёркивание и выбор правки без замены клавиатуры.
 - **Linux:** [живые подчёркивания в Neovim и Helix](integrations/linux/README.md). Для Wayland/Sway есть отдельное окно заметки.

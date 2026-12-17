@@ -12,7 +12,6 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 CASES = ROOT / "testdata" / "fixtures" / "demo" / "offline-ru.jsonl"
-DEMO = ROOT / "data" / "lexicon" / "demo_morph.tsv"
 LT_FORMATTING = {"UPPERCASE_SENTENCE_START", "PUNCTUATION_PARAGRAPH_END"}
 
 
@@ -25,11 +24,14 @@ def char_offset(text, offset, encoding):
     return len(text.encode(encoding)[:offset].decode(encoding))
 
 
-def orthos_results(binary, cases):
+def orthos_results(binary, cases, morph_lexicon=None):
     requests = "".join(json.dumps({"version": 1, "id": x["id"], "text": x["text"]},
                                    ensure_ascii=False) + "\n" for x in cases)
-    out = invoke([binary, "check-jsonl", "--no-config", "--profile", "chat",
-                  "--morph-lexicon", str(DEMO)], requests)
+    args = [binary, "check-jsonl", "--no-config", "--profile", "chat",
+            "--require-production", "--require-indexes"]
+    if morph_lexicon is not None:
+        args.extend(["--morph-lexicon", str(morph_lexicon)])
+    out = invoke(args, requests)
     rows = {r["id"]: r["issues"] for r in map(json.loads, out.splitlines())}
     return [
         [(char_offset(x["text"], i["span"]["start"], "utf-8"),
@@ -99,15 +101,17 @@ def summarize(sample, matches):
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--orthos", default="orthos")
+    cli.add_argument("--morph-lexicon", type=Path, help="full OpenCorpora RLM2 cache with indexes")
     cli.add_argument("--java", default="java")
     cli.add_argument("--languagetool-jar", required=True)
     cli.add_argument("--hunspell", default="hunspell")
     cli.add_argument("--hunspell-dict", required=True, help="ru_RU or an absolute .dic path without extension")
     args = cli.parse_args()
     cases = [json.loads(line) for line in CASES.read_text(encoding="utf-8").splitlines()]
+    orthos_matches = orthos_results(args.orthos, cases, args.morph_lexicon)
     lt, version = languagetool_results(args.java, args.languagetool_jar, cases)
     findings = {
-        "Orthos": orthos_results(args.orthos, cases),
+        "Orthos": orthos_matches,
         "LanguageTool": lt,
         "Hunspell": hunspell_results(args.hunspell, args.hunspell_dict, cases),
     }

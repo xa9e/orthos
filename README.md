@@ -32,12 +32,13 @@ The exact edit can be any suggestion, not necessarily the first.
 git clone https://github.com/xa9e/orthos.git
 cd orthos
 cargo install --path . --locked
+orthos morph-install
 
 printf '%s' 'незнаю но если подумать обстрактно' | orthos fix --profile chat
 ```
 
 No account; your text stays on your device. Building requires Rust 1.91+.
-A compact dictionary is bundled. On desktop, `orthos morph-install` adds fuller grammar coverage.
+Real proofreading requires the full OpenCorpora dictionary. The small lexicon is for tests only.
 
 - **Android:** [system spell checker and APK build](integrations/android/BUILD.md). Chat is the default. Supported text fields can underline errors and offer fixes without changing keyboards.
 - **Linux:** [live underlines in Neovim and Helix](integrations/linux/README.md). An optional scratchpad works with Wayland/Sway.

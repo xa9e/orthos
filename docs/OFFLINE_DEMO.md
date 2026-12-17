@@ -14,7 +14,7 @@ entirely appropriate in a document profile.
 
 ## Tools / Инструменты
 
-- Orthos: `--profile chat --no-config`, bundled [small morphology](../data/lexicon/demo_morph.tsv), no OpenCorpora download.
+- Orthos: `--profile chat --no-config`, full OpenCorpora morphology, `--require-production --require-indexes`. Install it once with `orthos morph-install`.
 - [LanguageTool 6.6 standalone](https://languagetool.org/download/LanguageTool-6.6.zip):
   local CLI, default Russian rules, no server, premium rules, remote rules or external models.
   Archive SHA-256: `53600506b399bb5ffe1e4c8dec794fd378212f14aaf38ccef9b6f89314d11631`.
@@ -46,12 +46,13 @@ Hunspell marked two controls (the informal «щас» and the lowercase proper n
 
 ## Reproduce / Повторить
 
-Build Orthos, install Hunspell and its Russian dictionary or unpack the pinned
+Build Orthos, install its full dictionary, install Hunspell and its Russian dictionary or unpack the pinned
 Debian packages, and extract the standalone LanguageTool ZIP. On these examples
 none of the three tools needs a network connection at runtime.
 
 ```sh
 cargo build --release --locked --bin orthos
+./target/release/orthos morph-install
 python3 scripts/eval/offline_ru_demo.py \
   --orthos ./target/release/orthos \
   --languagetool-jar /path/to/LanguageTool-6.6/languagetool-commandline.jar \
