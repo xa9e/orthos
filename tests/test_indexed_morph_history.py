@@ -16,7 +16,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DUPLICATE = "ru.orthography.cyrillic_lexicon_typo_basic"
+SPELLING = "ru.orthography.cyrillic_lexicon_typo_basic"
 SUBSTITUTION = "ru.orthography.cyrillic_single_substitution"
 
 # No misspellings or typo mappings. Both possible collapses of «маррокканец»
@@ -25,6 +25,8 @@ FIXTURE = """\
 демократия\tдемократия\tNOUN\tgender=fem|number=sing|case=nom
 абстрактно\tабстрактно\tADV\tdegree=pos
 ёлочка\tёлочка\tNOUN\tgender=fem|number=sing|case=nom
+сервер\tсервер\tNOUN\tgender=masc|number=sing|case=nom
+жёлтый\tжёлтый\tADJF\tgender=masc|number=sing|case=nom
 марокканец\tмарокканец\tNOUN\tgender=masc|number=sing|case=nom
 марроканец\tмарроканец\tNOUN\tgender=masc|number=sing|case=nom
 маска\tмаска\tNOUN\tgender=fem|number=sing|case=nom
@@ -90,52 +92,61 @@ class IndexedHistoryTests(unittest.TestCase):
             self.assertIn("--max-cached-morph-forms", rows[reject]["error"]["message"])
         return [row["issues"] for i, row in enumerate(rows) if i != reject]
 
-    def assert_fix(self, issues, typo, correct, prefix="", rule=DUPLICATE):
+    def assert_fix(self, issues, typo, correct, prefix="", rule=SPELLING):
         start = len(prefix.encode())
         self.assertEqual([(issue["rule_id"], issue.get("replacement"), issue["span"]) for issue in issues],
                          [(rule, correct, {"start": start, "end": start + len(typo.encode())})])
 
     def test_cold_warm_reordered_and_evicted_match_one_shot(self):
         # A parity-only assertion would pass if all backends missed the typo.
-        bad, good = "демократтия", "демократия"
-        other, canonical = "абстрактнно", "абстрактно"
-        expected = {bad: self.check(bad), other: self.check(other), good: [], canonical: []}
+        # Use positive dictionary probes without relying on the retired
+        # repeat heuristic, or permitting an exact-map shortcut.
+        probe = ["--rule-id", SUBSTITUTION, "--no-curated-morph-supplement"]
+        bad, good = "домократия", "демократия"
+        other, canonical = "абстроктно", "абстрактно"
+        expected = {bad: self.check(bad, *probe), other: self.check(other, *probe), good: [], canonical: []}
         for texts, flags in (
             ([bad, good, bad], []),
             ([good, bad, canonical, other, bad], []),
             ([other, bad, good, canonical, bad, other], ["--max-cached-morph-forms", "1"]),
         ):
             with self.subTest(texts=texts, flags=flags):
-                self.assertEqual(self.stream(texts, *flags), [expected[text] for text in texts])
-        self.assert_fix(expected[bad], bad, good)
-        self.assert_fix(expected[other], other, canonical)
+                self.assertEqual(self.stream(texts, *probe, *flags), [expected[text] for text in texts])
+        self.assert_fix(expected[bad], bad, good, rule=SUBSTITUTION)
+        self.assert_fix(expected[other], other, canonical, rule=SUBSTITUTION)
 
     def test_request_budget_rejects_only_the_oversized_document(self):
         # Candidate probes are not new input words. The rejected document
         # must neither log its contents nor poison the next correction.
-        good, bad = "демократия", "демократтия"
-        before, after = self.stream([bad, "PrivateMarker " + good, bad], "--max-cached-morph-forms", "1", reject=1)
+        good, bad = "сервер", "сервр"
+        before, after = self.stream([bad, "PrivateMarker " + good, bad], "--no-curated-morph-supplement",
+                                    "--max-cached-morph-forms", "1", reject=1)
         self.assertEqual(before, after)
         self.assert_fix(after, bad, good)
 
     def test_case_yo_fold_utf8_offsets_and_chat_guards(self):
         prefix = "🙂\r\n👩‍💻 "
-        cases = [("Демократтия", "Демократия"), ("ДЕМОКРАТТИЯ", "ДЕМОКРАТИЯ"),
-                 ("Елоччка", "Елочка"), ("Ёлоччка", "Ёлочка")]
+        cases = [("Сервр", "Сервер"), ("СЕРВР", "СЕРВЕР"),
+                 ("Жолтый", "Жёлтый"), ("ЖОЛТЫЙ", "ЖЁЛТЫЙ")]
         texts = [prefix + typo for typo, _ in cases]
         for (bad, good), issues, text in zip(cases, self.stream(texts), texts):
             with self.subTest(text=text):
                 self.assertEqual(issues, self.check(text))
                 self.assert_fix(issues, bad, good, prefix)
-        protected = ["@демократтия", "`демократтия`", "https://example.org/демократтия",
-                     "слово «демократтия»", "ДемОКРаттия"]
-        self.assertEqual(self.stream(["демократия", *protected]), [[]] * (1 + len(protected)))
+        protected = ["@сервр", "`сервр`", "https://example.org/сервр",
+                     "слово «сервр»", "СеРвр"]
+        self.assertEqual(self.stream(["сервер", *protected]), [[]] * (1 + len(protected)))
+        # The indexed reader must still fold е/ё with no project supplement.
+        self.assertEqual(self.stream(["Елочка", "Ёлочка", "Елоччка", "Ёлоччка"],
+                                     "--no-curated-morph-supplement"), [[]] * 4)
+        probe = ["--rule-id", SUBSTITUTION, "--no-curated-morph-supplement"]
+        self.assert_fix(self.check("ёлочга", *probe), "ёлочга", "ёлочка", rule=SUBSTITUTION)
 
     def test_ambiguous_collapses_never_select_the_first_candidate_seen(self):
         typo = "маррокканец"
         for first, second in (("марокканец", "марроканец"), ("марроканец", "марокканец")):
             with self.subTest(first=first):
-                self.assertEqual(self.stream([typo, first, typo, second, typo], "--rule-id", DUPLICATE), [[]] * 5)
+                self.assertEqual(self.stream([typo, first, typo, second, typo], "--rule-id", SPELLING), [[]] * 5)
 
     def test_substitution_rule_checks_all_candidates_without_aliases(self):
         # Isolate this opt-in rule: default chat may know «обстрактно» by
@@ -154,8 +165,8 @@ class IndexedHistoryTests(unittest.TestCase):
 
     @unittest.skipUnless("ORTHOS_TEST_PRODUCTION_CACHE" in os.environ, "requires the full OpenCorpora release")
     def test_production_generated_duplicate_matrix(self):
-        # Generate inputs, not a list of known errors. The old streaming backend
-        # fixed 88/88 only if every correct word had already crossed the wire.
+        # Generate inputs rather than a list of known errors. Even a warmed
+        # dictionary containing the shorter word must not license a deletion.
         words = PRODUCTION_WORDS
         typos = []
         for word in words:
@@ -172,12 +183,9 @@ class IndexedHistoryTests(unittest.TestCase):
             ("eviction", interleaved, ["--max-cached-morph-forms", "1"]),
         ):
             with self.subTest(scenario=scenario):
-                rows = self.stream(texts, "--no-curated-morph-supplement", *flags)
+                rows = self.stream(texts, "--no-curated-morph-supplement", "--rule-id", SPELLING, *flags)
                 for text, issues in zip(texts, rows):
-                    if text in expected:
-                        self.assert_fix(issues, text, expected[text])
-                    else:
-                        self.assertEqual(issues, [], text)
+                    self.assertEqual(issues, [], text)
 
     @unittest.skipUnless("ORTHOS_TEST_PRODUCTION_CACHE" in os.environ, "requires the full OpenCorpora release")
     def test_production_all_positions_lines_match_reversed_jsonl(self):
@@ -189,7 +197,7 @@ class IndexedHistoryTests(unittest.TestCase):
         # «компьютерра». A dictionary-only rule must abstain here.
         self.assertEqual(variants["компьютерр"], "компьютер")
         texts = sorted(variants)
-        flags = ["--no-curated-morph-supplement", "--rule-id", DUPLICATE]
+        flags = ["--no-curated-morph-supplement", "--rule-id", SPELLING]
         output = subprocess.run(
             [self.binary, "check-lines", *self.options, *flags, "--max-cached-morph-forms", "1",
              "--execution-strategy", "deterministic-parallel"],
@@ -200,7 +208,4 @@ class IndexedHistoryTests(unittest.TestCase):
         reversed_rows = self.stream(texts[::-1], *flags)
         for text, issues, other in zip(texts, rows, reversed(reversed_rows)):
             self.assertEqual(issues, other, text)
-            if text == "компьютерр":
-                self.assertEqual(issues, [], text)
-            else:
-                self.assert_fix(issues, text, variants[text])
+            self.assertEqual(issues, [], text)

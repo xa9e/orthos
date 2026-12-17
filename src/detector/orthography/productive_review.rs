@@ -37,7 +37,7 @@ impl ProductiveSpellingPlan {
 }
 
 // Bounded per-document work. Unknown text and misses are not retained across
-// requests. The pre-existing duplicate/alias paths run even after exhaustion.
+// requests. Curated aliases still run after exhaustion.
 const PRODUCTIVE_REVIEW_WORDS: usize = 16;
 
 #[derive(Default)]
@@ -90,7 +90,6 @@ impl ProductiveCorrection {
                     SpellingEditKind::Substitution => "substitution",
                     SpellingEditKind::KeyboardNeighbor => "keyboard_neighbor",
                     SpellingEditKind::Transposition => "transposition",
-                    SpellingEditKind::DuplicateCollapse => "duplicate_collapse",
                 },
                 if candidate.kind == SpellingEditKind::KeyboardNeighbor {
                     "Возможен промах по соседней клавише ЙЦУКЕН. Вариант подтверждён словарём."

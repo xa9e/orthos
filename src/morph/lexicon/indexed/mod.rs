@@ -25,7 +25,7 @@ use directory::{Directory, IndexKind};
 /// let model = IndexedMorphAnalyzer::open("opencorpora.bincache", true, 256)?;
 /// anyhow::ensure!(model.has_large_opencorpora(), "full OpenCorpora required");
 /// let checker = Checker::with_morph_analyzer(Corpus::load_embedded()?, model);
-/// let issues = checker.check("демократтия")?;
+/// let issues = checker.check("докумнеты")?;
 /// # Ok(())
 /// # }
 /// ```

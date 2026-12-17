@@ -1,6 +1,5 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SpellingEditKind {
-    DuplicateCollapse,
     MissingLetter,
     ExtraLetter,
     Transposition,
@@ -37,25 +36,16 @@ fn cyrillic_lexicon_typo_basic_detector(
         {
             continue;
         }
-        let candidate = unique_known_duplicate_collapse(ctx, token.text)
-            .or_else(|| curated_cyrillic_typo_candidate(ctx, token.text));
-        let Some(candidate) = candidate else {
+        // A shorter dictionary word is not evidence of an accidental key
+        // repeat («он бродии» need not mean «он броди»). Only curated
+        // aliases can take this automatic path; generic edits require review.
+        let Some(canonical) = curated_cyrillic_typo_candidate(ctx, token.text) else {
             if let Some(issue) = review.propose(rule, ctx, token, index) {
                 out.push(issue);
             }
             continue;
         };
-        // A doubled н whose unique correction is a proven short passive participle
-        // belongs to the dedicated Н/НН rule. Leaving it to the generic typo rule
-        // would discard the stronger morphology-specific explanation during issue
-        // consolidation.
-        if candidate.kind == SpellingEditKind::DuplicateCollapse
-            && short_passive_participle_single_n_candidate(token.text, ctx.morph).as_deref()
-                == Some(candidate.surface.as_str())
-        {
-            continue;
-        }
-        let replacement = preserve_cyrillic_case(token.text, &candidate.surface);
+        let replacement = preserve_cyrillic_case(token.text, canonical);
         let mut issue = mk_issue(
             rule,
             ctx,
@@ -63,21 +53,6 @@ fn cyrillic_lexicon_typo_basic_detector(
             message.to_owned(),
             Some(replacement.clone()),
         );
-        let (fact_key, conflict_kind, expected) = if candidate.kind
-            == SpellingEditKind::DuplicateCollapse
-        {
-            (
-                "unique_dictionary_candidate",
-                "duplicated_letter_in_unknown_word",
-                "known dictionary form after collapsing duplicate",
-            )
-        } else {
-            (
-                "curated_typo_alias",
-                "known_cyrillic_typo_alias",
-                "curated canonical spelling",
-            )
-        };
         issue.proof = Some(
             crate::syntax::DiagnosticProof::new(
                 crate::syntax::DiagnosticProofKind::LexicalConflict,
@@ -89,13 +64,13 @@ fn cyrillic_lexicon_typo_basic_detector(
                 Some(token.span),
             ))
             .with_fact(crate::syntax::DiagnosticFact::new(
-                fact_key,
+                "curated_typo_alias",
                 replacement,
                 None,
             ))
             .with_conflict(crate::syntax::DiagnosticConflict {
-                kind: conflict_kind.to_owned(),
-                expected: vec![expected.to_owned()],
+                kind: "known_cyrillic_typo_alias".to_owned(),
+                expected: vec!["curated canonical spelling".to_owned()],
                 observed: vec![token.text.to_owned()],
                 span: token.span,
             }),
@@ -214,97 +189,18 @@ fn eligible_cyrillic_spelling_token(surface: &str) -> bool {
         })
 }
 
-fn unique_known_duplicate_collapse(
-    ctx: &DetectorContext<'_>,
-    surface: &str,
-) -> Option<SpellingCandidate> {
-    let source = lower_ru(surface);
-    let chars = source.chars().collect::<Vec<_>>();
-    let mut candidates = BTreeSet::new();
-    for index in 0..chars.len().saturating_sub(1) {
-        if chars[index] != chars[index + 1] {
-            continue;
-        }
-        let mut candidate = chars.clone();
-        candidate.remove(index + 1);
-        let candidate = candidate.into_iter().collect::<String>();
-        if !ctx.morph.analyze(&candidate).is_empty() {
-            candidates.insert(candidate);
-        }
-    }
-    (candidates.len() == 1).then(|| SpellingCandidate {
-        surface: candidates
-            .into_iter()
-            .next()
-            .expect("single duplicate-collapse spelling candidate"),
-        kind: SpellingEditKind::DuplicateCollapse,
-    })
-}
-
 fn curated_cyrillic_typo_candidate(
     ctx: &DetectorContext<'_>,
     surface: &str,
-) -> Option<SpellingCandidate> {
+) -> Option<&'static str> {
     let source = lower_ru(surface);
     let canonical = *CYRILLIC_TYPO_ALIASES.get(source.as_str())?;
-    if ctx.morph.analyze(canonical).is_empty() {
+    // Use a reviewable lexical map for a known spelling with an extra
+    // double consonant, never an automatic alias.
+    if removes_repeated_letter(&source, canonical) || ctx.morph.analyze(canonical).is_empty() {
         return None;
     }
-    Some(SpellingCandidate {
-        surface: canonical.to_owned(),
-        kind: classify_one_edit(&source, canonical).unwrap_or(SpellingEditKind::Substitution),
-    })
-}
-
-fn classify_one_edit(source: &str, candidate: &str) -> Option<SpellingEditKind> {
-    let source = source.chars().collect::<Vec<_>>();
-    let candidate = candidate.chars().collect::<Vec<_>>();
-    match source.len().cmp(&candidate.len()) {
-        std::cmp::Ordering::Less if candidate.len() == source.len() + 1 => {
-            one_insert_away(&source, &candidate).then_some(SpellingEditKind::MissingLetter)
-        }
-        std::cmp::Ordering::Greater if source.len() == candidate.len() + 1 => {
-            one_insert_away(&candidate, &source).then_some(SpellingEditKind::ExtraLetter)
-        }
-        std::cmp::Ordering::Equal => {
-            let differences = source
-                .iter()
-                .zip(candidate.iter())
-                .enumerate()
-                .filter_map(|(index, (left, right))| (left != right).then_some(index))
-                .collect::<Vec<_>>();
-            if differences.len() == 1 {
-                Some(SpellingEditKind::Substitution)
-            } else if differences.len() == 2
-                && differences[1] == differences[0] + 1
-                && source[differences[0]] == candidate[differences[1]]
-                && source[differences[1]] == candidate[differences[0]]
-            {
-                Some(SpellingEditKind::Transposition)
-            } else {
-                None
-            }
-        }
-        _ => None,
-    }
-}
-
-fn one_insert_away(shorter: &[char], longer: &[char]) -> bool {
-    let mut short_index = 0usize;
-    let mut long_index = 0usize;
-    let mut skipped = false;
-    while short_index < shorter.len() && long_index < longer.len() {
-        if shorter[short_index] == longer[long_index] {
-            short_index += 1;
-            long_index += 1;
-        } else if skipped {
-            return false;
-        } else {
-            skipped = true;
-            long_index += 1;
-        }
-    }
-    true
+    Some(canonical)
 }
 
 fn preserve_cyrillic_case(source: &str, candidate: &str) -> String {

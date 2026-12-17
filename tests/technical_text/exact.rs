@@ -2,6 +2,10 @@
 fn curated_technical_benchmark_matches_exact_rule_contract() {
     let checker = checker();
     let options = strict_options();
+    // Keep the historical gold corpus intact: it still scores a missed
+    // correction if the author actually wanted a repeated letter removed.
+    // The product contract now requires abstaining on those bare repeats.
+    let mut intentional_abstentions = 0;
     for line in include_str!("../../testdata/fixtures/eval/technical_practical.jsonl").lines() {
         if line.trim().is_empty() {
             continue;
@@ -23,10 +27,21 @@ fn curated_technical_benchmark_matches_exact_rule_contract() {
             .into_iter()
             .map(|issue| issue.rule_id.to_string())
             .collect::<BTreeSet<_>>();
-        assert_eq!(
-            fired, expected,
-            "source expectation mismatch for {id}: {input}"
-        );
+        let repeat_only = expected.len() == 1
+            && expected.contains("ru.orthography.cyrillic_lexicon_typo_basic")
+            && input.char_indices().any(|(i, ch)| {
+                input[..i].ends_with(ch)
+                    && target.strip_prefix(&input[..i]) == Some(&input[i + ch.len_utf8()..])
+            });
+        if repeat_only {
+            intentional_abstentions += 1;
+            assert!(fired.is_empty(), "unexpected repeat correction for {id}: {fired:?}");
+        } else {
+            assert_eq!(
+                fired, expected,
+                "source expectation mismatch for {id}: {input}"
+            );
+        }
 
         let target_fired = checker
             .check_with_options(target, &options)
@@ -40,6 +55,7 @@ fn curated_technical_benchmark_matches_exact_rule_contract() {
             "corrected target is not quiet for {id}: {target}; fired {target_fired:?}"
         );
     }
+    assert_eq!(intentional_abstentions, 6);
 }
 
 #[test]

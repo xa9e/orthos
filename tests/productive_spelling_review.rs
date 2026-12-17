@@ -102,7 +102,7 @@ fn isolated_search_and_exact_chat_routes_do_not_share_fix_authority() {
 
 #[test]
 #[ignore = "requires full indexed OpenCorpora"]
-fn rejects_stale_source_and_keeps_automatic_duplicate_corrections() {
+fn rejects_stale_source_and_leaves_repeats_alone() {
     let checker = production(false);
     let check = |text: &str| checker.check_with_options(text, &chat(false)).unwrap();
     let original = "читаю «олгоритм»";
@@ -128,18 +128,57 @@ fn rejects_stale_source_and_keeps_automatic_duplicate_corrections() {
             .is_none()
     );
 
-    let mixed = "докумнеты, демократтия";
+    let mixed = "докумнеты, демократтия, сервр";
     let checked = check(mixed);
     assert_eq!(checked.issues().len(), 2);
     assert!(checked.issues().iter().all(|i| i.rule_id == RULE));
     assert_eq!(
         apply_verified_issue_replacements(mixed, checked.checked_issues()).text(),
-        "докумнеты, демократия"
+        "докумнеты, демократтия, сервер"
     );
     assert_eq!(
         apply_editor_issue_replacements(mixed, checked.checked_issues()).text(),
-        "документы, демократия"
+        "документы, демократтия, сервер"
     );
+}
+
+#[test]
+#[ignore = "requires full indexed OpenCorpora"]
+fn repeated_keystrokes_are_not_spelling_evidence() {
+    let checker = production(false);
+    for profile in [Profile::Chat, Profile::Default, Profile::Strict] {
+        let mut options = chat(false);
+        options.rule_filter.profile = profile;
+        for text in [
+            "Серверр недоступен.",
+            "Демократтия.",
+            "Спасииибо.",
+            "Привеет.",
+            "Привееет.",
+            "Ураааа!",
+            "Он бродии.",
+            "Мы бродии.",
+        ] {
+            let checked = checker.check_with_options(text, &options).unwrap();
+            assert_eq!(
+                apply_verified_issue_replacements(text, checked.checked_issues()).text(),
+                text,
+                "{profile:?}: {text}"
+            );
+            // A separate contextual rule can offer a different ending,
+            // but a bare repeat must not even become a manual deletion.
+            assert!(
+                checked.issues().iter().all(|issue| {
+                    issue.replacement.as_ref().is_none_or(|replacement| {
+                        replacement.chars().count()
+                            >= text[issue.span.start..issue.span.end].chars().count()
+                    })
+                }),
+                "{profile:?}: {text}: {:?}",
+                checked.issues()
+            );
+        }
+    }
 }
 
 #[test]
@@ -198,7 +237,7 @@ fn limits_distinct_unknown_searches_not_repeated_words_or_exact_fixes() {
         .collect::<Vec<_>>();
     assert_eq!(unknowns.len(), 15);
     let text = format!(
-        "олгоритм {} докумнеты олгоритм демократтия врятли",
+        "олгоритм {} докумнеты олгоритм демократтия сервр врятли",
         unknowns.join(" ")
     );
     let checked = check(&text);
@@ -207,7 +246,7 @@ fn limits_distinct_unknown_searches_not_repeated_words_or_exact_fixes() {
         .iter()
         .filter_map(|i| i.replacement.as_deref())
         .collect();
-    assert_eq!(corrected, ["алгоритм", "алгоритм", "демократия", "вряд ли"]);
+    assert_eq!(corrected, ["алгоритм", "алгоритм", "сервер", "вряд ли"]);
     let repeated = format!("{} докумнеты", "олгоритм ".repeat(24));
     let checked = check(&repeated);
     assert_eq!(checked.issues().len(), 25);

@@ -1,28 +1,17 @@
 #[test]
-fn duplicated_cyrillic_letter_has_strong_dictionary_backed_fix() {
+fn repeated_letter_alone_does_not_create_a_dictionary_fix() {
     let checker = checker();
-    let options = strict_options();
-    let issues = checker
-        .check_with_options("Серверр недоступен.", &options)
-        .unwrap()
-        .into_issues();
-    let issue = issues
-        .iter()
-        .find(|issue| issue.rule_id == "ru.orthography.cyrillic_lexicon_typo_basic")
-        .expect("duplicate spelling issue");
-    assert_eq!(issue.replacement.as_deref(), Some("Сервер"));
-    assert!(issue.proof.as_ref().is_some_and(|proof| {
-        proof.confidence() == orthos::SyntaxConfidence::Strong.into()
-    }));
-
-    let checked = checker
-        .check_with_options("Серверр недоступен.", &options)
-        .unwrap();
-    let fixed = apply_verified_issue_replacements(
-        "Серверр недоступен.",
-        checked.checked_issues(),
-    );
-    assert_eq!(fixed.text(), "Сервер недоступен.");
+    let mut options = strict_options();
+    for profile in [Profile::Chat, Profile::Default, Profile::Strict] {
+        options.rule_filter.profile = profile;
+        for text in ["Серверр недоступен.", "Серрвер недоступен.", "Ссервер недоступен."] {
+            let checked = checker.check_with_options(text, &options).unwrap();
+            assert!(checked.issues().iter().all(|issue| {
+                issue.rule_id != "ru.orthography.cyrillic_lexicon_typo_basic"
+            }), "{profile:?}: {text}: {:?}", checked.issues());
+            assert_eq!(apply_verified_issue_replacements(text, checked.checked_issues()).text(), text);
+        }
+    }
 }
 
 #[test]

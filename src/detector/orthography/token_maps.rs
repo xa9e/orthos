@@ -129,10 +129,47 @@ fn token_map_detector(
                 continue;
             }
             let fixed = match_case(token.text, replacement);
-            out.push(mk_issue(rule, ctx, token.span, message.to_owned(), Some(fixed)));
+            // A curated spelling («колличество» → «количество») may
+            // still help the author. It must not silently shorten a run,
+            // even on a trusted rule or when the rule is selected alone.
+            let review = removes_repeated_letter(key, replacement).then(|| {
+                crate::syntax::DiagnosticProof::new(
+                    crate::syntax::DiagnosticProofKind::LexicalConflict,
+                    crate::syntax::SyntaxConfidence::Strong,
+                )
+                .for_editor_review(token.span, ctx.text)
+                .with_conflict(crate::syntax::DiagnosticConflict {
+                    kind: "curated_double_consonant".to_owned(),
+                    expected: vec![fixed.clone()],
+                    observed: vec![token.text.to_owned()],
+                    span: token.span,
+                })
+            });
+            let mut issue = mk_issue(rule, ctx, token.span, message.to_owned(), Some(fixed));
+            issue.proof = review;
+            out.push(issue);
         }
     }
     Ok(out)
+}
+
+// Compare the lowercase keys of an existing mapping. This guard never
+// generates candidates and never touches the separate Н/НН grammar rules.
+fn removes_repeated_letter(source: &str, target: &str) -> bool {
+    if source.len() <= target.len() {
+        return false;
+    }
+    let mut letters = source.chars();
+    let mut previous = None;
+    let mut rest = target;
+    while let Some(letter) = letters.next() {
+        let Some(tail) = rest.strip_prefix(letter) else {
+            return previous == Some(letter) && is_cyrillic(letter) && letters.as_str() == rest;
+        };
+        previous = Some(letter);
+        rest = tail;
+    }
+    false
 }
 
 fn zhi_shi_cha_shcha_detector(rule: &Rule, ctx: &DetectorContext<'_>, exceptions: &[String], message: &str) -> Result<Vec<Issue>> {
