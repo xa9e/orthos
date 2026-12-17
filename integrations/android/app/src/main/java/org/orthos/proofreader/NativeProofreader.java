@@ -9,6 +9,9 @@ final class NativeProofreader {
     private NativeProofreader() {}
 
     static native String check(String text, boolean strict);
-    static native String checkFragment(String text);
     static native String fix(String text, boolean strict);
+
+    // The system service and editor share the same conversation profile.
+    static native String checkFragment(String text);
+    static native String fixFragment(String text);
 }

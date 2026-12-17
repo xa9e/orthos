@@ -28,6 +28,10 @@ public final class NativeSmoke {
         expect(NativeProofreader.check("Конечно это риск.", false), "\"total\":0");
         expect(NativeProofreader.fix("Конечно это риск.", true), "Конечно, это риск.");
         expect(NativeProofreader.checkFragment("собака"), "\"total\":0");
+        expect(NativeProofreader.fixFragment("я незнаю"), "\"text\":\"я не знаю\"", "\"applied\":1");
+        expect(NativeProofreader.fixFragment("привет"), "\"changed\":false");
+        expect(NativeProofreader.fixFragment(null), "\"ok\":false");
+        expect(NativeProofreader.check("собака", false), "\"total\":2");
         expect(NativeProofreader.checkFragment("сабака"), "\"total\":1",
             "\"verified\":true", "\"replacement\":\"собака\"");
         expect(NativeProofreader.checkFragment("незнаю"), "\"verified\":true", "не знаю");

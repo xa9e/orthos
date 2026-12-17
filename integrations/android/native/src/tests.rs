@@ -10,7 +10,7 @@ fn utf16_indices_are_half_open_and_invalid_byte_indices_have_no_value() {
             text.get(..byte).map(|part| part.encode_utf16().count())
         );
     }
-    let response = proofread(text, false, Operation::Check).unwrap();
+    let response = proofread(text, Profile::Default, Operation::Check).unwrap();
     let issue = response["issues"]
         .as_array()
         .unwrap()
@@ -27,7 +27,7 @@ fn utf16_indices_are_half_open_and_invalid_byte_indices_have_no_value() {
 #[test]
 fn nested_agreement_requires_the_complete_verified_closure() {
     let text = "Новый важный книга.";
-    let response = proofread(text, true, Operation::Check).unwrap();
+    let response = proofread(text, Profile::Strict, Operation::Check).unwrap();
     assert_eq!(response["can_fix"], true);
     assert!(
         response["issues"]
@@ -36,7 +36,7 @@ fn nested_agreement_requires_the_complete_verified_closure() {
             .iter()
             .all(|i| i["verified"] == false)
     );
-    let result = proofread(text, true, Operation::Fix).unwrap();
+    let result = proofread(text, Profile::Strict, Operation::Fix).unwrap();
     assert_eq!(result["text"], "Новая важная книга.");
     assert_eq!(result["applied"], 2);
 }
@@ -44,11 +44,11 @@ fn nested_agreement_requires_the_complete_verified_closure() {
 #[test]
 fn low_confidence_hint_is_not_an_android_suggestion_or_an_automatic_fix() {
     let text = "Надо учится.";
-    let response = proofread(text, true, Operation::Check).unwrap();
+    let response = proofread(text, Profile::Strict, Operation::Check).unwrap();
     assert_eq!(response["issues"][0]["replacement"], "учиться");
     assert_eq!(response["issues"][0]["verified"], false);
     assert_eq!(response["can_fix"], false);
-    let result = proofread(text, true, Operation::Fix).unwrap();
+    let result = proofread(text, Profile::Strict, Operation::Fix).unwrap();
     assert_eq!(result["changed"], false);
     assert_eq!(result["text"], text);
 }
@@ -56,19 +56,22 @@ fn low_confidence_hint_is_not_an_android_suggestion_or_an_automatic_fix() {
 #[test]
 fn never_apply_hidden_changes_beyond_the_visible_diagnostics_cap() {
     let input = "Сабака. ".repeat(MAX_ISSUES + 1);
-    let response = proofread(&input, false, Operation::Check).unwrap();
+    let response = proofread(&input, Profile::Default, Operation::Check).unwrap();
     assert_eq!(response["total"], MAX_ISSUES + 1);
     assert_eq!(response["truncated"], true);
     assert_eq!(response["can_fix"], false);
     assert_eq!(response["issues"].as_array().unwrap().len(), MAX_ISSUES);
-    assert_eq!(proofread(&input, false, Operation::Fix), Err(MANY_ISSUES));
+    assert_eq!(
+        proofread(&input, Profile::Default, Operation::Fix),
+        Err(MANY_ISSUES)
+    );
 }
 
 #[test]
 fn live_suggestion_budget_never_changes_explicit_fix_semantics() {
     let count = MAX_LIVE_EDITS + 1;
     let input = "Сабака. ".repeat(count);
-    let response = proofread(&input, false, Operation::Check).unwrap();
+    let response = proofread(&input, Profile::Default, Operation::Check).unwrap();
     assert_eq!(response["can_fix"], true);
     assert_eq!(response["truncated"], false);
     assert!(
@@ -78,7 +81,7 @@ fn live_suggestion_budget_never_changes_explicit_fix_semantics() {
             .iter()
             .all(|i| i["verified"] == false)
     );
-    let result = proofread(&input, false, Operation::Fix).unwrap();
+    let result = proofread(&input, Profile::Default, Operation::Fix).unwrap();
     assert_eq!(result["text"], "Собака. ".repeat(count));
 }
 
@@ -88,7 +91,12 @@ fn shared_checker_keeps_the_app_and_service_profiles_independent() {
         for strict in [true, false, true, false] {
             scope.spawn(move || {
                 for _ in 0..3 {
-                    let value = proofread("Конечно это риск.", strict, Operation::Fix).unwrap();
+                    let value = proofread(
+                        "Конечно это риск.",
+                        document_profile(strict),
+                        Operation::Fix,
+                    )
+                    .unwrap();
                     assert_eq!(value["changed"], strict);
                 }
             });
@@ -99,20 +107,28 @@ fn shared_checker_keeps_the_app_and_service_profiles_independent() {
 #[test]
 fn live_fragments_do_not_invent_sentence_boundaries_or_hide_real_typos() {
     for correct in ["собака", "И", "я не знаю", "Собака"] {
-        let response = proofread(correct, false, Operation::Fragment).unwrap();
+        let response = proofread(correct, Profile::Chat, Operation::Check).unwrap();
         assert_eq!(response["total"], 0, "{correct:?}: {response}");
+        assert_eq!(
+            proofread(correct, Profile::Chat, Operation::Fix).unwrap()["text"],
+            correct
+        );
     }
     for (wrong, right) in [
         ("сабака", "собака"),
         ("незнаю", "не знаю"),
         ("Девочка пришёл", "Девочка пришла"),
     ] {
-        let response = proofread(wrong, false, Operation::Fragment).unwrap();
+        let response = proofread(wrong, Profile::Chat, Operation::Check).unwrap();
         assert_eq!(response["total"], 1, "{wrong:?}: {response}");
         assert_eq!(response["issues"][0]["verified"], true);
         assert_eq!(response["issues"][0]["replacement"], right);
+        assert_eq!(
+            proofread(wrong, Profile::Chat, Operation::Fix).unwrap()["text"],
+            right
+        );
     }
     // The full-document checker remains distinct from the typing profile.
-    let response = proofread("собака", false, Operation::Check).unwrap();
+    let response = proofread("собака", Profile::Default, Operation::Check).unwrap();
     assert_eq!(response["total"], 2);
 }

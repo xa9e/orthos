@@ -24,7 +24,6 @@ const MANY_ISSUES: &str = "Замечаний больше 100. Исправьт
 #[derive(Clone, Copy)]
 enum Operation {
     Check,
-    Fragment,
     Fix,
 }
 
@@ -55,26 +54,20 @@ fn utf16_boundaries(text: &str) -> Vec<Option<usize>> {
     map
 }
 
-fn proofread(text: &str, strict: bool, operation: Operation) -> Result<Value, &'static str> {
+fn document_profile(strict: bool) -> Profile {
+    if strict {
+        Profile::Strict
+    } else {
+        Profile::Default
+    }
+}
+
+fn proofread(text: &str, profile: Profile, operation: Operation) -> Result<Value, &'static str> {
     let checker = checker()?;
     let mut options = CheckOptions::default();
-    if strict {
-        options.rule_filter.profile = Profile::Strict;
-    }
-    if let Operation::Fragment = operation {
-        // An editor may send a single word or an unfinished sentence. Do not
-        // infer document boundaries; removing these *before* planning also
-        // keeps a capitalization fix from competing with a real misspelling.
-        for rule in [
-            "ru.orthography.sentence_initial_capital",
-            "ru.punctuation.sentence_terminal",
-        ] {
-            options
-                .rule_filter
-                .exclude_rule_ids
-                .insert(rule.parse().map_err(|_| CHECK_FAILED)?);
-        }
-    }
+    // Select rules before checking and keep the same policy for all rechecks.
+    // A presentation-only filter could still capitalize text in the preview.
+    options.rule_filter.profile = profile;
     let check = |value: &str| checker.check_with_options(value, &options);
     let checked = check(text).map_err(|_| CHECK_FAILED)?;
     let total = checked.issues().len();
@@ -153,7 +146,7 @@ fn failure(message: &str) -> Value {
 fn request(
     env: &mut Env<'_>,
     input: &JString<'_>,
-    strict: bool,
+    profile: Profile,
     operation: Operation,
 ) -> jni::errors::Result<Value> {
     if input.is_null() {
@@ -177,7 +170,7 @@ fn request(
         ));
     };
     Ok(
-        std::panic::catch_unwind(|| proofread(&text, strict, operation))
+        std::panic::catch_unwind(|| proofread(&text, profile, operation))
             .unwrap_or(Err(CHECK_FAILED))
             .unwrap_or_else(failure),
     )
@@ -186,13 +179,13 @@ fn request(
 fn invoke<'local>(
     mut jni: EnvUnowned<'local>,
     input: JString<'local>,
-    strict: jboolean,
+    profile: Profile,
     operation: Operation,
 ) -> JString<'local> {
     // with_env guards the JNI frame against unwinding; exceptional VM errors
     // (such as allocation failure) are forwarded to the Java caller.
     jni.with_env(|env| -> jni::errors::Result<_> {
-        let response = request(env, &input, strict, operation)?;
+        let response = request(env, &input, profile, operation)?;
         JString::from_str(env, response.to_string())
     })
     .resolve::<ThrowRuntimeExAndDefault>()
@@ -205,7 +198,7 @@ pub extern "system" fn Java_org_orthos_proofreader_NativeProofreader_check<'loca
     text: JString<'local>,
     strict: jboolean,
 ) -> JString<'local> {
-    invoke(env, text, strict, Operation::Check)
+    invoke(env, text, document_profile(strict), Operation::Check)
 }
 
 #[unsafe(no_mangle)]
@@ -215,7 +208,7 @@ pub extern "system" fn Java_org_orthos_proofreader_NativeProofreader_fix<'local>
     text: JString<'local>,
     strict: jboolean,
 ) -> JString<'local> {
-    invoke(env, text, strict, Operation::Fix)
+    invoke(env, text, document_profile(strict), Operation::Fix)
 }
 
 #[unsafe(no_mangle)]
@@ -224,7 +217,16 @@ pub extern "system" fn Java_org_orthos_proofreader_NativeProofreader_checkFragme
     _class: JClass<'local>,
     text: JString<'local>,
 ) -> JString<'local> {
-    invoke(env, text, false, Operation::Fragment)
+    invoke(env, text, Profile::Chat, Operation::Check)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_orthos_proofreader_NativeProofreader_fixFragment<'local>(
+    env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    text: JString<'local>,
+) -> JString<'local> {
+    invoke(env, text, Profile::Chat, Operation::Fix)
 }
 
 #[cfg(test)]

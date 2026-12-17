@@ -57,8 +57,8 @@ def main(apk):
     require(re.search(r"Machine:\s+AArch64", elf), "not ARM64")
     loads = [int(line.split()[-1], 16) for line in elf.splitlines() if line.strip().startswith("LOAD ")]
     require(loads and min(loads) >= 16384, "native LOAD segment below 16 KiB alignment")
-    for name in ("check", "fix", "checkFragment"):
-        extra = "" if name == "checkFragment" else "Z"
+    for name in ("check", "fix", "checkFragment", "fixFragment"):
+        extra = "" if name.endswith("Fragment") else "Z"
         method = (rf"NativeProofreader;\)\s+name\s+: '{name}'\s+"
                   rf"type\s+: '\(Ljava/lang/String;{extra}\)Ljava/lang/String;'\s+access\s+: [^\n]*STATIC NATIVE")
         require(re.search(method, dex), f"incorrect Java declaration for {name}")
@@ -67,7 +67,7 @@ def main(apk):
     deps = set(re.findall(r"\(NEEDED\).*?\[([^]]+)\]", elf))
     require(deps <= {"libc.so", "libm.so", "libdl.so", "liblog.so", "libandroid.so"},
             f"unexpected shared library: {sorted(deps)}")
-    print(f"ARM64 · JNI check/fix/checkFragment · 16 KiB ZIP + ELF · {', '.join(sorted(deps))}")
+    print(f"ARM64 · JNI check/fix/checkFragment/fixFragment · 16 KiB ZIP + ELF · {', '.join(sorted(deps))}")
     print(f"SHA-256: {hashlib.sha256(apk.read_bytes()).hexdigest()}  {apk.name}")
 
 
