@@ -72,6 +72,16 @@ def variants(cases):
     return result
 
 
+def byte_span(label, text, issue):
+    """Check both endpoints, including issues that have no replacement."""
+    left, right = issue["span"]["start"], issue["span"]["end"]
+    if type(left) is not int or type(right) is not int or not 0 <= left <= right <= len(text):
+        raise ValueError(f"{label}: invalid byte span")
+    text[:left].decode()
+    text[right:].decode()
+    return left, right
+
+
 def assess(case, issues):
     """Score one occurrence. Strict success forbids competing or collateral alerts."""
     text = case.text.encode()
@@ -79,11 +89,7 @@ def assess(case, issues):
     end = start + len(case.target.encode())
     exact = lost_ne = False
     for issue in issues:
-        left, right = issue["span"]["start"], issue["span"]["end"]
-        if not 0 <= left <= right <= len(text):
-            raise ValueError(f"{case.id}: out-of-range byte span")
-        text[:left].decode()
-        text[right:].decode()  # reject offsets inside a UTF-8 sequence
+        left, right = byte_span(case.id, text, issue)
         replacement = issue.get("replacement")
         if replacement is None:
             continue
@@ -105,7 +111,8 @@ def assess(case, issues):
     return {"passed": passed, "exact": exact, "quiet": not issues, "lost_ne": lost_ne}
 
 
-def score(cases, output):
+def decode_issues(cases, output):
+    """Reject missing or malformed JSONL results rather than treating them as silence."""
     rows = {}
     for line in output.splitlines():
         row = json.loads(line)
@@ -117,6 +124,11 @@ def score(cases, output):
     if rows.keys() != {case.id for case in cases}:
         raise ValueError("check-jsonl response IDs do not match the challenge")
 
+    return rows
+
+
+def score(cases, output):
+    rows = decode_issues(cases, output)
     groups = defaultdict(Counter)
     failures = []
     for case in cases:
