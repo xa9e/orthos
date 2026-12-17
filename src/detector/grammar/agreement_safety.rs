@@ -354,11 +354,16 @@ fn plural_transitive_predicate_allows_fronted_object(
         return false;
     }
     let nominal = ctx.analysis.raw_surface_readings(ctx.tokens()[nominal_index].text);
+    // In «Я писали» the indeclinable initial must not displace
+    // the subject pronoun. Real abbreviations still take accusative:
+    // «МЧС вызвали», «НДС изменили».
+    let personal = nominal.iter().any(|a| {
+        a.pos == PartOfSpeech::Pronoun && a.features.case == Some(Case::Nominative)
+            && a.features.person.is_some()
+    });
     if !nominal.iter().any(|a| {
         a.pos == PartOfSpeech::Noun && a.features.case == Some(Case::Accusative)
-            // «Я» also has indeclinable initial readings. They must never
-            // displace the subject pronoun in «Я писали».
-            && !a.has_grammeme(Grammeme::Abbreviation)
+            && !(personal && a.has_grammeme(Grammeme::Abbreviation))
     }) {
         return false;
     }

@@ -74,6 +74,10 @@ fn predicate_roles_survive_profile_and_dictionary_changes() {
         ("Сложный отчёт писали долго.", Clean),
         ("Письмо писали неделю.", Clean),
         ("Маршрут изменят утром.", Clean),
+        ("МЧС вызвали.", Clean),
+        ("ВУЗ открыли давно.", Clean),
+        ("ВВП подсчитали.", Clean),
+        ("НДС изменили.", Clean),
         // A prepositional noun cannot control the predicate.
         (
             "Из печи искры быстро исчез.",
