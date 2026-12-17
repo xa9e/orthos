@@ -53,6 +53,13 @@ public final class SpellRepliesTest {
         OrthosSpellCheckerService.Reply legacy = new OrthosSpellCheckerService.Reply(-19, 42,
                 OrthosSpellCheckerService.check("Девочка пришёл", TYPO, 1, false, new SpellReview.Budget()));
         check(legacy.sentence(), 0, 0, 14, TYPO, "Девочка пришла");
+        String review = "🙂 ты неотвечаеш";
+        int offset = review.indexOf("неотвечаеш");
+        check(reply(review, 1, false).sentence(), 0, offset, "неотвечаеш".length(),
+                TYPO, "не отвечаешь");
+        check(reply(review, 0, false).sentence(), 0, offset, "неотвечаеш".length(), TYPO, null);
+        check(reply("неотвечаеш", 1, true).sentence(), 0, 0, 0, 0, null);
+        check(reply("ты недосыпаеш", 1, false).sentence(), 0, 0, 0, 0, null);
         check(reply("Я не знаю ответа.", 5, false).sentence(), 0, 0, 0, 0, null);
         check(reply("", 0, false).sentence(), 0, 0, 0, 0, null);
         check(reply("Я\ud800", 1, false).sentence(), 0, 0, 0, 0, null);

@@ -174,3 +174,26 @@ fn live_fragments_do_not_invent_sentence_boundaries_or_hide_real_typos() {
     let response = proofread("собака", Profile::Default, Operation::Check).unwrap();
     assert_eq!(response["total"], 2);
 }
+
+#[test]
+#[ignore = "requires ORTHOS_MORPH_CACHE (full morph-cache-v2)"]
+fn lexical_repair_is_tappable_but_never_automatic() {
+    production();
+    let source = "🙂 ты неотвечаеш";
+    let report = proofread(source, Profile::Chat, Operation::Check).unwrap();
+    assert_eq!(report["total"], 1);
+    assert_eq!(report["can_fix"], false);
+    let item = &report["issues"][0];
+    assert_eq!(item["start"], 6);
+    assert_eq!(item["end"], source.encode_utf16().count());
+    assert_eq!(item["replacement"], "не отвечаешь");
+    assert_eq!(item["actionable"], true);
+    assert_eq!(item["verified"], false);
+    assert_eq!(
+        proofread(source, Profile::Chat, Operation::Fix).unwrap()["text"],
+        source
+    );
+    let mixed = proofread("ты неотвечаеш, сабака", Profile::Chat, Operation::Fix).unwrap();
+    assert_eq!(mixed["applied"], 1);
+    assert_eq!(mixed["text"], "ты неотвечаеш, собака");
+}

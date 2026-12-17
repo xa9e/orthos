@@ -55,6 +55,14 @@ public final class EditorReviewTest {
         expect("🐈 Собака вошла в подъезд.".equals(edit.preview()), "real preview");
         expect("🐈 Сабака вошла в подезд.".equals(edit.source), "preview cannot change original");
 
+        Review manual = Review.check("ты неотвечаеш", Review.Mode.CHAT);
+        expect(!manual.canFix && manual.total == 1
+                && "не отвечаешь".equals(manual.issues[0].replacement),
+                "manual suggestion is visible without bulk preview");
+        Review mixed = Review.check("ты неотвечаеш, сабака", Review.Mode.CHAT);
+        expect(mixed.canFix && "ты неотвечаеш, собака".equals(mixed.preview()),
+                "bulk preview must leave review-only suggestions alone");
+
         Review multi = Review.check("Новый важный книга.", Review.Mode.STRICT);
         expect(multi.canFix && "Новая важная книга.".equals(multi.preview()), "multi-stage plan");
         for (Review.Issue issue : multi.issues) {

@@ -47,6 +47,9 @@ public final class NativeSmoke {
         expect(NativeProofreader.fix("Новый важный книга.", true), "Новая важная книга.");
         expect(NativeProofreader.check("Надо учится.", true), "\"can_fix\":false", "\"verified\":false");
         expect(NativeProofreader.fix("Надо учится.", true), "\"changed\":false");
+        expect(NativeProofreader.checkFragment("ты неотвечаеш"), "не отвечаешь",
+            "\"actionable\":true", "\"verified\":false", "\"can_fix\":false");
+        expect(NativeProofreader.fixFragment("ты неотвечаеш"), "\"changed\":false");
         String many = "Сабака. ".repeat(101);
         expect(NativeProofreader.check(many, false), "\"truncated\":true", "\"can_fix\":false");
         expect(NativeProofreader.fix(many, false), "\"ok\":false");
