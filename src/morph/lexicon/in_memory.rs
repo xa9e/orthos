@@ -295,6 +295,10 @@ fn finish_lemma_analyses(mut out: Vec<MorphAnalysis>) -> Vec<MorphAnalysis> {
 }
 
 impl MorphAnalyzer for MorphLexicon {
+    fn has_large_opencorpora(&self) -> bool {
+        large_opencorpora_vocabulary(self.entries.len(), &self.metadata)
+    }
+
     fn analyze(&self, token: &str) -> Vec<MorphAnalysis> {
         let Some(bucket) = self.entries.get(&morph_lookup_key(token)) else {
             return technical_compound_parts(token)

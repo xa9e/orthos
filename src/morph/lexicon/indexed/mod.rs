@@ -21,6 +21,7 @@ pub struct IndexedMorphAnalyzer {
     reader: Mutex<Reader>,
     supplement: MorphLexicon,
     failure: OnceLock<String>,
+    large_opencorpora: bool,
 }
 
 impl IndexedMorphAnalyzer {
@@ -65,6 +66,7 @@ impl IndexedMorphAnalyzer {
             .seek(SeekFrom::Start(metadata_offset))
             .map_err(|e| cache_err(path, e))?;
         let metadata = read_cache_metadata(&mut cache, path)?;
+        let large_opencorpora = large_opencorpora_vocabulary(count as usize, &metadata);
         let capabilities = AnalyzerCapabilities::project_lexicon(&metadata);
         let mut supplement = MorphLexicon::from_parts(HashMap::new(), metadata, capabilities);
         if include_curated_supplement {
@@ -83,6 +85,7 @@ impl IndexedMorphAnalyzer {
             }),
             supplement,
             failure: OnceLock::new(),
+            large_opencorpora,
         })
     }
 
@@ -105,6 +108,10 @@ impl IndexedMorphAnalyzer {
 }
 
 impl MorphAnalyzer for IndexedMorphAnalyzer {
+    fn has_large_opencorpora(&self) -> bool {
+        self.large_opencorpora && self.failure.get().is_none()
+    }
+
     fn analyze(&self, token: &str) -> Vec<MorphAnalysis> {
         if let Some(bucket) = self.get(Query::Form(morph_lookup_key(token))) {
             return analyze_surface_bucket(token, &bucket);

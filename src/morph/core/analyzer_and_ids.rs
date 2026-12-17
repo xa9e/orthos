@@ -7,6 +7,13 @@ pub trait MorphAnalyzer: std::fmt::Debug + Send + Sync {
         Ok(())
     }
 
+    /// Whether this analyzer has a production-scale OpenCorpora vocabulary.
+    /// This size guard excludes fixtures and partial loads. It is not an
+    /// integrity or provenance check; installers must verify release hashes.
+    fn has_large_opencorpora(&self) -> bool {
+        false
+    }
+
     fn analyses_for_lemma(&self, _lemma: &str) -> Vec<MorphAnalysis> {
         Vec::new()
     }
@@ -135,6 +142,15 @@ pub struct DictionaryMetadata {
     pub attribution: Option<String>,
     pub entry_count: Option<usize>,
     pub has_stress: bool,
+}
+
+// morph-cache-v2: 3,039,977 form buckets and 5,100,126 analyses.
+// Require both floors: a tiny dictionary with copied metadata is not large.
+fn large_opencorpora_vocabulary(forms: usize, metadata: &[DictionaryMetadata]) -> bool {
+    forms >= 3_000_000 && metadata.iter().any(|item| {
+        item.source_id.as_str() == "opencorpora"
+            && item.entry_count.is_some_and(|count| count >= 5_000_000)
+    })
 }
 
 impl DictionaryMetadata {
