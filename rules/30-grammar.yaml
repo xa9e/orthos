@@ -51,7 +51,8 @@ rules:
     source_ref: ruscorpora_syntax
   implementation_notes: >-
     Implemented as conservative typed subject-predicate relations. Forward relations cover adjacency, one proven
-    transparent adverb/particle gap, resolved `modifier + head` nominal subjects, a narrow `head + genitive dependent`
+    transparent adverb/particle gap, a transparent adverb followed by `не` for unambiguous nominative nouns,
+    resolved `modifier + head` nominal subjects, a narrow `head + genitive dependent`
     subject before finite `быть`, and a separate explicit-personal-pronoun span with at most four validated intervening
     words. Actionable prepositional scopes may also bridge a local subject to a finite predicate; nom/acc-syncretic
     subjects require an intransitive predicate. The personal-pronoun span stops on punctuation, conjunction/subordinator,
