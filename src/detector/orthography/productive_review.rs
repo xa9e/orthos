@@ -91,7 +91,7 @@ impl ProductiveCorrection {
                 replacement,
                 "productive_particle_boundary",
                 "particle_boundary",
-                "Частица пишется отдельно. Проверьте пробел и написание первого слова.",
+                "Частица пишется отдельно. Проверьте пробел и возможную опечатку.",
             ),
         };
         let replacement = preserve_cyrillic_case(token.text, candidate);
