@@ -86,7 +86,6 @@ fn fix_tree_cmd(args: FixTreeCommandArgs) -> Result<()> {
     // Read every file before checker construction or writes. A bad/invalid file
     // therefore aborts the command before any in-place mutation is possible.
     let mut documents = Vec::with_capacity(files.len());
-    let mut requested_forms = BTreeSet::new();
     let mut seen = BTreeSet::new();
     for path in files {
         // Do not plan two replacements for one file selected via aliases.
@@ -97,7 +96,6 @@ fn fix_tree_cmd(args: FixTreeCommandArgs) -> Result<()> {
         }
         let text = fs::read_to_string(&path)
             .with_context(|| format!("failed to read {}", path.display()))?;
-        requested_forms.extend(morph_forms_for_text(&text));
         documents.push((path, text));
     }
 
@@ -109,7 +107,6 @@ fn fix_tree_cmd(args: FixTreeCommandArgs) -> Result<()> {
         corpus,
         morph_lexicon,
         !no_curated_morph_supplement,
-        Some(&requested_forms),
     )?;
 
     // Plan and postcondition-check every document before the first write.

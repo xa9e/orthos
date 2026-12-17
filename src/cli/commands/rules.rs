@@ -41,23 +41,11 @@ fn test_examples_cmd(
         options.rule_filter.profile = Profile::Strict;
     }
     let selected_rules = selection_checker.selected_rules(&options).cloned().collect::<Vec<_>>();
-    let example_text = selected_rules
-        .iter()
-        .flat_map(|rule| rule.examples.invalid.iter().chain(rule.examples.valid.iter()))
-        .map(String::as_str)
-        .collect::<Vec<_>>()
-        .join("\n");
-    let requested_forms = morph_forms_for_text(&example_text);
-    let checker = if morph_lexicon.is_some() {
-        checker_from_corpus_and_morph(
-            corpus,
-            morph_lexicon,
-            include_curated_supplement,
-            Some(&requested_forms),
-        )?
-    } else {
-        Checker::new(corpus)
-    };
+    let checker = checker_from_corpus_and_morph(
+        corpus,
+        morph_lexicon,
+        include_curated_supplement,
+    )?;
     let mut failures = Vec::new();
 
     for rule in selected_rules {

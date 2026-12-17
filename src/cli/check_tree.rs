@@ -79,10 +79,6 @@ fn check_tree_cmd(args: CheckTreeCommandArgs) -> Result<()> {
         !no_curated_morph_supplement,
     )?;
     let documents = read_tree_documents_for_selection(&tree, &files)?;
-    let mut requested_forms = BTreeSet::new();
-    for (_path, text) in &documents {
-        requested_forms.extend(morph_forms_for_text(text));
-    }
 
     let corpus = load_rules_corpus(&rules)?;
     let mut options = check_options(selection, suppressions)?;
@@ -92,7 +88,6 @@ fn check_tree_cmd(args: CheckTreeCommandArgs) -> Result<()> {
         corpus,
         morph_lexicon,
         !no_curated_morph_supplement,
-        Some(&requested_forms),
     )?;
     let fail_threshold = fail_on.map(Severity::from);
 

@@ -20,12 +20,10 @@ fn debug_cmd(args: DebugCommandArgs) -> Result<()> {
     options.execution_strategy = args.execution_strategy;
     let corpus = load_rules_corpus(&args.rules)?;
     validate_check_options(&corpus, &options)?;
-    let forms = morph_forms_for_text(&text);
     let checker = checker_from_corpus_and_morph(
         corpus,
         args.morph_lexicon,
         !args.no_curated_morph_supplement,
-        Some(&forms),
     )?;
     options.debug = DebugOptions::enabled();
     let result = checker.check_with_options(&text, &options)?;

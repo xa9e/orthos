@@ -81,10 +81,6 @@ fn choose_discovered_morph_cache(
         .unwrap_or(detached_fallback)
 }
 
-fn is_user_morph_cache_path(path: &std::path::Path) -> bool {
-    user_morph_cache_path().as_deref() == Some(path)
-}
-
 fn user_morph_cache_path() -> Option<PathBuf> {
     Some(user_data_home()?.join("orthos/lexicon/opencorpora.bincache"))
 }

@@ -119,7 +119,7 @@ mod cli_output_tests {
         )
         .expect("primary fixture writes");
 
-        let lexicon = load_morph_lexicon(path.clone(), None, true).expect("lexicon loads");
+        let lexicon = load_tsv_morph_lexicon(&path, true).expect("lexicon loads");
         let _ = fs::remove_file(path);
         assert!(lexicon.analyze("колу").iter().any(|analysis| {
             analysis.lemma == "кола"
@@ -142,7 +142,7 @@ mod cli_output_tests {
         )
         .expect("primary fixture writes");
 
-        let lexicon = load_morph_lexicon(path.clone(), None, false).expect("lexicon loads");
+        let lexicon = load_tsv_morph_lexicon(&path, false).expect("lexicon loads");
         let _ = fs::remove_file(path);
         assert!(lexicon.analyze("колу").iter().all(|analysis| {
             analysis.source_id.as_ref().is_none_or(|source| {
@@ -152,37 +152,17 @@ mod cli_output_tests {
     }
 
     #[test]
-    fn selective_cache_preload_includes_russian_technical_compound_heads() {
-        let forms = morph_forms_for_text("Новый JSON-ответ и S3-бакет готовы.");
-        assert!(forms.contains("json-ответ"));
-        assert!(forms.contains("ответ"));
-        assert!(forms.contains("s3-бакет"));
-        assert!(forms.contains("бакет"));
-    }
-
-    #[test]
-    fn selective_cache_preload_includes_reflexive_candidate_without_source_lemma() {
-        let forms = morph_forms_for_text("Он УЧИТЬСЯ. Надо обновлятся. API-тся тся.");
-        for form in ["учиться", "учится", "обновлятся", "обновляться"] {
-            assert!(forms.contains(form), "{forms:?}");
-        }
-        assert!(!forms.contains("api-ться"), "{forms:?}");
-        assert!(!forms.contains("ться"), "{forms:?}");
-    }
-
-    #[test]
-    fn invalid_default_cache_falls_back_to_demo_lexicon() {
-        let mut path = std::env::temp_dir();
-        path.push(format!(
-            "orthos-invalid-cache-{}-{}.bincache",
-            std::process::id(),
-            "fallback"
+    fn invalid_binary_cache_does_not_fall_back_to_demo_lexicon() {
+        let path = std::env::temp_dir().join(format!(
+            "orthos-invalid-cache-{}-no-fallback.bincache",
+            std::process::id()
         ));
         fs::write(&path, b"bad").expect("invalid cache fixture is written");
-
-        let lexicon = load_default_morph_lexicon(&path, None);
+        let result = checker_from_corpus_and_morph(
+            Corpus::load_embedded().unwrap(), Some(path.clone()), true,
+        );
         let _ = fs::remove_file(&path);
-
-        assert!(!lexicon.analyze("девочка").is_empty());
+        let error = result.expect_err("broken caches must not enable the demo lexicon");
+        assert!(error.to_string().contains("orthos morph-install"));
     }
 }

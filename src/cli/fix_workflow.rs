@@ -101,12 +101,10 @@ fn fix_cmd(args: FixCommandArgs) -> Result<()> {
     let mut options = check_options(selection, suppressions)?;
     options.execution_strategy = execution_strategy;
     validate_check_options(&corpus, &options)?;
-    let forms = morph_forms_for_text(&text);
     let checker = checker_from_corpus_and_morph(
         corpus,
         morph_lexicon,
         !no_curated_morph_supplement,
-        Some(&forms),
     )?;
     let checked = checker.check_with_options(&text, &options)?;
     let planned = apply_verified_issue_replacements(&text, checked.checked_issues());

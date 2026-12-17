@@ -2,129 +2,61 @@ fn checker_from_corpus_and_morph(
     corpus: Corpus,
     morph_lexicon: Option<PathBuf>,
     include_curated_supplement: bool,
-    requested_forms: Option<&BTreeSet<String>>,
 ) -> Result<Checker> {
-    let Some(path) = morph_lexicon else {
-        let default_cache = default_morph_cache_path();
-        let morph = load_default_morph_lexicon(&default_cache, requested_forms);
-        return Ok(Checker::with_morph_lexicon(corpus, morph));
-    };
-    let morph = load_morph_lexicon(path, requested_forms, include_curated_supplement)?;
-    Ok(Checker::with_morph_lexicon(corpus, morph))
+    checker_with_morph_limit(
+        corpus,
+        morph_lexicon,
+        include_curated_supplement,
+        DEFAULT_CHECK_JSONL_MAX_CACHED_MORPH_FORMS,
+    )
+    .map(|(checker, _)| checker)
 }
 
-fn load_default_morph_lexicon(
-    cache_path: &std::path::Path,
-    requested_forms: Option<&BTreeSet<String>>,
-) -> MorphLexicon {
-    if cache_path.exists() {
-        match load_morph_lexicon(cache_path.to_path_buf(), requested_forms, true) {
-            Ok(morph) => return morph,
-            Err(err) => eprintln!(
-                "warning: failed to load default morph cache {} ({err:#}); falling back to bundled demo lexicon",
-                cache_path.display()
-            ),
-        }
-    } else {
-        let install_hint = if is_user_morph_cache_path(cache_path) {
-            "Run `orthos morph-install`"
-        } else {
-            "Run scripts/setup/install_morph_cache.sh from the Orthos checkout"
-        };
-        eprintln!(
-            "warning: production morphology cache not found at {}; using bundled demo morphology. {install_hint} or pass --morph-lexicon.",
-            cache_path.display()
-        );
+// All document, tree, fix/recheck and streaming paths must resolve the same
+// vocabulary. Only an explicitly selected text dictionary uses the in-memory
+// analyzer. A missing or broken installation must never enable demo rules.
+fn checker_with_morph_limit(
+    corpus: Corpus,
+    morph_lexicon: Option<PathBuf>,
+    include_curated_supplement: bool,
+    max_cached_forms: usize,
+) -> Result<(Checker, bool)> {
+    let explicit = morph_lexicon.is_some();
+    let path = morph_lexicon.unwrap_or_else(default_morph_cache_path);
+    if explicit && !looks_like_binary_morph_cache(&path) {
+        let morph = load_tsv_morph_lexicon(&path, include_curated_supplement)?;
+        return Ok((Checker::with_morph_lexicon(corpus, morph), false));
     }
-    MorphLexicon::demo()
+    let opened = orthos::morph::IndexedMorphAnalyzer::open(
+        &path,
+        include_curated_supplement,
+        max_cached_forms,
+    )
+    .with_context(|| format!(
+        "indexed morphology requires current RLI3/RLL1 indexes for {}; run `orthos morph-install` or rebuild the cache with `orthos compile-lexicon --with-indexes`",
+        path.display()
+    ));
+    let morph = if explicit {
+        opened?
+    } else {
+        opened.with_context(|| format!(
+            "failed to initialize default production morph cache {}", path.display()
+        ))?
+    };
+    Ok((Checker::with_morph_analyzer(corpus, morph), true))
 }
 
-fn load_morph_lexicon(
-    path: PathBuf,
-    requested_forms: Option<&BTreeSet<String>>,
+fn load_tsv_morph_lexicon(
+    path: &std::path::Path,
     include_curated_supplement: bool,
 ) -> Result<MorphLexicon> {
-    let loaded = if looks_like_binary_morph_cache(&path) {
-        let loaded = if let Some(forms) = requested_forms {
-            MorphLexicon::load_cache_for_forms(&path, forms)
-        } else {
-            MorphLexicon::load_cache(&path)
-        };
-        loaded.with_context(|| format!("failed to load morph cache {}", path.display()))?
-    } else {
-        MorphLexicon::load_tsv(&path)
-            .with_context(|| format!("failed to load morph lexicon {}", path.display()))?
-    };
+    let loaded = MorphLexicon::load_tsv(path)
+        .with_context(|| format!("failed to load morph lexicon {}", path.display()))?;
     Ok(if include_curated_supplement {
         loaded.with_curated_project_supplement()
     } else {
         loaded
     })
-}
-
-fn morph_forms_for_text(text: &str) -> BTreeSet<String> {
-    let mut forms = BTreeSet::new();
-    for token in tokenize(text) {
-        if !matches!(token.kind, TokenKind::Word | TokenKind::Number) {
-            continue;
-        }
-
-        let normalized = lower_ru(token.text);
-        if normalized.is_empty() {
-            continue;
-        }
-        if let Some(base) = normalized.strip_prefix("не")
-            && base.chars().count() >= 2
-        {
-            forms.insert(base.to_owned());
-        }
-        if let Some(head) = technical_compound_head_for_preload(token.text) {
-            forms.insert(lower_ru(head));
-        }
-        // The misspelled form may have no dictionary entry, so lemma
-        // expansion alone cannot load the candidate needed by the rule.
-        // Keep this bounded to one additional spelling per reflexive word.
-        if token.kind == TokenKind::Word && normalized.chars().all(char::is_alphabetic) {
-            if let Some(stem) = normalized.strip_suffix("ться") {
-                if !stem.is_empty() {
-                    forms.insert(format!("{stem}тся"));
-                }
-            } else if let Some(stem) = normalized.strip_suffix("тся")
-                && !stem.is_empty()
-            {
-                forms.insert(format!("{stem}ться"));
-            }
-        }
-        forms.insert(normalized);
-    }
-    forms
-}
-
-fn technical_compound_head_for_preload(value: &str) -> Option<&str> {
-    let (separator_start, separator) = value
-        .char_indices()
-        .rev()
-        .find(|(_, ch)| matches!(ch, '-' | '‑' | '–'))?;
-    let head_start = separator_start + separator.len_utf8();
-    let prefix = &value[..separator_start];
-    let head = &value[head_start..];
-    let prefix_has_latin_or_digit = prefix
-        .chars()
-        .any(|ch| ch.is_ascii_alphabetic() || ch.is_ascii_digit());
-    let prefix_has_cyrillic = prefix
-        .chars()
-        .any(|ch| matches!(ch, '\u{0400}'..='\u{052F}'));
-    let head_has_cyrillic = head
-        .chars()
-        .any(|ch| matches!(ch, '\u{0400}'..='\u{052F}'));
-    let head_has_latin = head.chars().any(|ch| ch.is_ascii_alphabetic());
-    (!prefix.is_empty()
-        && !head.is_empty()
-        && prefix_has_latin_or_digit
-        && !prefix_has_cyrillic
-        && head_has_cyrillic
-        && !head_has_latin)
-        .then_some(head)
 }
 
 fn read_input(input: Option<PathBuf>) -> Result<String> {
