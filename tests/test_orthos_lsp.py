@@ -58,9 +58,39 @@ class ConversionTests(unittest.TestCase):
 
 
 class OrderingTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        options = SimpleNamespace(binary="unused", morph_lexicon=None, profile="default",
+                                  debounce_ms=0, max_bytes=1024)
+        self.server = LSP["Server"](options)
+
+    async def test_slow_obsolete_check_does_not_block_the_newer_version(self):
+        entered, cancelled = asyncio.Event(), asyncio.Event()
+        published = []
+
+        async def slow(text):
+            if text == "Старый текст.":
+                entered.set()
+                try:
+                    await asyncio.Event().wait()
+                except asyncio.CancelledError:
+                    cancelled.set()
+                    raise
+            return []
+
+        self.server.check = slow
+        self.server.publish = lambda uri, version, items: published.append(version)
+        self.server.sync("textDocument/didOpen", {"textDocument": {
+            "uri": URI, "version": 1, "text": "Старый текст.",
+        }})
+        await asyncio.wait_for(entered.wait(), 3)
+        self.server.sync("textDocument/didChange", {"textDocument": {"uri": URI, "version": 2},
+                                                    "contentChanges": [{"text": "Новый текст."}]})
+        await asyncio.wait_for(asyncio.gather(*self.server.tasks, return_exceptions=True), 3)
+        self.assertTrue(cancelled.is_set())
+        self.assertEqual(published, [2])
+
     async def test_close_reopen_same_uri_and_version_drops_inflight_response(self):
-        server = LSP["Server"](SimpleNamespace(binary="unused", morph_lexicon=None, profile="default",
-                                               debounce_ms=0, max_bytes=1024))
+        server = self.server
         entered, resume = asyncio.Event(), asyncio.Event()
         published = []
 

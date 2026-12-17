@@ -7,6 +7,7 @@ import argparse
 import asyncio
 import json
 import sys
+from contextlib import suppress
 from dataclasses import dataclass, field
 from operator import itemgetter
 from pathlib import Path
@@ -21,8 +22,7 @@ def encode(value: dict) -> bytes:
 
 
 def read_frame(stream) -> bytes | None:
-    length = None
-    budget = 8192
+    length, budget = None, 8192
     while line := stream.readline(budget + 1):
         budget -= len(line)
         if budget < 0:
@@ -105,6 +105,7 @@ def diagnostics(text: str, issues: list) -> tuple[list, list]:
 class Document:
     version: int
     pending: asyncio.Task | None = None
+    running: bool = False
     fixes: list = field(default_factory=list)
     skipped: bool = False
 
@@ -135,8 +136,7 @@ class Server:
         self.command = [options.binary, "check-jsonl", "--no-config", "--profile", options.profile]
         if options.morph_lexicon:
             self.command.extend(["--morph-lexicon", options.morph_lexicon])
-        self.process = None
-        self.serial = 0
+        self.process, self.serial = None, 0
         self.lock = asyncio.Lock()
 
     async def check(self, text: str) -> list:
@@ -157,10 +157,8 @@ class Server:
     async def stop(self) -> None:
         process, self.process = self.process, None
         if process is not None and process.returncode is None:
-            try:
+            with suppress(ProcessLookupError):
                 process.kill()
-            except ProcessLookupError:
-                pass
             await process.communicate()
 
     @staticmethod
@@ -171,17 +169,19 @@ class Server:
     async def lint(self, uri: str, doc: Document, text: str) -> None:
         await asyncio.sleep(self.options.debounce_ms / 1000)
         async with self.lock:
-            # Once sent, drain even an obsolete response to keep the JSONL
-            # channel synchronized. Never publish it to a newer/reopened tab.
-            doc.pending = None
+            doc.running = True
             try:
                 issues = await asyncio.wait_for(self.check(text), timeout=20)
                 items, fixes = diagnostics(text, issues)
                 self.warned = False
-            except (OSError, asyncio.TimeoutError, ValueError, TypeError, KeyError, RecursionError):
+            except asyncio.CancelledError:
+                await self.stop()  # An interrupted stream is no longer synchronized.
+                raise
+            except (OSError, asyncio.TimeoutError, ValueError, TypeError, KeyError, RecursionError) as error:
                 await self.stop()
                 if self.docs.get(uri) is doc and not self.warned:
-                    reason = "Проверка не удалась. Проверьте путь к orthos и словарь (orthos doctor)."
+                    reason = ("Проверка заняла больше 20 с. Попробуйте более короткий текст."
+                              if isinstance(error, asyncio.TimeoutError) else "Проверьте путь и словарь (orthos doctor).")
                     send(method="window/showMessage", params={"type": 2, "message": "Orthos: " + reason})
                     self.warned = True
                 items, fixes = [], []
@@ -197,21 +197,24 @@ class Server:
             if not old or version <= old.version or not params["contentChanges"]:
                 return
             source = params["contentChanges"][-1]
-        if old and old.pending:
-            old.pending.cancel()
+        if old and old.pending and not old.pending.done():
+            # Drain fast replies to keep the worker warm, but don't let a
+            # superseded long document delay a new check by several seconds.
+            if old.running:
+                asyncio.get_running_loop().call_later(0.1, old.pending.cancel)
+            else:
+                old.pending.cancel()
         if method == "textDocument/didClose":
             if self.docs.pop(uri, None):
                 self.publish(uri, old.version, [])
             return
         doc = self.docs[uri] = Document(version)
         text = source["text"]
-        if "range" in source or len(text.encode("utf-8")) > self.options.max_bytes:
-            doc.skipped = True
-            if not old or not old.skipped:
-                reason = ("нужен полный текст документа" if "range" in source
-                          else f"превышен лимит {self.options.max_bytes} байт")
-                send(method="window/showMessage",
-                     params={"type": 2, "message": f"Orthos: проверка приостановлена, {reason}."})
+        doc.skipped = "range" in source or len(text.encode("utf-8")) > self.options.max_bytes
+        if doc.skipped and (not old or not old.skipped):
+            reason = ("нужен полный текст документа" if "range" in source
+                      else f"превышен лимит {self.options.max_bytes} байт")
+            send(method="window/showMessage", params={"type": 2, "message": f"Orthos: {reason}."})
         if doc.skipped or not text.strip():
             self.publish(uri, version, [])
         else:
@@ -220,8 +223,7 @@ class Server:
             task.add_done_callback(self.tasks.discard)
 
     def dispatch(self, message: dict) -> None:
-        method, params = message["method"], message.get("params") or {}
-        request_id = message.get("id")
+        method, params, request_id = message["method"], message.get("params") or {}, message.get("id")
         if method == "initialize" and not self.initialized:
             client = params.get("capabilities", {})
             support = client.get("textDocument", {}).get("codeAction", {})
@@ -234,8 +236,8 @@ class Server:
             send(id=request_id, result={"capabilities": capabilities, "serverInfo": {"name": "Orthos"}})
         elif not self.initialized or self.shutdown:
             if "id" in message:
-                send(id=request_id, error={"code": -32600 if self.shutdown else -32002,
-                                           "message": "Server not active"})
+                code = -32600 if self.shutdown else -32002
+                send(id=request_id, error={"code": code, "message": "Server not active"})
         elif method == "shutdown":
             self.shutdown = True
             self.docs.clear()
