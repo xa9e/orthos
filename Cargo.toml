@@ -18,21 +18,27 @@ path = "src/lib.rs"
 [[bin]]
 name = "orthos"
 path = "src/main.rs"
+required-features = ["cli"]
+
+# Embedded clients need the checker, not the downloader, compression or CLI.
+[features]
+default = ["cli"]
+cli = ["dep:clap", "dep:clap_complete", "dep:filetime", "dep:sha2", "dep:ureq", "dep:zstd"]
 
 [dependencies]
 anyhow = "1.0.104"
-clap = { version = "4.6.1", features = ["derive"] }
-clap_complete = "4"
-filetime = "0.2"
+clap = { version = "4.6.1", optional = true, features = ["derive"] }
+clap_complete = { version = "4", optional = true }
+filetime = { version = "0.2", optional = true }
 once_cell = "1.21.4"
 regex = "1.12.3"
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.150"
 serde_yaml_ng = "0.10.0"
-sha2 = "0.10"
-ureq = { version = "3", default-features = false, features = ["rustls"] }
+sha2 = { version = "0.10", optional = true }
+ureq = { version = "3", optional = true, default-features = false, features = ["rustls"] }
 walkdir = "2.5"
-zstd = "0.13"
+zstd = { version = "0.13", optional = true }
 
 [dev-dependencies]
 pretty_assertions = "1.4.1"
