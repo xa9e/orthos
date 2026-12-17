@@ -1,6 +1,12 @@
 pub trait MorphAnalyzer: std::fmt::Debug + Send + Sync {
     fn analyze(&self, token: &str) -> Vec<MorphAnalysis>;
 
+    /// Detect backing-store failures after a batch of otherwise infallible
+    /// lookups. An unreadable dictionary must not look like an unknown word.
+    fn check_health(&self) -> anyhow::Result<()> {
+        Ok(())
+    }
+
     fn analyses_for_lemma(&self, _lemma: &str) -> Vec<MorphAnalysis> {
         Vec::new()
     }

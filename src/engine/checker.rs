@@ -148,6 +148,8 @@ impl Checker {
             &options.debug,
         );
 
+        // Includes any lookups from debug materialization and parallel rules.
+        self.morph.check_health()?;
         Ok(CheckResult {
             issues,
             trusted_fix_rule_ids,

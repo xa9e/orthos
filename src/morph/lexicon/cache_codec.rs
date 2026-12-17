@@ -69,6 +69,7 @@ fn read_cache_metadata<R: Read>(
 ) -> anyhow::Result<Vec<DictionaryMetadata>> {
     let meta_count = read_u32(r, path_for_err)? as usize;
     let meta_len = read_u32(r, path_for_err)? as usize;
+    anyhow::ensure!(meta_len <= 16 * 1024 * 1024, "invalid morphology metadata size in {}", path_for_err.display());
     let mut meta_bytes = vec![0u8; meta_len];
     r.read_exact(&mut meta_bytes).map_err(|e| cache_err(path_for_err, e))?;
     let metadata: Vec<DictionaryMetadata> = serde_json::from_slice(&meta_bytes)
@@ -149,6 +150,7 @@ fn write_str<W: Write>(w: &mut W, s: &str, p: &Path) -> anyhow::Result<()> {
 
 fn read_str<R: Read>(r: &mut R, p: &Path) -> anyhow::Result<String> {
     let len = read_u32(r, p)? as usize;
+    anyhow::ensure!(len <= 1024 * 1024, "invalid morphology field size in {}", p.display());
     let mut buf = vec![0u8; len];
     r.read_exact(&mut buf).map_err(|e| cache_err(p, e))?;
     String::from_utf8(buf).map_err(|e| anyhow::anyhow!("utf8 in cache {}: {}", p.display(), e))

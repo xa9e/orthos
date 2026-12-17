@@ -33,6 +33,9 @@ include!("morph/derivation/alternations.rs");
 include!("morph/negation/verb_spacing.rs");
 include!("morph/lexicon/in_memory.rs");
 include!("morph/lexicon/cache.rs");
+#[path = "morph/lexicon/indexed/mod.rs"]
+mod indexed;
+pub use indexed::IndexedMorphAnalyzer;
 include!("morph/lexicon/cache_write.rs");
 include!("morph/lexicon/cache_sorted_compile.rs");
 include!("morph/lexicon/cache_codec.rs");

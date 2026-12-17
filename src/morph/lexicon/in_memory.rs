@@ -101,17 +101,7 @@ impl MorphLexicon {
                 Vec::new()
             };
             bucket.extend(analyses);
-            bucket.sort_by(|left, right| {
-                left.form
-                    .cmp(&right.form)
-                    .then_with(|| left.lemma.cmp(&right.lemma))
-                    .then_with(|| left.pos.cmp(&right.pos))
-                    .then_with(|| left.features.raw_tags.cmp(&right.features.raw_tags))
-                    .then_with(|| left.lemma_id.cmp(&right.lemma_id))
-                    .then_with(|| left.paradigm_id.cmp(&right.paradigm_id))
-                    .then_with(|| left.source_id.cmp(&right.source_id))
-            });
-            bucket.dedup();
+            normalize_merged_bucket(bucket);
             if let Some(index) = self.lemma_index.get_mut() {
                 index.replace_bucket(&key, &old_lemmas, bucket);
             }
@@ -221,6 +211,89 @@ fn analyses_share_canonical_paradigm(left: &MorphAnalysis, right: &MorphAnalysis
         && left.source_id == right.source_id
 }
 
+fn normalize_merged_bucket(bucket: &mut Vec<MorphAnalysis>) {
+    bucket.sort_by(|left, right| {
+        left.form
+            .cmp(&right.form)
+            .then_with(|| left.lemma.cmp(&right.lemma))
+            .then_with(|| left.pos.cmp(&right.pos))
+            .then_with(|| left.features.raw_tags.cmp(&right.features.raw_tags))
+            .then_with(|| left.lemma_id.cmp(&right.lemma_id))
+            .then_with(|| left.paradigm_id.cmp(&right.paradigm_id))
+            .then_with(|| left.source_id.cmp(&right.source_id))
+    });
+    bucket.dedup();
+}
+
+fn analyze_surface_bucket(token: &str, bucket: &[MorphAnalysis]) -> Vec<MorphAnalysis> {
+    // Entries are bucketed under the ё-folded key, so a bucket can mix
+    // analyses for spellings that differ only in ё (колеса/колёса).
+    // An explicit ё in the token is trusted as a disambiguator; a token
+    // without ё keeps the whole bucket as genuine ambiguity. OpenCorpora
+    // occasionally spells only a secondary-case form without ё inside the
+    // same canonical paradigm (счёту/datv, счету/loc2). Preserve only such
+    // typed secondary cases instead of reopening the whole folded bucket.
+    let lowered = lower_ru(token);
+    if lowered.contains('ё') {
+        let exact = bucket
+            .iter()
+            .filter(|analysis| lower_ru(&analysis.form) == lowered)
+            .collect::<Vec<_>>();
+        if !exact.is_empty() {
+            return expand_russian_adjective_case_syncretism(
+                bucket
+                .iter()
+                .filter(|analysis| {
+                    lower_ru(&analysis.form) == lowered
+                        || (analysis_has_secondary_case(analysis)
+                            && exact.iter().any(|exact_analysis| {
+                                analyses_share_canonical_paradigm(
+                                    exact_analysis,
+                                    analysis,
+                                )
+                            }))
+                })
+                .cloned()
+                .collect(),
+            );
+        }
+    }
+    expand_russian_adjective_case_syncretism(bucket.to_vec())
+}
+
+impl MorphLexicon {
+    fn raw_analyses_for_lemma(&self, lemma: &str) -> Vec<MorphAnalysis> {
+        let index = self
+            .lemma_index
+            .get_or_init(|| LemmaAnalysisIndex::build(&self.entries));
+        index
+            .by_lemma
+            .get(lemma)
+            .into_iter()
+            .flatten()
+            .filter_map(|(entry_key_index, analysis_index)| {
+                let entry_key = index.entry_keys.get(*entry_key_index)?;
+                self.entries.get(entry_key)?.get(*analysis_index).cloned()
+            })
+            .collect()
+    }
+}
+
+fn finish_lemma_analyses(mut out: Vec<MorphAnalysis>) -> Vec<MorphAnalysis> {
+    out.sort_by(|left, right| {
+        left.form
+            .cmp(&right.form)
+            .then_with(|| left.pos.cmp(&right.pos))
+            .then_with(|| left.features.raw_tags.cmp(&right.features.raw_tags))
+    });
+    out.dedup_by(|left, right| {
+        left.form == right.form
+            && left.pos == right.pos
+            && left.features.raw_tags == right.features.raw_tags
+    });
+    expand_russian_adjective_case_syncretism(out)
+}
+
 impl MorphAnalyzer for MorphLexicon {
     fn analyze(&self, token: &str) -> Vec<MorphAnalysis> {
         let Some(bucket) = self.entries.get(&morph_lookup_key(token)) else {
@@ -230,39 +303,7 @@ impl MorphAnalyzer for MorphLexicon {
                 })
                 .unwrap_or_default();
         };
-        // Entries are bucketed under the ё-folded key, so a bucket can mix
-        // analyses for spellings that differ only in ё (колеса/колёса).
-        // An explicit ё in the token is trusted as a disambiguator; a token
-        // without ё keeps the whole bucket as genuine ambiguity. OpenCorpora
-        // occasionally spells only a secondary-case form without ё inside the
-        // same canonical paradigm (счёту/datv, счету/loc2). Preserve only such
-        // typed secondary cases instead of reopening the whole folded bucket.
-        let lowered = lower_ru(token);
-        if lowered.contains('ё') {
-            let exact = bucket
-                .iter()
-                .filter(|analysis| lower_ru(&analysis.form) == lowered)
-                .collect::<Vec<_>>();
-            if !exact.is_empty() {
-                return expand_russian_adjective_case_syncretism(
-                    bucket
-                    .iter()
-                    .filter(|analysis| {
-                        lower_ru(&analysis.form) == lowered
-                            || (analysis_has_secondary_case(analysis)
-                                && exact.iter().any(|exact_analysis| {
-                                    analyses_share_canonical_paradigm(
-                                        exact_analysis,
-                                        analysis,
-                                    )
-                                }))
-                    })
-                    .cloned()
-                    .collect(),
-                );
-            }
-        }
-        expand_russian_adjective_case_syncretism(bucket.clone())
+        analyze_surface_bucket(token, bucket)
     }
 
     fn analyses_for_lemma(&self, lemma: &str) -> Vec<MorphAnalysis> {
@@ -272,31 +313,7 @@ impl MorphAnalyzer for MorphLexicon {
                 self.analyses_for_lemma(head_lemma),
             );
         }
-        let index = self
-            .lemma_index
-            .get_or_init(|| LemmaAnalysisIndex::build(&self.entries));
-        let mut out = index
-            .by_lemma
-            .get(lemma)
-            .into_iter()
-            .flatten()
-            .filter_map(|(entry_key_index, analysis_index)| {
-                let entry_key = index.entry_keys.get(*entry_key_index)?;
-                self.entries.get(entry_key)?.get(*analysis_index).cloned()
-            })
-            .collect::<Vec<_>>();
-        out.sort_by(|left, right| {
-            left.form
-                .cmp(&right.form)
-                .then_with(|| left.pos.cmp(&right.pos))
-                .then_with(|| left.features.raw_tags.cmp(&right.features.raw_tags))
-        });
-        out.dedup_by(|left, right| {
-            left.form == right.form
-                && left.pos == right.pos
-                && left.features.raw_tags == right.features.raw_tags
-        });
-        expand_russian_adjective_case_syncretism(out)
+        finish_lemma_analyses(self.raw_analyses_for_lemma(lemma))
     }
 
     fn metadata(&self) -> Vec<DictionaryMetadata> {

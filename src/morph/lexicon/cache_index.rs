@@ -230,13 +230,17 @@ fn cache_index_path(path: &Path) -> PathBuf {
 fn cache_file_stamp(path: &Path) -> anyhow::Result<CacheFileStamp> {
     let metadata = fs::metadata(path)
         .map_err(|e| anyhow::anyhow!("stat cache {}: {}", path.display(), e))?;
+    Ok(cache_stamp_from_metadata(&metadata))
+}
+
+fn cache_stamp_from_metadata(metadata: &fs::Metadata) -> CacheFileStamp {
     let modified = metadata
         .modified()
         .ok()
         .and_then(|value| value.duration_since(UNIX_EPOCH).ok());
-    Ok(CacheFileStamp {
+    CacheFileStamp {
         len: metadata.len(),
         modified_secs: modified.map_or(0, |value| value.as_secs()),
         modified_nanos: modified.map_or(0, |value| value.subsec_nanos()),
-    })
+    }
 }
