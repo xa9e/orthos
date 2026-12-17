@@ -48,6 +48,10 @@ fn chat_ambiguity_does_not_trigger_a_fix_or_a_spurious_recheck() {
             "Мы это уже обсуждали",
             "Они это уже знали",
             "Ли пришёл",
+            "ты куда пропал?",
+            "ты куда пропала?",
+            "Вы куда пропали?",
+            "мы куда идём?",
         ] {
             let checked = checker.check_with_options(text, &chat()).unwrap();
             assert!(

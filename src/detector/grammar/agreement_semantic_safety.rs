@@ -37,7 +37,7 @@ fn chat_subject_has_competing_role(
     use crate::morph::{Case, MorphCompatibility, subject_predicate_agreement_check};
 
     let word = edge.left.token.text;
-    if !ctx.analysis.chat_guards || !matches!(word, "ли" | "ЛИ" | "это" | "ЭТО") {
+    if !ctx.analysis.chat_guards || !matches!(word, "ли" | "ЛИ" | "это" | "ЭТО" | "куда") {
         return false;
     }
     let index = edge.left.token_index.get();
@@ -48,6 +48,27 @@ fn chat_subject_has_competing_role(
         // In addition to a conjunction, OpenCorpora has the name Ли. Don't
         // turn «вряд ли буду» into «вряд ли будет», or blacklist the name.
         return matches!(lower_ru(previous.text).as_str(), "вряд" | "навряд" | "едва");
+    }
+
+    if word == "куда" {
+        use crate::morph::Person;
+        // In «ты куда пропал?» the admissible adverb is not the
+        // proper-name homograph Куда. A first/second-person pronoun
+        // fixes number and person, but does not fix past-tense gender.
+        return edge.left.token_index < edge.right.token_index
+            && ctx.analysis.raw_surface_readings(word).iter().any(|a| a.pos == PartOfSpeech::Adverb)
+            && ctx.analysis.raw_surface_readings(previous.text).iter().any(|a| {
+                let person = a.features.person;
+                a.pos == PartOfSpeech::Pronoun
+                    && a.features.case == Some(Case::Nominative)
+                    && matches!(person, Some(Person::First | Person::Second))
+                    && a.features.number.is_some()
+                    && edge.right.analyses.iter().any(|verb| {
+                        verb.pos == PartOfSpeech::Verb
+                            && a.features.number == verb.features.number
+                            && verb.features.person.is_none_or(|p| Some(p) == person)
+                    })
+            });
     }
 
     // «Вы это [уже] видели?» has a personal subject compatible with the
