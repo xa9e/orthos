@@ -1,0 +1,219 @@
+"""Exercise the stdio server, not only its position conversion helpers.
+
+Run with python3 -m unittest tests.test_orthos_lsp. ORTHOS_LSP_BINARY
+and ORTHOS_LSP_LEXICON optionally select a prebuilt CLI and morphology.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import io
+import json
+import os
+import runpy
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "integrations/linux/orthos-lsp.py"
+LSP = runpy.run_path(str(SCRIPT))
+URI = "orthos://note.txt"
+
+
+def span(line: int, start: int, end: int) -> dict:
+    return {"start": {"line": line, "character": start}, "end": {"line": line, "character": end}}
+
+
+class ConversionTests(unittest.TestCase):
+    def test_header_and_document_limits_are_independent(self):
+        read = LSP["read_frame"]
+        self.assertEqual(read(io.BytesIO(b"content-length: 2\r\n\r\n{}")), b"{}")
+        for raw in (b"Content-Length: 3\r\n\r\n{}",
+                    b"Content-Length: 1\r\ncontent-length: 2\r\n\r\n{}",
+                    b"Content-Length: 999999999\r\n\r\n",
+                    b"X: " + b"a" * 9000 + b"\r\n\r\n"):
+            with self.assertRaises(ValueError):
+                read(io.BytesIO(raw))
+
+    def test_offsets_are_utf16_including_crlf_cr_lf_combining_and_astral(self):
+        raw = "я\r\nx\re\u0301\n🙂Я".encode()
+        positions = LSP["positions"](raw, {0, 2, 4, 6, 9, 10, 14, 16})
+        self.assertEqual(list(map(LSP["point"], positions.values())), [
+            (0, 0), (0, 1), (1, 0), (2, 0), (2, 2), (3, 0), (3, 2), (3, 3),
+        ])
+        for invalid in (-1, 1, 3, 13, 17):
+            with self.assertRaises(ValueError):
+                LSP["positions"](raw, {invalid})
+
+    def test_zero_width_comma_is_visible_but_does_not_replace_a_character(self):
+        issue = {"rule_id": "comma", "message": "Запятая", "severity": "warning",
+                 "span": {"start": 6, "end": 6}, "replacement": ","}
+        items, fixes = LSP["diagnostics"]("Дом где", [issue])
+        self.assertEqual(items[0]["range"], span(0, 2, 3))
+        self.assertEqual(fixes[0][2], {"range": span(0, 3, 3), "newText": ","})
+        self.assertEqual(LSP["diagnostics"]("Дом где", [{**issue, "replacement": None}])[1], [])
+
+
+class OrderingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_close_reopen_same_uri_and_version_drops_inflight_response(self):
+        server = LSP["Server"](SimpleNamespace(binary="unused", morph_lexicon=None, profile="default",
+                                               debounce_ms=0, max_bytes=1024))
+        entered, resume = asyncio.Event(), asyncio.Event()
+        published = []
+
+        async def delayed(text):
+            if text == "Я незнаю.":
+                entered.set()
+                await resume.wait()
+                return [{"span": {"start": 3, "end": 15}, "severity": "error",
+                         "rule_id": "test", "message": "Late result", "replacement": "не знаю"}]
+            return []
+
+        server.check = delayed
+        server.publish = lambda uri, version, items: published.append(items)
+        document = {"uri": URI, "version": 1, "languageId": "text"}
+        server.sync("textDocument/didOpen", {"textDocument": {**document, "text": "Я незнаю."}})
+        await asyncio.wait_for(entered.wait(), 3)
+        server.sync("textDocument/didClose", {"textDocument": {"uri": URI}})
+        server.sync("textDocument/didOpen", {"textDocument": {**document, "text": "Я не знаю."}})
+        resume.set()
+        await asyncio.wait_for(asyncio.gather(*server.tasks), 3)
+        self.assertEqual(published, [[], []])
+        self.assertEqual(server.docs[URI].fixes, [])
+
+
+class StdioTests(unittest.IsolatedAsyncioTestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.binary = os.environ.get("ORTHOS_LSP_BINARY")
+        if not cls.binary:
+            subprocess.run(["cargo", "build", "--quiet", "--locked", "--bin", "orthos"], cwd=ROOT, check=True)
+            cls.binary = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")) / "debug/orthos"
+        cls.lexicon = os.environ.get("ORTHOS_LSP_LEXICON", ROOT / "data/lexicon/demo_morph.tsv")
+
+    async def start(self, *, versioned=True, binary=None):
+        self.process = await asyncio.create_subprocess_exec(
+            sys.executable, str(SCRIPT), "--stdio", "--binary", binary or self.binary,
+            "--morph-lexicon", self.lexicon, "--debounce-ms", "100", "--max-bytes", "128",
+            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+        )
+        self.addAsyncCleanup(self.stop)
+        capabilities = {
+            "workspace": {"workspaceEdit": {"documentChanges": versioned}},
+            "textDocument": {
+                "publishDiagnostics": {"versionSupport": True},
+                "codeAction": {"codeActionLiteralSupport": {"codeActionKind": {"valueSet": ["quickfix"]}}},
+            },
+        }
+        await self.send("initialize", {"processId": None, "capabilities": capabilities}, 0)
+        reply = await self.receive()
+        self.assertEqual(reply["id"], 0)
+        server = reply["result"]["capabilities"]
+        self.assertEqual(server["positionEncoding"], "utf-16")
+        self.assertEqual(server["textDocumentSync"], {"openClose": True, "change": 1})
+        self.assertEqual("codeActionProvider" in server, versioned)
+        await self.send("initialized", {})
+
+    async def stop(self):
+        if self.process.returncode is None:
+            self.process.stdin.close()
+            await asyncio.wait_for(self.process.wait(), 5)
+        self.assertEqual(self.process.returncode, 0, (await self.process.stderr.read()).decode())
+
+    async def send(self, method, params, request_id=None):
+        msg = {"jsonrpc": "2.0", "method": method, "params": params}
+        if request_id is not None:
+            msg["id"] = request_id
+        body = json.dumps(msg, ensure_ascii=False).encode()
+        header = f"Content-Type: application/vscode-jsonrpc; charset=utf-8\r\nContent-Length: {len(body)}\r\n\r\n"
+        self.process.stdin.write(header.encode() + body)
+        await self.process.stdin.drain()
+
+    async def receive(self):
+        stream = self.process.stdout
+        header = await asyncio.wait_for(stream.readuntil(b"\r\n\r\n"), 25)
+        self.assertTrue(header.startswith(b"Content-Length: "))
+        body = await asyncio.wait_for(stream.readexactly(int(header.split(b":")[1])), 3)
+        reply = json.loads(body)
+        self.assertEqual(reply["jsonrpc"], "2.0")
+        return reply
+
+    async def diagnostics(self, version, uri=URI):
+        result = await self.receive()
+        self.assertEqual(result["method"], "textDocument/publishDiagnostics")
+        self.assertEqual((result["params"]["uri"], result["params"]["version"]), (uri, version))
+        return result["params"]["diagnostics"]
+
+    async def change(self, version, text):
+        await self.send("textDocument/didChange", {
+            "textDocument": {"uri": URI, "version": version}, "contentChanges": [{"text": text}],
+        })
+
+    async def test_actual_checker_underlines_changes_and_versioned_edits(self):
+        await self.start()
+        doc = {"uri": URI, "version": 1, "languageId": "text", "text": "Первая строка.\r\n👨🏾‍🚒 Я незнаю."}
+        await self.send("textDocument/didOpen", {"textDocument": doc})
+        items = await self.diagnostics(1)
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["code"], "ru.orthography.ne_common_confusables")
+        self.assertEqual(items[0]["range"], span(1, 10, 16))
+        action = {"textDocument": {"uri": URI}, "range": span(1, 12, 12), "context": {"diagnostics": items}}
+        await self.send("textDocument/codeAction", action, "fix")
+        result = await self.receive()
+        self.assertEqual(result["id"], "fix")
+        self.assertEqual(result["result"][0]["kind"], "quickfix")
+        self.assertEqual(result["result"][0]["edit"], {"documentChanges": [{
+            "textDocument": {"uri": URI, "version": 1},
+            "edits": [{"range": span(1, 10, 16), "newText": "не знаю"}],
+        }]})
+        for other in ({"range": span(0, 0, 6)}, {"context": {"only": ["source.fixAll"], "diagnostics": items}}):
+            await self.send("textDocument/codeAction", {**action, **other}, "other")
+            self.assertEqual((await self.receive())["result"], [])
+        await self.change(2, "Я незнаю.")
+        await self.change(3, "Я не знаю.")
+        await self.change(2, "Я незнаю.")
+        await self.send("textDocument/codeAction", action, "stale")
+        self.assertEqual((await self.receive())["result"], [])
+        self.assertEqual(await self.diagnostics(3), [])
+        await self.change(4, "Я незнаю.")
+        self.assertEqual((await self.diagnostics(4))[0]["range"], span(0, 2, 8))
+        await self.send("textDocument/didClose", {"textDocument": {"uri": URI}})
+        self.assertEqual(await self.diagnostics(4), [])
+        await self.send("shutdown", None, 10)
+        self.assertEqual(await self.receive(), {"jsonrpc": "2.0", "id": 10, "result": None})
+        await self.send("exit", None)
+
+    async def test_limit_clears_and_recovers_without_a_workspace_edit_capability(self):
+        await self.start(versioned=False)
+        doc = {"uri": URI, "version": 1, "languageId": "text", "text": "Я незнаю."}
+        await self.send("textDocument/didOpen", {"textDocument": doc})
+        self.assertTrue(await self.diagnostics(1))
+        await self.change(2, "я" * 65)
+        self.assertEqual((await self.receive())["method"], "window/showMessage")
+        self.assertEqual(await self.diagnostics(2), [])
+        await self.change(3, "я" * 66)
+        self.assertEqual(await self.diagnostics(3), [])
+        await self.change(4, "Я незнаю.")
+        self.assertTrue(await self.diagnostics(4))
+        await self.change(5, "")
+        self.assertEqual(await self.diagnostics(5), [])
+
+    async def test_missing_binary_does_not_report_clean_text_or_echo_document(self):
+        await self.start(binary=str(ROOT / "missing-orthos"))
+        text = "Некоторый приватный текст."
+        await self.send("textDocument/didOpen", {"textDocument": {
+            "uri": URI, "languageId": "text", "version": 1, "text": text,
+        }})
+        error = await self.receive()
+        self.assertEqual(error["method"], "window/showMessage")
+        self.assertNotIn(text, error["params"]["message"])
+        self.assertEqual(await self.diagnostics(1), [])
+        await self.send("workspace/unknown", {}, "unknown")
+        self.assertEqual((await self.receive())["error"]["code"], -32601)
+
+
+if __name__ == "__main__":
+    unittest.main()
