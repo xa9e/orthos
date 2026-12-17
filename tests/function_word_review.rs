@@ -8,7 +8,7 @@ use orthos::{
 const RULE: &str = "ru.orthography.cyrillic_lexicon_typo_basic";
 const CASES: &[(&str, &str, &str)] = &[
     ("Что бы успеть на поезд, выходи заранее.", "Что бы", "Чтобы"),
-    ("что бы не опоздать, нужно выйти сейчас", "что бы", "чтобы"),
+    ("Что бы не опоздать, нужно выйти сейчас.", "Что бы", "Чтобы"),
     (
         "Я посмотрел расписание. Что бы доехать до станции, мы сели на автобус.",
         "Что бы",
@@ -323,4 +323,30 @@ fn ambiguous_or_protected_readings_do_not_license_a_rewrite() {
             checked.issues()
         );
     }
+}
+
+#[test]
+#[ignore = "set ORTHOS_TEST_PRODUCTION_CACHE"]
+fn initial_chat_purpose_preserves_lowercase_and_no_terminal_period() {
+    let checker = production(true);
+    let sentence = "что бы не опоздать, нужно выйти сейчас";
+    let result = checker.check_with_options(sentence, &chat()).unwrap();
+    let [issue] = result.issues() else {
+        panic!("{:?}", result.issues());
+    };
+    assert_eq!(issue.rule_id, RULE);
+    assert_eq!(issue.replacement.as_deref(), Some("чтобы"));
+    assert_eq!(
+        apply_verified_issue_replacements(sentence, result.checked_issues()).text(),
+        sentence
+    );
+    let corrected = apply_editor_issue_replacements(sentence, result.checked_issues());
+    assert_eq!(corrected.text(), "чтобы не опоздать, нужно выйти сейчас");
+    assert!(
+        checker
+            .check_with_options(corrected.text(), &chat())
+            .unwrap()
+            .issues()
+            .is_empty()
+    );
 }
