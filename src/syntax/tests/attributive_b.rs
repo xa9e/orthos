@@ -219,3 +219,40 @@ fn bounded_modifier_projection_resolves_substantivized_noun_homonym_by_head_agre
         .iter()
         .all(|analysis| analysis.pos == crate::morph::PartOfSpeech::Adjective));
 }
+
+#[test]
+fn nested_genitive_is_an_alternative_only_in_a_local_nominal_chain() {
+    let morph = crate::morph::MorphLexicon::parse_tsv(concat!(
+        "пример\tпример\tNOUN\tmasc|sing|nomn|inan\n",
+        "пример\tпример\tNOUN\tmasc|sing|accs|inan\n",
+        "пример\tпримереть\tVERB\tmasc|sing|past|intr\n",
+        "переменных\tпеременный\tADJF\tQual|plur|gent\n",
+        "переменных\tпеременный\tADJF\tQual|plur|accs|anim\n",
+        "переменных\tпеременный\tADJF\tQual|plur|loct\n",
+        "окружения\tокружение\tNOUN\tneut|sing|gent|inan\n",
+        "окружения\tокружение\tNOUN\tneut|plur|nomn|inan\n",
+        "окружения\tокружение\tNOUN\tneut|plur|accs|inan\n",
+        "окружение\tокружение\tNOUN\tneut|sing|nomn|inan\n",
+        "окружений\tокружение\tNOUN\tneut|plur|gent|inan\n",
+        "этих\tэтот\tADJF\tApro|plur|gent\n",
+        "проверил\tпроверить\tVERB\tmasc|sing|past|tran\n",
+    ));
+    let has_conflict = |text: &str| {
+        let facts = LinguisticFactStore::new(text, &morph);
+        facts.agreement_graph().conflicts_by_kind(AgreementGraphEdgeKind::ModifierHead).next().is_some()
+    };
+    assert!(!has_conflict("пример переменных окружения"));
+    // An agreeing genitive plural phrase must still be represented.
+    let facts = LinguisticFactStore::new("пример переменных окружений", &morph);
+    assert!(facts.morphosyntax().relations_by_kind(
+        MorphosyntacticRelationKind::AttributiveAgreement
+    ).next().is_some());
+    for text in [
+        "пример переменных окружение",
+        "пример этих окружения",
+        "проверил переменных окружения",
+        "переменных окружения",
+    ] {
+        assert!(has_conflict(text), "{text}");
+    }
+}

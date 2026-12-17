@@ -97,7 +97,7 @@ fn attributive_relation_has_competing_nonmodifier_role(
     head_analyses: &[crate::morph::MorphAnalysis],
     analyses_for_token: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
 ) -> bool {
-    let agreement = agreement_check_for_analyses(
+    let agreement = crate::morph::agreement_reading_support(
         crate::morph::AgreementRelationKind::AdjectiveNoun,
         modifier_analyses,
         head_analyses,
@@ -107,6 +107,9 @@ fn attributive_relation_has_competing_nonmodifier_role(
     }
 
     modifier_readings_are_substantivized(modifier_analyses)
+        || has_nested_genitive_reading(
+            tokens, modifier_index, head_index, modifier_analyses, head_analyses, analyses_for_token,
+        )
         || pronominal_plural_can_stand_before_proper_name(
             modifier_analyses,
             head_analyses,
@@ -127,6 +130,58 @@ fn attributive_relation_has_competing_nonmodifier_role(
             head_analyses,
             analyses_for_token,
         )
+}
+
+/// A genitive can depend on a substantivized plural adjective, even when
+/// OpenCorpora lacks Subx (пример [переменных [окружения]]). Do not promote
+/// the last word's direct plural homonym to the head of a confidently
+/// *wrong* adjective phrase. This only blocks an already refuted attachment;
+/// an agreeing reading, even an ambiguous one, is left intact.
+fn has_nested_genitive_reading(
+    tokens: &[Token<'_>],
+    modifier: usize,
+    head: usize,
+    modifiers: &[crate::morph::MorphAnalysis],
+    heads: &[crate::morph::MorphAnalysis],
+    readings: &impl Fn(usize) -> Vec<crate::morph::MorphAnalysis>,
+) -> bool {
+    use crate::morph::{Case, Grammeme, Number, PartOfSpeech};
+    if !modifiers.iter().any(|a| {
+        a.pos == PartOfSpeech::Adjective
+            && a.features.number == Some(Number::Plural)
+            && a.features.case == Some(Case::Genitive)
+            && a.features.normalized_tags.contains("qual")
+            && !a.features.normalized_tags.contains("apro")
+    }) {
+        return false;
+    }
+    let Some(governor) = previous_adjacent_word_index(tokens, modifier) else {
+        return false;
+    };
+    if following_word_after_plain_gap(tokens, modifier) != Some(head)
+        || gap_has_newline(tokens, governor, head)
+        || !gap_blockers_after(tokens, governor).is_empty()
+        || !gap_blockers_after(tokens, modifier).is_empty()
+    {
+        return false;
+    }
+    let syncretic = heads.iter().any(|a| {
+        a.pos == PartOfSpeech::Noun
+            && !a.has_grammeme(Grammeme::ProperName)
+            && a.features.case == Some(Case::Genitive)
+            && a.features.number == Some(Number::Singular)
+            && heads.iter().any(|b| {
+                b.pos == PartOfSpeech::Noun
+                    && b.lemma == a.lemma
+                    && b.features.number == Some(Number::Plural)
+                    && matches!(b.features.case, Some(Case::Nominative | Case::Accusative))
+            })
+    });
+    syncretic && readings(governor).iter().any(|a| {
+        a.pos == PartOfSpeech::Noun
+            && !a.has_grammeme(Grammeme::ProperName)
+            && matches!(a.features.case, Some(Case::Nominative | Case::Accusative))
+    })
 }
 
 fn modifier_readings_are_substantivized(
