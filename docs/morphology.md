@@ -144,20 +144,17 @@ All fixture importers preserve ambiguity. Multiple analyses for one surface form
 
 ## Agreement model
 
-Adjective–noun agreement is intentionally two-stage:
+`feature_unification_agreement_check` evaluates pairs of role-eligible analyses. A
+compatible pair supports agreement. Otherwise, any unrefuted but incomplete pair
+makes the result unknown. To prove incompatibility, every eligible pair must conflict;
+different pairs can conflict on different features. Ambiguous roles or no eligible
+pairs do not establish incompatibility. A detector still needs a reliable syntactic
+link to report it, and a safe repair may require stronger evidence.
 
-- pair-level compatibility checks whether two concrete analyses conflict in case/number/gender;
-- detector-level rejection requires a complete, unambiguous adjective/participle analysis on the left and a complete, unambiguous noun analysis on the right.
-
-This means:
-
-- compatible analysis ⇒ no diagnostic;
-- unknown token ⇒ no diagnostic;
-- missing case/number/gender where needed ⇒ no diagnostic;
-- multiple competing signatures ⇒ no diagnostic;
-- one complete adjective signature + one complete noun signature + no compatibility ⇒ diagnostic.
-
-Plural agreement ignores gender. Singular agreement compares gender, with `Gender::Common` treated as compatible with masculine/feminine/neuter.
+Plural agreement ignores gender. In singular, `Gender::Common` is compatible with
+masculine, feminine and neuter. Relative case is not an antecedent constraint.
+See [whole-reading agreement and nominal reference](language-model/17-agreement-and-nominal-reference.md)
+for the distinction between morphological conflict and a reportable attachment.
 
 Low-level helpers return `MorphCompatibility` so callers can distinguish:
 

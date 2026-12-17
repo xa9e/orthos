@@ -6,6 +6,9 @@
 
 The implementation lives in `src/syntax.rs` and is designed around one rule: **miss hard punctuation cases rather than emit noisy local advice**.
 
+For agreement, [whole readings and nominal reference](language-model/17-agreement-and-nominal-reference.md)
+explains why an incompatible lexical edge alone is insufficient to diagnose a relative or a detached participle.
+
 ## Scope
 
 The syntax layer is optimized for conservative rule-based checks:

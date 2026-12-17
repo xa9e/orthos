@@ -112,6 +112,10 @@ technical prose while still handling ordinary local relative clauses.
 
 ### Coordinated antecedents
 
+The [nominal reference index and attachment policy](17-agreement-and-nominal-reference.md)
+keep these alternatives separate from the lexical agreement edge. A group interpretation
+does not turn the last noun into a plural dictionary entry.
+
 The coordination layer is consulted before a nearest noun is treated as the sole
 antecedent. Additive nominal groups (`X и Y`, `X, Y и Z`) can prove aggregate plural
 number, so `Проект и система, которые работают` does not become the false nearest-head

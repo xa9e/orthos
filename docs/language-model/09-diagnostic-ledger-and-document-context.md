@@ -23,6 +23,13 @@ Each entry stores:
 
 This matters because false positives are not debugged only by looking at emitted issues. The useful question is often: *why did the engine stay silent here?* The ledger gives a machine-readable answer.
 
+For [nominal attachments](17-agreement-and-nominal-reference.md),
+`LinguisticFactStore::diagnostic_ledger()` keeps the original lexical conflict even
+when a group reading makes the entry suppressed. Inspect the proof's blockers and
+`nominal_attachment` fact, not just the presence of a conflict. Standalone
+`DiagnosticLedger::from_facts` has no document reference index and still reflects
+the raw graph.
+
 ## Coordination-backed PunctuationSlot
 
 `PunctuationSlot` now uses two sources for comma expectation inside homogeneous-member contexts:

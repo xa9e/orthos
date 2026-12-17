@@ -187,6 +187,22 @@ are resolved globally so one subject and one predicate participate in at most on
 jq '.debug.analysis.fact_store | {predicate_cores, clause_cores}' debug.json
 ```
 
+## Nominal attachment decisions
+
+In v20, `debug.analysis.fact_store` can also show [nominal reference evidence](language-model/17-agreement-and-nominal-reference.md):
+
+- `nominal_references`: nonlexical candidates in head order. Member and connector token indices
+  are capped separately at `max_tokens`; counts are untruncated.
+- `nominal_attachments`: supported agreement edges in graph order. Compare `lexical_compatibility`
+  to `decision`, `reason` and `source`. Join by `head_token`; `alternatives` excludes the lexical head.
+
+Both lists use independent `max_fact_items` limits and are omitted when empty. These are facts, not
+emitted issues: an incompatible lexical pair can be accepted through a group reading.
+
+```bash
+jq '.debug.analysis.fact_store | {nominal_references, nominal_attachments}' debug.json
+```
+
 ## Relative-clause facts
 
 Debug schema version `7` extends each relative-clause entry with optional

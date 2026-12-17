@@ -185,6 +185,23 @@ relation, уверенность и общий syntactic island. Конкури�
 jq '.debug.analysis.fact_store | {predicate_cores, clause_cores}' debug.json
 ```
 
+## Согласование с именной группой
+
+В версии `20` в `debug.analysis.fact_store` доступны [данные о выборе вершины](language-model/17-agreement-and-nominal-reference.ru.md):
+
+- `nominal_references`: альтернативы одиночному существительному в порядке вершин. Длина каждого списка
+  индексов участников и союзов ограничена `max_tokens`, но счётчики сохраняют полное число элементов.
+- `nominal_attachments`: поддерживаемые связи в порядке рёбер графа. Сравните `lexical_compatibility`
+  с `decision`, `reason` и `source`. Ключ связи с первым списком — `head_token`. В `alternatives`
+  не входит само существительное.
+
+К каждому списку отдельно применяется `max_fact_items`. Пустые списки не выводятся.
+Это данные модели, а не список ошибок: несовместимость с отдельным словом ещё не исключает согласования с группой.
+
+```bash
+jq '.debug.analysis.fact_store | {nominal_references, nominal_attachments}' debug.json
+```
+
 ## Факты относительных придаточных
 
 Версия debug-схемы `7` добавляет к relative-clause entry необязательное поле
