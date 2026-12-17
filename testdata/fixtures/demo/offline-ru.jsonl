@@ -1,0 +1,20 @@
+{"id": "abstract", "text": "если подумать обстрактно", "target": "обстрактно", "expected": "абстрактно"}
+{"id": "ne_znaju", "text": "я незнаю куда идти", "target": "незнаю", "expected": "не знаю"}
+{"id": "future", "text": "будующий проект уже готов", "target": "будующий", "expected": "будущий"}
+{"id": "sorry", "text": "извените за задержку", "target": "извените", "expected": "извините"}
+{"id": "here", "text": "ключи лежат сдесь", "target": "сдесь", "expected": "здесь"}
+{"id": "anyway", "text": "вообщем всё понятно", "target": "вообщем", "expected": "в общем"}
+{"id": "unlikely", "text": "мы врятли успеем", "target": "врятли", "expected": "вряд ли"}
+{"id": "agreement", "text": "девочка пришёл домой", "target": "пришёл", "expected": "пришла"}
+{"id": "agreement_plural", "text": "они пришёл домой", "target": "пришёл", "expected": "пришли"}
+{"id": "hyphen", "text": "я попрежнему жду", "target": "попрежнему", "expected": "по-прежнему"}
+{"id": "spacing", "text": "поидее уже поздно", "target": "поидее", "expected": "по идее"}
+{"id": "too_much", "text": "это уже черезчур", "target": "черезчур", "expected": "чересчур"}
+{"id": "together", "text": "я хочу пойти вмсете", "target": "вмсете", "expected": "вместе"}
+{"id": "hello", "text": "превет как дела", "target": "превет", "expected": "привет"}
+{"id": "clean_abstract", "text": "если подумать абстрактно", "target": null, "expected": null}
+{"id": "clean_chat", "text": "привет как дела", "target": null, "expected": null}
+{"id": "clean_ne", "text": "ну я не знаю", "target": null, "expected": null}
+{"id": "clean_colloquial", "text": "щас буду", "target": null, "expected": null}
+{"id": "clean_homograph", "text": "переведи деньги на счёт", "target": null, "expected": null}
+{"id": "tatar_name", "text": "айгуль пришла домой", "target": null, "expected": null}

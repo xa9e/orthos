@@ -1,0 +1,21 @@
+case	message	target	expected	Orthos_chat	LanguageTool_6.6	Hunspell_1.7.2
+abstract	если подумать обстрактно	обстрактно	абстрактно	exact	exact	exact
+ne_znaju	я незнаю куда идти	незнаю	не знаю	exact	exact	exact
+future	будующий проект уже готов	будующий	будущий	exact	exact	exact
+sorry	извените за задержку	извените	извините	exact	exact	exact
+here	ключи лежат сдесь	сдесь	здесь	exact	exact	exact
+anyway	вообщем всё понятно	вообщем	в общем	exact	flagged_only	flagged_only
+unlikely	мы врятли успеем	врятли	вряд ли	exact	flagged_only	flagged_only
+agreement	девочка пришёл домой	пришёл	пришла	exact	missed	missed
+agreement_plural	они пришёл домой	пришёл	пришли	exact	exact	missed
+hyphen	я попрежнему жду	попрежнему	по-прежнему	exact	exact	flagged_only
+spacing	поидее уже поздно	поидее	по идее	exact	exact	exact
+too_much	это уже черезчур	черезчур	чересчур	exact	exact	exact
+together	я хочу пойти вмсете	вмсете	вместе	exact	exact	exact
+hello	превет как дела	превет	привет	exact	exact	exact
+clean_abstract	если подумать абстрактно			quiet	flagged	quiet
+clean_chat	привет как дела			quiet	flagged	quiet
+clean_ne	ну я не знаю			quiet	flagged	quiet
+clean_colloquial	щас буду			quiet	flagged	flagged
+clean_homograph	переведи деньги на счёт			quiet	flagged	quiet
+tatar_name	айгуль пришла домой			quiet	flagged	flagged

@@ -138,9 +138,9 @@ class ProjectHealthTests(unittest.TestCase):
 
             errors = onboarding_errors(root)
 
-        self.assertTrue(any("quickstart.sh" in error for error in errors))
+        self.assertTrue(any("cargo install --path . --locked" in error for error in errors))
         self.assertTrue(any("orthos morph-install" in error for error in errors))
-        self.assertTrue(any("orthos init" in error for error in errors))
+        self.assertTrue(any("orthos fix --profile chat" in error for error in errors))
 
     def test_onboarding_errors_accept_complete_minimal_surface(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -160,20 +160,17 @@ class ProjectHealthTests(unittest.TestCase):
                 path.write_text("fixture\n", encoding="utf-8")
                 if relative.startswith("scripts/"):
                     path.chmod(0o755)
-            markers = "\n".join(
-                [
-                    "./scripts/setup/quickstart.sh",
-                    "orthos check file",
-                    "orthos check-tree docs",
-                    "orthos morph-install",
-                    "orthos init",
-                    "orthos doctor",
-                    "orthos machine-info",
-                    "orthos protocol-schema",
-                ]
+            markers = (
+                "cargo install --path . --locked\n"
+                "orthos fix --profile chat\n"
+                "orthos morph-install\n"
+                "integrations/android/BUILD.md\n"
+                "integrations/linux/README.md\n"
             )
-            (root / "README.md").write_text(markers, encoding="utf-8")
-            (root / "README.ru.md").write_text(markers, encoding="utf-8")
+            (root / "README.md").write_text(
+                markers + "docs/CLI_USAGE.md\ndocs/PROJECT_CONFIG.md\n", encoding="utf-8")
+            (root / "README.ru.md").write_text(
+                markers + "docs/CLI_USAGE.ru.md\ndocs/PROJECT_CONFIG.ru.md\n", encoding="utf-8")
 
             errors = onboarding_errors(root)
 

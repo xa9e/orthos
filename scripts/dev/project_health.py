@@ -36,27 +36,11 @@ OVERSIZED_FILE_ALLOWLIST = {
     Path("data/protocol/orthos-machine-v1.schema.json"),
 }
 BAD_LOCK_CHECKSUM = "Could not get crate checksum"
+README_QUICKSTART = ("cargo install --path . --locked", "orthos fix --profile chat",
+                     "orthos morph-install", "integrations/android/BUILD.md", "integrations/linux/README.md")
 ONBOARDING_MARKERS = {
-    "README.md": (
-        "./scripts/setup/quickstart.sh",
-        "orthos check ",
-        "orthos check-tree ",
-        "orthos morph-install",
-        "orthos init",
-        "orthos doctor",
-        "orthos machine-info",
-        "orthos protocol-schema",
-    ),
-    "README.ru.md": (
-        "./scripts/setup/quickstart.sh",
-        "orthos check ",
-        "orthos check-tree ",
-        "orthos morph-install",
-        "orthos init",
-        "orthos doctor",
-        "orthos machine-info",
-        "orthos protocol-schema",
-    ),
+    "README.md": (*README_QUICKSTART, "docs/CLI_USAGE.md", "docs/PROJECT_CONFIG.md"),
+    "README.ru.md": (*README_QUICKSTART, "docs/CLI_USAGE.ru.md", "docs/PROJECT_CONFIG.ru.md"),
 }
 REQUIRED_ONBOARDING_PATHS = (
     Path("docs/PROJECT_CONFIG.md"),
