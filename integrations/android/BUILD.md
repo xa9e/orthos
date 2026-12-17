@@ -172,7 +172,7 @@ cargo build --release --locked --target-dir integrations/android/build/host \
 ```bash
 ORTHOS_KEYSTORE=/private/release.p12 \
 ORTHOS_KEYSTORE_PASS_FILE=/private/release.pass \
-ORTHOS_KEY_ALIAS=orthos ORTHOS_VERSION_CODE=7 ORTHOS_VERSION_NAME=0.6.1 \
+ORTHOS_KEY_ALIAS=orthos ORTHOS_VERSION_CODE=8 ORTHOS_VERSION_NAME=0.7.1 \
   ./integrations/android/build-apk.sh
 ```
 
