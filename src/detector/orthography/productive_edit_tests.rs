@@ -5,10 +5,10 @@ mod productive_edit_tests {
     fn find(model: &dyn MorphAnalyzer, word: &str) -> Option<(String, SpellingEditKind)> {
         let analysis = AnalysisContext::new(word, model);
         let ctx = DetectorContext::new(&analysis);
-        productive_edit_candidate(&ctx, word)
-            .ok()
-            .flatten()
-            .map(|c| (c.surface, c.kind))
+        match productive_edit_choice(&ctx, word) {
+            Ok(Some(EditChoice::Single(c))) => Some((c.surface, c.kind)),
+            _ => None,
+        }
     }
 
     #[test]
@@ -40,6 +40,7 @@ mod productive_edit_tests {
             source: "олгоритм",
             scratch: String::new(),
             left: 0,
+            alternative: None,
             found: Some((
                 0,
                 SpellingCandidate {
@@ -49,6 +50,42 @@ mod productive_edit_tests {
             )),
         };
         assert!(search.probe(0, 1, &['е'], None).is_err());
+    }
+
+    #[test]
+    fn symmetric_miss_preserves_two_manual_options_without_favoring_search_order() {
+        let Some(path) = std::env::var_os("ORTHOS_TEST_PRODUCTION_CACHE") else {
+            return;
+        };
+        for (supplement, limit) in [(false, 0), (true, 1), (false, 64)] {
+            let model = IndexedMorphAnalyzer::open(&path, supplement, limit).unwrap();
+            let surface = "наьираемого";
+            let analysis = AnalysisContext::new(surface, &model);
+            let ctx = DetectorContext::new(&analysis);
+            let Ok(Some(EditChoice::Ambiguous(pair))) = productive_edit_choice(&ctx, surface)
+            else {
+                panic!("the key ь is equally close to т and б");
+            };
+            assert_eq!(pair, ["набираемого", "натираемого"]);
+            // A plausible dropped letter, suffix or known surface still
+            // blocks *both* a singleton and a list of choices.
+            for keep in [
+                "предагать",
+                "читаеп",
+                "набираемого",
+                "натираемого",
+                "дрожашему",
+                "наьираемого2",
+            ] {
+                let analysis = AnalysisContext::new(keep, &model);
+                let ctx = DetectorContext::new(&analysis);
+                assert!(
+                    productive_edit_choice(&ctx, keep).ok().flatten().is_none(),
+                    "{keep}"
+                );
+            }
+            model.check_health().unwrap();
+        }
     }
 
     #[test]

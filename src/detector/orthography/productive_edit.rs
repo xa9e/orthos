@@ -10,75 +10,7 @@
 // character. The caller independently caps distinct OOVs per request.
 const PRODUCTIVE_EDIT_PROBES: usize = 256;
 
-struct EditSearch<'a> {
-    morph: &'a dyn MorphAnalyzer,
-    source: &'a str,
-    scratch: String,
-    left: usize,
-    found: Option<(usize, SpellingCandidate)>,
-}
-
-impl EditSearch<'_> {
-    fn veto_key_alternatives(
-        &mut self,
-        letters: &[char],
-        pivot: usize,
-    ) -> std::result::Result<(), ()> {
-        use crate::keyboard::{adjacent, neighbors};
-        // When typing two nearby keys in succession either can be skipped.
-        // Check both gaps adjoining the suspected hit; e.g. дрожашему
-        // admits not only дрожащему but also дрожавшему.
-        for gap in pivot..=pivot + 1 {
-            for &c in neighbors(letters[gap]) {
-                self.probe(gap, 0, &[c], None)?;
-            }
-            if gap > 0 {
-                for &c in neighbors(letters[gap - 1]) {
-                    if !adjacent(letters[gap], c) {
-                        self.probe(gap, 0, &[c], None)?;
-                    }
-                }
-            }
-        }
-        Ok(())
-    }
-
-    fn probe(
-        &mut self,
-        index: usize,
-        remove: usize,
-        add: &[char],
-        operation: Option<SpellingEditKind>,
-    ) -> std::result::Result<(), ()> {
-        // Eligibility checks every input letter is a two-byte Russian character.
-        // Keep one reusable buffer; generated misses never enter a text cache.
-        let s = &mut self.scratch;
-        s.clear();
-        s.push_str(&self.source[..2 * index]);
-        s.extend(add);
-        s.push_str(&self.source[2 * (index + remove)..]);
-        if s == self.source || self.found.as_ref().is_some_and(|(_, c)| c.surface == *s) {
-            return Ok(());
-        }
-        self.left = self.left.checked_sub(1).ok_or(())?;
-        let readings = self.morph.analyze(s);
-        if readings.is_empty() {
-            return Ok(());
-        }
-        let kind = operation.ok_or(())?;
-        if self.found.is_some() || !eligible_edit_readings(s, &readings, kind) {
-            return Err(());
-        }
-        self.found = Some((
-            index,
-            SpellingCandidate {
-                surface: s.clone(),
-                kind,
-            },
-        ));
-        Ok(())
-    }
-}
+include!("productive_edit_search.rs");
 
 fn eligible_edit_readings(
     surface: &str,
@@ -142,10 +74,10 @@ fn eligible_edit_readings(
     ordinary
 }
 
-fn productive_edit_candidate(
+fn productive_edit_choice(
     ctx: &DetectorContext<'_>,
     surface: &str,
-) -> std::result::Result<Option<SpellingCandidate>, ()> {
+) -> std::result::Result<Option<EditChoice>, ()> {
     if !ctx.morph.has_large_opencorpora()
         || !(14..=40).contains(&surface.len())
         || !surface.chars().all(|c| matches!(c, 'а'..='я' | 'ё'))
@@ -162,6 +94,7 @@ fn productive_edit_candidate(
         scratch: String::with_capacity(surface.len() + 8),
         left: PRODUCTIVE_EDIT_PROBES,
         found: None,
+        alternative: None,
     };
     use SpellingEditKind::{
         ExtraLetter, KeyboardNeighbor, MissingLetter, Substitution, Transposition,
@@ -241,6 +174,8 @@ fn productive_edit_candidate(
         for i in 0..n {
             search.probe(i, 1, &[], None)?;
         }
+        // Tied keyboard readings share source, kind and pivot. All tests
+        // here inspect those three only, so every veto covers both.
         // A skipped key can masquerade as a substitution. In particular,
         // «предагать» may lack л after д; the fact that л and д are next
         // to each other should not turn it into «прелагать».
@@ -291,7 +226,7 @@ fn productive_edit_candidate(
     if !ctx.morph.has_large_opencorpora() {
         return Err(());
     }
-    Ok(search.found.map(|(_, c)| c))
+    Ok(search.finish())
 }
 
 #[cfg(test)]
