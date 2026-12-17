@@ -9,7 +9,7 @@ fn collect_nominal_references(
 ) -> Vec<NominalReferenceCandidate> {
     let mut out = groups
         .iter()
-        .filter_map(|group| reference_from_nominal_group(tokens, group))
+        .filter_map(|group| reference_from_nominal_group(tokens, ambiguity, islands, group))
         .collect::<Vec<_>>();
 
     // Subject coordination cannot represent oblique complements. It also
@@ -62,29 +62,81 @@ fn nominal_conjunction_kind(surface: &str) -> Option<NominalReferenceKind> {
     }
 }
 
+/// A syntactic group can greedily include the first nominal of a
+/// possessive relative clause, e.g. "сервер и клиент, адреса которых …".
+/// A homonymous preposition can also look like a third noun. Split only at
+/// a comma followed by a grounded relative + predicate in the same island.
+/// The result never depends on the pronoun's number or gender.
+fn nominal_relative_boundary(
+    tokens: &[Token<'_>],
+    ambiguity: &AmbiguityModel<'_>,
+    islands: &SyntacticIslandMap,
+    front: &CoordinationMember<'_>,
+) -> bool {
+    use crate::morph::{Case, PartOfSpeech};
+    let start = front.token_index.get();
+    let Some(relative) = following_word_after_plain_gap(tokens, start) else {
+        return false;
+    };
+    let preposition = crate::morph::is_known_russian_preposition(front.token.text)
+        || front
+            .analyses
+            .iter()
+            .any(|a| a.pos == PartOfSpeech::Preposition);
+    if !ambiguity
+        .analyses_for_token(crate::analysis::TokenIndex::new(relative))
+        .iter()
+        .any(|a| {
+            is_relative_pronoun_reading(a)
+                && (preposition || a.features.case == Some(Case::Genitive))
+        })
+    {
+        return false;
+    }
+    let Some((predicate, _)) = next_proven_predicate(tokens, ambiguity, relative, 6) else {
+        return false;
+    };
+    islands.can_link_tokens(start, predicate)
+        && !gap_has_newline(tokens, start, predicate)
+        && tokens[relative + 1..predicate]
+            .iter()
+            .all(|token| matches!(token.kind, TokenKind::Word | TokenKind::Whitespace))
+}
+
 fn reference_from_nominal_group(
     tokens: &[Token<'_>],
+    ambiguity: &AmbiguityModel<'_>,
+    islands: &SyntacticIslandMap,
     group: &CoordinationGroup<'_>,
 ) -> Option<NominalReferenceCandidate> {
-    use crate::morph::Number;
     if group.kind != CoordinationGroupKind::NominalSubject
         || !group.is_actionable()
         || gap_has_newline(tokens, group.start_token(), group.end_token())
     {
         return None;
     }
-    let kind = if group.agreement_number == Some(Number::Plural)
-        && group
-            .connectors
-            .iter()
-            .all(|c| c.preceding_comma_span.is_none())
+    let end = group
+        .connectors
+        .iter()
+        .zip(group.members.iter().skip(1))
+        .position(|(connector, front)| {
+            connector.kind == CoordinationConnectorKind::Comma
+                && nominal_relative_boundary(tokens, ambiguity, islands, front)
+        })
+        .unwrap_or(group.connectors.len());
+    if end == 0 {
+        return None;
+    }
+    let members = &group.members[..=end];
+    let connectors = &group.connectors[..end];
+    let kind = if additive_subject_coordination(members, connectors)
+        && connectors.iter().all(|c| c.preceding_comma_span.is_none())
     {
         NominalReferenceKind::Additive
-    } else if group.connectors.iter().all(|c| {
+    } else if connectors.iter().all(|c| {
         c.kind == CoordinationConnectorKind::Comma
             || nominal_conjunction_kind(c.token.text) == Some(NominalReferenceKind::Disjunctive)
-    }) && group
-        .connectors
+    }) && connectors
         .iter()
         .any(|c| c.kind != CoordinationConnectorKind::Comma)
     {
@@ -92,7 +144,7 @@ fn reference_from_nominal_group(
     } else {
         NominalReferenceKind::UnresolvedCoordination
     };
-    let (head, rest) = group.members.split_last()?;
+    let (head, rest) = members.split_last()?;
     let readings = head
         .analyses
         .iter()
@@ -110,8 +162,8 @@ fn reference_from_nominal_group(
     Some(NominalReferenceCandidate {
         head: head.token_index,
         kind,
-        members: group.members.iter().map(|m| m.token_index).collect(),
-        connectors: group.connectors.iter().map(|c| c.token_index).collect(),
+        members: members.iter().map(|m| m.token_index).collect(),
+        connectors: connectors.iter().map(|c| c.token_index).collect(),
         shared_cases: readings.iter().filter_map(|a| a.features.case).collect(),
         head_readings: readings,
     })
@@ -128,13 +180,11 @@ fn nominal_head_witness(a: &crate::morph::MorphAnalysis) -> bool {
 /// Do not use group.shared_cases: that intersection includes *all* parts
 /// of speech and can borrow a case from an unrelated homonym.
 fn nominal_case_witness(a: &crate::morph::MorphAnalysis, b: &crate::morph::MorphAnalysis) -> bool {
+    // A relative does not agree with the antecedent in case or animacy.
+    // The attachment policy checks mixed accusatives for participles only.
     nominal_head_witness(b)
-        && a.features.case == b.features.case
-        && (a.features.case != Some(crate::morph::Case::Accusative)
-            || a.features
-                .animacy
-                .zip(b.features.animacy)
-                .is_none_or(|(x, y)| x == y))
+        && crate::morph::case_compatibility(a.features.case, b.features.case)
+            == crate::morph::MorphCompatibility::Compatible
 }
 
 fn reference_from_oblique_pair(
