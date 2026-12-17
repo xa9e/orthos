@@ -2,6 +2,8 @@
 #[value(rename_all = "kebab-case")]
 enum ProfileArg {
     Default,
+    /// Low-noise proofreading for messages, without editorial punctuation or casing.
+    Chat,
     Strict,
     TypographyOnly,
     GrammarResearch,
@@ -11,6 +13,7 @@ impl From<ProfileArg> for Profile {
     fn from(value: ProfileArg) -> Self {
         match value {
             ProfileArg::Default => Self::Default,
+            ProfileArg::Chat => Self::Chat,
             ProfileArg::Strict => Self::Strict,
             ProfileArg::TypographyOnly => Self::TypographyOnly,
             ProfileArg::GrammarResearch => Self::GrammarResearch,

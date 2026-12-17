@@ -1,7 +1,7 @@
 fn parse_config_profile(value: &str, path: &std::path::Path) -> Result<ProfileArg> {
     ProfileArg::from_str(value, true).map_err(|_| {
         anyhow::anyhow!(
-            "invalid profile `{value}` in {}; expected default, strict, typography-only, or grammar-research",
+            "invalid profile `{value}` in {}; expected default, chat, strict, typography-only, or grammar-research",
             path.display()
         )
     })

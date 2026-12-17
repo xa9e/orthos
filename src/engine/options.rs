@@ -19,6 +19,8 @@ pub enum ExecutionStrategy {
 pub enum Profile {
     #[default]
     Default,
+    /// Low-noise spelling and agreement checks for unfinished messages.
+    Chat,
     Strict,
     TypographyOnly,
     GrammarResearch,
@@ -28,6 +30,7 @@ impl Profile {
     pub fn matches(self, rule: &Rule) -> bool {
         match self {
             Self::Default => rule.is_default_safe(),
+            Self::Chat => matches_chat_rule(rule),
             Self::Strict => rule.status == RuleStatus::Implemented,
             Self::TypographyOnly => {
                 rule.status == RuleStatus::Implemented && rule.domain == Domain::Typography
@@ -36,6 +39,46 @@ impl Profile {
                 rule.status == RuleStatus::Research && rule.domain == Domain::Grammar
             }
         }
+    }
+}
+
+/// Select the live plan before analysis, not after rendering diagnostics. The
+/// checker, fix verification, editor previews and rule listings must agree.
+/// Only reviewed detector families are eligible: new rules should not silently
+/// turn a message into a document with casing, typography or style demands.
+fn matches_chat_rule(rule: &Rule) -> bool {
+    use crate::corpus::Detector;
+
+    if !rule.is_default_safe() || rule.tags.iter().any(|tag| tag == "casing") {
+        return false;
+    }
+    match (&rule.domain, &rule.detector) {
+        // Bounded controller/target checks and agreement evidence have their
+        // own guards. Selection never upgrades a diagnostic to an automatic fix.
+        (Domain::Orthography, Detector::TsyaHeuristic { .. }) => true,
+        (
+            Domain::Grammar,
+            Detector::SubjectPredicateAgreementBasic { .. }
+            | Detector::SubjectPredicateAgreementExpanded { .. }
+            | Detector::CoordinatedSubjectPredicateAgreementPrecise { .. }
+            | Detector::NumeralNounAgreementBasic { .. },
+        ) => true,
+        (
+            Domain::Orthography | Domain::Grammar,
+            Detector::ConfusableTokens { .. }
+            | Detector::PhraseMap { .. }
+            | Detector::CaseSensitivePhraseMap { .. },
+        )
+        | (
+            Domain::Orthography,
+            Detector::NegatedVerbSpacingBasic { .. }
+            | Detector::NegatedShortParticipleBasic { .. }
+            | Detector::ShortParticipleSingleNBasic { .. }
+            | Detector::CyrillicLexiconTypoBasic { .. }
+            | Detector::CyrillicSingleSubstitution { .. }
+            | Detector::ZhiShiChaShcha { .. },
+        ) => rule.is_trusted_auto_fix_policy(),
+        _ => false,
     }
 }
 
