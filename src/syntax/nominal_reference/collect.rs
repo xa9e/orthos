@@ -62,35 +62,69 @@ fn nominal_conjunction_kind(surface: &str) -> Option<NominalReferenceKind> {
     }
 }
 
-/// A syntactic group can greedily include the first nominal of a
-/// possessive relative clause, e.g. "сервер и клиент, адреса которых …".
-/// A homonymous preposition can also look like a third noun. Split only at
-/// a comma followed by a grounded relative + predicate in the same island.
-/// The result never depends on the pronoun's number or gender.
+/// A syntactic group can greedily include a noun from a possessive
+/// relative ("адреса которых …"), or skip over a relative misread as a
+/// modifier and include its subject ("которые мы проверили"). Neither
+/// boundary depends on the relative's number or gender.
 fn nominal_relative_boundary(
     tokens: &[Token<'_>],
     ambiguity: &AmbiguityModel<'_>,
     islands: &SyntacticIslandMap,
+    comma: usize,
     front: &CoordinationMember<'_>,
 ) -> bool {
-    use crate::morph::{Case, PartOfSpeech};
+    use crate::morph::PartOfSpeech;
     let start = front.token_index.get();
-    let Some(relative) = following_word_after_plain_gap(tokens, start) else {
+    let Some(first) = next_non_whitespace_index(tokens, comma) else {
         return false;
     };
+    let readings = |index| ambiguity.analyses_for_token(crate::analysis::TokenIndex::new(index));
+    if first < start && readings(first).iter().any(is_relative_pronoun_reading) {
+        if following_word_after_plain_gap(tokens, first) != Some(start)
+            || !readings(first).iter().all(is_relative_pronoun_reading)
+        {
+            return false;
+        }
+        let Some(predicate) = bounded_relative_predicate(tokens, first, readings) else {
+            return false;
+        };
+        return predicate > start
+            && islands.can_link_tokens(comma, predicate)
+            && readings(predicate)
+                .iter()
+                .all(|a| a.pos == PartOfSpeech::Verb)
+            && front.analyses.iter().any(|a| {
+                a.features.case == Some(crate::morph::Case::Nominative)
+                    && readings(predicate)
+                        .iter()
+                        .any(|p| subject_predicate_pair_is_compatible(a, p))
+            });
+    }
     let preposition = crate::morph::is_known_russian_preposition(front.token.text)
         || front
             .analyses
             .iter()
             .any(|a| a.pos == PartOfSpeech::Preposition);
-    if !ambiguity
-        .analyses_for_token(crate::analysis::TokenIndex::new(relative))
-        .iter()
-        .any(|a| {
-            is_relative_pronoun_reading(a)
-                && (preposition || a.features.case == Some(Case::Genitive))
-        })
-    {
+    if !preposition {
+        // A genitive dependent can intervene: "скорость работы которых".
+        let mut index = start;
+        for _ in 0..3 {
+            let Some(next) = following_word_after_plain_gap(tokens, index) else {
+                return false;
+            };
+            if readings(next).iter().any(is_relative_pronoun_reading) {
+                return contextual_fronted_relative(tokens, ambiguity, islands, next)
+                    .is_some_and(|w| w.comma_index == comma && w.front_index == start);
+            }
+            index = next;
+        }
+        return false;
+    }
+    // A homonymous preposition can itself look like a third noun.
+    let Some(relative) = following_word_after_plain_gap(tokens, start) else {
+        return false;
+    };
+    if !readings(relative).iter().any(is_relative_pronoun_reading) {
         return false;
     }
     let Some((predicate, _)) = next_proven_predicate(tokens, ambiguity, relative, 6) else {
@@ -121,7 +155,13 @@ fn reference_from_nominal_group(
         .zip(group.members.iter().skip(1))
         .position(|(connector, front)| {
             connector.kind == CoordinationConnectorKind::Comma
-                && nominal_relative_boundary(tokens, ambiguity, islands, front)
+                && nominal_relative_boundary(
+                    tokens,
+                    ambiguity,
+                    islands,
+                    connector.token_index.get(),
+                    front,
+                )
         })
         .unwrap_or(group.connectors.len());
     if end == 0 {
