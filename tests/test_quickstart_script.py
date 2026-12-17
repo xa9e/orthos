@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -86,3 +88,50 @@ def test_quickstart_setup_checks_ignore_project_policy() -> None:
     lines = text.splitlines()
     smoke_no_config = next(i for i, line in enumerate(lines) if line.strip() == "--no-config \\")
     assert lines[smoke_no_config + 1].strip() == "--profile strict \\"
+
+
+def test_quickstart_runs_fresh_checkout_binary_with_custom_cargo_target(tmp_path: Path) -> None:
+    """Simulate a shared Cargo cache, including a stale binary in the checkout."""
+    root = tmp_path / "Orthos checkout"
+    setup = root / "scripts/setup"
+    setup.mkdir(parents=True)
+    script = setup / QUICKSTART.name
+    shutil.copy2(QUICKSTART, script)
+    binary = root / "target/release/orthos"
+    binary.parent.mkdir(parents=True)
+    binary.write_text("#!/bin/sh\nexit 42\n")
+    binary.chmod(0o755)
+
+    cargo = tmp_path / "cargo"
+    cargo.write_text(
+        """#!/bin/sh
+set -eu
+target=$CARGO_TARGET_DIR
+while [ "$#" -gt 0 ]; do
+    if [ "$1" = "--target-dir" ]; then shift; target=$1; fi
+    shift
+done
+mkdir -p "$target/release"
+cat > "$target/release/orthos" <<'EOF'
+#!/bin/sh
+echo "fresh:$1"
+EOF
+chmod +x "$target/release/orthos"
+"""
+    )
+    cargo.chmod(0o755)
+    result = subprocess.run(
+        [str(script), "--demo"],
+        cwd=tmp_path,
+        env={
+            **os.environ,
+            "CARGO_TARGET_DIR": str(tmp_path / "shared target"),
+            "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
+        },
+        text=True,
+        capture_output=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "fresh:doctor" in result.stdout
+    assert "fresh:check" in result.stdout
+    assert f"Orthos is ready: {binary}" in result.stdout

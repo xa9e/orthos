@@ -83,8 +83,11 @@ command -v cargo >/dev/null || {
 
 cd "$PROJECT_ROOT"
 echo "==> building Orthos (release)"
-cargo build --release --locked
-ORTHOS="$PROJECT_ROOT/target/release/orthos"
+# Keep the binary under this checkout so it discovers the matching rules and
+# dictionary even when Cargo uses a shared target directory by default.
+TARGET_DIR="$PROJECT_ROOT/target"
+cargo build --release --locked --target-dir "$TARGET_DIR"
+ORTHOS="$TARGET_DIR/release/orthos"
 
 if [[ "$DEMO_ONLY" == true ]]; then
   echo "==> demo morphology mode (OpenCorpora download skipped)"
@@ -132,5 +135,5 @@ if [[ -n "$LINK_DIR" ]]; then
 fi
 
 printf '\nOrthos is ready: %s\n' "$ORTHOS"
-printf "For this shell: export PATH=%q:\"\$PATH\"\n" "$PROJECT_ROOT/target/release"
+printf "For this shell: export PATH=%q:\"\$PATH\"\n" "$TARGET_DIR/release"
 printf 'Example for another project: %q check /path/to/document.md\n' "$ORTHOS"
