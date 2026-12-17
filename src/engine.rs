@@ -21,4 +21,5 @@ include!("engine/builder_capabilities.rs");
 include!("engine/planning_results.rs");
 include!("engine/options.rs");
 include!("engine/suppression.rs");
+include!("engine/chat.rs");
 include!("engine/tests.rs");

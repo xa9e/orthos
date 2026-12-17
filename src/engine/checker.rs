@@ -104,7 +104,7 @@ impl Checker {
         let analysis = AnalysisContext::new(text, self.morph.as_ref())
             .with_prepared_rules(&self.prepared_rules);
         let summary_before = analysis.summary();
-        let suppressions = SuppressionIndex::new(text, analysis.line_index(), &options.suppressions);
+        let suppressions = SuppressionIndex::new(text, analysis.line_index(), options);
         let ctx = DetectorContext::new(&analysis);
         let plan = self.cached_execution_plan(&options.rule_filter);
         let rules = plan.indices.iter().map(|&index| &self.corpus.rules()[index]).collect::<Vec<_>>();
@@ -231,7 +231,7 @@ impl Checker {
         let raw_issue_count = raw_issues.len();
         let issues: Vec<Issue> = raw_issues
             .into_iter()
-            .filter(|issue| !suppressions.is_suppressed(issue))
+            .filter(|issue| !suppressions.is_suppressed(rule, ctx, issue))
             .collect();
         let emitted_issue_count = issues.len();
         let suppressed_issue_count = raw_issue_count.saturating_sub(emitted_issue_count);

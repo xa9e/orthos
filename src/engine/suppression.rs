@@ -9,12 +9,18 @@ struct SuppressionIndex {
     file_rules: SuppressionRuleSet,
     line_rules: BTreeMap<usize, SuppressionRuleSet>,
     ignored_ranges: Vec<Range<usize>>,
+    chat: Option<ChatGuards>,
 }
 
 impl SuppressionIndex {
-    fn new(text: &str, line_index: &LineIndex<'_>, options: &SuppressionOptions) -> Self {
+    fn new(text: &str, line_index: &LineIndex<'_>, check: &CheckOptions) -> Self {
+        let options = &check.suppressions;
         let mut index = Self {
             file_rules: SuppressionRuleSet::from_rule_ids(options.file_rule_ids.iter().cloned()),
+            chat: (check.rule_filter.profile == Profile::Chat
+                && check.rule_filter.include_rule_ids.is_empty()
+                && check.rule_filter.statuses.is_empty())
+                .then(ChatGuards::default),
             ..Self::default()
         };
 
@@ -58,7 +64,7 @@ impl SuppressionIndex {
         self.line_rules.entry(line).or_default().merge(rules);
     }
 
-    fn is_suppressed(&self, issue: &Issue) -> bool {
+    fn is_suppressed(&self, rule: &Rule, ctx: &DetectorContext<'_>, issue: &Issue) -> bool {
         self.file_rules.matches(issue.rule_id.as_str())
             || self
                 .line_rules
@@ -68,6 +74,7 @@ impl SuppressionIndex {
                 .ignored_ranges
                 .iter()
                 .any(|range| issue.span.start >= range.start && issue.span.start <= range.end)
+            || self.chat.as_ref().is_some_and(|chat| chat.suppresses(rule, ctx, issue))
     }
 }
 

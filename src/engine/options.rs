@@ -60,8 +60,7 @@ fn matches_chat_rule(rule: &Rule) -> bool {
             Domain::Grammar,
             Detector::SubjectPredicateAgreementBasic { .. }
             | Detector::SubjectPredicateAgreementExpanded { .. }
-            | Detector::CoordinatedSubjectPredicateAgreementPrecise { .. }
-            | Detector::NumeralNounAgreementBasic { .. },
+            | Detector::CoordinatedSubjectPredicateAgreementPrecise { .. },
         ) => true,
         (
             Domain::Orthography | Domain::Grammar,
@@ -75,7 +74,6 @@ fn matches_chat_rule(rule: &Rule) -> bool {
             | Detector::NegatedShortParticipleBasic { .. }
             | Detector::ShortParticipleSingleNBasic { .. }
             | Detector::CyrillicLexiconTypoBasic { .. }
-            | Detector::CyrillicSingleSubstitution { .. }
             | Detector::ZhiShiChaShcha { .. },
         ) => rule.is_trusted_auto_fix_policy(),
         _ => false,
