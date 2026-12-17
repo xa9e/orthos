@@ -132,7 +132,7 @@ def smoke_test(folder):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--binary", type=Path, help="готовый бинарник orthos")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--neovim", action="store_true", help="подключить автопроверку в Neovim 0.11+")

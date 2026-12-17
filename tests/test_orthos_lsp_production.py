@@ -90,5 +90,13 @@ class ProductionLspTests(StdioCase):
         await self.change(3, "🙂 Демократтия")
         await self.assert_manual_fix(3, span(0, 3, 14), "Демократия")
 
+    async def test_review_only_combined_error_is_a_manual_code_action(self):
+        await self.start(source=("--morph-lexicon", self.full_cache()))
+        await self.open_document("ты неотвечаеш на звонки")
+        await self.assert_manual_fix(1, span(0, 3, 13), "не отвечаешь")
+        await self.change(2, "ты не отвечаешь на звонки")
+        self.assertEqual(await self.diagnostics(2), [])
+
+
 if __name__ == "__main__":
     unittest.main()

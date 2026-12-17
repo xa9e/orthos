@@ -280,7 +280,7 @@ class Server:
 
 async def main() -> int:
     sibling = Path(__file__).resolve().with_name("orthos")
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--stdio", action="store_true", help="use stdio (default)")
     parser.add_argument("--binary", default=str(sibling) if sibling.is_file() else "orthos")
     parser.add_argument("--profile", choices=["chat", "default", "strict"], default="chat", help="default: chat")

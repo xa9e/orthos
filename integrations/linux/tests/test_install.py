@@ -67,8 +67,8 @@ class Install(unittest.TestCase):
         self.tool("fake", ENGINE)
         self.fake = ("--binary", self.path / "fake")
 
-    def command(self, *args, succeeds=True):
-        result = subprocess.run(args, env=self.env, cwd=self.path, timeout=25,
+    def command(self, *args, succeeds=True, timeout=25):
+        result = subprocess.run(args, env=self.env, cwd=self.path, timeout=timeout,
                                 encoding="utf-8", stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         self.assertEqual(result.returncode == 0, succeeds, result.stdout)
         return result.stdout
@@ -90,6 +90,8 @@ class Install(unittest.TestCase):
 
     def test_requires_consent_and_rechecks_before_installation(self):
         calls = self.path / "calls"
+        self.install("--install", *self.fake, succeeds=False)
+        self.assertFalse(calls.exists(), "an abbreviated flag must not authorize a download")
         error = self.install("--neovim", *self.fake, succeeds=False)
         self.assertIn("--install-dictionary", error)
         self.assertIn("orthos morph-install", error)
@@ -146,6 +148,39 @@ class Install(unittest.TestCase):
         self.assertTrue(self.plugin.is_symlink())
         self.install("--uninstall")
         self.assertEqual(cache.readlink(), Path(source))
+
+    @unittest.skipUnless(BINARY.is_file() and os.getenv("ORTHOS_TEST_MORPH_RELEASE_DIR"),
+                         "set ORTHOS_TEST_MORPH_RELEASE_DIR to a local release mirror (needs ~1.2 GiB)")
+    def test_first_install_from_real_release_then_reinstall_with_mirror_offline(self):
+        self.env.pop("ORTHOS_MORPH_CACHE", None)
+        mirror = Path(os.environ["ORTHOS_TEST_MORPH_RELEASE_DIR"]).resolve(strict=True)
+        self.env["ORTHOS_MORPH_CACHE_BASE_URL"] = mirror.as_uri()
+        self.command(sys.executable, self.bundle / "install.py", "--install-dictionary", timeout=180)
+        self.command(self.app / "orthos", "morph-status", "--require-production", "--require-indexes")
+        self.env["ORTHOS_MORPH_CACHE_BASE_URL"] = self.path.as_uri() + "/no-mirror"
+        self.install("--install-dictionary", "--neovim")
+        self.assertTrue(self.plugin.is_symlink())
+        self.install("--uninstall")
+        self.assertTrue((self.data / "orthos/lexicon/opencorpora.bincache").is_file())
+
+    @unittest.skipUnless(LIVE, "needs real Orthos + OpenCorpora + Neovim")
+    def test_neovim_reports_dictionary_loss_instead_of_demo_results(self):
+        self.install("--neovim")
+        self.env["ORTHOS_MORPH_CACHE"] = str(self.path / "missing.bincache")
+        check = self.path / "availability.lua"
+        check.write_text("""
+local warned = vim.wait(9000, function()
+  local log = vim.api.nvim_exec2("messages", {output = true}).output
+  return log:find("OpenCorpora", 1, true) and log:find("morph-install", 1, true)
+end)
+if warned and #vim.diagnostic.get(0) == 0 then print("ORTHOS_UNAVAILABLE_OK") end
+vim.cmd("qa!")
+""")
+        self.env["CHECK"] = str(check)
+        (self.path / "проверка.txt").write_text("я незнаю")
+        result = self.command("nvim", "--headless", "-n", "-i", "NONE", "проверка.txt",
+                              "-c", "lua dofile(vim.env.CHECK)")
+        self.assertIn("ORTHOS_UNAVAILABLE_OK", result)
 
     def test_incompatible_engine_rejected_before_installation(self):
         # A legacy binary does suggest «не знаю», but also capitalizes and adds a period.
