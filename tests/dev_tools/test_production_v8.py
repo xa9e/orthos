@@ -129,3 +129,42 @@ def test_informal_replay_keeps_every_id_answer_and_question_mark():
                 token = before.text[before.start:before.end]
                 expected = token if before.start else token[0].lower() + token[1:]
                 assert after.text[after.start:after.end] == expected
+
+
+def test_v10_blind_contrasts_frozen_and_nonoverlapping_in_both_styles(monkeypatch):
+    paths, suites = v8.load_suites(False, with_v10=True)
+    assert list(suites) == ["school", "holdout", "v9", "v10"]
+    assert v8.school.sha(paths["v10"]) == "47aae469a6aa36aee48d74ee96c6dc3d9932db6dd724793afd25e83d9dc03395"
+    informal = v8.load_suites(True, with_v10=True, chat_style=True)[1]["v10"]
+    assert informal == [v8.as_message(c) for c in suites["v10"]]
+    for cases in (suites["v10"], informal):
+        assert Counter(c.kind for c in cases) == {"paired": 100, "adapted": 100, "contrast": 120}
+        assert {s for c in cases for s in c.corrected} == {c.text for c in cases if c.kind == "paired"}
+        assert all(len(c.text.split()) >= 8 for c in cases if c.answers and c.topic.startswith("relative_"))
+    monkeypatch.setattr(v8, "V10_FIXTURE", v8.V9_FIXTURE)
+    with pytest.raises(ValueError, match="Overlapping"):
+        v8.load_suites(False, with_v10=True)
+
+
+def test_v10_counts_silent_controls_separately_from_safe_exact():
+    cases = v8.school.load_cases(v8.V10_FIXTURE)
+    rows = v8.score(cases, {c.id: [] for c in cases}, {})["rows"]
+    source = next(c for c in cases if c.topic == "purpose_infinitive" and c.answers)
+    answer = next(c for c in cases if c.text in source.corrected)
+    rows[source.id] = v8.evaluate(source, [issue(source, "что бы", "чтобы")], None)
+    rows[answer.id] = v8.evaluate(answer, [], v8.digest("wrong"))
+    counts = v8.family_results(cases, rows)
+    assert {k: (g["paired"]["total"], g["clean"]["total"]) for k, g in counts.items()} == {
+        "chtoby": (24, 56), "relative": (56, 112), "roles": (20, 52)}
+    assert counts["chtoby"]["paired"]["exact"] == 1
+    assert counts["chtoby"]["paired"]["safe_exact"] == 0
+    assert counts["chtoby"]["clean"] == {"total": 56, "quiet": 56, "bulk_changed": 1}
+
+
+def test_v10_detects_same_size_index_changes(tmp_path):
+    for file in ("cache", "cache.idx", "cache.lidx"):
+        (tmp_path / file).write_text("x", encoding="utf-8")
+    before = v8.morph_hashes(tmp_path / "cache")
+    assert before == {k: v8.digest("x") for k in ("lexicon", "index", "lemma_index")}
+    (tmp_path / "cache.lidx").write_text("y", encoding="utf-8")
+    assert v8.morph_hashes(tmp_path / "cache") == dict(before, lemma_index=v8.digest("y"))
