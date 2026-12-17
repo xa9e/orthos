@@ -41,17 +41,28 @@ fn checker() -> Result<&'static Checker, &'static str> {
         .map_err(|&message| message)
 }
 
-// Span boundaries are UTF-8 byte offsets in Orthos, UTF-16 indices in Java.
-// Invalid interior byte offsets get no mapping, never a rounded index.
-fn utf16_boundaries(text: &str) -> Vec<Option<usize>> {
-    let mut map = vec![None; text.len() + 1];
-    let mut offset = 0;
-    for (index, ch) in text.char_indices() {
-        map[index] = Some(offset);
-        offset += ch.len_utf16();
+// Orthos sorts issues by UTF-8 byte start. Retain only the previous start
+// (not the end: diagnostics may overlap). Avoid a Vec<Option<usize>> per byte.
+// Checked slices reject offsets inside a code point rather than rounding them.
+#[derive(Default)]
+struct Utf16Cursor {
+    byte: usize,
+    units: usize,
+}
+
+impl Utf16Cursor {
+    fn range(
+        &mut self,
+        text: &str,
+        start: usize,
+        end: usize,
+    ) -> Result<(usize, usize), &'static str> {
+        let prefix = text.get(self.byte..start).ok_or(CHECK_FAILED)?;
+        let token = text.get(start..end).ok_or(CHECK_FAILED)?;
+        self.byte = start;
+        self.units += prefix.encode_utf16().count();
+        Ok((self.units, self.units + token.encode_utf16().count()))
     }
-    map[text.len()] = Some(offset);
-    map
 }
 
 fn document_profile(strict: bool) -> Profile {
@@ -93,12 +104,11 @@ fn proofread(text: &str, profile: Profile, operation: Operation) -> Result<Value
         }));
     }
 
-    let boundaries = utf16_boundaries(text);
-    let position = |byte: usize| boundaries.get(byte).copied().flatten().ok_or(CHECK_FAILED);
+    let mut cursor = Utf16Cursor::default();
     // The service can offer a manually selected suggestion only for an exact
     // candidate admitted by the engine. This is not authority for auto-fix.
-    let plan =
-        (!truncated).then(|| apply_verified_issue_replacements(text, checked.checked_issues()));
+    let plan = (total > 0 && !truncated)
+        .then(|| apply_verified_issue_replacements(text, checked.checked_issues()));
     let can_fix = plan.as_ref().is_some_and(|plan| !plan.applied().is_empty());
     // Never expose an intermediate stage as a tappable edit. E.g. a first
     // adjective correction can unlock a second agreement correction.
@@ -111,9 +121,7 @@ fn proofread(text: &str, profile: Profile, operation: Operation) -> Result<Value
     };
     let mut issues = Vec::with_capacity(total.min(MAX_ISSUES));
     for issue in checked.issues().iter().take(MAX_ISSUES) {
-        if issue.span.start > issue.span.end {
-            return Err(CHECK_FAILED);
-        }
+        let (start, end) = cursor.range(text, issue.span.start, issue.span.end)?;
         let verified = alternatives.iter().any(|edit| {
             edit.span == issue.span
                 && edit.rule_id == issue.rule_id
@@ -123,8 +131,8 @@ fn proofread(text: &str, profile: Profile, operation: Operation) -> Result<Value
             "rule_id": issue.rule_id,
             "severity": issue.severity,
             "message": issue.message,
-            "start": position(issue.span.start)?,
-            "end": position(issue.span.end)?,
+            "start": start,
+            "end": end,
             "replacement": issue.replacement,
             "verified": verified,
             "suggestion": issue.suggestion,

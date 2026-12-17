@@ -3,13 +3,23 @@ use super::*;
 #[test]
 fn utf16_indices_are_half_open_and_invalid_byte_indices_have_no_value() {
     let text = "🧑‍💻 е\u{301} — Сабака.";
-    let boundaries = utf16_boundaries(text);
-    for (byte, value) in boundaries.iter().enumerate() {
+    let mut cursor = Utf16Cursor::default();
+    for byte in 0..=text.len() {
+        let expected = text.get(..byte).map(|part| part.encode_utf16().count());
         assert_eq!(
-            *value,
-            text.get(..byte).map(|part| part.encode_utf16().count())
+            cursor.range(text, byte, byte).ok(),
+            expected.map(|unit| (unit, unit))
         );
     }
+    let mut overlapping = Utf16Cursor::default();
+    assert_eq!(overlapping.range(text, 0, "🧑‍💻".len()), Ok((0, 5)));
+    assert_eq!(overlapping.range(text, 0, "🧑".len()), Ok((0, 2)));
+    assert_eq!(overlapping.range(text, 0, 1), Err(CHECK_FAILED));
+    assert_eq!(overlapping.range(text, 4, 0), Err(CHECK_FAILED));
+    assert_eq!(
+        overlapping.range(text, text.len(), text.len() + 1),
+        Err(CHECK_FAILED)
+    );
     let response = proofread(text, Profile::Default, Operation::Check).unwrap();
     let issue = response["issues"]
         .as_array()
