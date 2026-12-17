@@ -170,6 +170,7 @@ include!("syntax/tests_clause_coordination.rs");
 include!("syntax/tests_relative_participle.rs");
 include!("syntax/tests_relative_disambiguation.rs");
 include!("syntax/tests_relative_coordination.rs");
+include!("syntax/tests_fronted_relative.rs");
 include!("syntax/tests_quantified_indeclinable.rs");
 include!("syntax/tests_coordination_subject.rs");
 include!("syntax/tests_verb_government.rs");

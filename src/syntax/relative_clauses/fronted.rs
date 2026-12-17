@@ -95,6 +95,7 @@ pub(crate) fn fronted_relative_witness<R: AsRef<[crate::morph::MorphAnalysis]>>(
     let predicate_index = bounded_relative_predicate(tokens, relative_index, &readings)?;
     let (front_role, subject_index) = fronted_nominal_role(
         tokens,
+        next_non_whitespace_index(tokens, comma_index)?,
         front_index,
         relative_index,
         predicate_index,
@@ -207,6 +208,7 @@ pub(crate) fn bounded_relative_predicate<R: AsRef<[crate::morph::MorphAnalysis]>
 
 fn fronted_nominal_role<R: AsRef<[crate::morph::MorphAnalysis]>>(
     tokens: &[Token<'_>],
+    first: usize,
     front: usize,
     relative: usize,
     predicate: usize,
@@ -222,6 +224,20 @@ fn fronted_nominal_role<R: AsRef<[crate::morph::MorphAnalysis]>>(
             && predicates
                 .iter()
                 .any(|p| subject_predicate_pair_is_compatible(a, p))
+    };
+    // The very same noun reading must fill the clause role and agree
+    // with every preceding modifier. Do not borrow accusative from a
+    // different reading after establishing modifier agreement.
+    let licenses_front = |a: &crate::morph::MorphAnalysis| {
+        a.pos == PartOfSpeech::Noun
+            && a.features.number.is_some()
+            && (first..front).step_by(2).all(|index| {
+                readings(index).as_ref().iter().any(|m| {
+                    is_full_modifier(m)
+                        && crate::morph::adj_noun_agreement_check(m, a).compatibility
+                            == crate::morph::MorphCompatibility::Compatible
+                })
+            })
     };
     let mut subject = None;
     let postposed = following_word_after_plain_gap(tokens, predicate)
@@ -249,17 +265,19 @@ fn fronted_nominal_role<R: AsRef<[crate::morph::MorphAnalysis]>>(
     }
     if let Some(index) = subject {
         if relative_predicate_is_reliable_transitive(predicates)
+            && relative_bare_frame(predicates, &SYNTAX_VERB_GOVERNMENT)
+                == RelativeBareFrame::Default
             && front_readings
                 .as_ref()
                 .iter()
-                .any(|a| a.pos == PartOfSpeech::Noun && a.features.case == Some(Case::Accusative))
+                .any(|a| a.features.case == Some(Case::Accusative) && licenses_front(a))
         {
             return (DirectObject, Some(index));
         }
     } else if front_readings
         .as_ref()
         .iter()
-        .any(|a| a.pos == PartOfSpeech::Noun && agrees(a))
+        .any(|a| agrees(a) && licenses_front(a))
         && (relative_subject_predicate_is_reliable(predicates)
             || predicates.iter().all(|a| a.pos.can_modify_noun())
             || front_readings.as_ref().iter().all(agrees))
