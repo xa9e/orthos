@@ -159,7 +159,13 @@ fn action(ctx: &DetectorContext<'_>, i: usize) -> Option<usize> {
                         | "создать"
                         | "оставить"
                 )
-        }) && noun_group(ctx, verb + 1, Case::Accusative, |_| true) == Some(before)
+        }) && noun_group(ctx, verb + 1, Case::Accusative, |n| {
+            // These can introduce the content of an indirect question.
+            !matches!(
+                n.lemma.as_str(),
+                "вопрос" | "задача" | "загадка" | "проблема" | "запрос"
+            )
+        }) == Some(before)
     })
 }
 
@@ -191,6 +197,17 @@ pub(super) fn join(ctx: &DetectorContext<'_>, i: usize) -> Option<Frame> {
         )
     } else {
         let predicate = predicate_slot(ctx, subject + 1)?;
+        // With a comma, «того» can be the antecedent of an object
+        // relative: «вместо того, что бы ты выбрал». A transitive reading
+        // leaves that analysis open; don't decide by word order alone.
+        if compound
+            && comma_after.is_some()
+            && has(ctx, predicate, |v| {
+                past(v) && v.has_grammeme(Grammeme::Transitive)
+            })
+        {
+            return None;
+        }
         if !has(ctx, predicate, |v| {
             past(v) && has(ctx, subject, |s| agrees(s, v))
         }) {
