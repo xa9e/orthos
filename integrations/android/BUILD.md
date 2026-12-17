@@ -57,6 +57,28 @@ python3 integrations/android/pack-dictionary.py ./full-v2 orthos-opencorpora-v2.
 [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/);
 [атрибуция](OpenCorpora.txt) включена и в APK, и в ZIP.
 
+## Публичная раздача
+
+Кнопка **Страница словаря** в публичном APK открывает релиз
+[morph-cache-v2](https://github.com/xa9e/orthos/releases/tag/morph-cache-v2).
+Если в списке **Assets** есть `orthos-opencorpora-v2.zip`, его можно
+скачать на Android и импортировать без сборки. Не путайте пакет словаря
+с автоматически созданным GitHub архивом **Source code (zip)**.
+
+Чтобы подготовить публичный комплект, соберите ZIP по инструкции выше.
+Владелец репозитория может прикрепить готовый ZIP к этому же релизу:
+`gh release upload morph-cache-v2 orthos-opencorpora-v2.zip --repo xa9e/orthos`
+([справка GitHub CLI](https://cli.github.com/manual/gh_release_upload)).
+Команда добавляет ZIP, не заменяет существующие файлы и не требует пуша в
+`main`. Это отдельный шаг публикации. До него на странице релиза доступны
+отдельные исходные части, а не готовый импортируемый ZIP.
+
+Для публичного APK оставьте ссылку на релиз:
+`env -u ORTHOS_ANDROID_DICTIONARY_URL ./integrations/android/build-apk.sh`.
+После публикации ZIP кнопка продолжит вести на тот же релиз, обновлять
+APK ради нового файла в **Assets** не придётся. Не встраивайте в публичный
+APK личные ссылки, подписанные URL или авторизационные данные.
+
 ## Как работает проверка
 
 Системный корректор, редактор и «Поделиться» по умолчанию используют
