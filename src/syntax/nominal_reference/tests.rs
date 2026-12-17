@@ -139,4 +139,45 @@ mod nominal_attachment_tests {
             }
         }
     }
+
+    #[test]
+    fn a_modifier_homonym_is_not_the_head_of_the_detached_phrase() {
+        let text = "Первый и второй документ, подготовленным вчера, подписаны.";
+        let lexicon = MorphLexicon::parse_tsv(
+            "первый\tпервый\tADJF\tgender=masc|number=sing|case=nom|adj_form=full\n\
+             и\tи\tCONJ\tindecl\n\
+             второй\tвторой\tADJF\tgender=masc|number=sing|case=nom|adj_form=full\n\
+             второй\tвтора\tNOUN\tgender=fem|number=sing|case=ins|animacy=inan\n\
+             документ\tдокумент\tNOUN\tgender=masc|number=sing|case=nom|animacy=inan\n\
+             подготовленным\tподготовить\tPRTF\tnumber=plur|case=dat|adj_form=full|voice=pass\n\
+             подготовленным\tподготовить\tPRTF\tgender=masc|number=sing|case=ins|adj_form=full|voice=pass\n\
+             подготовленной\tподготовить\tPRTF\tgender=fem|number=sing|case=ins|adj_form=full|voice=pass\n",
+        );
+        let facts = LinguisticFactStore::new(text, &lexicon);
+        let edge = facts
+            .agreement_graph()
+            .conflicts_by_kind(AgreementGraphEdgeKind::PostpositiveParticipleHead)
+            .next()
+            .expect("the wrong case remains reportable");
+        assert_eq!(edge.right.token.text, "документ");
+        assert_eq!(
+            &text[edge.span.start..edge.span.end],
+            "документ, подготовленным"
+        );
+        assert_eq!(
+            facts.nominal_attachment_decision(edge),
+            NominalAttachmentDecision::ReportOnly
+        );
+        assert_eq!(
+            facts.nominal_attachment_evidence(edge).source,
+            NominalReferenceKind::SharedHead
+        );
+        let head = facts
+            .morphosyntax()
+            .relations_by_kind(MorphosyntacticRelationKind::PostpositiveParticipleAgreement)
+            .next()
+            .unwrap();
+        assert_eq!(head.dependent, edge.right);
+        assert_eq!(head.constraint, edge.constraint);
+    }
 }

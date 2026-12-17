@@ -149,11 +149,20 @@ impl<'a> LinguisticFactStore<'a> {
         let clause_boundaries = ClauseBoundaryMap::from_sentences(text, tokens, sentences);
         let nominal_groups = short_nominal_group_candidates(tokens, 3);
         let clauses = clause_candidates_from_islands(tokens, &ambiguity, &islands);
-        let morphosyntax = MorphosyntaxDocument::from_tokens_with_analyses_and_surface_analyses(
+        let mut morphosyntax = MorphosyntaxDocument::from_tokens_with_analyses_and_surface_analyses(
             tokens,
             |token_index| readings[token_index].clone(),
             |surface| analyses_for_surface(surface),
         );
+        let coordination_groups = coordination_groups_from_facts(tokens, &ambiguity, &islands);
+        let nominal_references = std::sync::OnceLock::new();
+        retarget_shared_head_participles(tokens, &ambiguity, &islands, &mut morphosyntax, || {
+            nominal_references.get_or_init(|| {
+                NominalReferenceIndex::from_candidates(collect_nominal_references(
+                    tokens, &ambiguity, &islands, &coordination_groups,
+                ))
+            })
+        });
         let prepositional_scope_groups =
             prepositional_scope_groups_from_facts(tokens, &ambiguity, &morphosyntax, &islands);
         let introductory_constructions =
@@ -171,7 +180,6 @@ impl<'a> LinguisticFactStore<'a> {
         for core in zero_copula_nominal_cores.iter().filter(|core| core.is_actionable()) {
             predicate_cores.push(core.to_predicate_core(predicate_cores.len()));
         }
-        let coordination_groups = coordination_groups_from_facts(tokens, &ambiguity, &islands);
         let clause_cores = clause_cores_from_facts(
             tokens,
             &morphosyntax,
@@ -215,7 +223,7 @@ impl<'a> LinguisticFactStore<'a> {
             morphosyntax,
             agreement_graph: std::sync::OnceLock::new(),
             coordination_groups,
-            nominal_references: std::sync::OnceLock::new(),
+            nominal_references,
             coordination_series: std::sync::OnceLock::new(),
             clause_coordination_links: std::sync::OnceLock::new(),
             punctuation_slots: std::sync::OnceLock::new(),
