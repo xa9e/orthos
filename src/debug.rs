@@ -142,6 +142,7 @@ include!("debug/clause_coordination.rs");
 include!("debug/coordination_series.rs");
 include!("debug/prepositional_scope.rs");
 include!("debug/introductory.rs");
+include!("debug/nominal_attachment.rs");
 include!("debug/relative_clause.rs");
 include!("debug/government.rs");
 

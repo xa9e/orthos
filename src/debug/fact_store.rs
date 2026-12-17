@@ -26,6 +26,10 @@ pub struct FactStoreDebugSnapshot {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub coordination_series: Vec<CoordinationSeriesDebugEntry>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub nominal_references: Vec<NominalReferenceDebugEntry>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub nominal_attachments: Vec<NominalAttachmentDebugEntry>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub relative_clauses: Vec<RelativeClauseDebugEntry>,
     pub government_frames: Vec<GovernmentFrameDebugEntry>,
 }
@@ -108,6 +112,8 @@ impl FactStoreDebugSnapshot {
                 .take(options.limits.max_fact_items)
                 .map(CoordinationSeriesDebugEntry::from_series)
                 .collect(),
+            nominal_references: NominalReferenceDebugEntry::collect_from(store, options.limits),
+            nominal_attachments: NominalAttachmentDebugEntry::collect_from(store, options.limits),
             relative_clauses: store
                 .relative_clauses()
                 .iter()
