@@ -1,0 +1,72 @@
+package org.orthos.proofreader;
+
+import android.view.textservice.SentenceSuggestionsInfo;
+import android.view.textservice.SuggestionsInfo;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/** Android framework data classes and real host JNI. Does not emulate Binder or render views. */
+public final class EditorReviewTest {
+    private static void expect(boolean condition, String reason) {
+        if (!condition) throw new AssertionError(reason);
+    }
+
+    private static ServiceSample response(int start, String... candidates) {
+        SuggestionsInfo mark = new SuggestionsInfo(
+                SuggestionsInfo.RESULT_ATTR_LOOKS_LIKE_TYPO, candidates);
+        SentenceSuggestionsInfo sentence = new SentenceSuggestionsInfo(
+                new SuggestionsInfo[]{mark}, new int[]{start}, new int[]{6});
+        return ServiceSample.evaluate(new SentenceSuggestionsInfo[]{sentence});
+    }
+
+    public static void main(String[] args) throws Exception {
+        expect(ServiceSample.evaluate(null) == ServiceSample.MISSING, "null callback");
+        expect(response(3, "не знаю") == ServiceSample.MISSING, "wrong UTF-16 range");
+        expect(response(2) == ServiceSample.UNDERLINE_ONLY, "no candidate");
+        expect(response(2, "не знаем") == ServiceSample.UNDERLINE_ONLY, "wrong candidate");
+        expect(response(2, "не знаем", "не знаю") == ServiceSample.REPLACEMENT,
+                "right candidate offered second");
+        OrthosSpellCheckerService.Reply live = new OrthosSpellCheckerService.Reply(10, 20,
+                OrthosSpellCheckerService.check(ServiceSample.TEXT, ServiceSample.FLAGS, 3,
+                        false, new SpellReview.Budget()));
+        expect(ServiceSample.evaluate(new SentenceSuggestionsInfo[]{live.sentence()})
+                == ServiceSample.REPLACEMENT, "real service reply has the requested correction");
+
+        Review edit = Review.check("🐈 Сабака вошла в подезд.", false);
+        expect(edit.canFix && edit.total == 2 && !edit.truncated, "preview available");
+        expect(edit.issues[0].start == 3 && edit.issues[0].end == 9
+                && "Сабака".equals(edit.issues[0].fragment)
+                && "Собака".equals(edit.issues[0].replacement), "pair next to emoji");
+        expect("🐈 Собака вошла в подъезд.".equals(edit.preview()), "real preview");
+        expect("🐈 Сабака вошла в подезд.".equals(edit.source), "preview cannot change original");
+
+        Review multi = Review.check("Новый важный книга.", true);
+        expect(multi.canFix && "Новая важная книга.".equals(multi.preview()), "multi-stage plan");
+        for (Review.Issue issue : multi.issues) {
+            expect(!"Новая важный книга".equals(issue.replacement), "hide intermediate edit");
+        }
+        Review unsafe = Review.check("Надо учится.", true);
+        expect(!unsafe.canFix && unsafe.issues[0].replacement == null, "a hint is not a verified fix");
+
+        StringBuilder longText = new StringBuilder();
+        for (int i = 0; i < 101; i++) longText.append("Сабака. ");
+        Review clipped = Review.check(longText.toString(), false);
+        expect(clipped.truncated && !clipped.canFix && clipped.total > clipped.issues.length,
+                "no partial preview");
+        try {
+            clipped.preview();
+            throw new AssertionError("truncated preview accepted");
+        } catch (IllegalStateException expected) {
+            // No native edit requested.
+        }
+        try {
+            new Review.Issue("🐈", new JSONObject("{\"start\":1,\"end\":2,\"message\":\"bad\"}"));
+            throw new AssertionError("split surrogate accepted");
+        } catch (JSONException expected) {
+            // A malformed span must never enter a selection or a highlight.
+        }
+        expect("·↵→".equals(Review.Issue.visible(" \n\t")), "visible whitespace");
+        System.out.println("EditorReview: exact service candidate, offsets and native previews passed");
+    }
+}
