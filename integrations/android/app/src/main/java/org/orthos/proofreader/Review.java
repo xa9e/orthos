@@ -75,8 +75,12 @@ final class Review {
                 throw new JSONException("Invalid UTF-16 issue span");
             }
             fragment = source.substring(start, end);
-            replacement = entry.optBoolean("actionable") && !entry.isNull("replacement")
+            String candidate = entry.optBoolean("actionable") && !entry.isNull("replacement")
                     ? entry.getString("replacement") : null;
+            // Refuse a replacement that would leave the editor unable to check
+            // its result. A plain hint or an identical string is not an edit.
+            long size = candidate == null ? 0 : source.length() - (end - start) + (long) candidate.length();
+            replacement = size > 0 && size <= LIMIT && !fragment.equals(candidate) ? candidate : null;
             message = entry.getString("message");
         }
 

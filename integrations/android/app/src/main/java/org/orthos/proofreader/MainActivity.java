@@ -94,6 +94,7 @@ public final class MainActivity extends Activity {
             TextView inspector = findViewById(R.id.inspector);
             inspector.setVisibility(issue == null ? View.GONE : View.VISIBLE);
             if (issue != null) inspector.setText(label(issue) + "\n" + issue.message);
+            bindSuggestion(findViewById(R.id.apply_selected), review, issue);
         });
         editor.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
@@ -121,9 +122,7 @@ public final class MainActivity extends Activity {
             if (fixed == null || review == null || !review.source.contentEquals(editor.getText())) return;
             String before = review.source;
             editor.setText(fixed);
-            undo = before;
-            show(R.id.undo, true);
-            reveal(editor);
+            rememberEdit(before);
         });
         findViewById(R.id.dismiss).setOnClickListener(v -> {
             closePreview();
@@ -426,6 +425,30 @@ public final class MainActivity extends Activity {
         return getString(R.string.to, before, after);
     }
 
+    private void rememberEdit(String before) {
+        // TextWatcher has already dropped stale marks, preview and undo state.
+        undo = before;
+        show(R.id.undo, true);
+        reveal(editor);
+    }
+
+    private void bindSuggestion(Button button, Review snapshot, Review.Issue issue) {
+        boolean available = snapshot != null && !snapshot.truncated
+                && issue != null && issue.replacement != null;
+        button.setVisibility(available ? View.VISIBLE : View.GONE);
+        button.setContentDescription(available ? getString(R.string.apply_one_label, label(issue)) : null);
+        button.setOnClickListener(available ? v -> {
+            // The user picked exactly this rechecked candidate, not a bulk
+            // action. Never replay a detached card, even after an undo to the
+            // same text. Editing also invalidates any pending bulk preview.
+            if (snapshot != review || snapshot.mode != profile
+                    || !snapshot.source.contentEquals(editor.getText())) return;
+            editor.getText().replace(issue.start, issue.end, issue.replacement);
+            editor.setSelection(issue.start + issue.replacement.length());
+            rememberEdit(snapshot.source);
+        } : null);
+    }
+
     private void showMore() {
         Review snapshot = review;
         if (snapshot == null) return;
@@ -436,6 +459,7 @@ public final class MainActivity extends Activity {
             View card = getLayoutInflater().inflate(R.layout.issue, issues, false);
             ((TextView) card.findViewById(R.id.fragment)).setText(label(issue));
             ((TextView) card.findViewById(R.id.message)).setText(issue.message);
+            bindSuggestion(card.findViewById(R.id.apply_one), snapshot, issue);
             card.setOnClickListener(v -> {
                 if (snapshot != review) return;
                 editor.requestFocus();

@@ -89,6 +89,14 @@ public final class EditorReviewTest {
             // A malformed span must never enter a selection or a highlight.
         }
         expect("·↵→".equals(Review.Issue.visible(" \n\t")), "visible whitespace");
+        JSONObject entry = new JSONObject().put("start", 0).put("end", 1)
+                .put("message", "test").put("actionable", true).put("replacement", "яя");
+        String max = new String(new char[Review.LIMIT]).replace('\0', 'я');
+        expect(new Review.Issue(max, entry).replacement == null, "expanding beyond the editor limit");
+        expect(new Review.Issue("я", entry.put("replacement", "")).replacement == null,
+                "empty replacement for entire draft");
+        expect(new Review.Issue("я", entry.put("replacement", "я")).replacement == null,
+                "no-op correction");
         System.out.println("EditorReview: exact service candidate, offsets and native previews passed");
     }
 }

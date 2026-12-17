@@ -68,9 +68,11 @@
     <string name="insert">Вставить «%1$s»</string>
     <string name="preview">Посмотреть правки</string>
     <string name="preview_title">После правок</string>
-    <string name="preview_hint">Сверьте результат с оригиналом. Orthos предлагает не все правки и может ошибаться.</string>
+    <string name="preview_hint">Сверьте результат с оригиналом. Варианты, требующие отдельного подтверждения, сюда не входят.</string>
     <string name="preview_none">Для этих замечаний нет автоматических правок. Текст не изменён.</string>
     <string name="preview_failed">Не удалось подготовить правки. Исходный текст сохранён в редакторе.</string>
+    <string name="apply_one">Применить эту правку</string>
+    <string name="apply_one_label">Применить правку: %1$s</string>
     <string name="apply">Применить в редакторе</string>
     <string name="dismiss">Оставить как есть</string>
     <string name="coverage">Словарь: OpenCorpora, CC BY-SA 3.0. Проверка проходит на устройстве. Orthos может пропустить ошибки.</string>

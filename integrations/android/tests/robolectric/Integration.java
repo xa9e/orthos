@@ -140,6 +140,82 @@ public class Integration {
         }
     }
 
+    @Test public void tapOneSuggestionWithoutApprovingItsNeighbours() throws Exception {
+        var activity = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity launch = activity.get();
+        try {
+            ProofEditor field = launch.findViewById(R.id.editor);
+            LinearLayout issues = launch.findViewById(R.id.issues);
+            String source = "🙂 ты неотвечаеш, сабака";
+            field.setText(source);
+            await(() -> issues.getChildCount() == 2);
+            View first = issues.getChildAt(0);
+            View applyOne = first.findViewById(R.id.apply_one);
+            assertEquals(View.VISIBLE, applyOne.getVisibility());
+            first.performClick();
+            assertEquals(source.indexOf("неотвечаеш"), field.getSelectionStart());
+            assertEquals(source.indexOf(','), field.getSelectionEnd());
+            assertEquals(source, field.getText().toString());
+
+            // A bulk preview must not take the review-only candidate, and
+            // manually accepting that candidate must not take the bulk one.
+            launch.findViewById(R.id.preview).performClick();
+            await(() -> launch.findViewById(R.id.preview_panel).getVisibility() == View.VISIBLE);
+            TextView preview = launch.findViewById(R.id.preview_text);
+            assertEquals("🙂 ты неотвечаеш, собака", preview.getText().toString());
+            applyOne.performClick();
+            assertEquals("🙂 ты не отвечаешь, сабака", field.getText().toString());
+            assertEquals("🙂 ты не отвечаешь".length(), field.getSelectionEnd());
+            assertEquals(View.GONE, launch.findViewById(R.id.preview_panel).getVisibility());
+            launch.findViewById(R.id.apply).performClick();
+            assertEquals("🙂 ты не отвечаешь, сабака", field.getText().toString());
+
+            launch.findViewById(R.id.undo).performClick();
+            assertEquals(source, field.getText().toString());
+            await(() -> issues.getChildCount() == 2);
+            applyOne.performClick(); // Detached old card, but identical text.
+            assertEquals(source, field.getText().toString());
+            View fresh = issues.getChildAt(0).findViewById(R.id.apply_one);
+            field.setText("Я уже отвечаю.");
+            fresh.performClick();
+            assertEquals("Я уже отвечаю.", field.getText().toString());
+        } finally {
+            activity.pause().stop().destroy();
+        }
+    }
+
+    @Test public void tapUnderlineUsesOnlyTheVisibleActionableCandidate() throws Exception {
+        var activity = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity launch = activity.get();
+        try {
+            ProofEditor field = launch.findViewById(R.id.editor);
+            LinearLayout issues = launch.findViewById(R.id.issues);
+            View accept = launch.findViewById(R.id.apply_selected);
+            field.setText("ты неотвечаеш");
+            await(() -> issues.getChildCount() == 1);
+            assertEquals(View.GONE, launch.findViewById(R.id.preview).getVisibility());
+            field.setSelection(5);
+            assertEquals(View.VISIBLE, accept.getVisibility());
+            field.setSelection(0);
+            assertEquals(View.GONE, accept.getVisibility());
+            accept.performClick();
+            assertEquals("ты неотвечаеш", field.getText().toString());
+            field.setSelection(5);
+            accept.performClick();
+            assertEquals("ты не отвечаешь", field.getText().toString());
+            assertEquals(View.GONE, accept.getVisibility());
+
+            choose(launch, Review.Mode.STRICT);
+            field.setText("Надо учится.");
+            await(() -> issues.getChildCount() > 0);
+            field.setSelection(7);
+            assertEquals(View.GONE, accept.getVisibility());
+            assertEquals(View.GONE, issues.getChildAt(0).findViewById(R.id.apply_one).getVisibility());
+        } finally {
+            activity.pause().stop().destroy();
+        }
+    }
+
     private static void choose(MainActivity launch, Review.Mode mode) {
         launch.findViewById(R.id.profile).performClick();
         AlertDialog picker = ShadowAlertDialog.getLatestAlertDialog();

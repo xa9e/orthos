@@ -63,6 +63,14 @@ python3 integrations/android/pack-dictionary.py ./full-v2 orthos-opencorpora-v2.
 к открытому редактору. При смене режима старые подсказки и предпросмотр
 сбрасываются. Текст меняется лишь по явной команде.
 
+В редакторе нажмите на подчёркивание или найдите замечание в списке.
+**Применить эту правку** меняет только показанный фрагмент. Последнее
+изменение можно отменить. Правки, требующие решения человека, например
+«ты неотвечаеш» → «ты не отвечаешь», не входят в общий предпросмотр.
+В системном поле вариант появляется по нажатию на подчёркивание, если
+редактор запросил подсказки. Если он передал только «неотвечаеш» без
+«ты», контекста недостаточно: Orthos не додумывает начало сообщения.
+
 ## Один раз на машине сборки
 
 Нужны Bash, Python 3.9+, Info-ZIP (`zip`), JDK 21 с `java` и `keytool` в PATH,
@@ -139,7 +147,7 @@ cargo build --release --locked --target-dir integrations/android/build/host \
 ```bash
 ORTHOS_KEYSTORE=/private/release.p12 \
 ORTHOS_KEYSTORE_PASS_FILE=/private/release.pass \
-ORTHOS_KEY_ALIAS=orthos ORTHOS_VERSION_CODE=4 ORTHOS_VERSION_NAME=0.3.1 \
+ORTHOS_KEY_ALIAS=orthos ORTHOS_VERSION_CODE=5 ORTHOS_VERSION_NAME=0.4.1 \
   ./integrations/android/build-apk.sh
 ```
 

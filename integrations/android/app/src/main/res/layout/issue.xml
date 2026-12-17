@@ -3,8 +3,7 @@
     style="@style/Panel"
     android:foreground="@drawable/action"
     android:focusable="true"
-    android:clickable="true"
-    android:descendantFocusability="blocksDescendants">
+    android:clickable="true">
     <TextView
         android:id="@+id/fragment"
         style="@style/Body"
@@ -15,4 +14,11 @@
         android:id="@+id/message"
         style="@style/Body"
         android:layout_marginTop="4dp" />
+    <Button
+        android:id="@+id/apply_one"
+        style="@style/Action"
+        android:layout_marginTop="4dp"
+        android:saveEnabled="false"
+        android:visibility="gone"
+        android:text="@string/apply_one" />
 </LinearLayout>
