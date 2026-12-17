@@ -6,6 +6,9 @@ import static android.view.textservice.SuggestionsInfo.RESULT_ATTR_LOOKS_LIKE_TY
 import android.view.textservice.SentenceSuggestionsInfo;
 import android.view.textservice.SuggestionsInfo;
 
+import org.json.JSONException;
+import org.json.JSONObject;
+
 /** Host JNI + Android framework data classes. No emulated device, Binder or keyboard. */
 public final class SpellRepliesTest {
     private static final int TYPO = RESULT_ATTR_LOOKS_LIKE_TYPO;
@@ -48,7 +51,16 @@ public final class SpellRepliesTest {
         check(reply(next, 1, false).sentence(), 0, 0, 0, 0, null);
     }
 
-    public static void main(String[] args) {
+    private static void reviewOnly(String text, String wrong, String right, int flag)
+            throws JSONException {
+        reviewed(text, wrong, right, flag);
+        expect(!Review.check(text, Review.Mode.CHAT).canFix, "bulk preview for " + text);
+        JSONObject result = new JSONObject(NativeProofreader.fixFragment(text));
+        expect(result.getBoolean("ok") && result.getInt("applied") == 0
+                && text.equals(result.getString("text")), "silent change in " + text);
+    }
+
+    public static void main(String[] args) throws JSONException {
         check(reply("незнаю", 1, false).sentence(), 0, 0, 0, 0, null);
         if (!NativeProofreader.openDictionary(System.getenv("ORTHOS_MORPH_CACHE"))) {
             throw new AssertionError("Set ORTHOS_MORPH_CACHE to the full v2 opencorpora.bincache");
@@ -100,6 +112,9 @@ public final class SpellRepliesTest {
         reviewed("🙂 он ответилбы раньше", "ответилбы", "ответил бы", TYPO);
         reviewed("😅 согласно приказа", "приказа", "приказу", GRAMMAR);
         reviewed("вопреки прогнозов", "прогнозов", "прогнозам", GRAMMAR);
+        reviewOnly("🙂 Мы обсудили о поездке.", "о поездке", "поездку", GRAMMAR);
+        reviewOnly("🙂 Это проект, которому мы гордимся.", "которому", "которым", GRAMMAR);
+        reviewOnly("Задание выполненно вовремя.", "выполненно", "выполнено", TYPO);
         expect(reply("приказа", 1, true).word().getSuggestionsAttributes() == 0,
                 "the noun alone has no governing preposition");
         SuggestionsInfo typo = reply("докумнеты", 1, true).word();

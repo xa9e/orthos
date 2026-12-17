@@ -162,6 +162,28 @@ class ProductionLspTests(StdioCase):
         await self.change(3, "вы это видели")
         self.assertEqual(await self.diagnostics(3), [])
 
+    async def test_contextual_grammar_is_a_manual_edit_not_a_fix_all(self):
+        await self.start(source=("--morph-lexicon", self.full_cache()))
+        for index, (text, wrong, right) in enumerate((
+            ("🙂 Мы обсудили о поездке.", "о поездке", "поездку"),
+            ("🙂 Это проект, которому мы гордимся.", "которому", "которым"),
+            ("Задание выполненно вовремя.", "выполненно", "выполнено"),
+        )):
+            version = 2 * index + 1
+            if index == 0:
+                await self.open_document(text)
+            else:
+                await self.change(version, text)
+            start = len(text[:text.index(wrong)].encode("utf-16-le")) // 2
+            target = span(0, start, start + len(wrong))
+            items = await self.assert_manual_fix(version, target, right)
+            await self.send("textDocument/codeAction", {
+                "textDocument": {"uri": URI}, "range": target,
+                "context": {"diagnostics": items, "only": ["source.fixAll"]},
+            }, "bulk")
+            self.assertEqual((await self.receive())["result"], [])
+            await self.change(version + 1, text.replace(wrong, right))
+            self.assertEqual(await self.diagnostics(version + 1), [])
 
     async def test_particle_boundary_offers_a_single_versioned_edit(self):
         await self.start(source=("--morph-lexicon", self.full_cache()))
