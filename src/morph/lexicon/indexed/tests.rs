@@ -22,6 +22,7 @@ impl Fixture {
             "колу\tкол\tNOUN\tgender=masc|number=sing|case=dat|animacy=inan\n",
             "обновляться\tобновляться\tVERB\tINFN|imperf\n",
             "ответ\tответ\tNOUN\tcase=nom|number=sing|gender=masc\n",
+            "сервер\tсервер\tNOUN\tcase=nom|number=sing|gender=masc\n",
             "ответа\tответ\tNOUN\tcase=gen|number=sing|gender=masc\n",
             "светлый\tсветлый\tADJ\tgender=masc|number=sing|case=nom|form=full\n",
         ));
@@ -168,8 +169,23 @@ fn missing_lemma_payload_is_not_consulted_for_simple_form_lookups() {
 #[test]
 fn failed_candidate_reads_abort_the_whole_check_instead_of_silently_missing_errors() {
     let fixture = Fixture::new();
-    let indexed = fixture.open(false, 4);
     let index = cache_index_path(&fixture.0);
+    let mut options = crate::CheckOptions::default();
+    options.rule_filter.profile = crate::Profile::Chat;
+    let healthy = crate::Checker::with_morph_analyzer(
+        crate::Corpus::load_embedded().unwrap(),
+        fixture.open(false, 4),
+    );
+    assert!(
+        healthy
+            .check_with_options("сервр", &options)
+            .unwrap()
+            .checked_issues()
+            .as_slice()
+            .iter()
+            .any(|issue| issue.replacement.as_deref() == Some("сервер"))
+    );
+    let indexed = fixture.open(false, 4);
     fs::OpenOptions::new()
         .write(true)
         .open(index)
@@ -178,12 +194,10 @@ fn failed_candidate_reads_abort_the_whole_check_instead_of_silently_missing_erro
         .unwrap();
     let checker =
         crate::Checker::with_morph_analyzer(crate::Corpus::load_embedded().unwrap(), indexed);
-    let mut options = crate::CheckOptions::default();
-    options.rule_filter.profile = crate::Profile::Chat;
-    // The typo itself is not in the index; only collapsing т yields a hit.
+    // The typo is not indexed; only the curated candidate requires a payload read.
     // The error is latched across a parallel/serial boundary.
     for (input, strategy) in [
-        ("оттвет", crate::ExecutionStrategy::DeterministicParallel),
+        ("сервр", crate::ExecutionStrategy::DeterministicParallel),
         ("PrivateMarker", crate::ExecutionStrategy::Serial),
     ] {
         options.execution_strategy = strategy;
