@@ -73,3 +73,53 @@ fn normal_checks_reject_missing_dictionary_without_emitting_clean_output() {
         assert!(stderr.contains("orthos morph-install"), "{entry}: {stderr}");
     }
 }
+
+#[test]
+fn compiled_test_lexicon_is_not_a_full_discovered_dictionary() {
+    let root = scratch_path("compiled-demo");
+    std::fs::create_dir_all(&root).unwrap();
+    let cache = root.join("opencorpora.bincache");
+    let binary = env!("CARGO_BIN_EXE_orthos");
+    let built = Command::new(binary)
+        .args(["compile-lexicon", "--input"])
+        .arg(demo_morph())
+        .arg("--output")
+        .arg(&cache)
+        .arg("--with-indexes")
+        .output()
+        .unwrap();
+    assert!(
+        built.status.success(),
+        "{}",
+        String::from_utf8_lossy(&built.stderr)
+    );
+
+    let status = Command::new(binary)
+        .args(["morph-status", "--format", "json"])
+        .env("ORTHOS_MORPH_CACHE", &cache)
+        .output()
+        .unwrap();
+    assert!(
+        status.status.success(),
+        "{}",
+        String::from_utf8_lossy(&status.stderr)
+    );
+    let status: serde_json::Value = serde_json::from_slice(&status.stdout).unwrap();
+    assert_eq!(status["indexes_ready"], true);
+    assert_eq!(status["full_opencorpora"], false);
+
+    let checked = Command::new(binary)
+        .args(["check-jsonl", "--no-config"])
+        .env("ORTHOS_MORPH_CACHE", &cache)
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert_eq!(checked.status.code(), Some(1));
+    assert!(checked.stdout.is_empty());
+    assert!(
+        String::from_utf8_lossy(&checked.stderr).contains("not full OpenCorpora"),
+        "{}",
+        String::from_utf8_lossy(&checked.stderr)
+    );
+    std::fs::remove_dir_all(root).unwrap();
+}
