@@ -57,16 +57,17 @@ def main(apk):
     require(re.search(r"Machine:\s+AArch64", elf), "not ARM64")
     loads = [int(line.split()[-1], 16) for line in elf.splitlines() if line.strip().startswith("LOAD ")]
     require(loads and min(loads) >= 16384, "native LOAD segment below 16 KiB alignment")
-    for name in ("check", "fix"):
+    for name in ("check", "fix", "checkFragment"):
+        extra = "" if name == "checkFragment" else "Z"
         method = (rf"NativeProofreader;\)\s+name\s+: '{name}'\s+"
-                  r"type\s+: '\(Ljava/lang/String;Z\)Ljava/lang/String;'\s+access\s+: [^\n]*STATIC NATIVE")
+                  rf"type\s+: '\(Ljava/lang/String;{extra}\)Ljava/lang/String;'\s+access\s+: [^\n]*STATIC NATIVE")
         require(re.search(method, dex), f"incorrect Java declaration for {name}")
-        require(f"Java_org_orthos_proofreader_NativeProofreader_{name}" in elf,
+        require(re.search(rf"Java_org_orthos_proofreader_NativeProofreader_{name}$", elf, re.M),
                 f"missing JNI entry {name}")
     deps = set(re.findall(r"\(NEEDED\).*?\[([^]]+)\]", elf))
     require(deps <= {"libc.so", "libm.so", "libdl.so", "liblog.so", "libandroid.so"},
             f"unexpected shared library: {sorted(deps)}")
-    print(f"ARM64 · JNI check/fix · 16 KiB ZIP + ELF · {', '.join(sorted(deps))}")
+    print(f"ARM64 · JNI check/fix/checkFragment · 16 KiB ZIP + ELF · {', '.join(sorted(deps))}")
     print(f"SHA-256: {hashlib.sha256(apk.read_bytes()).hexdigest()}  {apk.name}")
 
 
