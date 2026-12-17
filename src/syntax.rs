@@ -84,6 +84,7 @@ include!("syntax/nominal_reference/model.rs");
 include!("syntax/nominal_reference/collect.rs");
 include!("syntax/nominal_reference/resolution.rs");
 include!("syntax/nominal_reference/retarget.rs");
+include!("syntax/nominal_reference/fronted_edge.rs");
 include!("syntax/nominal_reference/tests.rs");
 include!("syntax/coordination/clause_link_model.rs");
 include!("syntax/coordination/clause_links.rs");
