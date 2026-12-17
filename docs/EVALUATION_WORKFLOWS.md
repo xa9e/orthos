@@ -1,5 +1,34 @@
 # Evaluation and release workflows
 
+## Chat profile: fused Russian negation
+
+Use the [full OpenCorpora cache and both indexes](MORPHOLOGY_CACHE.md).
+Save the previous binary before rebuilding, or omit `--baseline`.
+
+```bash
+python3 scripts/eval/production_ne.py --strict \
+  --orthos target/release/orthos --baseline /path/to/old/orthos \
+  --morph-lexicon data/lexicon/opencorpora.bincache
+```
+
+The [handwritten challenge](../testdata/fixtures/eval/production_ne.tsv) was
+frozen before testing the new detector. None of its 36 malformed positive
+tokens occurred in rules or tests at `649f853`. It tests generalization to
+other verbs, not real-world chat precision.
+
+- `plain` (16) lacks a space after «не». `combined` (20) also lacks a soft
+  sign in a verb after «ты», including reflexive forms. `exact` requires
+  the exact UTF-8 byte span and replacement. `passed` also excludes extra
+  alerts. `lost_ne` separately counts suggestions dropping the negation.
+- `clean` (20) and `paired` (36 corrected phrases at the end of the stream)
+  require silence. `lexical` (10) allows abstention or only restoring the
+  soft sign without splitting the word. `scope` (8) requires abstention
+  outside the narrow «ты» context; these are not examples of correct prose.
+
+`--strict` gates only the candidate. Repeat with `--no-curated-morph-supplement`
+to disable the built-in supplement. This measures `check-jsonl` suggestions,
+not `fix` auto-application.
+
 ## Publishing the OpenCorpora cache release
 
 After the code commit and annotated `morph-cache-v2` tag are pushed to GitHub,
