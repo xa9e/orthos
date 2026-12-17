@@ -273,3 +273,47 @@ fn earlier_head_allows_genitive_tail(
             })
     })
 }
+
+/// A phase verb may also look like an oblique noun («начал» / «начало»).
+/// The pronoun edge can then skip the real predicate and reach «учится».
+/// Veto that edge only if a local agreeing controller and a dictionary
+/// infinitive exist. The spelling rule alone decides whether to suggest it.
+fn intervening_predicate_licenses_reflexive_infinitive(
+    ctx: &DetectorContext<'_>,
+    edge: &crate::syntax::AgreementGraphEdge<'_>,
+) -> bool {
+    let subject = &edge.left.token;
+    let verb = &edge.right.token;
+    if edge.left.token_index.get() + 2 >= edge.right.token_index.get()
+        || !edge.left.analyses.iter().any(|a| a.pos == PartOfSpeech::Pronoun)
+        || !lower_ru(verb.text).ends_with("тся")
+    {
+        return false;
+    }
+    let words = ctx.word_tokens();
+    let target = words.partition_point(|word| word.span.start < verb.span.start);
+    let Some(controller) = tsya_controller_index(ctx, words, target) else {
+        return false;
+    };
+    let word = &words[controller];
+    if word.span.start <= subject.span.end
+        || crate::morph::is_known_russian_preposition(words[controller - 1].text)
+    {
+        return false;
+    }
+    ctx.analysis.raw_surface_readings(word.text).iter().any(|v| {
+        let governs = (is_finite_agreeing_verb(v)
+            && matches!(v.lemma.as_str(), "начать" | "начинать" | "продолжать" | "продолжить"
+                | "перестать" | "переставать" | "мочь" | "смочь"))
+            || (is_inflectable_short_predicate(v)
+                && matches!(v.lemma.as_str(), "рад" | "готовый" | "способный" | "должный"
+                    | "вынужденный" | "вынудить"));
+        governs && edge.left.analyses.iter().any(|s| {
+            s.pos == PartOfSpeech::Pronoun
+                && s.features.person.is_some()
+                && s.features.number == v.features.number
+                && v.features.person.is_none_or(|p| Some(p) == s.features.person)
+                && s.features.gender.zip(v.features.gender).is_none_or(|(a, b)| a == b)
+        })
+    }) && tsya_candidate_is_infinitive(&replace_suffix(verb.text, "тся", "ться"), ctx.morph)
+}

@@ -48,6 +48,7 @@ fn run(operation: &str, profile: &str, supplement: bool, input: &str) -> Vec<u8>
 
 enum Expect {
     Clean,
+    NotPredicate,
     Review,
     Suggest(&'static str),
     Replace(&'static str),
@@ -58,6 +59,18 @@ enum Expect {
 fn predicate_roles_survive_profile_and_dictionary_changes() {
     use Expect::*;
     let cases = [
+        // A separate spelling rule may offer an infinitive here, but
+        // agreement must not turn «Я начал учится» into «Я начал учусь».
+        ("Я начал учится.", NotPredicate),
+        ("Она начала стеснятся.", NotPredicate),
+        ("Он начал стеснятся.", NotPredicate),
+        ("Я начал боятся.", NotPredicate),
+        ("Я рад готовится.", NotPredicate),
+        ("Я уже начал регулярно учится.", NotPredicate),
+        ("Ты начал готовится.", NotPredicate),
+        ("Ты часто учится.", Replace("Ты часто учишься")),
+        ("Она быстро учатся.", Replace("Она быстро учится")),
+        ("Ты вряд ли учится.", Suggest("учишься")),
         ("Запах гари быстро исчез.", Clean),
         ("Дым печи быстро исчез.", Clean),
         ("Звук сирены резко оборвался.", Clean),
@@ -146,6 +159,12 @@ fn predicate_roles_survive_profile_and_dictionary_changes() {
                 let context = format!("{profile}, supplement={supplement}: {text}: {row}");
                 match expected {
                     Clean => assert!(issues.is_empty(), "{context}"),
+                    NotPredicate => assert!(
+                        issues
+                            .iter()
+                            .all(|i| !i["rule_id"].as_str().unwrap().contains("subject_predicate")),
+                        "{context}"
+                    ),
                     Review => {
                         assert!(predicates.next().is_some(), "{context}");
                         assert!(
