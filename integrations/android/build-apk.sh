@@ -100,6 +100,8 @@ else
 fi
 "$tools/apksigner" sign --ks "$ks" --ks-key-alias "$alias_name" --ks-pass "file:$pass" \
   --v4-signing-enabled false --debuggable-apk-permitted false --out "$tmp/$apk" "$tmp/aligned.apk"
-python3 "$here/verify-apk.py" "$tmp/$apk"
+checks=()
+if [[ -z ${ORTHOS_ANDROID_DICTIONARY_URL:-} ]]; then checks+=(--public); fi
+python3 "$here/verify-apk.py" "${checks[@]}" "$tmp/$apk"
 mv -f "$tmp/$apk" "$out/$apk"
 echo "APK: $out/$apk"

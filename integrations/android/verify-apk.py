@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Inspect the *signed* Android artifact, without an emulator or a connected phone."""
+import argparse
 import hashlib
 import os
 import platform
@@ -20,7 +21,22 @@ def require(condition, message):
         raise SystemExit(f"APK verification failed: {message}")
 
 
-def main(apk):
+def require_public_links(resources):
+    # Check the signed APK, not the checkout or the environment used to build it.
+    # An extra locale-specific URL would otherwise bypass the public default.
+    sections = re.split(r"(?m)^[ \t]*resource 0x[\da-fA-F]+ ", resources)
+    for name, value in (
+        ("dictionary_download_url", ""),
+        ("dictionary_release_url", "https://github.com/xa9e/orthos/releases/tag/morph-cache-v2"),
+    ):
+        title = f"string/{name}"
+        entries = [part.splitlines() for part in sections if part.startswith(title + "\n")]
+        # Never echo the observed value; a mistaken override can contain a private URL.
+        require(len(entries) == 1 and [line.strip() for line in entries[0][1:] if line.strip()]
+                == [f'() "{value}"'], f"unexpected public resource {title}")
+
+
+def main(apk, public=False):
     sdk = Path(os.getenv("ANDROID_HOME") or os.environ["ANDROID_SDK_ROOT"])
     tools = sdk / "build-tools/35.0.0"
     ndk = Path(os.getenv("ANDROID_NDK_HOME") or sdk / "ndk/28.2.13676358")
@@ -31,6 +47,12 @@ def main(apk):
     for line in signatures.splitlines():
         if line.startswith(("Verified using v2 ", "Verified using v3 ", "Signer #1 certificate SHA-256")):
             print(line)
+    if public:
+        for scheme in ("v2", "v3"):
+            require(any(line.startswith(f"Verified using {scheme} ") and line.endswith(": true")
+                        for line in signatures.splitlines()), f"missing {scheme} signature")
+        require_public_links(run(tools / "aapt2", "dump", "resources", apk))
+        print("Public dictionary link: GitHub Releases morph-cache-v2 · no download override")
     run(tools / "zipalign", "-c", "-P", "16", "4", apk)
     badging = run(tools / "aapt2", "dump", "badging", apk)
     for expected in ("package: name='org.orthos.proofreader'", "minSdkVersion:'26'",
@@ -89,9 +111,12 @@ def main(apk):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        sys.exit(f"Usage: {sys.argv[0]} app.apk")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--public", action="store_true",
+                        help="require GitHub Releases without a direct download override, and v2 + v3 signatures")
+    parser.add_argument("apk", type=Path)
+    args = parser.parse_args()
     try:
-        main(Path(sys.argv[1]).resolve())
+        main(args.apk.resolve(), args.public)
     except (OSError, KeyError, zipfile.BadZipFile, subprocess.CalledProcessError) as exc:
         sys.exit(f"APK verification failed: {exc}")
