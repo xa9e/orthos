@@ -165,6 +165,8 @@ orthos fix-tree docs --profile strict
 orthos fix-tree docs --profile strict --in-place
 ```
 
+Before replacing a file, `--in-place` compares its contents with the text it checked. If it detects a change, the command stops with exit status `1`. Review the current text and rerun the command. `fix-tree` also checks all files it plans to change before the first write. This is not a lock or a multi-file transaction: if someone edits a file during the write phase, earlier fixes may already be on disk.
+
 ## Production morphology
 
 The full OpenCorpora-derived dictionary is published separately (about 90 MiB compressed and about 1 GiB installed):
