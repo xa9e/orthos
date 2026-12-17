@@ -75,6 +75,7 @@ def configuration_block(args: argparse.Namespace) -> dict[str, Any]:
         "examples_per_rule": args.examples_per_rule,
         "audit_expectations": str(args.audit_expectations) if args.audit_expectations else "",
         "enforce_exact_expectations": bool(args.enforce_exact_expectations),
+        "enforce_partial_rule_contract": bool(getattr(args, "enforce_partial_rule_contract", False)),
         "reused_identical_targets": bool(getattr(args, "reused_identical_targets", False)),
         "deduplicated_documents": bool(getattr(args, "deduplicated_documents", False)),
         "checked_documents": getattr(args, "checked_documents", None),

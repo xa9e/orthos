@@ -18,6 +18,7 @@ GATE_CONFIG_META_KEYS = {
     "expected_mode",
     "expected_isolated_protocol",
     "enforce_exact_expectations",
+    "enforce_partial_rule_contract",
     "exact_domains",
     "exact_rules",
 }
@@ -106,12 +107,12 @@ def apply_gate_config(args: argparse.Namespace) -> None:
             setattr(args, attribute, validator(str(payload[key])))
         except argparse.ArgumentTypeError as error:
             raise ValueError(f"invalid {key} in benchmark gate config {path}: {error}") from error
-    if "enforce_exact_expectations" in payload:
-        exact = payload["enforce_exact_expectations"]
-        if not isinstance(exact, bool):
-            raise ValueError(f"enforce_exact_expectations in {path} must be a JSON boolean")
-        if exact:
-            args.enforce_exact_expectations = True
+    for key in ("enforce_exact_expectations", "enforce_partial_rule_contract"):
+        if key in payload:
+            if not isinstance(payload[key], bool):
+                raise ValueError(f"{key} in {path} must be a JSON boolean")
+            if payload[key]:
+                setattr(args, key, True)
     if "dataset_sha256" in payload:
         args.gate_dataset_sha256_expected = _validate_sha256(payload["dataset_sha256"], path)
     if "expected_profile" in payload:
@@ -207,6 +208,11 @@ def benchmark_gate_report(report: MappingLike, args: argparse.Namespace) -> dict
         for metric, threshold, comparator in specs
         if threshold is not None
     ]
+    if getattr(args, "enforce_partial_rule_contract", False):
+        contract = report.get("partial_rule_contract")
+        # An unannotated slice must not pass by having zero failures.
+        violations = len(contract["failures"]) if contract and contract["evaluated_records"] else None
+        checks.append(_gate_check("partial_rule_contract.failed_obligations", violations, 0, "=="))
     expected_hash = getattr(args, "gate_dataset_sha256_expected", None)
     if expected_hash is not None:
         checks.append(_gate_check("dataset_sha256", report["configuration"]["dataset_sha256"], expected_hash, "=="))

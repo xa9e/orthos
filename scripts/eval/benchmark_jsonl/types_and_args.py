@@ -116,6 +116,11 @@ def parse_args() -> argparse.Namespace:
         help="Fail unless every record has exact expected_rule_ids, all source expectations match, and corrected targets are quiet.",
     )
     parser.add_argument(
+        "--enforce-partial-rule-contract",
+        action="store_true",
+        help="Require at least one declared rule obligation and enforce all of them; ignore unspecified rules.",
+    )
+    parser.add_argument(
         "--gate-min-examples",
         type=positive_int_arg,
         help="Fail unless at least N records were evaluated.",

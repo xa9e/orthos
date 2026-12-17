@@ -27,6 +27,14 @@ Probability thresholds принимают `[0, 1]`, остальные ceilings 
 `metadata.expected_rule_ids`, source rule ids должны совпасть точно, а corrected
 targets — остаться тихими.
 
+Для частичной разметки задайте `--enforce-partial-rule-contract`. Проверяются
+только явные требования в `expectations`: `input_must_trigger`,
+`input_must_not_trigger` и `correction_silent_rules`. Другие правила и строки
+без разметки на эту проверку не влияют. Код выхода 2 означает, что хотя бы одно
+требование нарушено или в проверенной выборке вовсе нет требований.
+Все нарушения перечислены в `partial_rule_contract.failures` в JSON-отчёте.
+Без этого флага нарушения сами по себе не прерывают сборку.
+
 ## CI example
 
 Approved corpus-specific thresholds храните в CI/release configuration; shell
@@ -60,7 +68,7 @@ threshold и actionable failures для каждой проверки.
 
 `--gate-config PATH` позволяет version-control thresholds вместе с corpus.
 Schema version 1 принимает threshold fields, а также `dataset_sha256`,
-`expected_profile`, `expected_mode`, `expected_isolated_protocol`, `enforce_exact_expectations`,
+`expected_profile`, `expected_mode`, `expected_isolated_protocol`, `enforce_exact_expectations`, `enforce_partial_rule_contract`,
 `exact_domains` и `exact_rules`. Dataset, profile, mode и transport именно проверяются, а не молча меняют
 runtime. Явный CLI threshold перекрывает соответствующий aggregate threshold.
 `exact_domains` отдельно фиксирует minimum expected rule occurrences, precision,

@@ -31,6 +31,14 @@ recall proxy, so do not request a recall threshold on that corpus.
 record to carry `metadata.expected_rule_ids`, exact source rule-id matches, and
 quiet corrected targets.
 
+For partially annotated data, `--enforce-partial-rule-contract` checks only
+declared `expectations.input_must_trigger`, `input_must_not_trigger` and
+`correction_silent_rules` obligations. Other rules and unannotated rows do not
+affect this check. It fails with exit code 2 if any obligation is violated or
+if the evaluated slice has no obligations. The JSON report lists every
+violation under `partial_rule_contract.failures`. Without this option, those
+results remain observational.
+
 ## CI example
 
 Keep approved corpus-specific thresholds in CI/release configuration and make
@@ -64,7 +72,7 @@ actual value, threshold, pass/fail result, and actionable failure messages.
 
 Use `--gate-config PATH` to version thresholds with a corpus. Schema version 1
 accepts the threshold fields above plus `dataset_sha256`, `expected_profile`,
-`expected_mode`, `expected_isolated_protocol`, `enforce_exact_expectations`, `exact_domains`, and `exact_rules`.
+`expected_mode`, `expected_isolated_protocol`, `enforce_exact_expectations`, `enforce_partial_rule_contract`, `exact_domains`, and `exact_rules`.
 Dataset/profile/mode/transport pins are comparisons, not silent runtime overrides. Explicit
 CLI threshold flags override the corresponding aggregate threshold from JSON.
 `exact_domains` can independently require minimum expected rule occurrences,

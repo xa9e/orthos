@@ -38,6 +38,16 @@ def print_human(report: dict[str, Any]) -> None:
         f"{human_metric(record_detection['accuracy'])}/"
         f"{human_metric(record_detection['mcc'])}"
     )
+    contract = report.get("partial_rule_contract")
+    if contract:
+        print(
+            "    partial rule contract: "
+            f"matched={contract['fully_matched_records']}/{contract['evaluated_records']} "
+            f"required hits={contract['required_rule_hits']}/{contract['required_rule_pairs']} "
+            f"forbidden violations={contract['forbidden_rule_violations']}/{contract['forbidden_rule_pairs']}"
+        )
+        for failure in contract["failures"][:5]:
+            print(f"      {failure['id']}: {failure['obligation']} {failure['rule_id']}")
     exact = report.get("source_exact_rule_expectations")
     if exact:
         print(
