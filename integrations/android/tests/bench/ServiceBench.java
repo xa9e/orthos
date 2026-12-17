@@ -1,0 +1,107 @@
+package org.orthos.proofreader;
+
+import android.view.textservice.SentenceSuggestionsInfo;
+import android.view.textservice.SuggestionsInfo;
+import java.lang.management.ManagementFactory;
+import java.lang.management.ThreadMXBean;
+import java.util.Arrays;
+import java.util.Locale;
+import org.json.JSONObject;
+
+/** Linux host fixture. Time the service's accepted request path, without Binder or a display. */
+public final class ServiceBench {
+    private static final ThreadMXBean THREAD = ManagementFactory.getThreadMXBean();
+    private static final int FLAGS = SuggestionsInfo.RESULT_ATTR_LOOKS_LIKE_TYPO
+            | SuggestionsInfo.RESULT_ATTR_LOOKS_LIKE_GRAMMAR_ERROR;
+    private static final String[] CHAT = {
+            "я не знаю", "незнаю", "если подумать обстрактно", "заберу через 10 минут",
+            "📍 я незнаю где встречаемся", "сабака", "как у тебя дела",
+            "взял с собой зарядку и наушники, буду около восьми",
+            "всё ок 👍", "не забудь отправить документ до обеда"
+    };
+    private static final String PARAGRAPH = "Вчера мы пошли гулять в парк. Там было много людей. "
+            + "После обеда я встретил друга и мы поговорили про отпуск. ";
+
+    private static SentenceSuggestionsInfo service(String text) {
+        return new OrthosSpellCheckerService.Reply(1, 2,
+                OrthosSpellCheckerService.check(text, FLAGS, 3, false, new SpellReview.Budget()))
+                .sentence();
+    }
+
+    private static long percentile(long[] ns, int percent) {
+        return ns[(percent * ns.length + 99) / 100 - 1];
+    }
+
+    private static void run(String label, int count, String... samples) {
+        long[] cpu = new long[count];
+        long[] wall = new long[count];
+        long total = 0;
+        int withReplacement = 0;
+        int accepted = 0;
+        for (int i = 0; i < count; i++) {
+            if (new SpellReview.Budget().take(samples[i % samples.length])) accepted++;
+        }
+        for (int i = 0; i < count; i++) {
+            String text = samples[i % samples.length];
+            long start = THREAD.getCurrentThreadCpuTime();
+            long before = System.nanoTime();
+            SentenceSuggestionsInfo result = service(text);
+            wall[i] = System.nanoTime() - before;
+            cpu[i] = THREAD.getCurrentThreadCpuTime() - start;
+            total += cpu[i];
+            boolean candidate = false;
+            for (int n = 0; n < result.getSuggestionsCount(); n++) {
+                SuggestionsInfo suggestion = result.getSuggestionsInfoAt(n);
+                if (suggestion.getSuggestionsCount() > 0) {
+                    candidate = true;
+                    if (text.equals("незнаю") && !"не знаю".equals(suggestion.getSuggestionAt(0))) {
+                        throw new AssertionError("wrong correction");
+                    }
+                }
+            }
+            if (text.equals("незнаю") && !candidate) throw new AssertionError("no JNI correction");
+            if (candidate) withReplacement++;
+        }
+        Arrays.sort(cpu);
+        Arrays.sort(wall);
+        System.out.printf(Locale.ROOT,
+            "time %s %d %d %d %.6f %.6f %.6f %.6f %.6f%n",
+            label, count, accepted, withReplacement, total / (count * 1e6),
+            percentile(cpu, 50) / 1e6, percentile(cpu, 95) / 1e6,
+            percentile(wall, 50) / 1e6, percentile(wall, 95) / 1e6);
+    }
+
+    private static void snapshot(String label) throws Exception {
+        System.out.println("memory " + label);
+        System.out.flush();
+        if (System.in.read() != 'X') throw new AssertionError("missing sampler");
+    }
+
+    public static void main(String[] args) throws Exception {
+        if (!THREAD.isCurrentThreadCpuTimeSupported()) throw new AssertionError("no CPU clock");
+        if (!THREAD.isThreadCpuTimeEnabled()) THREAD.setThreadCpuTimeEnabled(true);
+        // Exercise the Java result classes and sampler with a non-Russian request.
+        // SpellReview.Budget rejects it before loading the native library.
+        new JSONObject("{\"ok\":true}").getBoolean("ok");
+        run("control", 10, "no Russian text");
+        snapshot("before_load");
+        run("cold", 1, "незнаю");
+        snapshot("after_cold");
+        run("warmup", 100, CHAT);
+        snapshot("after_100");
+        run("clean", 100, "я не знаю");
+        run("typo", 100, "незнаю");
+        run("chat", 200, CHAT);
+        snapshot("after_500");
+        run("extended", 1000, CHAT);
+        snapshot("after_1500");
+        run("paragraph", 24, PARAGRAPH);
+        run("window_350", 12, PARAGRAPH.repeat(4).substring(0, 350));
+        snapshot("after_normal");
+        int max = SpellReview.MAX_SENTENCE;
+        run("normal_limit", 3, PARAGRAPH.repeat(max / PARAGRAPH.length() + 1).substring(0, max));
+        snapshot("after_limit");
+        run("dense_limit", 1, "я ".repeat(max / 2));
+        snapshot("after_dense");
+    }
+}
