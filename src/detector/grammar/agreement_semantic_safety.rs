@@ -168,3 +168,108 @@ fn preceding_subject_readings<'a>(
     }
     ctx.fact_store().ambiguity().analyses_for_token(crate::analysis::TokenIndex::new(index - 2))
 }
+
+/// A local nominative can be the accusative object of a transitive
+/// infinitive instead: «закончить отчёт удалось» / «отчёт удалось закончить».
+/// Use one finite reading with impersonal number/person (or past neuter),
+/// and only cross a matching object modifier or a single adverb.
+fn infinitive_licenses_object(
+    ctx: &DetectorContext<'_>,
+    edge: &crate::syntax::AgreementGraphEdge<'_>,
+) -> bool {
+    use crate::morph::{Case, Gender, Grammeme, Number, Person, Tense, VerbForm};
+
+    let noun = edge.left.token_index.get();
+    let verb = edge.right.token_index.get();
+    if noun >= verb || !ctx.analysis.raw_surface_readings(edge.right.token.text).iter().any(|v| {
+        is_finite_agreeing_verb(v)
+            && (v.has_grammeme(Grammeme::Intransitive) || v.has_grammeme(Grammeme::Impersonal))
+            && v.features.number == Some(Number::Singular)
+            && match v.features.tense {
+                Some(Tense::Past) => v.features.gender == Some(Gender::Neuter),
+                Some(Tense::Present | Tense::Future) => v.features.person == Some(Person::Third),
+                _ => false,
+            }
+    }) {
+        return false;
+    }
+    let object = ctx.analysis.raw_surface_readings(edge.left.token.text);
+    let mut accusatives = object.iter().filter(|n| {
+        n.pos == PartOfSpeech::Noun && n.features.case == Some(Case::Accusative)
+            && edge.left.analyses.iter().any(|s| s.pos == n.pos && s.lemma == n.lemma)
+    }).peekable();
+    if accusatives.peek().is_none() {
+        return false;
+    }
+
+    let tokens = ctx.tokens();
+    let governs = |word: &Token<'_>| {
+        ctx.analysis.raw_surface_readings(word.text).iter().any(|a| {
+            a.pos == PartOfSpeech::Verb && a.features.verb_form == Some(VerbForm::Infinitive)
+                && a.has_grammeme(Grammeme::Transitive)
+        })
+    };
+    if expanded_previous_plain_word(tokens, noun).is_some_and(|word| {
+        governs(word) || (ctx.analysis.raw_surface_readings(word.text).iter().any(|adj| {
+            adj.pos.can_modify_noun() && adj.features.case == Some(Case::Accusative)
+                && accusatives.clone().any(|n| crate::morph::can_agree_as_adj_noun(adj, n))
+        }) && expanded_previous_plain_word(tokens, noun - 2).is_some_and(governs))
+    }) {
+        return true;
+    }
+    expanded_next_plain_word(tokens, verb).is_some_and(|next| {
+        governs(&tokens[next]) || (ctx.analysis.raw_surface_readings(tokens[next].text).iter()
+            .any(|a| a.pos == PartOfSpeech::Adverb)
+            && expanded_next_plain_word(tokens, next).is_some_and(|i| governs(&tokens[i])))
+    })
+}
+
+/// «Звук сирены быстро исчез»: an earlier nominal already agrees with
+/// the intransitive verb. Do not inflect it to match the projected
+/// nominative plural of a possible genitive tail. This is a veto, not a
+/// new subject edge, and never authorizes a replacement.
+fn earlier_head_allows_genitive_tail(
+    ctx: &DetectorContext<'_>,
+    edge: &crate::syntax::AgreementGraphEdge<'_>,
+) -> bool {
+    use crate::morph::{Case, Grammeme, MorphCompatibility};
+
+    let tail = edge.left.token_index.get();
+    if tail >= edge.right.token_index.get() || !edge.left.token.text.chars().all(char::is_lowercase) {
+        return false;
+    }
+    let Some(head) = expanded_previous_plain_word(ctx.tokens(), tail) else {
+        return false;
+    };
+    if crate::morph::is_known_russian_preposition(head.text)
+        || token_is_inside_actionable_prepositional_scope(ctx, head)
+        || expanded_previous_plain_word(ctx.tokens(), tail - 2)
+            .is_some_and(|p| crate::morph::is_known_russian_preposition(p.text))
+    {
+        return false;
+    }
+    let alternatives = ctx.analysis.raw_surface_readings(edge.left.token.text);
+    if !alternatives.iter().any(|n| {
+        n.pos == PartOfSpeech::Noun && !n.has_grammeme(Grammeme::ProperName)
+            && edge.left.analyses.iter().any(|s| s.pos == n.pos && s.lemma == n.lemma)
+            && n.features.case == Some(Case::Genitive)
+    }) {
+        return false;
+    }
+
+    let predicates = ctx.analysis.raw_surface_readings(edge.right.token.text);
+    preceding_subject_readings(ctx, edge).iter().any(|n| {
+        n.pos == PartOfSpeech::Noun && n.features.case == Some(Case::Nominative)
+            && !n.has_grammeme(Grammeme::ProperName)
+            && predicates.iter().any(|v| {
+                is_finite_agreeing_verb(v)
+                    && v.has_grammeme(Grammeme::Intransitive)
+                    && !v.has_grammeme(Grammeme::Impersonal)
+                    && (crate::morph::subject_predicate_agreement_check(n, v).compatibility
+                        == MorphCompatibility::Compatible
+                        || v.features.gender.is_some_and(|g| {
+                            crate::morph::subject_allows_semantic_gender_agreement(n, g)
+                        }))
+            })
+    })
+}

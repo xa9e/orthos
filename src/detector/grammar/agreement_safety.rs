@@ -57,6 +57,8 @@ fn subject_predicate_edge_is_reportable(
     edge: &crate::syntax::AgreementGraphEdge<'_>,
 ) -> bool {
     !subject_has_competing_role(ctx, edge)
+        && !infinitive_licenses_object(ctx, edge)
+        && !earlier_head_allows_genitive_tail(ctx, edge)
         && !negative_existential_allows_genitive(ctx, edge)
         && !subject_token_is_structural_conjunction(edge)
         && !crate::syntax::subject_candidate_has_prepositional_homonym(
@@ -351,17 +353,21 @@ fn plural_transitive_predicate_allows_fronted_object(
     if nominal_index >= predicate_index {
         return false;
     }
-    let nominal = crate::morph::prefer_project_analyses(
-        ctx.morph.analyze(ctx.tokens()[nominal_index].text),
-    );
-    let predicate = crate::morph::prefer_project_analyses(
-        ctx.morph.analyze(ctx.tokens()[predicate_index].text),
-    );
-    // Require a dictionary-backed object interpretation rather than merely
-    // assuming any unknown word before a plural verb is an object.
-    nominal.iter().any(|a| {
+    let nominal = ctx.analysis.raw_surface_readings(ctx.tokens()[nominal_index].text);
+    if !nominal.iter().any(|a| {
         a.pos == PartOfSpeech::Noun && a.features.case == Some(Case::Accusative)
-    }) && !predicate.is_empty() && predicate.iter().all(|a| {
+            // «Я» also has indeclinable initial readings. They must never
+            // displace the subject pronoun in «Я писали».
+            && !a.has_grammeme(Grammeme::Abbreviation)
+    }) {
+        return false;
+    }
+    // «Изменили» and «писали» have both transitive and intransitive
+    // readings. One complete transitive reading is enough to veto a
+    // correction, not to prove a new subject. Project preference can drop
+    // exactly this distinction, so read the original dictionary analyses.
+    let predicate = ctx.analysis.raw_surface_readings(ctx.tokens()[predicate_index].text);
+    let licenses_object = |a: &crate::morph::MorphAnalysis| {
         a.pos == PartOfSpeech::Verb
             && (a.features.verb_form == Some(VerbForm::Finite)
                 || (a.features.verb_form.is_none() && a.features.tense.is_some()))
@@ -369,7 +375,25 @@ fn plural_transitive_predicate_allows_fronted_object(
             && a.features.number == Some(Number::Plural)
             && (a.features.tense == Some(Tense::Past)
                 || a.features.person == Some(Person::Third))
-            && a.features.grammemes.contains(&Grammeme::Transitive)
-            && !a.features.grammemes.contains(&Grammeme::Intransitive)
+            && a.has_grammeme(Grammeme::Transitive)
+            && !a.has_grammeme(Grammeme::Intransitive)
+    };
+    predicate.iter().any(licenses_object)
+        && (predicate.iter().all(licenses_object)
+            || !predicate_has_unambiguous_accusative(ctx, predicate_index))
+}
+
+/// Don't extend the ambiguous-verb veto to «ветер изменили погоду»:
+/// the object slot is already filled. An accusative of duration is not
+/// such a witness («письмо писали неделю»).
+fn predicate_has_unambiguous_accusative(ctx: &DetectorContext<'_>, predicate: usize) -> bool {
+    let Some(next) = expanded_next_plain_word(ctx.tokens(), predicate) else {
+        return false;
+    };
+    let readings = ctx.analysis.analyses_for_token_index(crate::analysis::TokenIndex::new(next));
+    !readings.is_empty() && readings.iter().all(|a| {
+        a.pos == PartOfSpeech::Noun
+            && a.features.case == Some(crate::morph::Case::Accusative)
+            && !matches!(a.lemma.as_str(), "секунда" | "минута" | "неделя" | "весна" | "зима")
     })
 }
