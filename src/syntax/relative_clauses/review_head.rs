@@ -171,6 +171,31 @@ fn unique_head<'a>(
     {
         return None;
     }
+    // The matrix boundary excludes a second noun *inside* the object NP.
+    // It does not force a following relative to attach to that NP rather
+    // than to the matrix subject («система описывает параметры, для которой …»).
+    let agrees_with_observed = |a: &MorphAnalysis| {
+        raw(relative).iter().any(|r| {
+            is_relative_pronoun_reading(r)
+                && r.features.number.is_some()
+                && r.features.number == a.features.number
+                && (r.features.number == Some(Number::Plural)
+                    || (r.features.gender.is_some() && r.features.gender == a.features.gender))
+        })
+    };
+    if !agrees_with_observed(selected)
+        && matrix.is_some_and(|subject| {
+            subject < head
+                && raw(subject).iter().any(|a| {
+                    a.is_opencorpora()
+                        && matches!(a.pos, Pos::Noun | Pos::Pronoun)
+                        && a.features.case == Some(Case::Nominative)
+                        && agrees_with_observed(a)
+                })
+        })
+    {
+        return None;
+    }
     Some(Antecedent {
         first,
         reading: selected,
